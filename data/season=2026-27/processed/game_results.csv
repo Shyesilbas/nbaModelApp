@@ -347,3 +347,8 @@ GAME_ID,GAME_DATE,HOME_TEAM_ABBREVIATION,HOME_TEAM_NAME,HOME_SCORE,AWAY_TEAM_ABB
 0022600072,2026-11-27,UTA,Jazz,107,DEN,Nuggets,120,DEN,UTA,Regular Season,False,Final,6.0,Emirates NBA Cup,,0,0,False,False,Delta Center,"Salt Lake City, UT"
 0022600073,2026-11-27,LAC,Clippers,104,NOP,Pelicans,105,NOP,LAC,Regular Season,False,Final,6.0,Emirates NBA Cup,,0,0,False,False,Intuit Dome,"Inglewood, CA"
 0022600074,2026-11-27,POR,Trail Blazers,116,GSW,Warriors,94,POR,GSW,Regular Season,False,Final,6.0,Emirates NBA Cup,,0,0,False,False,Moda Center,"Portland, OR"
+0022600297,2026-11-28,WAS,Wizards,91,ORL,Magic,116,ORL,WAS,Regular Season,False,Final,6.0,,,0,0,False,False,Capital One Arena,"Washington, DC"
+0022600298,2026-11-28,CHA,Hornets,116,BKN,Nets,118,BKN,CHA,Regular Season,False,Final,6.0,,,0,0,False,False,Spectrum Center,"Charlotte, NC"
+0022600299,2026-11-28,CHI,Bulls,108,IND,Pacers,107,CHI,IND,Regular Season,False,Final,6.0,,,0,0,False,False,United Center,"Chicago, IL"
+0022600300,2026-11-28,MIL,Bucks,119,OKC,Thunder,111,MIL,OKC,Regular Season,False,Final,6.0,,,0,0,False,False,Fiserv Forum,"Milwaukee, WI"
+0022600301,2026-11-28,HOU,Rockets,131,PHI,76ers,93,HOU,PHI,Regular Season,False,Final,6.0,,,0,0,False,False,Toyota Center,"Houston, TX"
