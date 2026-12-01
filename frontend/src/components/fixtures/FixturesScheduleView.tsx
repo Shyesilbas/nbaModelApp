@@ -46,7 +46,7 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
           <Skeleton className="h-3.5 w-16" />
         </div>
         {displayMode === "list" ? (
-          <div className="divide-y divide-border-light overflow-hidden rounded border border-border bg-background-primary">
+          <div className="divide-y divide-border-light overflow-hidden rounded border border-border-light bg-background-primary shadow-sm">
             {Array.from({ length: 6 }).map((_, idx) => (
               <div
                 key={idx}
@@ -74,7 +74,7 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
         ) : (
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 4 }).map((_, idx) => (
-              <div key={idx} className="space-y-3 rounded border border-border bg-background-primary p-4">
+              <div key={idx} className="space-y-3 rounded border border-border-light bg-background-primary shadow-sm p-4">
                 <Skeleton className="h-4 w-24 rounded-sm" />
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-3">
@@ -134,7 +134,7 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
 
           {/* Matches List or Grid for that Day */}
           {displayMode === "list" ? (
-            <div className="divide-y divide-border-light overflow-hidden rounded border border-border bg-background-primary">
+            <div className="divide-y divide-border-light overflow-hidden rounded border border-border-light bg-background-primary shadow-sm">
               {dayGroup.games.map((game) => {
                 const awayAbbr = game.AWAY_TEAM_ABBREVIATION ?? "";
                 const homeAbbr = game.HOME_TEAM_ABBREVIATION ?? "";

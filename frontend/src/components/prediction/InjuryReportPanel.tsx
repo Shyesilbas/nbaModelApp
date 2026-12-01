@@ -33,7 +33,7 @@ export function InjuryReportPanel({ report, homeInfo, awayInfo }: InjuryReportPa
 
   if (!report) {
     return (
-      <div className="rounded border border-border bg-background-primary p-4 text-xs text-text-secondary">
+      <div className="rounded border border-border-light bg-background-primary shadow-sm p-4 text-xs text-text-secondary">
         {language === "tr"
           ? "Bu tarih için geçerli resmi sakatlık raporu bulunamadı; kadro durumu son maçlara göre varsayılmıştır."
           : "No official injury report applies to this date, so rosters are projected from recent games only."}
@@ -43,7 +43,7 @@ export function InjuryReportPanel({ report, homeInfo, awayInfo }: InjuryReportPa
   const tr = language === "tr";
   const promoted = report.promoted_starters?.length ?? 0;
   return (
-    <section className="space-y-5 rounded border border-border bg-background-primary p-4 sm:p-5">
+    <section className="space-y-5 rounded border border-border-light bg-background-primary shadow-sm p-4 sm:p-5">
       <div>
         <h3 className="text-sm font-semibold text-text-primary">{t.injuries.officialReport}</h3>
         <p className="mt-0.5 text-xs tabular-nums text-text-muted">

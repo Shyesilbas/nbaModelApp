@@ -15,17 +15,17 @@ export const Badge: React.FC<BadgeProps> = ({
   ...props
 }) => {
   const sizeStyles = {
-    sm: "px-1.5 py-0.5 text-[11px] leading-tight",
+    sm: "px-1.5 py-0.5 text-xs leading-tight",
     md: "px-2 py-0.5 text-xs font-medium",
   }[size];
 
   const variantStyles = {
-    neutral: "border border-border bg-background-tertiary text-text-secondary",
-    success: "border border-status-success/30 bg-status-success/10 text-status-success",
-    error: "border border-status-error/30 bg-status-error/10 text-status-error",
-    warning: "border border-status-warning/30 bg-status-warning/10 text-status-warning",
-    info: "border border-status-info/30 bg-status-info/10 text-status-info",
-    primary: "border border-primary/20 bg-primary/10 text-primary font-semibold",
+    neutral: "border border-border bg-background-secondary text-text-secondary",
+    success: "border border-status-success-border bg-status-success-bg text-status-success-text",
+    error: "border border-status-error-border bg-status-error-bg text-status-error-text",
+    warning: "border border-status-warning-border bg-status-warning-bg text-status-warning-text",
+    info: "border border-status-info-border bg-status-info-bg text-status-info-text",
+    primary: "border border-accent-teal bg-accent-teal-50 text-accent-teal-800",
   }[variant];
 
   const dotColors = {
@@ -34,7 +34,7 @@ export const Badge: React.FC<BadgeProps> = ({
     error: "bg-status-error",
     warning: "bg-status-warning",
     info: "bg-status-info",
-    primary: "bg-primary",
+    primary: "bg-accent-teal",
   }[variant];
 
   return (

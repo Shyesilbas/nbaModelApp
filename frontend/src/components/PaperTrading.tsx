@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ClipboardCheck, HelpCircle, Lock } from "lucide-react";
-import { Button, Card, DatePicker, EmptyState, InlineError, Skeleton } from "./common";
+import { ChevronRight, ClipboardCheck, HelpCircle, Lock } from "lucide-react";
+import { Button, Card, DatePicker, EmptyState, InlineError, Skeleton, PageHeader, SegmentedControl, Tabs } from "./common";
 import TeamLogo from "./TeamLogo";
 import { TEAM_NAME_BY_ABBR, getTeamShortName } from "../lib/nbaTeams";
 import { CalibrationChart, RollingAccuracyChart } from "./paper/PaperCharts";
@@ -87,9 +87,9 @@ function KpiCard({
 }) {
   const valueColor =
     tone === "positive"
-      ? "text-status-success"
+      ? "text-status-success-text"
       : tone === "negative"
-        ? "text-status-error"
+        ? "text-status-error-text"
         : "text-text-primary";
 
   return (
@@ -207,7 +207,11 @@ export default function PaperTrading() {
     const pool = all.filter((d) => d.n >= 3);
     const list = pool.length >= 2 ? pool : all;
     const sorted = [...list].sort((a, b) => b.ok / b.n - a.ok / a.n || b.n - a.n || a.date.localeCompare(b.date));
-    return { best: sorted[0], worst: sorted.length > 1 ? sorted[sorted.length - 1] : undefined };
+    // Up to five days per side; the two lists never share a day.
+    const k = Math.min(5, Math.floor(sorted.length / 2) || sorted.length);
+    const best = sorted.slice(0, k);
+    const worst = sorted.length > 1 ? sorted.slice(Math.max(k, sorted.length - k)).reverse() : [];
+    return { best, worst };
   }, [report]);
 
   const latestVersion = useMemo(
@@ -255,10 +259,7 @@ export default function PaperTrading() {
   if (games.length === 0) {
     return (
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-xl font-semibold text-text-primary sm:text-2xl">{p.title}</h1>
-          <PublishSnapshotButton />
-        </div>
+        <PageHeader title={p.title} actions={<PublishSnapshotButton />} />
         <EmptyState icon={<ClipboardCheck size={32} strokeWidth={1.5} />} title={p.emptyTitle} description={p.emptyBody} />
       </div>
     );
@@ -270,14 +271,15 @@ export default function PaperTrading() {
   const resultBadges = (g: PaperGame) => {
     if (!g.valid) {
       return (
-        <span className="inline-flex rounded-sm bg-status-warning/10 px-2 py-0.5 text-xs font-semibold text-status-warning">
+        <span className="inline-flex rounded-sm bg-status-warning-bg px-2 py-0.5 text-xs font-semibold text-status-warning-text">
           {p.resultLate}
         </span>
       );
     }
     if (g.status === "pending") {
       return (
-        <span className="inline-flex rounded-sm bg-background-tertiary px-2 py-0.5 text-xs font-medium text-text-secondary">
+        <span className="inline-flex items-center gap-1.5 text-xs text-text-tertiary">
+          <span className="h-1.5 w-1.5 rounded-full bg-text-muted" aria-hidden="true" />
           {p.resultPending}
         </span>
       );
@@ -285,7 +287,7 @@ export default function PaperTrading() {
     return (
       <div className="flex flex-col items-start gap-1">
         <span
-          className={`inline-flex rounded-sm px-2 py-0.5 text-xs font-semibold ${g.correct ? "bg-status-success/10 text-status-success" : "bg-status-error/10 text-status-error"
+          className={`inline-flex rounded-sm px-2 py-0.5 text-xs font-semibold ${g.correct ? "bg-status-success-bg text-status-success-text" : "bg-status-error-bg text-status-error-text"
             }`}
         >
           {g.correct ? p.resultCorrect : p.resultWrong}
@@ -318,10 +320,7 @@ export default function PaperTrading() {
     <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-text-primary sm:text-2xl">{p.title}</h1>
-          <p className="mt-0.5 text-xs text-text-secondary sm:text-sm">{fill(p.subtitle, { season: report.season })}</p>
-        </div>
+        <PageHeader title={p.title} subtitle={fill(p.subtitle, { season: report.season })} />
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
@@ -351,7 +350,7 @@ export default function PaperTrading() {
             <div>
               <h3 className="text-xs font-semibold text-text-primary">{p.howLabelsTitle}</h3>
               <ul className="mt-1 space-y-1 text-xs leading-relaxed text-text-secondary">
-                <li><span className="font-semibold text-status-warning">{p.resultLate}:</span> {p.howLate}</li>
+                <li><span className="font-semibold text-status-warning-text">{p.resultLate}:</span> {p.howLate}</li>
                 <li><span className="font-semibold text-text-primary">{p.resultBackfill}:</span> {p.howBackfill}</li>
               </ul>
             </div>
@@ -364,6 +363,7 @@ export default function PaperTrading() {
         <KpiCard
           label={p.accuracy}
           value={pct(s.accuracy)}
+          tone={s.accuracy == null ? "default" : s.accuracy >= 0.5 ? "positive" : "negative"}
           hint={
             s.games_graded
               ? tr
@@ -409,28 +409,12 @@ export default function PaperTrading() {
         />
       </dl>
 
-      {/* Section Navigation Tabs */}
-      <div
-        role="tablist"
-        aria-label={tr ? "Model takip bölümleri" : "Paper trading sections"}
-        className="flex flex-wrap items-center gap-6 border-b border-border"
-      >
-        {sectionTabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={sectionTab === tab.id}
-            onClick={() => setSectionTab(tab.id)}
-            className={`-mb-px cursor-pointer border-b-2 pb-2.5 text-sm font-medium transition-colors ${sectionTab === tab.id
-              ? "border-primary font-semibold text-text-primary"
-              : "border-transparent text-text-secondary hover:text-text-primary"
-              }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        ariaLabel={tr ? "Model takip bölümleri" : "Paper trading sections"}
+        activeKey={sectionTab}
+        onChange={setSectionTab}
+        items={sectionTabs}
+      />
 
       {/* 1. Daily Predictions & Results Section */}
       {showGames && (
@@ -445,41 +429,35 @@ export default function PaperTrading() {
                 formatDate={formatDate}
               />
               {dayGraded.length > 0 && (
-                <span className="rounded-sm bg-background-tertiary px-2.5 py-1 text-xs font-medium tabular-nums text-text-secondary">
+                <span
+                  className={`rounded-sm border px-2.5 py-1 text-xs font-medium tabular-nums ${
+                    dayCorrect / dayGraded.length >= 0.5
+                      ? "border-status-success-border bg-status-success-bg text-status-success-text"
+                      : "border-status-error-border bg-status-error-bg text-status-error-text"
+                  }`}
+                >
                   {dayCorrect}/{dayGraded.length} {tr ? "doğru" : "correct"} · {pct(dayCorrect / dayGraded.length, 0)}
                 </span>
               )}
             </div>
 
-            {/* Status Filter Pills */}
-            <div className="inline-flex items-center rounded border border-border bg-background-tertiary p-0.5 text-xs font-medium">
-              {(
-                [
-                  ["all", tr ? `Tümü (${dayGames.length})` : `All (${dayGames.length})`],
-                  ["correct", `${p.resultCorrect} (${dayCorrect})`],
-                  ["wrong", `${p.resultWrong} (${dayGraded.length - dayCorrect})`],
-                  ["pending", `${p.resultPending} (${dayGames.filter((g) => g.status === "pending").length})`],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setGameFilter(id)}
-                  className={`cursor-pointer rounded-sm px-2.5 py-1 tabular-nums transition-colors ${gameFilter === id
-                    ? "bg-background-primary font-semibold text-text-primary"
-                    : "text-text-secondary hover:text-text-primary"
-                    }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              ariaLabel={tr ? "Sonuç filtresi" : "Result filter"}
+              value={gameFilter}
+              onChange={setGameFilter}
+              items={[
+                { id: "all", label: tr ? "Tümü" : "All", count: dayGames.length },
+                { id: "correct", label: p.resultCorrect, count: dayCorrect },
+                { id: "wrong", label: p.resultWrong, count: dayGraded.length - dayCorrect },
+                { id: "pending", label: p.resultPending, count: dayGames.filter((g) => g.status === "pending").length },
+              ]}
+            />
           </div>
 
           <Card padding="none" className="overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-background-tertiary/60 text-xs font-semibold text-text-secondary">
+                <thead className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">
                   <tr>
                     <th scope="col" className="px-4 py-2.5">{p.colGame}</th>
                     <th scope="col" className="px-4 py-2.5">{p.colPrediction}</th>
@@ -498,12 +476,12 @@ export default function PaperTrading() {
                     filteredDayGames.map((g) => {
                       const conf = Math.max(g.home_win_probability, 1 - g.home_win_probability);
                       return (
-                        <tr key={g.game_id} className="transition-colors hover:bg-background-tertiary/40">
+                        <tr key={g.game_id} className="transition-colors hover:bg-background-tertiary">
                           <td className="whitespace-nowrap px-4 py-3 pr-6">
                             <div className="flex items-center gap-3">
                               <MatchupCell game={g} />
                               {g.model_version !== latestVersion && (
-                                <span className="rounded-sm bg-background-tertiary px-1.5 py-0.5 text-xs font-medium tabular-nums text-text-muted">
+                                <span className="text-xs font-medium tabular-nums text-text-muted">
                                   {g.model_version}
                                 </span>
                               )}
@@ -512,7 +490,7 @@ export default function PaperTrading() {
                               <div className="mt-1 flex items-center gap-1.5 text-xs tabular-nums text-text-muted">
                                 {g.origin !== "backfill" && g.valid && g.start_utc && g.created_utc < g.start_utc ? (
                                   <span
-                                    className="inline-flex items-center text-status-success"
+                                    className="inline-flex items-center text-status-success-text"
                                     title={tr ? "Maç öncesi donduruldu" : "Snapshot before tip-off"}
                                     aria-label={tr ? "Maç öncesi donduruldu" : "Snapshot before tip-off"}
                                   >
@@ -536,7 +514,7 @@ export default function PaperTrading() {
                             <div className="flex items-center gap-2">
                               <TeamLogo abbr={g.predicted_winner} name={teamName(g.predicted_winner)} size={18} />
                               <span className="font-semibold text-text-primary">{shortTeam(g.predicted_winner)}</span>
-                              <span className="rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
+                              <span className="rounded-sm bg-accent-teal-50 px-1.5 py-0.5 text-xs font-semibold text-accent-teal-800">
                                 {pct(conf, 0)}
                               </span>
                             </div>
@@ -584,27 +562,42 @@ export default function PaperTrading() {
       {sectionTab === "highlights" && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {([
-            { key: "best", title: tr ? "En İyi Gün" : "Best Day", d: dayStats.best },
-            { key: "worst", title: tr ? "En Kötü Gün" : "Worst Day", d: dayStats.worst },
-          ] as const).map(({ key, title, d }) => (
-            <Card key={key}>
-              <p className="text-xs font-medium uppercase tracking-wide text-text-muted">{title}</p>
-              {d ? (
-                <button
-                  type="button"
-                  onClick={() => goToDay(d.date)}
-                  className="mt-2 w-full cursor-pointer text-left transition-opacity hover:opacity-80"
-                >
-                  <p className="text-xl font-semibold tabular-nums text-text-primary sm:text-2xl">
-                    {(d.ok / d.n * 100).toFixed(1)}%
-                  </p>
-                  <p className="mt-1 text-sm tabular-nums text-text-secondary">
-                    {formatDate(d.date)} - {d.ok}/{d.n} {tr ? "doğru tahmin" : "correct"}
-                  </p>
-                  <p className="mt-2 text-xs text-text-muted">{tr ? "Günlük tahminlere git" : "Go to daily predictions"}</p>
-                </button>
+            { key: "best", title: tr ? "En iyi günler" : "Best days", days: dayStats.best },
+            { key: "worst", title: tr ? "En kötü günler" : "Worst days", days: dayStats.worst },
+          ] as const).map(({ key, title, days }) => (
+            <Card key={key} padding="none">
+              <h2 className="px-4 pb-2 pt-4 text-sm font-semibold text-text-primary">{title}</h2>
+              {days.length > 0 ? (
+                <ol className="divide-y divide-border-light">
+                  {days.map((d, idx) => (
+                    <li key={d.date}>
+                      <button
+                        type="button"
+                        onClick={() => goToDay(d.date)}
+                        title={tr ? "Günlük tahminlere git" : "Go to daily predictions"}
+                        className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors duration-150 hover:bg-background-tertiary"
+                      >
+                        <span className="w-4 text-xs tabular-nums text-text-tertiary">{idx + 1}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-medium tabular-nums text-text-primary">{formatDate(d.date)}</span>
+                          <span className="block text-xs tabular-nums text-text-tertiary">
+                            {d.ok}/{d.n} {tr ? "doğru tahmin" : "correct"}
+                          </span>
+                        </span>
+                        <span
+                          className={`text-base font-semibold tabular-nums ${
+                            key === "best" ? "text-status-success-text" : "text-status-error-text"
+                          }`}
+                        >
+                          {((d.ok / d.n) * 100).toFixed(1)}%
+                        </span>
+                        <ChevronRight size={16} strokeWidth={1.5} className="shrink-0 text-text-tertiary" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ol>
               ) : (
-                <p className="mt-2 text-sm text-text-muted">{tr ? "Henüz veri yok" : "No data yet"}</p>
+                <p className="px-4 pb-4 text-sm text-text-tertiary">{tr ? "Henüz veri yok" : "No data yet"}</p>
               )}
             </Card>
           ))}

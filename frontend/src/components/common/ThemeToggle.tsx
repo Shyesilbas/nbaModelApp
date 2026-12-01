@@ -22,10 +22,10 @@ export const ThemeToggle: React.FC = () => {
       onClick={toggleTheme}
       aria-label={label}
       title={label}
-      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded border border-border bg-background-primary text-text-secondary transition-colors duration-150 hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+      className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded border border-border-light bg-background-primary shadow-sm text-text-secondary transition-colors duration-150 hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
     >
       {theme === "dark" ? (
-        <Sun size={16} strokeWidth={1.5} className="text-status-warning" aria-hidden="true" />
+        <Sun size={16} strokeWidth={1.5} className="text-status-warning-text" aria-hidden="true" />
       ) : (
         <Moon size={16} strokeWidth={1.5} aria-hidden="true" />
       )}

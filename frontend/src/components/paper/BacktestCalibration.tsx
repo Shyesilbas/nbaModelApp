@@ -100,7 +100,7 @@ export default function BacktestCalibration() {
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-border bg-background-tertiary/60 text-xs font-semibold text-text-secondary">
+          <thead className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">
             <tr>
               <th scope="col" className="px-4 py-2.5">{p.colConfidence}</th>
               <th scope="col" className="px-4 py-2.5 text-right">{p.colGames}</th>
@@ -111,7 +111,7 @@ export default function BacktestCalibration() {
           </thead>
           <tbody className="divide-y divide-border-light">
             {table.bands.map((b) => (
-              <tr key={b.label} className="transition-colors hover:bg-background-tertiary/40">
+              <tr key={b.label} className="transition-colors hover:bg-background-tertiary">
                 <td className="px-4 py-2.5 font-medium tabular-nums text-text-primary">{b.label}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">{b.games}</td>
                 <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">{pct(b.mean_confidence)}</td>
@@ -122,7 +122,7 @@ export default function BacktestCalibration() {
           </tbody>
         </table>
       </div>
-      <p className="border-t border-border bg-background-tertiary/30 px-4 py-2.5 text-xs tabular-nums text-text-secondary">
+      <p className="border-t border-border bg-background-secondary px-4 py-2.5 text-xs tabular-nums text-text-secondary">
         {fill(p.backtestFooter, { games: table.games, acc: pct(table.accuracy), ece: (table.ece * 100).toFixed(1) })}
       </p>
     </Card>

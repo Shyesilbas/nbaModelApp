@@ -24,11 +24,12 @@ import { ShootingSummary } from "./ShootingSummary";
 import { TopPerformers } from "./TopPerformers";
 import { PlayerBoxTable } from "./PlayerBoxTable";
 import { HighlightsTab, type PbpData } from "./HighlightsTab";
-import { Button, Badge, Card, Skeleton } from "../common";
+import { Button, Badge, Card, EmptyState, InlineError, Skeleton, Tabs } from "../common";
 import { loadPrivateApi, loadPrivateApiFresh } from "../../lib/dataCache";
 import { updateUrlRoute } from "../../lib/router";
 import PlayerPhoto from "../PlayerPhoto";
 import { useLanguage } from "../../context/useLanguage";
+import { formatInjuryReason, statusLabel } from "../../lib/injuryReason";
 
 export interface GameCardDetailProps {
   game: GameFeedRow;
@@ -138,6 +139,8 @@ export function GameCardDetail({
   const [teamRosters, setTeamRosters] = useState<TeamRosterEntry[]>([]);
   const [playerPositions, setPlayerPositions] = useState<Record<number, string>>({});
   const [rostersLoadedKey, setRostersLoadedKey] = useState<string | null>(null);
+  const [rosterError, setRosterError] = useState(false);
+  const [rosterRetry, setRosterRetry] = useState(0);
   const [injuries, setInjuries] = useState<Record<string, { status: string; reason?: string }>>({});
   // null when the report is known; otherwise why statuses cannot be shown (never display everyone as active)
   const [injuryUnavailable, setInjuryUnavailable] = useState<string | null>(null);
@@ -168,6 +171,7 @@ export function GameCardDetail({
     ])
       .then(([rosterData, profileData, injuryData]) => {
         if (!active) return;
+        setRosterError(false);
         setTeamRosters(rosterData || []);
 
         const posMap: Record<number, string> = {};
@@ -196,9 +200,10 @@ export function GameCardDetail({
       })
       .catch(() => {
         if (!active) return;
+        setRosterError(true);
         setTeamRosters([]);
         setInjuries({});
-        setInjuryUnavailable("Roster data could not be loaded");
+        setInjuryUnavailable(language === "tr" ? "Kadro verisi yüklenemedi" : "Roster data could not be loaded");
       })
       .finally(() => {
         if (active) setRostersLoadedKey(rosterKey);
@@ -207,28 +212,49 @@ export function GameCardDetail({
     return () => {
       active = false;
     };
-  }, [shouldFetchRosters, activeSeason, gameDate, rosterKey]);
+    // language only feeds the fallback message; rosterRetry re-runs the request.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldFetchRosters, activeSeason, gameDate, rosterKey, rosterRetry]);
 
   const getPlayerInjury = (team: string, playerName: string) => {
+    const trLang = language === "tr";
     const key = `${team}_${playerName.toLowerCase().trim()}`;
     const item = injuries[key] || injuries[playerName.toLowerCase().trim()];
+    const active = (reason?: string) => ({
+      status: "Active",
+      label: statusLabel("Available", trLang),
+      variant: "success" as const,
+      reason: reason ? formatInjuryReason(reason, trLang) : undefined,
+    });
     if (injuryUnavailable) {
-      return { status: "Unknown", label: "Unknown", variant: "neutral" as const, reason: injuryUnavailable };
+      return { status: "Unknown", label: trLang ? "Bilinmiyor" : "Unknown", variant: "neutral" as const, reason: injuryUnavailable };
     }
     if (!item) {
       if (notFiled.has(team)) {
-        return { status: "Unknown", label: "Not filed", variant: "neutral" as const, reason: "Team has not filed its report yet" };
+        return {
+          status: "Unknown",
+          label: trLang ? "Rapor yok" : "Not filed",
+          variant: "neutral" as const,
+          reason: trLang ? "Takım sakatlık raporunu henüz vermedi" : "Team has not filed its report yet",
+        };
       }
-      return { status: "Active", label: "Active", variant: "success" as const };
+      return active();
     }
     const s = item.status.toLowerCase();
+    const reason = formatInjuryReason(item.reason, trLang);
     if (s.includes("out")) {
-      return { status: "Out", label: "Out", variant: "error" as const, reason: item.reason };
+      return { status: "Out", label: statusLabel("Out", trLang), variant: "error" as const, reason };
     }
-    if (s.includes("questionable") || s.includes("doubtful")) {
-      return { status: "Questionable", label: "Questionable", variant: "warning" as const, reason: item.reason };
+    if (s.includes("doubtful")) {
+      return { status: "Questionable", label: statusLabel("Doubtful", trLang), variant: "warning" as const, reason };
     }
-    return { status: "Active", label: "Active", variant: "success" as const, reason: item.reason };
+    if (s.includes("questionable")) {
+      return { status: "Questionable", label: statusLabel("Questionable", trLang), variant: "warning" as const, reason };
+    }
+    if (s.includes("probable")) {
+      return { ...active(item.reason), label: statusLabel("Probable", trLang) };
+    }
+    return active(item.reason);
   };
 
   const homeRoster = teamRosters.filter(
@@ -277,7 +303,7 @@ export function GameCardDetail({
                   key={p.PLAYER_ID}
                   type="button"
                   onClick={() => updateUrlRoute({ tab: "player-profile", playerId: p.PLAYER_ID })}
-                  className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 text-left transition-colors hover:bg-background-tertiary/50"
+                  className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-1.5 text-left transition-colors hover:bg-background-tertiary"
                   title={injury.reason ? `${playerName}: ${injury.label} (${injury.reason})` : `${playerName}: ${injury.label}`}
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
@@ -435,14 +461,20 @@ export function GameCardDetail({
               <Skeleton key={i} className="h-9 w-full rounded" />
             ))}
           </div>
+        ) : rosterError ? (
+          <InlineError
+            title={language === "tr" ? "Kadro yüklenemedi" : "Roster failed to load"}
+            message={language === "tr" ? "Bağlantıyı kontrol edip tekrar deneyin." : "Check the connection and try again."}
+            onRetry={() => {
+              setRostersLoadedKey(null);
+              setRosterRetry((n) => n + 1);
+            }}
+            bordered={false}
+          />
         ) : roster.length > 0 ? (
           renderRosterByPositions(roster, abbr)
         ) : (
-          <div className="rounded border border-border bg-background-tertiary p-6 text-center">
-            <p className="text-xs font-medium text-text-secondary">
-              {language === "tr" ? "Kadro bilgisi bulunamadı." : "Roster not available."}
-            </p>
-          </div>
+          <EmptyState compact title={language === "tr" ? "Kadro bilgisi bulunamadı" : "Roster not available"} />
         )}
       </Card>
     );
@@ -451,12 +483,11 @@ export function GameCardDetail({
   return (
     <div className="space-y-4">
       {refreshError && (
-        <div
-          role="alert"
-          className="rounded border border-status-error/30 bg-status-error/5 p-3 text-xs text-status-error"
-        >
-          {refreshError}
-        </div>
+        <InlineError
+          title={language === "tr" ? "Maç verisi yenilenemedi" : "Game data did not refresh"}
+          message={refreshError}
+          onRetry={onRefresh}
+        />
       )}
 
       {/* ── SCOREBOARD HERO CARD ── */}
@@ -586,33 +617,17 @@ export function GameCardDetail({
           )}
         </div>
 
-        <nav
-          aria-label="Game detail sections"
-          role="tablist"
-          className="flex gap-2 border-t border-border bg-background-primary px-3 sm:px-4"
-        >
-          {tabs.map((t) => {
-            const isTabActive = activeTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={isTabActive}
-                onClick={() => {
-                  setActiveTab(t.id);
-                  setPeriod("total");
-                }}
-                className={`cursor-pointer border-b-2 px-3 py-3 text-xs font-medium transition-colors sm:text-sm ${isTabActive
-                    ? "border-primary font-semibold text-text-primary"
-                    : "border-transparent text-text-secondary hover:border-border hover:text-text-primary"
-                  }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </nav>
+        <Tabs
+          ariaLabel={language === "tr" ? "Maç detay bölümleri" : "Game detail sections"}
+          activeKey={activeTab}
+          onChange={(id) => {
+            setActiveTab(id);
+            setPeriod("total");
+          }}
+          bordered={false}
+          className="border-t border-border-light px-4 sm:px-5"
+          items={tabs}
+        />
       </Card>
 
       {/* ── TAB PANELS ── */}

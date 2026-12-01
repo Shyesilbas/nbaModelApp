@@ -57,9 +57,9 @@ export function ModelDiagnostics({
           ]
             .filter((d) => d.value)
             .map((d, i) => (
-              <div key={i} className="bg-background-secondary rounded border border-border p-3 text-center">
-                <p className="text-xs font-medium text-text-secondary">{d.label}</p>
-                <p className="text-sm font-semibold tabular-nums text-text-primary mt-1">
+              <div key={i}>
+                <p className="text-xs text-text-secondary">{d.label}</p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">
                   {d.value}
                 </p>
               </div>

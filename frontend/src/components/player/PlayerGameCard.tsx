@@ -63,7 +63,7 @@ export default function PlayerGameCard({
   const oppName = isKnownTeamAbbr(oppAbbr) ? TEAM_NAME_BY_ABBR[oppAbbr] : oppAbbr;
   const date = game.GAME_DATE ? formatDate(game.GAME_DATE) : "";
   const result = game.WL === "W" ? (tr ? "Galibiyet" : "Win") : game.WL === "L" ? (tr ? "Mağlubiyet" : "Loss") : "";
-  const resultTone = game.WL === "W" ? "text-status-success" : game.WL === "L" ? "text-status-error" : "text-text-muted";
+  const resultTone = game.WL === "W" ? "text-status-success-text" : game.WL === "L" ? "text-status-error-text" : "text-text-muted";
 
   const line = [
     { k: "MIN", v: game.MIN != null ? Math.round(game.MIN) : "—" },
@@ -142,7 +142,7 @@ export default function PlayerGameCard({
         <button
           type="button"
           onClick={() => onOpenGame(game.GAME_ID)}
-          className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-primary hover:underline"
+          className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-accent-teal hover:underline"
         >
           {tr ? "Maç detayını aç" : "Open game details"}
           <ChevronRight size={14} strokeWidth={1.5} />

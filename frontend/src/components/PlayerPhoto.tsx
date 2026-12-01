@@ -14,15 +14,22 @@ function PlayerPhotoComponent({ playerId, name, size = 44, className = "", style
   const [failedId, setFailedId] = React.useState<number | string | null>(null);
   const src = getPlayerHeadshotUrl(playerId);
   const failed = !playerId || failedId === playerId;
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("");
 
   if (failed) {
     return (
       <div
-        className={`flex items-center justify-center rounded-full border border-border bg-background-tertiary text-xs font-medium uppercase text-text-muted ${className}`}
+        className={`flex shrink-0 items-center justify-center rounded-full bg-background-media text-xs font-medium uppercase text-text-secondary ${className}`}
         style={{ width: size, height: size, ...style }}
         title={name}
+        aria-label={name}
       >
-        {name.slice(0, 2)}
+        {initials}
       </div>
     );
   }
@@ -36,8 +43,9 @@ function PlayerPhotoComponent({ playerId, name, size = 44, className = "", style
       height={size}
       loading="lazy"
       decoding="async"
-      style={style}
-      className={`rounded-full object-cover ring-1 ring-border bg-background-primary ${className}`}
+      style={{ width: size, height: size, ...style }}
+      // Fixed box and transparent text so a slow or broken image never spills its alt text.
+      className={`shrink-0 overflow-hidden rounded-full bg-background-media object-cover text-transparent ring-1 ring-border-light ${className}`}
 
       onError={() => setFailedId(playerId)}
     />

@@ -20,6 +20,7 @@ Load the matching skill before modifying code.
 | Data ingestion, ETL, early-season priors, SQLite frontend store, paper trading ledger | `sports-pipeline-and-paper-trading` |
 | Any doc, README, report, skill or `AGENTS.md` edit | `docs-drift-audit` |
 | Frontend UI component, view, chart, table or style | `restrained-ui-design-standard` |
+| Frontend module, tab view, data loader, URL route or form | `frontend-modular-architecture` |
 
 ## Active Production Models (`v15`)
 Release `v15` (`config/production_artifacts.yaml`; every `*_metadata.json` carries the same version):

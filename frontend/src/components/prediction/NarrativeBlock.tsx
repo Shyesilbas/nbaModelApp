@@ -47,7 +47,7 @@ export function NarrativeBlock({ result, homeInfo, awayInfo, winnerInfo }: Narra
     }`;
 
   return (
-    <div className="rounded border border-border bg-background-primary p-4">
+    <div className="rounded border border-border-light bg-background-primary shadow-sm p-4">
       <p className="text-xs font-medium text-text-secondary mb-1.5">
         {language === "tr" ? "Öngörülen Karşılaşma Senaryosu" : "Predicted game script"}
       </p>

@@ -25,7 +25,7 @@ import {
 import type { PbpData } from "./game-results/HighlightsTab";
 import { parseUrlRoute, updateUrlRoute } from "../lib/router";
 import type { ActiveView, DayGroup, DisplayMode } from "./fixtures/types";
-import { DatePicker, InlineError, Select, Skeleton } from "./common";
+import { DatePicker, InlineError, PageHeader, Select, Skeleton, SegmentedControl, Tabs } from "./common";
 import { FixturesScheduleView } from "./fixtures/FixturesScheduleView";
 import { SeasonLeadersCard } from "./fixtures/SeasonLeadersCard";
 import { FixturesStandingsView } from "./fixtures/FixturesStandingsView";
@@ -154,7 +154,8 @@ export default function FixturesTab({
           setSeasonsList(data);
         }
       })
-      .catch(() => { });
+      // Optional: on failure the built-in season list stays in place.
+      .catch(() => undefined);
   }, []);
 
   // Listen to browser popstate (back/forward)
@@ -569,7 +570,7 @@ export default function FixturesTab({
     return (
       <div className="space-y-4">
         {isCompletedGame && detailLoading ? (
-          <div className="space-y-4 rounded border border-border bg-background-primary p-5" aria-busy="true">
+          <div className="space-y-4 rounded border border-border-light bg-background-primary shadow-sm p-5" aria-busy="true">
             <Skeleton className="h-6 w-48" />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Skeleton className="h-24 w-full" />
@@ -634,28 +635,19 @@ export default function FixturesTab({
 
   return (
     <div className="space-y-5">
+      <PageHeader title={t.menu.gameResults} />
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border">
-          <div role="tablist" className="flex gap-6">
-            {([
-              ["fixtures", language === "tr" ? "Fikstür" : "Schedule"],
-              ["table", language === "tr" ? "Puan tablosu" : "Standings"],
-            ] as const).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                role="tab"
-                aria-selected={activeView === id}
-                onClick={() => setActiveView(id)}
-                className={`-mb-px border-b-2 pb-2.5 text-sm font-medium transition-colors ${activeView === id
-                  ? "border-primary text-text-primary"
-                  : "border-transparent text-text-secondary hover:text-text-primary"
-                  }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+          <Tabs
+            ariaLabel={language === "tr" ? "Fikstür görünümü" : "Schedule view"}
+            activeKey={activeView}
+            onChange={setActiveView}
+            className="min-w-0 flex-1"
+            items={[
+              { id: "fixtures", label: language === "tr" ? "Fikstür" : "Schedule" },
+              { id: "table", label: language === "tr" ? "Puan tablosu" : "Standings" },
+            ]}
+          />
           {activeView === "table" && seasonSelect}
         </div>
 
@@ -677,7 +669,7 @@ export default function FixturesTab({
               <button
                 type="button"
                 onClick={() => setSelectedDate(todayStr)}
-                className="rounded border border-border bg-background-primary px-2.5 py-1.5 text-xs font-medium text-text-primary transition-colors hover:border-card-border-hover hover:bg-background-tertiary"
+                className="rounded border border-border-light bg-background-primary shadow-sm px-2.5 py-1.5 text-xs font-medium text-text-primary transition-colors hover:border-card-border-hover hover:bg-background-tertiary"
                 title={t.fixtures.goToToday}
               >
                 {t.common.today}
@@ -686,7 +678,7 @@ export default function FixturesTab({
 
             {syncRunning && !batchRunning && (
               <span role="status" className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
-                <RefreshCw size={14} className="animate-spin text-primary" aria-hidden="true" />
+                <RefreshCw size={14} className="animate-spin text-accent-teal" aria-hidden="true" />
                 {language === "tr" ? "Yeni maç verileri yükleniyor..." : "Loading new game data..."}
               </span>
             )}
@@ -698,10 +690,10 @@ export default function FixturesTab({
                   type="button"
                   onClick={refreshDateGames}
                   disabled={batchRunning}
-                  className="inline-flex h-9 items-center gap-1.5 rounded border border-border bg-background-primary px-3 text-xs font-medium text-text-secondary transition-colors hover:border-card-border-hover hover:text-text-primary disabled:opacity-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded border border-border-light bg-background-primary shadow-sm px-3 text-xs font-medium text-text-secondary transition-colors hover:border-card-border-hover hover:text-text-primary disabled:opacity-50"
                   title={language === "tr" ? `${pendingDateGames.length} tamamlanan maçın kutu puanını çek` : `Fetch box scores for ${pendingDateGames.length} finished games`}
                 >
-                  <RefreshCw size={14} className={batchRunning ? "animate-spin text-primary" : ""} />
+                  <RefreshCw size={14} className={batchRunning ? "animate-spin text-accent-teal" : ""} />
                   {batchRunning
                     ? language === "tr" ? "Çekiliyor..." : "Fetching..."
                     : language === "tr" ? `Eksik kutu puanları (${pendingDateGames.length})` : `Missing box scores (${pendingDateGames.length})`}
@@ -710,7 +702,7 @@ export default function FixturesTab({
                   <div className="flex items-center gap-2 text-xs text-text-secondary">
                     <div className="h-1.5 w-24 overflow-hidden rounded-full bg-background-tertiary">
                       <div
-                        className="h-full bg-primary transition-all duration-300"
+                        className="h-full bg-accent-teal transition-all duration-300"
                         style={{ width: `${Math.round((batchProgress.current / (batchProgress.total || 1)) * 100)}%` }}
                       />
                     </div>
@@ -731,7 +723,7 @@ export default function FixturesTab({
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t.fixtures.searchPlaceholder}
                 aria-label={t.fixtures.searchPlaceholder}
-                className="h-9 w-full rounded border border-border bg-background-primary pl-8 pr-7 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted hover:border-card-border-hover focus:border-border-focus"
+                className="h-9 w-full rounded border border-border-light bg-background-primary shadow-sm pl-8 pr-7 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted hover:border-card-border-hover focus:border-border-focus"
               />
               {search && (
                 <button
@@ -746,26 +738,20 @@ export default function FixturesTab({
               )}
             </div>
 
-            <div className="inline-flex h-9 items-center rounded border border-border bg-background-tertiary p-0.5 text-xs font-medium">
-              {([
+            <SegmentedControl
+              ariaLabel={language === "tr" ? "Görünüm" : "View"}
+              value={displayMode}
+              onChange={handleDisplayModeChange}
+              items={([
                 ["list", List, language === "tr" ? "Liste" : "List"],
                 ["cards", LayoutGrid, language === "tr" ? "Kart" : "Cards"],
-              ] as const).map(([mode, Icon, label]) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => handleDisplayModeChange(mode)}
-                  aria-pressed={displayMode === mode}
-                  className={`inline-flex h-full items-center gap-1.5 rounded-sm px-2.5 transition-colors ${displayMode === mode
-                    ? "bg-background-primary font-semibold text-text-primary"
-                    : "text-text-secondary hover:text-text-primary"
-                    }`}
-                >
-                  <Icon size={14} />
-                  <span className="hidden sm:inline">{label}</span>
-                </button>
-              ))}
-            </div>
+              ] as const).map(([mode, Icon, label]) => ({
+                id: mode,
+                ariaLabel: label,
+                icon: <Icon size={16} strokeWidth={1.5} aria-hidden="true" />,
+                label: <span className="hidden sm:inline">{label}</span>,
+              }))}
+            />
 
             {seasonSelect}
           </div>

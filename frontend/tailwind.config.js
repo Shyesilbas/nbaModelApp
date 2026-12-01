@@ -13,6 +13,8 @@ export default {
           hover: 'var(--color-primary-hover)',
         },
         background: {
+          page: 'var(--color-bg-page)',
+          media: 'var(--color-bg-media)',
           primary: 'var(--color-bg-primary)',
           secondary: 'var(--color-bg-secondary)',
           tertiary: 'var(--color-bg-tertiary)',
@@ -22,6 +24,16 @@ export default {
           secondary: 'var(--color-text-secondary)',
           tertiary: 'var(--color-text-tertiary)',
           muted: 'var(--color-text-muted)',
+          link: 'var(--color-text-link)',
+          linkHover: 'var(--color-text-link-hover)',
+          inverse: 'var(--color-text-on-primary)',
+        },
+        accent: {
+          teal: {
+            DEFAULT: 'var(--color-accent-teal)',
+            50: 'var(--color-accent-teal-50)',
+            800: 'var(--color-accent-teal-800)',
+          },
         },
         border: {
           DEFAULT: 'var(--color-border)',
@@ -29,30 +41,50 @@ export default {
           focus: 'var(--color-border-focus)',
         },
         'card-border-hover': 'var(--color-border-hover)',
-        status: {
-          success: 'var(--color-status-success)',
-          error: 'var(--color-status-error)',
-          warning: 'var(--color-status-warning)',
-          info: 'var(--color-status-info)',
-        },
-        price: 'var(--color-text-primary)',
-        highlight: 'var(--color-text-primary)',
+        status: Object.fromEntries(
+          ['success', 'error', 'warning', 'info'].map((s) => [
+            s,
+            {
+              DEFAULT: `var(--color-status-${s})`,
+              bg: `var(--color-status-${s}-bg)`,
+              text: `var(--color-status-${s}-text)`,
+              border: `var(--color-status-${s}-border)`,
+            },
+          ])
+        ),
       },
       borderRadius: {
         sm: '6px',
         DEFAULT: '8px',
         md: '12px',
-        lg: '16px',
-        xl: '24px',
-        '2xl': '32px',
         full: '9999px',
       },
       fontFamily: {
         sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
       },
+      // Premium scale: 15px UI text, 13px captions, display sizes with negative tracking built in.
+      fontSize: {
+        xs: ['0.8125rem', { lineHeight: '1.125rem' }],
+        sm: ['0.9375rem', { lineHeight: '1.375rem' }],
+        base: ['1rem', { lineHeight: '1.625rem' }],
+        lg: ['1.125rem', { lineHeight: '1.75rem', letterSpacing: '-0.005em' }],
+        xl: ['1.3125rem', { lineHeight: '1.875rem', letterSpacing: '-0.01em' }],
+        '2xl': ['1.75rem', { lineHeight: '2.25rem', letterSpacing: '-0.015em' }],
+        '3xl': ['2.25rem', { lineHeight: '2.625rem', letterSpacing: '-0.02em' }],
+        '4xl': ['2.875rem', { lineHeight: '3.25rem', letterSpacing: '-0.025em' }],
+      },
+      // Resting cards use shadow-sm plus a light border; hover and floating surfaces use shadow-md.
       boxShadow: {
-        sm: '0 1px 2px 0 rgba(0, 0, 0, 0.05)',
-        md: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1)',
+        sm: 'var(--shadow-sm)',
+        DEFAULT: 'var(--shadow-sm)',
+        md: 'var(--shadow-md)',
+      },
+      zIndex: {
+        sticky: '10',
+        header: '30',
+        dropdown: '50',
+        modal: '100',
+        tooltip: '1000',
       },
     },
   },

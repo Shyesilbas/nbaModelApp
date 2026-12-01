@@ -79,7 +79,7 @@ export function MatchupHeroCard({
   );
 
   return (
-    <div className="space-y-5 rounded border border-border bg-background-primary p-5 lg:p-6">
+    <div className="space-y-5 rounded border border-border-light bg-background-primary shadow-sm p-5 lg:p-6">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs tabular-nums text-text-muted">
           {formatDate(date)}

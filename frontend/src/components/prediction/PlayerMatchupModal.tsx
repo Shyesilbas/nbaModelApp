@@ -294,13 +294,13 @@ export function PlayerMatchupModal({
 
   const statusText =
     player.status === "OUT"
-      ? { text: "OUT", cls: "text-status-error" }
+      ? { text: "OUT", cls: "text-status-error-text" }
       : player.status === "RESTRICTED"
-        ? { text: tr ? "Kısıtlı" : "Restricted", cls: "text-status-warning" }
+        ? { text: tr ? "Kısıtlı" : "Restricted", cls: "text-status-warning-text" }
         : player.status === "DOUBTFUL"
-          ? { text: tr ? "Şüpheli" : "Doubtful", cls: "text-status-warning" }
+          ? { text: tr ? "Şüpheli" : "Doubtful", cls: "text-status-warning-text" }
           : player.status === "QUESTIONABLE"
-            ? { text: tr ? "Belirsiz" : "Questionable", cls: "text-status-warning" }
+            ? { text: tr ? "Belirsiz" : "Questionable", cls: "text-status-warning-text" }
             : null;
 
   const projection = [
@@ -331,7 +331,7 @@ export function PlayerMatchupModal({
       onClose={onClose}
       className="m-auto w-11/12 max-w-2xl overflow-y-auto rounded-md border border-border bg-background-primary p-0 text-text-primary shadow-md"
     >
-      <div className="sticky top-0 z-10 flex items-start justify-between gap-4 border-b border-border-light bg-background-primary px-5 py-5 sm:px-6">
+      <div className="sticky top-0 z-sticky flex items-start justify-between gap-4 border-b border-border-light bg-background-primary px-5 py-5 sm:px-6">
         <div className="flex min-w-0 items-center gap-4">
           <PlayerPhoto
             playerId={player.player_id}
@@ -425,7 +425,7 @@ export function PlayerMatchupModal({
                     const base = row.season ?? row.l5;
                     const diff = base ? row.model - base : 0;
                     const tone =
-                      diff > 0.5 ? "text-status-success" : diff < -0.5 ? "text-status-error" : "text-text-muted";
+                      diff > 0.5 ? "text-status-success-text" : diff < -0.5 ? "text-status-error-text" : "text-text-muted";
                     return (
                       <tr key={row.metric}>
                         <th scope="row" className="px-3 py-2.5 text-left font-medium text-text-primary">
@@ -482,7 +482,7 @@ export function PlayerMatchupModal({
             </div>
           ) : (
             <div className="mt-2 overflow-x-auto rounded border border-border">
-              <table className="w-full min-w-[480px] text-xs">
+              <table className="w-full min-w-max text-xs">
                 <thead className="whitespace-nowrap border-b border-border bg-background-tertiary text-text-secondary">
                   <tr>
                     <th scope="col" className="px-3 py-2 text-left font-medium">{tr ? "Maç" : "Game"}</th>
@@ -503,7 +503,7 @@ export function PlayerMatchupModal({
                           {g.GAME_DATE}
                           {g.WL && (
                             <span
-                              className={`font-medium ${g.WL === "W" ? "text-status-success" : "text-status-error"}`}
+                              className={`font-medium ${g.WL === "W" ? "text-status-success-text" : "text-status-error-text"}`}
                             >
                               {" "}
                               · {g.WL}

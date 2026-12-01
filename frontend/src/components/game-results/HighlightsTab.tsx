@@ -59,8 +59,6 @@ export interface PbpData {
   };
 }
 
-type FilterId = "all" | "runs" | "leads" | "clutch" | "threes" | "milestones";
-
 const RUN_REASONS = ["team_run", "largest_lead"];
 const LEAD_REASONS = ["lead_change", "go_ahead", "game_tie", "game_winner"];
 const THREE_REASONS = ["back_to_back_3", "player_3_run"];
@@ -86,15 +84,6 @@ const KEY_MOMENT_REASONS = new Set([
 ]);
 
 const STRONG_REASONS = new Set(["clutch", "game_winner", "team_run", "triple_double", "30_pt_game", "40_pt_game"]);
-
-const FILTERS: { id: FilterId; tr: string; en: string; reasons: string[] | null }[] = [
-  { id: "all", tr: "Tümü", en: "All", reasons: null },
-  { id: "runs", tr: "Seriler ve farklar", en: "Runs & leads", reasons: RUN_REASONS },
-  { id: "leads", tr: "Liderlik", en: "Lead changes", reasons: LEAD_REASONS },
-  { id: "clutch", tr: "Clutch", en: "Clutch", reasons: ["clutch"] },
-  { id: "threes", tr: "Üçlükler", en: "3PT streaks", reasons: THREE_REASONS },
-  { id: "milestones", tr: "Kilometre taşları", en: "Milestones", reasons: MILESTONE_REASONS },
-];
 
 const BADGE_LABELS_TR: Record<string, string> = {
   "points this quarter": "sayı (çeyrek)",
@@ -123,11 +112,11 @@ interface ReasonMeta {
 }
 
 const NEUTRAL = "border-border bg-background-tertiary text-text-secondary";
-const WARNING = "border-status-warning/30 bg-status-warning/10 text-status-warning";
-const SUCCESS = "border-status-success/30 bg-status-success/10 text-status-success";
-const ERROR = "border-status-error/30 bg-status-error/10 text-status-error";
-const INFO = "border-status-info/30 bg-status-info/10 text-status-info";
-const PRIMARY = "border-primary/25 bg-primary/10 text-primary";
+const WARNING = "border-status-warning-border bg-status-warning-bg text-status-warning-text";
+const SUCCESS = "border-status-success-border bg-status-success-bg text-status-success-text";
+const ERROR = "border-status-error-border bg-status-error-bg text-status-error-text";
+const INFO = "border-status-info-border bg-status-info-bg text-status-info-text";
+const PRIMARY = "border-accent-teal bg-accent-teal-50 text-accent-teal-800";
 
 function reasonMeta(reason: string, event: PbpEvent, tr: boolean): ReasonMeta {
   const d = event.moment_detail ?? {};
@@ -187,6 +176,205 @@ function reasonMeta(reason: string, event: PbpEvent, tr: boolean): ReasonMeta {
 
 const reasonsOf = (e: PbpEvent) => (e.moment_reasons ?? []).filter((r) => KEY_MOMENT_REASONS.has(r) && r !== "badge");
 
+const REASON_PRIORITY = [
+  "game_winner",
+  "clutch",
+  "triple_double",
+  "40_pt_game",
+  "team_run",
+  "go_ahead",
+  "lead_change",
+  "game_tie",
+  "30_pt_game",
+  "player_3_run",
+  "back_to_back_3",
+  "largest_lead",
+];
+
+const sortReasons = (reasons: string[]) =>
+  [...reasons].sort((a, b) => {
+    const ia = REASON_PRIORITY.indexOf(a);
+    const ib = REASON_PRIORITY.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+
+// The feed description repeats the player's surname ("Joe 25' 3PT Jump Shot");
+// the name is already shown above it, so drop the duplicate prefix.
+const cleanDescription = (e: PbpEvent) => {
+  let text = (e.description || e.action_type || "").trim();
+  let missed = false;
+  if (/^MISS /.test(text)) {
+    missed = true;
+    text = text.slice(5);
+  }
+  const name = e.player_name?.trim();
+  if (name && text.startsWith(`${name} `)) text = text.slice(name.length + 1);
+  return { text, missed };
+};
+
+interface FormattedPlay {
+  action: string;
+  details: string[];
+}
+
+const SHOT_NOUNS: { re: RegExp; tr: string; en: string }[] = [
+  { re: /\bDunk\b/i, tr: "Smaç", en: "Dunk" },
+  { re: /\b(Layup|Finger Roll|Tip)\b/i, tr: "Turnike", en: "Layup" },
+  { re: /\bHook\b/i, tr: "Kanca", en: "Hook shot" },
+];
+
+const TURNOVER_TR: Record<string, string> = {
+  "lost ball": "top elden çıktı",
+  "bad pass": "kötü pas",
+  traveling: "adım",
+  "out of bounds": "top dışarıda",
+  "offensive foul": "hücum faulü",
+  "shot clock": "24 saniye",
+  "3 second violation": "3 saniye",
+  "double dribble": "çift top",
+  "kicked ball": "ayakla oynama",
+  "step out of bounds": "çizgiye basma",
+};
+
+const ordinal = (n: number, tr: boolean) => (tr ? `${n}.` : `${n}${n === 1 ? "st" : n === 2 ? "nd" : n === 3 ? "rd" : "th"}`);
+
+const shotStyle = (raw: string) =>
+  raw
+    .replace(/\b(Jump Shot|Jumper|Shot|Layup|Dunk|Hook)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+
+function formatPlay(e: PbpEvent, tr: boolean): FormattedPlay {
+  const { text, missed } = cleanDescription(e);
+  let m: RegExpMatchArray | null;
+
+  if ((m = text.match(/^REBOUND \(Off:(\d+) Def:(\d+)\)/i))) {
+    const off = Number(m[1]);
+    const def = Number(m[2]);
+    return {
+      action: tr ? "Ribaund" : "Rebound",
+      details: [
+        tr ? `Maçta ${off + def} ribaund` : `${off + def} REB on the night`,
+        tr ? `${off} hücum, ${def} savunma` : `${off} off, ${def} def`,
+      ],
+    };
+  }
+  if ((m = text.match(/^STEAL \((\d+) STL\)/i))) {
+    return { action: tr ? "Top çalma" : "Steal", details: [tr ? `Maçta ${m[1]} top çalma` : `${m[1]} STL on the night`] };
+  }
+  if ((m = text.match(/^BLOCK \((\d+) BLK\)/i))) {
+    return { action: tr ? "Blok" : "Block", details: [tr ? `Maçta ${m[1]} blok` : `${m[1]} BLK on the night`] };
+  }
+  if ((m = text.match(/^(.*?)\s*Turnover \(P(\d+)\.T\d+\)/i))) {
+    const kind = m[1].trim();
+    const kindLabel = tr ? TURNOVER_TR[kind.toLowerCase()] ?? kind.toLowerCase() : kind.toLowerCase();
+    return {
+      action: tr ? "Top kaybı" : "Turnover",
+      details: [kindLabel, tr ? `Oyuncunun ${m[2]}. top kaybı` : `${ordinal(Number(m[2]), false)} of the game`].filter(Boolean),
+    };
+  }
+  if ((m = text.match(/Free Throw (?:(Technical|Flagrant [12]|Clear Path) )?(\d) of (\d)(?: \((\d+) PTS\))?/i))) {
+    const details = [`${m[2]}/${m[3]}`];
+    if (m[1]) details.push(tr ? (m[1].toLowerCase() === "technical" ? "teknik" : m[1].toLowerCase()) : m[1].toLowerCase());
+    if (m[4]) details.push(tr ? `Toplam ${m[4]} sayı` : `${m[4]} PTS total`);
+    return {
+      action: missed ? (tr ? "Kaçan serbest atış" : "Missed free throw") : (tr ? "Serbest atış" : "Free throw"),
+      details,
+    };
+  }
+  if ((m = text.match(/^(?:(\d+)' )?(3PT )?(.+?)(?: \((\d+) PTS\))?(?: \((.+?) (\d+) AST\))?$/)) && /shot|layup|dunk|jumper|hook|fadeaway|tip/i.test(m[3])) {
+    const [, dist, three, style, pts, astName, astN] = m;
+    const noun = SHOT_NOUNS.find((n) => n.re.test(style));
+    let action = three ? (tr ? "Üçlük" : "3-pointer") : noun ? (tr ? noun.tr : noun.en) : (tr ? "Şut" : "Jump shot");
+    if (missed) action = tr ? `Kaçan ${action.toLocaleLowerCase("tr")}` : `Missed ${action.toLowerCase()}`;
+    const details: string[] = [];
+    if (dist && Number(dist) >= 3) {
+      details.push(tr ? `${(Number(dist) * 0.3048).toFixed(1).replace(".", ",")} m` : `${dist} ft`);
+    }
+    const s = shotStyle(style);
+    if (s) details.push(s);
+    if (pts) details.push(tr ? `Toplam ${pts} sayı` : `${pts} PTS total`);
+    if (astName) details.push(tr ? `Asist: ${astName} (${astN})` : `Assist: ${astName} (${astN})`);
+    return { action, details };
+  }
+  if ((m = text.match(/^End of (\d+)(?:st|nd|rd|th) (Period|OT)/i))) {
+    const n = Number(m[1]);
+    const ot = m[2].toUpperCase() === "OT";
+    return {
+      action: tr ? `${n}. ${ot ? "uzatma" : "çeyrek"} sonu` : `End of ${ot ? `OT${n}` : `Q${n}`}`,
+      details: [],
+    };
+  }
+  if (/^Instant Replay/i.test(text)) {
+    return { action: tr ? "Video inceleme" : "Instant replay", details: [] };
+  }
+  return { action: text.replace(/\s*\(\d{1,2}:\d{2} [AP]M [A-Z]{2,4}\)\s*$/, ""), details: [] };
+}
+
+function PlayText({ e, tr }: { e: PbpEvent; tr: boolean }) {
+  const play = formatPlay(e, tr);
+  return (
+    <p className="mt-0.5 text-xs leading-snug text-text-muted" title={e.description}>
+      <span className="font-medium text-text-secondary">{play.action}</span>
+      {play.details.map((d) => (
+        <span key={d} className="tabular-nums">
+          <span aria-hidden="true"> · </span>
+          {d}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+const ACCENT_BORDER: Record<string, string> = {
+  [ERROR]: "border-l-status-error",
+  [WARNING]: "border-l-status-warning",
+  [SUCCESS]: "border-l-status-success",
+  [INFO]: "border-l-status-info",
+  [PRIMARY]: "border-l-accent-teal",
+  [NEUTRAL]: "border-l-border",
+};
+
+const ACCENT_TEXT: Record<string, string> = {
+  [ERROR]: "text-status-error-text",
+  [WARNING]: "text-status-warning-text",
+  [SUCCESS]: "text-status-success-text",
+  [INFO]: "text-status-info-text",
+  [PRIMARY]: "text-accent-teal-800",
+  [NEUTRAL]: "text-text-secondary",
+};
+
+function ScoreLine({ e, data, tr }: { e: PbpEvent; data: PbpData; tr: boolean }) {
+  const away = data.away_team;
+  const home = data.home_team;
+  const scorer = e.points_scored > 0 ? e.team : null;
+  const diff = e.score_home - e.score_away;
+  const leader = diff > 0 ? home : diff < 0 ? away : null;
+  const side = (abbr: string, score: number) => (
+    <span className={`inline-flex items-baseline gap-1 ${scorer === abbr ? "text-text-primary" : "text-text-muted"}`}>
+      <span className="text-xs font-medium">{abbr}</span>
+      <span className={`text-sm tabular-nums ${scorer === abbr ? "font-semibold" : "font-medium"}`}>{score}</span>
+    </span>
+  );
+  return (
+    <div className="shrink-0 text-right">
+      <p className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
+        {side(away, e.score_away)}
+        <span className="text-xs text-text-muted">–</span>
+        {side(home, e.score_home)}
+      </p>
+      <p className="mt-0.5 text-xs tabular-nums text-text-muted">
+        {e.points_scored > 0 && scorer && (
+          <span className="font-semibold text-text-secondary">{scorer} +{e.points_scored}</span>
+        )}
+        {e.points_scored > 0 && scorer && <span aria-hidden="true"> · </span>}
+        {leader ? `${leader} ${tr ? "önde" : "leads"} ${Math.abs(diff)}` : (tr ? "Berabere" : "Tied")}
+      </p>
+    </div>
+  );
+}
+
 function SummaryStrip({ data, tr }: { data: PbpData; tr: boolean }) {
   const s = data.summary;
   if (!s) return null;
@@ -212,11 +400,11 @@ function SummaryStrip({ data, tr }: { data: PbpData; tr: boolean }) {
   }
   if (items.length === 0) return null;
   return (
-    <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
       {items.map((i) => (
-        <div key={i.label} className="rounded border border-border-light bg-background-secondary p-3">
+        <div key={i.label}>
           <dt className="text-xs text-text-secondary">{i.label}</dt>
-          <dd className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">{i.value}</dd>
+          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-text-primary">{i.value}</dd>
         </div>
       ))}
     </dl>
@@ -237,7 +425,6 @@ export function HighlightsTab({
   const [reloadKey, setReloadKey] = useState(0);
   const requestKey = `${gameId}|${season ?? ""}|${reloadKey}`;
   const [result, setResult] = useState<{ key: string; data?: PbpData; error?: string } | null>(null);
-  const [filter, setFilter] = useState<FilterId>("all");
 
   useEffect(() => {
     if (initialData) return;
@@ -270,19 +457,7 @@ export function HighlightsTab({
     return highlights.length > 0 ? highlights : events.filter((e) => e.points_scored > 0);
   }, [data]);
 
-  const counts = useMemo(() => {
-    const out = {} as Record<FilterId, number>;
-    FILTERS.forEach((f) => {
-      out[f.id] = f.reasons ? baseEvents.filter((e) => reasonsOf(e).some((r) => f.reasons!.includes(r))).length : baseEvents.length;
-    });
-    return out;
-  }, [baseEvents]);
-
-  const visible = useMemo(() => {
-    const active = FILTERS.find((f) => f.id === filter);
-    if (!active?.reasons) return baseEvents;
-    return baseEvents.filter((e) => reasonsOf(e).some((r) => active.reasons!.includes(r)));
-  }, [baseEvents, filter]);
+  const visible = baseEvents;
 
   if (loading) {
     return (
@@ -335,45 +510,38 @@ export function HighlightsTab({
 
       <SummaryStrip data={data} tr={tr} />
 
-      <div
-        className="inline-flex flex-wrap items-center gap-1 rounded border border-border bg-background-tertiary p-1"
-        role="group"
-        aria-label={tr ? "Önemli an filtresi" : "Highlights filter"}
-      >
-        {FILTERS.filter((f) => f.id === "all" || counts[f.id] > 0).map((f) => {
-          const active = filter === f.id;
-          return (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setFilter(f.id)}
-              className={`cursor-pointer rounded-sm px-2.5 py-1 text-xs font-medium transition-colors ${
-                active
-                  ? "bg-background-primary font-semibold text-text-primary"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              {tr ? f.tr : f.en}{" "}
-              <span className="tabular-nums text-text-muted">({counts[f.id]})</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <ol className="max-h-screen divide-y divide-border-light overflow-y-auto">
+      <ol className="max-h-screen overflow-y-auto">
         {visible.map((e, idx) => {
-          const reasons = reasonsOf(e);
+          const reasons = sortReasons(reasonsOf(e));
           const strong = reasons.some((r) => STRONG_REASONS.has(r));
+          const headline = reasons.length > 0 ? reasonMeta(reasons[0], e, tr) : null;
+          const HeadlineIcon = headline?.icon;
           const showPeriod = idx === 0 || visible[idx - 1].period !== e.period;
+          const qs = showPeriod ? data.quarter_scores?.find((q) => q.quarter === `Q${e.period}`) : undefined;
           return (
             <li key={`hl-${e.period}-${e.clock}-${idx}`}>
               {showPeriod && (
-                <p className="sticky top-0 z-10 border-b border-border-light bg-background-primary px-2 py-2 text-xs font-semibold text-text-secondary">
-                  {periodName(e.period)}
-                </p>
+                <div className="sticky top-0 z-sticky flex items-center justify-between gap-3 border-b border-border bg-background-primary px-3 py-2">
+                  <span className="text-xs font-semibold text-text-primary">{periodName(e.period)}</span>
+                  {qs && (
+                    <span className="text-xs tabular-nums text-text-muted">
+                      {tr ? "Periyot" : "Period"}{" "}
+                      <span className="text-text-secondary">
+                        {data.away_team} {qs.away} – {qs.home} {data.home_team}
+                      </span>
+                    </span>
+                  )}
+                </div>
               )}
-              <div className={`flex items-start gap-3 px-2 py-3 ${strong ? "bg-background-secondary/70" : ""}`}>
+              <div
+                className={`flex items-start gap-3 border-b border-l-2 border-b-border-light px-3 py-3 ${
+                  strong && headline ? `${ACCENT_BORDER[headline.className]} bg-background-secondary` : "border-l-transparent"
+                }`}
+              >
+                <div className="w-12 shrink-0 pt-1">
+                  <p className="text-sm font-semibold tabular-nums text-text-secondary">{e.clock}</p>
+                </div>
+
                 <div className="shrink-0 pt-0.5">
                   {e.player_id ? (
                     <button
@@ -394,8 +562,13 @@ export function HighlightsTab({
                 </div>
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2">
-                    <span className="text-xs font-semibold tabular-nums text-text-secondary">{e.clock}</span>
+                  {headline && HeadlineIcon && (
+                    <p className={`mb-0.5 inline-flex items-center gap-1 text-xs font-semibold ${ACCENT_TEXT[headline.className]}`}>
+                      <HeadlineIcon size={14} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
+                      {headline.label}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap items-baseline gap-x-2">
                     {e.player_name && (
                       e.player_id ? (
                         <button
@@ -411,10 +584,10 @@ export function HighlightsTab({
                     )}
                     {e.team && <span className="text-xs text-text-muted">{e.team}</span>}
                   </div>
-                  <p className="mt-0.5 text-xs leading-snug text-text-secondary">{e.description || e.action_type}</p>
-                  {(reasons.length > 0 || (e.badges?.length ?? 0) > 0) && (
+                  <PlayText e={e} tr={tr} />
+                  {(reasons.length > 1 || (e.badges?.length ?? 0) > 0) && (
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      {reasons.map((r) => {
+                      {reasons.slice(1).map((r) => {
                         const meta = reasonMeta(r, e, tr);
                         const Icon = meta.icon;
                         return (
@@ -440,14 +613,7 @@ export function HighlightsTab({
                   )}
                 </div>
 
-                <div className="shrink-0 pt-0.5 text-right">
-                  <p className="text-xs font-semibold tabular-nums text-text-primary">
-                    {e.score_away} – {e.score_home}
-                  </p>
-                  {e.points_scored > 0 && (
-                    <p className="mt-0.5 text-xs font-semibold tabular-nums text-status-success">+{e.points_scored}</p>
-                  )}
-                </div>
+                <ScoreLine e={e} data={data} tr={tr} />
               </div>
             </li>
           );
@@ -456,7 +622,7 @@ export function HighlightsTab({
 
       {visible.length === 0 && (
         <p className="py-8 text-center text-xs text-text-muted">
-          {tr ? "Seçili filtreye uygun an bulunamadı." : "No highlights match the selected filter."}
+          {tr ? "Bu maç için öne çıkan an bulunamadı." : "No highlights found for this game."}
         </p>
       )}
     </Card>

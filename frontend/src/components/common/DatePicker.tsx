@@ -54,7 +54,7 @@ export function DatePicker({
         aria-label={resolvedLabel}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-9 min-w-0 cursor-pointer rounded border border-border bg-background-primary px-3 text-xs font-medium tabular-nums text-text-primary outline-none hover:border-card-border-hover focus:border-border-focus focus:ring-1 focus:ring-border-focus sm:text-sm"
+        className="h-9 min-w-0 cursor-pointer rounded border border-border-light bg-background-primary shadow-sm px-3 text-xs font-medium tabular-nums text-text-primary outline-none hover:border-card-border-hover focus:border-border-focus focus:ring-1 focus:ring-border-focus sm:text-sm"
       >
         {!dates.includes(value) && <option value={value}>{value ? formatDate(value) : resolvedLabel}</option>}
         {listed.map((d) => (

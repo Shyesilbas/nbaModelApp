@@ -23,14 +23,15 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
       lg: "p-6",
     }[padding];
 
+    // Cards sit on the page canvas and separate by tone and shadow, so the edge stays light.
     const hoverStyles = hoverable
-      ? "hover:border-card-border-hover transition-colors duration-150 cursor-pointer"
+      ? "transition duration-150 hover:border-border hover:shadow-md cursor-pointer"
       : "";
 
     return (
       <div
         ref={ref}
-        className={`rounded border border-border bg-background-primary ${paddingStyles} ${hoverStyles} ${className}`.trim()}
+        className={`rounded border border-border-light bg-background-primary shadow-sm ${paddingStyles} ${hoverStyles} ${className}`.trim()}
         {...props}
       >
         {children}

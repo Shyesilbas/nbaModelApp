@@ -60,7 +60,7 @@ function SeasonSelector({
         aria-expanded={open}
         aria-label={tr ? `Sezon seç, şu an ${selected}` : `Select season, currently ${selected}`}
         onClick={() => setOpen((o) => !o)}
-        className="inline-flex h-9 cursor-pointer items-center gap-2 rounded border border-border bg-background-primary px-3 text-sm text-text-primary hover:border-card-border-hover focus-visible:border-border-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus"
+        className="inline-flex h-9 cursor-pointer items-center gap-2 rounded border border-border-light bg-background-primary shadow-sm px-3 text-sm text-text-primary hover:border-card-border-hover focus-visible:border-border-focus focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus"
       >
         {label(selected)}
         <ChevronDown size={16} strokeWidth={1.5} className="text-text-muted" aria-hidden="true" />
@@ -69,7 +69,7 @@ function SeasonSelector({
         <ul
           role="listbox"
           aria-label={tr ? "Sezonlar" : "Seasons"}
-          className="absolute right-0 z-50 mt-1 max-h-72 min-w-full overflow-y-auto rounded border border-border bg-background-primary py-1 shadow-md"
+          className="absolute right-0 z-dropdown mt-1 max-h-72 min-w-full overflow-y-auto rounded border border-border-light bg-background-primary shadow-sm py-1 shadow-md"
         >
           {[...seasons].reverse().map((sn) => (
             <li key={sn} role="presentation">
@@ -125,15 +125,15 @@ function SeasonStats({ avgs }: { avgs: SeasonAverages }) {
 
   return (
     <div className="space-y-3">
-      <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
         {primary.map((s) => (
-          <div key={s.label} className="rounded border border-border-light bg-background-secondary/70 px-3 py-2">
-            <dt className="text-xs font-medium text-text-secondary">{s.label}</dt>
-            <dd className="mt-0.5 text-xl font-semibold tabular-nums text-text-primary">{s.value}</dd>
+          <div key={s.label}>
+            <dt className="text-xs text-text-secondary">{s.label}</dt>
+            <dd className="text-2xl font-semibold tabular-nums text-accent-teal">{s.value}</dd>
           </div>
         ))}
       </dl>
-      <dl className="grid grid-cols-3 gap-x-4 gap-y-2.5 sm:grid-cols-5 lg:grid-cols-9">
+      <dl className="grid grid-cols-3 gap-x-4 gap-y-2.5 border-t border-border-light pt-3 sm:grid-cols-5 lg:grid-cols-9">
         {secondary.map((s) => (
           <div key={s.label}>
             <dt className="text-xs text-text-muted">{s.label}</dt>
@@ -149,9 +149,9 @@ function SeasonStats({ avgs }: { avgs: SeasonAverages }) {
 function StatsSkeleton({ tr }: { tr: boolean }) {
   return (
     <div className="space-y-3" aria-busy="true" aria-label={tr ? "Sezon ortalamaları yükleniyor" : "Loading season averages"}>
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-14 w-full rounded" />
+          <Skeleton key={i} className="h-12 w-full rounded" />
         ))}
       </div>
       <Skeleton className="h-10 w-full rounded" />

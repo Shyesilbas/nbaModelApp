@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Card } from "../common";
+import { Card, SegmentedControl } from "../common";
 import { fill } from "../../lib/fill";
 import { useLanguage } from "../../context/useLanguage";
 
@@ -48,8 +48,8 @@ const verdictOf = (ci: BootstrapCi | null | undefined): Verdict => {
 };
 
 const VERDICT_BADGE: Record<Verdict, string> = {
-  better: "bg-status-success/10 text-status-success",
-  worse: "bg-status-error/10 text-status-error",
+  better: "bg-status-success-bg text-status-success-text",
+  worse: "bg-status-error-bg text-status-error-text",
   unclear: "bg-background-tertiary text-text-secondary",
   insufficient: "bg-background-tertiary text-text-secondary",
 };
@@ -137,7 +137,7 @@ export function BaselineComparison({ evaluation }: { evaluation: Evaluation }) {
         {s.games > 0 && (
           <span
             title={fill(p.baselineSample, { games: s.games, baseGames: s.baseline_games ?? 0 })}
-            className="shrink-0 rounded-sm bg-background-tertiary px-2 py-0.5 text-xs font-medium tabular-nums text-text-secondary"
+            className="shrink-0 text-xs font-medium tabular-nums text-text-secondary"
           >
             {s.games} {tr ? "canlı" : "live"} · {s.baseline_games ?? 0} baseline
           </span>
@@ -151,7 +151,7 @@ export function BaselineComparison({ evaluation }: { evaluation: Evaluation }) {
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-background-tertiary/60 text-xs font-semibold text-text-secondary">
+            <thead className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">
               <tr>
                 <th scope="col" className="px-4 py-2.5">{p.colMetric}</th>
                 <th scope="col" className="px-4 py-2.5 text-right">{p.colModel}</th>
@@ -170,15 +170,15 @@ export function BaselineComparison({ evaluation }: { evaluation: Evaluation }) {
                       : r.rawDiff > 0
                     : null;
                 return (
-                  <tr key={r.label} className="transition-colors hover:bg-background-tertiary/40">
+                  <tr key={r.label} className="transition-colors hover:bg-background-tertiary">
                     <td className="whitespace-nowrap px-4 py-2.5 font-medium text-text-primary">{r.label}</td>
                     <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-text-primary">{r.model}</td>
                     <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">{r.baseline}</td>
                     <td
                       className={`px-4 py-2.5 text-right font-semibold tabular-nums ${isGoodDiff === true
-                          ? "text-status-success"
+                          ? "text-status-success-text"
                           : isGoodDiff === false
-                            ? "text-status-error"
+                            ? "text-status-error-text"
                             : "text-text-secondary"
                         }`}
                     >
@@ -321,34 +321,21 @@ export function VersionTable({ evaluation }: { evaluation: Evaluation }) {
           <p className="mt-0.5 max-w-2xl text-xs text-text-secondary">{p.versionsHint}</p>
         </div>
         {hasDuplicateVersions && (
-          <div className="inline-flex items-center rounded border border-border bg-background-tertiary p-0.5 text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => setSplitByOrigin(false)}
-              className={`cursor-pointer rounded-sm px-2.5 py-1 transition-colors ${!splitByOrigin
-                  ? "bg-background-primary font-semibold text-text-primary"
-                  : "text-text-secondary hover:text-text-primary"
-                }`}
-            >
-              {tr ? "Sürüme göre birleşik" : "Merged by version"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setSplitByOrigin(true)}
-              className={`cursor-pointer rounded-sm px-2.5 py-1 transition-colors ${splitByOrigin
-                  ? "bg-background-primary font-semibold text-text-primary"
-                  : "text-text-secondary hover:text-text-primary"
-                }`}
-            >
-              {tr ? "Kayıt türüne göre ayrı" : "Split by origin"}
-            </button>
-          </div>
+          <SegmentedControl
+            ariaLabel={tr ? "Sürüm gruplama" : "Version grouping"}
+            value={splitByOrigin ? "split" : "merged"}
+            onChange={(k) => setSplitByOrigin(k === "split")}
+            items={[
+              { id: "merged", label: tr ? "Sürüme göre birleşik" : "Merged by version" },
+              { id: "split", label: tr ? "Kayıt türüne göre ayrı" : "Split by origin" },
+            ]}
+          />
         )}
       </div>
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-border bg-background-tertiary/60 text-xs font-semibold text-text-secondary">
+          <thead className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">
             <tr>
               <th scope="col" className="px-4 py-2.5">{p.colVersion}</th>
               <th scope="col" className="px-4 py-2.5">{p.colOrigin}</th>
@@ -365,14 +352,14 @@ export function VersionTable({ evaluation }: { evaluation: Evaluation }) {
               const current = g.version === evaluation.production_release && g.liveGames > 0;
               const beatsElo = g.brier != null && g.elo_brier != null && g.brier < g.elo_brier;
               return (
-                <tr key={g.key} className="transition-colors hover:bg-background-tertiary/40">
+                <tr key={g.key} className="transition-colors hover:bg-background-tertiary">
                   <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">
                     <div className="flex items-center gap-2">
                       <span className={current ? "font-semibold text-text-primary" : "font-medium text-text-secondary"}>
                         {g.version}
                       </span>
                       {current && (
-                        <span className="rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
+                        <span className="rounded-sm bg-accent-teal-50 px-1.5 py-0.5 text-xs font-semibold text-accent-teal-800">
                           {p.currentBadge}
                         </span>
                       )}
@@ -381,19 +368,19 @@ export function VersionTable({ evaluation }: { evaluation: Evaluation }) {
                   <td className="whitespace-nowrap px-4 py-2.5 text-xs">
                     {g.liveGames > 0 && g.backfillGames > 0 ? (
                       <div className="flex items-center gap-1.5 tabular-nums">
-                        <span className="rounded-sm bg-status-success/10 px-1.5 py-0.5 font-medium text-status-success">
+                        <span className="rounded-sm bg-status-success-bg px-1.5 py-0.5 font-medium text-status-success-text">
                           {p.originLive}: {g.liveGames}
                         </span>
-                        <span className="rounded-sm bg-background-tertiary px-1.5 py-0.5 font-medium text-text-secondary">
+                        <span className="font-medium text-text-secondary">
                           {p.originBackfill}: {g.backfillGames}
                         </span>
                       </div>
                     ) : g.liveGames > 0 ? (
-                      <span className="rounded-sm bg-status-success/10 px-2 py-0.5 font-medium text-status-success">
+                      <span className="rounded-sm bg-status-success-bg px-2 py-0.5 font-medium text-status-success-text">
                         {p.originLive}
                       </span>
                     ) : (
-                      <span className="rounded-sm bg-background-tertiary px-2 py-0.5 font-medium text-text-secondary">
+                      <span className="font-medium text-text-secondary">
                         {p.originBackfill}
                       </span>
                     )}
@@ -401,7 +388,7 @@ export function VersionTable({ evaluation }: { evaluation: Evaluation }) {
                   <td className="px-4 py-2.5 text-right font-medium tabular-nums text-text-primary">{g.games}</td>
                   <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-text-primary">{pct(g.accuracy)}</td>
                   <td
-                    className={`px-4 py-2.5 text-right font-semibold tabular-nums ${beatsElo ? "text-status-success" : "text-text-primary"
+                    className={`px-4 py-2.5 text-right font-semibold tabular-nums ${beatsElo ? "text-status-success-text" : "text-text-primary"
                       }`}
                   >
                     {num(g.brier, 4)}

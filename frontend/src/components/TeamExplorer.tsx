@@ -8,13 +8,7 @@ import { CURRENT_SEASON } from "../lib/constants";
 import { loadArchivedGameIndex } from "../lib/archiveData";
 import { computeSeasonTeamRecords, type TeamRecordsMap } from "../lib/teamRecords";
 import type { GameFeedRow, TeamRosterEntry } from "../types/gameFeed";
-import {
-  Card,
-  Skeleton,
-  EmptyState,
-  InlineError,
-  Select,
-} from "./common";
+import { Card, Skeleton, EmptyState, InlineError, Select, SegmentedControl, Tabs } from "./common";
 import { useLanguage } from "../context/useLanguage";
 
 interface TeamRosterItem {
@@ -148,7 +142,8 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
         });
         setPlayerPositions(map);
       })
-      .catch(() => { });
+      // Optional: without positions the roster still renders; only the position filter is empty.
+      .catch(() => undefined);
   }, []);
 
   const [view, setView] = useState<"team" | "league">("team");
@@ -341,7 +336,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-xs">
           <thead>
-            <tr className="border-b border-border bg-background-tertiary/60 text-text-secondary">
+            <tr className="border-b border-border bg-background-secondary text-text-secondary">
               <th scope="col" className="w-8 px-3 py-2.5 text-right font-medium">#</th>
               <th scope="col" className="px-2.5 py-2.5 text-left font-medium">{tr ? "Oyuncu" : "Player"}</th>
               <th scope="col" className="hidden px-2.5 py-2.5 text-left font-medium md:table-cell">{tr ? "Poz" : "Pos"}</th>
@@ -361,7 +356,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                 <tr
                   key={p.PLAYER_ID}
                   onClick={() => onSelectPlayer(p.PLAYER_ID)}
-                  className="group cursor-pointer transition-colors hover:bg-background-tertiary/50"
+                  className="group cursor-pointer transition-colors hover:bg-background-tertiary"
                 >
                   <td className="px-3 py-2.5 text-right text-text-muted">{idx + 1}</td>
                   <td className="px-2.5 py-2.5">
@@ -372,7 +367,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                         size={28}
                         className="shrink-0 rounded-full border border-border"
                       />
-                      <span className="truncate text-sm font-medium text-text-primary transition-colors group-hover:text-primary">
+                      <span className="truncate text-sm font-medium text-text-primary transition-colors group-hover:text-accent-teal">
                         {p.PLAYER_NAME}
                       </span>
                     </div>
@@ -410,14 +405,16 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
         <div className="flex min-w-0 items-center gap-3">
           <TeamLogo abbr={activeTeam} name={activeTeamFull} size={40} />
           <div className="min-w-0">
-            <h1 className="truncate text-lg font-semibold leading-tight text-text-primary sm:text-xl">
+            <h1 className="truncate text-xl font-semibold leading-tight text-text-primary sm:text-2xl">
               {activeTeamFull}
             </h1>
             <p className="mt-0.5 text-xs tabular-nums text-text-secondary">
               {[
                 activeRecord?.conference ? (tr ? (activeRecord.conference === "East" ? "Doğu" : "Batı") : activeRecord.conference) : null,
                 activeRecord?.recordFormatted,
-                activeRecord?.streak && activeRecord.streak !== "-" ? activeRecord.streak : null,
+                activeRecord?.streak && activeRecord.streak !== "-"
+                  ? (tr ? activeRecord.streak.replace(/^W/, "G").replace(/^L/, "M") : activeRecord.streak)
+                  : null,
                 selectedSeason,
               ].filter(Boolean).join(" · ")}
             </p>
@@ -527,36 +524,20 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
       )}
 
       {/* View Switcher */}
-      <div
-        role="tablist"
-        aria-label={tr ? "Takım görünümleri" : "Team views"}
-        className="flex gap-6 border-b border-border"
-      >
-        {([
-          ["team", tr ? "Takım Genel Bakış" : "Team Overview"],
-          ["league", tr ? "Lig Sıralaması" : "League Rankings"],
-        ] as const).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={view === id}
-            onClick={() => setView(id)}
-            className={`-mb-px cursor-pointer border-b-2 pb-2.5 text-sm font-medium transition-colors ${
-              view === id
-                ? "border-primary font-semibold text-text-primary"
-                : "border-transparent text-text-secondary hover:text-text-primary"
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        ariaLabel={tr ? "Takım görünümleri" : "Team views"}
+        activeKey={view}
+        onChange={setView}
+        items={[
+          { id: "team", label: tr ? "Takım genel bakış" : "Team overview" },
+          { id: "league", label: tr ? "Lig sıralaması" : "League rankings" },
+        ]}
+      />
 
       {view === "team" ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 xl:items-start">
           {/* Roster Table */}
-          <section className="min-w-0 space-y-3 lg:col-span-8">
+          <section className="min-w-0 space-y-3 xl:col-span-8">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-text-primary">
                 {tr ? "Kadro" : "Roster"}
@@ -564,27 +545,12 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                   ({filteredRoster.length})
                 </span>
               </h2>
-              <div
-                role="group"
-                aria-label={tr ? "Pozisyon filtresi" : "Position filter"}
-                className="inline-flex items-center rounded border border-border bg-background-tertiary p-0.5 text-xs font-medium"
-              >
-                {(["all", "guard", "forward", "center"] as const).map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => setPosFilter(k)}
-                    aria-pressed={posFilter === k}
-                    className={`cursor-pointer rounded-sm px-2.5 py-1 transition-colors ${
-                      posFilter === k
-                        ? "bg-background-primary font-semibold text-text-primary"
-                        : "text-text-secondary hover:text-text-primary"
-                    }`}
-                  >
-                    {posLabel(k)}
-                  </button>
-                ))}
-              </div>
+              <SegmentedControl
+                ariaLabel={tr ? "Pozisyon filtresi" : "Position filter"}
+                value={posFilter}
+                onChange={setPosFilter}
+                items={(["all", "guard", "forward", "center"] as const).map((k) => ({ id: k, label: posLabel(k) }))}
+              />
             </div>
 
             {sortedTeamRoster.length === 0 ? (
@@ -609,7 +575,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
           </section>
 
           {/* Recent Games Sidebar */}
-          <aside className="lg:col-span-4">
+          <aside className="min-w-0 xl:col-span-4">
             <Card padding="none" className="overflow-hidden">
               <div className="flex items-center justify-between border-b border-border-light px-4 py-3">
                 <h2 className="text-sm font-semibold text-text-primary">
@@ -622,8 +588,8 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                         key={idx}
                         className={`inline-flex h-5 w-5 items-center justify-center rounded-sm text-xs font-semibold ${
                           res === "W"
-                            ? "bg-status-success/10 text-status-success"
-                            : "bg-status-error/10 text-status-error"
+                            ? "bg-status-success-bg text-status-success-text"
+                            : "bg-status-error-bg text-status-error-text"
                         }`}
                       >
                         {tr ? (res === "W" ? "G" : "M") : res}
@@ -652,18 +618,19 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                       : teamScore > oppScore;
 
                     return (
-                      <li
-                        key={g.GAME_ID}
+                      <li key={g.GAME_ID}>
+                      <button
+                        type="button"
                         onClick={() => oppAbbr && setSelectedTeam(oppAbbr)}
-                        className="flex cursor-pointer items-center justify-between gap-2 px-4 py-2.5 text-xs transition-colors hover:bg-background-tertiary/50"
+                        className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
                         title={tr ? `${getTeamShortName(oppAbbr, oppAbbr)} takımına geç` : `View ${getTeamShortName(oppAbbr, oppAbbr)}`}
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span
-                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm font-semibold ${
+                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-xs font-semibold ${
                               won
-                                ? "bg-status-success/10 text-status-success"
-                                : "bg-status-error/10 text-status-error"
+                                ? "bg-status-success-bg text-status-success-text"
+                                : "bg-status-error-bg text-status-error-text"
                             }`}
                           >
                             {tr ? (won ? "G" : "M") : (won ? "W" : "L")}
@@ -671,7 +638,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                           <span className="w-4 shrink-0 text-center text-text-muted">
                             {isHome ? "vs" : "@"}
                           </span>
-                          <TeamLogo abbr={oppAbbr} name={oppAbbr} size={20} className="shrink-0" />
+                          <TeamLogo abbr={oppAbbr} name={oppAbbr} size={24} className="shrink-0" />
                           <div className="min-w-0">
                             <p className="truncate font-medium text-text-primary">
                               {getTeamShortName(oppAbbr, TEAM_NAME_BY_ABBR[oppAbbr as keyof typeof TEAM_NAME_BY_ABBR] || oppAbbr)}
@@ -684,6 +651,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                         <span className="shrink-0 font-semibold tabular-nums text-text-primary">
                           {teamScore} – {oppScore}
                         </span>
+                      </button>
                       </li>
                     );
                   })}
@@ -719,7 +687,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                       setSelectedTeam(item.team);
                       setView("team");
                     }}
-                    className="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-xs transition-colors hover:bg-background-tertiary/50"
+                    className="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-xs transition-colors hover:bg-background-tertiary"
                   >
                     <span className="w-5 text-right tabular-nums text-text-muted">
                       {index + 1}
@@ -730,7 +698,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                     </span>
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-background-tertiary">
                       <div
-                        className="h-full rounded-full bg-primary"
+                        className="h-full rounded-full bg-accent-teal"
                         style={{ width: `${barPct}%` }}
                       />
                     </div>
@@ -739,7 +707,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                     </span>
                     <span
                       className={`hidden w-12 text-right tabular-nums sm:block ${
-                        difference >= 0 ? "font-medium text-status-success" : "text-text-muted"
+                        difference >= 0 ? "font-medium text-status-success-text" : "text-text-muted"
                       }`}
                     >
                       {difference >= 0 ? "+" : ""}
@@ -767,7 +735,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                   key={`${player.TEAM_ABBREVIATION}-${player.PLAYER_ID}`}
                   type="button"
                   onClick={() => onSelectPlayer(player.PLAYER_ID)}
-                  className="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-xs transition-colors hover:bg-background-tertiary/50"
+                  className="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-xs transition-colors hover:bg-background-tertiary"
                   aria-label={`Open ${player.PLAYER_NAME} player profile`}
                 >
                   <span className="w-5 text-right tabular-nums text-text-muted">

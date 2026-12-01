@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Info } from "lucide-react";
 import TeamLogo from "../TeamLogo";
+import { Tabs } from "../common";
 import type { TeamInfo } from "./types";
 import { formatFeatureInsight, type ExplanationContext } from "./featureLabels";
 import { useLanguage } from "../../context/useLanguage";
@@ -51,12 +52,12 @@ function ReasonRow({
           {formatted.simpleValue && <span className="tabular-nums text-text-secondary">{formatted.simpleValue}</span>}
         </p>
         {showTech && (
-          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 rounded border border-border bg-background-tertiary/40 px-2.5 py-1.5 text-xs tabular-nums text-text-secondary">
+          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 border-l-2 border-border-light pl-2.5 text-xs tabular-nums text-text-secondary">
             <span>{tr ? "Değişken" : "Feature"}: <strong>{feature.feature_name}</strong></span>
             <span>{tr ? "Ham değer" : "Raw value"}: <strong>{feature.value}</strong></span>
             <span>
               SHAP:{" "}
-              <strong className={feature.contribution >= 0 ? "text-status-success" : "text-status-error"}>
+              <strong className={feature.contribution >= 0 ? "text-status-success-text" : "text-status-error-text"}>
                 {feature.contribution >= 0 ? "+" : ""}
                 {feature.contribution.toFixed(4)}
               </strong>
@@ -75,7 +76,7 @@ function ReasonRow({
           <span className="text-xs text-text-muted">{tr ? "Nötr" : "Neutral"}</span>
         )}
         <div className="h-1 w-full overflow-hidden rounded-full bg-background-tertiary" aria-hidden="true">
-          <div className="h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
+          <div className="h-full rounded-full bg-accent-teal" style={{ width: `${share}%` }} />
         </div>
         <span className="text-xs tabular-nums text-text-muted">
           {tr ? "Etki" : "Impact"} %{share}
@@ -149,7 +150,7 @@ export function ModelExplanationSection({
 
   if (!explanation || (!winTop5.length && !scoreTop5.length)) {
     return (
-      <div className="rounded border border-border bg-background-primary p-6 text-center">
+      <div className="rounded border border-border-light bg-background-primary shadow-sm p-6 text-center">
         <div className="mx-auto flex h-10 w-10 items-center justify-center rounded border border-border bg-background-secondary text-text-secondary mb-3">
           <Info size={18} />
         </div>
@@ -195,20 +196,6 @@ export function ModelExplanationSection({
     : null;
 
   const tr = language === "tr";
-  const tabBtn = (id: "win" | "score", label: string) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={activeTab === id}
-      onClick={() => setActiveTab(id)}
-      className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors cursor-pointer ${activeTab === id
-          ? "border-primary font-semibold text-text-primary"
-          : "border-transparent text-text-secondary hover:text-text-primary"
-        }`}
-    >
-      {label}
-    </button>
-  );
 
   return (
     <section className="space-y-5">
@@ -234,11 +221,17 @@ export function ModelExplanationSection({
         </div>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border">
-        <div role="tablist" aria-label={tr ? "Sebep kategorileri" : "Driver categories"} className="flex">
-          {tabBtn("win", tr ? "Kazanma tercihi" : "Win probability")}
-          {scoreTop5.length > 0 && tabBtn("score", tr ? "Skor ve tempo" : "Score and pace")}
-        </div>
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border-light">
+        <Tabs
+          ariaLabel={tr ? "Sebep kategorileri" : "Driver categories"}
+          activeKey={activeTab}
+          onChange={setActiveTab}
+          bordered={false}
+          items={[
+            { id: "win" as const, label: tr ? "Kazanma tercihi" : "Win probability" },
+            ...(scoreTop5.length > 0 ? [{ id: "score" as const, label: tr ? "Skor ve tempo" : "Score and pace" }] : []),
+          ]}
+        />
         <button
           type="button"
           onClick={() => setShowTechDetails((prev) => !prev)}

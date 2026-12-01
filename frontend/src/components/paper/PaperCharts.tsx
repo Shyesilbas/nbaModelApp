@@ -1,5 +1,5 @@
-import { useMemo } from "react";
-import { Card } from "../common";
+import { useMemo, useState } from "react";
+import { Card, ChartPoint, ChartTooltip } from "../common";
 import { fill } from "../../lib/fill";
 import { useLanguage } from "../../context/useLanguage";
 
@@ -91,8 +91,10 @@ function Legend({ items }: { items: { label: string; className: string }[] }) {
 }
 
 export function RollingAccuracyChart({ games }: { games: ChartGame[] }) {
-  const { t, language } = useLanguage();
+  const { t, language, formatDate } = useLanguage();
+  const tr = language === "tr";
   const p = t.paper;
+  const [active, setActive] = useState<number | null>(null);
   const points = useMemo<RollingPoint[]>(() => {
     const graded = games
       .filter((g) => g.status === "final" && g.valid && g.correct != null)
@@ -145,7 +147,7 @@ export function RollingAccuracyChart({ games }: { games: ChartGame[] }) {
       legend={
         <Legend
           items={[
-            { label: p.chartModel, className: "bg-primary" },
+            { label: p.chartModel, className: "bg-accent-teal" },
             { label: p.chartHome, className: "bg-text-muted" },
           ]}
         />
@@ -154,27 +156,66 @@ export function RollingAccuracyChart({ games }: { games: ChartGame[] }) {
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
         <line x1="0" x2="100" y1="50" y2="50" className="stroke-border-light" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         <polyline points={line("home")} fill="none" className="stroke-text-muted" strokeWidth="2" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-        <polyline points={line("model")} fill="none" className="stroke-primary" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        <polyline points={line("model")} fill="none" className="stroke-accent-teal" strokeWidth="2" vectorEffect="non-scaling-stroke" />
       </svg>
-      {points.map((pt) => (
-        <span
+      {points.map((pt, i) => (
+        <ChartPoint
           key={pt.date}
-          title={
-            language === "tr"
-              ? `${pt.date}: model ${pct(pt.model, 1)}, ev sahibi ${pct(pt.home, 1)} (${pt.games} maç)`
-              : `${pt.date}: model ${pct(pt.model, 1)}, home ${pct(pt.home, 1)} (${pt.games} games)`
+          xPct={x(pt.day)}
+          yPct={100 - y(pt.model)}
+          active={active === i}
+          emphasized={i === points.length - 1}
+          label={
+            tr
+              ? `${formatDate(pt.date)}: model ${pct(pt.model, 1)}, ev sahibi ${pct(pt.home, 1)}, ${pt.games} maç`
+              : `${formatDate(pt.date)}: model ${pct(pt.model, 1)}, home ${pct(pt.home, 1)}, ${pt.games} games`
           }
-          className="absolute h-2 w-2 -translate-x-1/2 translate-y-1/2 rounded-full bg-primary"
-          style={{ left: `${x(pt.day)}%`, bottom: `${100 - y(pt.model)}%` }}
+          onActivate={() => setActive(i)}
+          onDeactivate={() => setActive(null)}
         />
       ))}
+      {active != null && points[active] && (() => {
+        const pt = points[active];
+        const diff = (pt.model - pt.home) * 100;
+        return (
+          <ChartTooltip xPct={x(pt.day)} yPct={100 - y(pt.model)}>
+            <p className="text-xs tabular-nums text-text-tertiary">
+              {formatDate(pt.date)} · {tr ? `son ${WINDOW_DAYS} gün` : `last ${WINDOW_DAYS} days`}
+            </p>
+            <dl className="mt-1.5 space-y-1 text-sm tabular-nums">
+              <div className="flex items-center justify-between gap-4">
+                <dt className="flex items-center gap-1.5 text-text-secondary">
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent-teal" aria-hidden="true" />
+                  {p.chartModel}
+                </dt>
+                <dd className="font-semibold text-text-primary">{pct(pt.model, 1)}</dd>
+              </div>
+              <div className="flex items-center justify-between gap-4">
+                <dt className="flex items-center gap-1.5 text-text-secondary">
+                  <span className="h-1.5 w-1.5 rounded-full bg-text-muted" aria-hidden="true" />
+                  {p.chartHome}
+                </dt>
+                <dd className="text-text-secondary">{pct(pt.home, 1)}</dd>
+              </div>
+            </dl>
+            <p className="mt-1.5 flex justify-between gap-4 border-t border-border-light pt-1.5 text-xs tabular-nums">
+              <span className={diff >= 0 ? "font-medium text-status-success-text" : "font-medium text-status-error-text"}>
+                {diff >= 0 ? "+" : ""}{diff.toFixed(1)} {tr ? "puan fark" : "pts edge"}
+              </span>
+              <span className="text-text-tertiary">{pt.games} {tr ? "maç" : "games"}</span>
+            </p>
+          </ChartTooltip>
+        );
+      })()}
     </ChartFrame>
   );
 }
 
 export function CalibrationChart({ bands }: { bands: ChartBand[] }) {
   const { t, language } = useLanguage();
+  const tr = language === "tr";
   const p = t.paper;
+  const [active, setActive] = useState<number | null>(null);
   const usable = bands.filter((b) => b.games > 0);
   if (usable.length === 0) return null;
 
@@ -195,18 +236,52 @@ export function CalibrationChart({ bands }: { bands: ChartBand[] }) {
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
         <line x1="0" y1="100" x2="100" y2="0" className="stroke-text-muted" strokeWidth="1" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
       </svg>
-      {usable.map((b) => (
-        <span
+      {usable.map((b, i) => (
+        <ChartPoint
           key={b.label}
-          title={
-            language === "tr"
-              ? `${b.label}: model ${pct(b.mean_confidence, 1)}, isabet ${pct(b.accuracy, 1)} (${b.games} maç)`
-              : `${b.label}: model said ${pct(b.mean_confidence, 1)}, hit ${pct(b.accuracy, 1)} over ${b.games} games`
+          xPct={pos(b.mean_confidence)}
+          yPct={pos(b.accuracy)}
+          active={active === i}
+          label={
+            tr
+              ? `${b.label}: model ${pct(b.mean_confidence, 1)}, isabet ${pct(b.accuracy, 1)}, ${b.games} maç`
+              : `${b.label}: model said ${pct(b.mean_confidence, 1)}, hit ${pct(b.accuracy, 1)}, ${b.games} games`
           }
-          className="absolute h-3 w-3 -translate-x-1/2 translate-y-1/2 rounded-full border border-background-primary bg-primary"
-          style={{ left: `${pos(b.mean_confidence)}%`, bottom: `${pos(b.accuracy)}%` }}
+          onActivate={() => setActive(i)}
+          onDeactivate={() => setActive(null)}
         />
       ))}
+      {active != null && usable[active] && (() => {
+        const b = usable[active];
+        const diff = (b.accuracy - b.mean_confidence) * 100;
+        return (
+          <ChartTooltip xPct={pos(b.mean_confidence)} yPct={pos(b.accuracy)}>
+            <p className="text-xs tabular-nums text-text-tertiary">
+              {tr ? "Güven aralığı" : "Confidence band"} {b.label}
+            </p>
+            <dl className="mt-1.5 space-y-1 text-sm tabular-nums">
+              <div className="flex justify-between gap-4">
+                <dt className="text-text-secondary">{tr ? "Modelin verdiği" : "Model said"}</dt>
+                <dd className="text-text-secondary">{pct(b.mean_confidence, 1)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-text-secondary">{tr ? "Gerçekleşen" : "Actual hit rate"}</dt>
+                <dd className="font-semibold text-text-primary">{pct(b.accuracy, 1)}</dd>
+              </div>
+            </dl>
+            <p className="mt-1.5 flex justify-between gap-4 border-t border-border-light pt-1.5 text-xs tabular-nums">
+              <span className={Math.abs(diff) <= 5 ? "font-medium text-status-success-text" : "font-medium text-status-warning-text"}>
+                {Math.abs(diff) <= 5
+                  ? (tr ? "Kalibre" : "Well calibrated")
+                  : diff > 0
+                    ? (tr ? `${diff.toFixed(1)} puan temkinli` : `${diff.toFixed(1)} pts underconfident`)
+                    : (tr ? `${Math.abs(diff).toFixed(1)} puan iddialı` : `${Math.abs(diff).toFixed(1)} pts overconfident`)}
+              </span>
+              <span className="text-text-tertiary">{b.games} {tr ? "maç" : "games"}</span>
+            </p>
+          </ChartTooltip>
+        );
+      })()}
     </ChartFrame>
   );
 }

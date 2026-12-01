@@ -7,7 +7,7 @@ import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../lib/nbaTeams";
 import { updateUrlRoute } from "../lib/router";
 import PlayerPhoto from "./PlayerPhoto";
 import TeamLogo from "./TeamLogo";
-import { Button, Card, EmptyState, InlineError, Select, Skeleton } from "./common";
+import { Button, Card, EmptyState, InlineError, Select, Skeleton, PageHeader, SegmentedControl } from "./common";
 import { useLanguage } from "../context/useLanguage";
 
 interface PlayerProfile {
@@ -215,7 +215,7 @@ function PlayerCompareCard({
   return (
     <Card
       padding="sm"
-      className={`h-full transition-colors lg:relative ${isLeadingOverall ? "border-primary/50" : ""}`}
+      className={`h-full transition-colors lg:relative ${isLeadingOverall ? "border-accent-teal ring-1 ring-accent-teal" : ""}`}
       ref={ref}
       aria-label={slot}
     >
@@ -235,14 +235,14 @@ function PlayerCompareCard({
                 type="button"
                 onClick={() => onOpenProfile(player.PLAYER_ID)}
                 title={tr ? "Oyuncu profiline git" : "Open player profile"}
-                className="group inline-flex max-w-full cursor-pointer items-center justify-center gap-1 text-sm font-semibold leading-snug text-text-primary transition-colors hover:text-primary md:justify-start"
+                className="group inline-flex max-w-full cursor-pointer items-center justify-center gap-1 text-sm font-semibold leading-snug text-text-primary transition-colors hover:text-accent-teal md:justify-start"
               >
                 <span className="group-hover:underline">{player.PLAYER_NAME}</span>
                 <ArrowUpRight
                   size={13}
                   strokeWidth={1.5}
                   aria-hidden="true"
-                  className="hidden shrink-0 text-text-muted transition-colors group-hover:text-primary md:inline-block"
+                  className="hidden shrink-0 text-text-muted transition-colors group-hover:text-accent-teal md:inline-block"
                 />
               </button>
             ) : (
@@ -304,7 +304,7 @@ function PlayerCompareCard({
       </div>
 
       {open && (
-        <div className="absolute inset-x-0 top-full z-30 mt-1 rounded border border-border bg-background-primary p-2.5 shadow-md">
+        <div className="absolute inset-x-0 top-full z-dropdown mt-1 rounded border border-border-light bg-background-primary shadow-sm p-2.5 shadow-md">
           <div className="relative">
             <Search
               size={14}
@@ -325,7 +325,7 @@ function PlayerCompareCard({
                   selectPlayer(results[0].PLAYER_ID);
                 }
               }}
-              className="h-9 w-full rounded border border-border bg-background-primary pl-8 pr-8 text-xs text-text-primary outline-none focus:border-border-focus"
+              className="h-9 w-full rounded border border-border-light bg-background-primary shadow-sm pl-8 pr-8 text-xs text-text-primary outline-none focus:border-border-focus"
             />
             {query && (
               <button
@@ -413,19 +413,19 @@ function CompareRow({
 
   const valClass = (side: 1 | 2, val: number | null) => {
     if (val == null) return "text-text-muted";
-    if (lead === side) return "font-semibold text-primary";
+    if (lead === side) return "font-semibold text-accent-teal";
     if (metric.informational) return "font-medium text-text-primary";
     return "font-medium text-text-secondary";
   };
 
   return (
-    <div className="grid grid-cols-[1fr_116px_1fr] items-center gap-2 px-3.5 py-2 transition-colors hover:bg-background-tertiary/50 sm:grid-cols-[1fr_140px_1fr] sm:gap-3">
+    <div className="grid grid-cols-[1fr_116px_1fr] items-center gap-2 px-3.5 py-2 transition-colors hover:bg-background-tertiary sm:grid-cols-[1fr_140px_1fr] sm:gap-3">
       {/* Player 1 Side */}
       <div className="flex items-center justify-end gap-2.5">
         {showBars && v1 != null && (
           <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-background-tertiary sm:flex sm:justify-end md:w-28 lg:w-36">
             <div
-              className={`h-full rounded-full ${lead === 1 ? "bg-primary" : "bg-border"}`}
+              className={`h-full rounded-full ${lead === 1 ? "bg-accent-teal" : "bg-border"}`}
               style={{ width: `${v1 > 0 ? Math.max(6, Math.min(100, Math.round((v1 / max) * 100))) : 0}%` }}
             />
           </div>
@@ -438,7 +438,7 @@ function CompareRow({
 
       {/* Center Metric Label */}
       <div className="text-center" title={!metric.higherIsBetter ? lowerIsBetterHint : undefined}>
-        <span className="inline-block rounded-sm bg-background-tertiary px-2 py-0.5 text-xs font-medium text-text-secondary">
+        <span className="inline-block text-xs font-medium text-text-secondary">
           <span className={metric.mobileLabel ? "hidden sm:inline" : undefined}>{metric.label}</span>
           {metric.mobileLabel && <span className="sm:hidden">{metric.mobileLabel}</span>}
         </span>
@@ -453,7 +453,7 @@ function CompareRow({
         {showBars && v2 != null && (
           <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-background-tertiary sm:flex md:w-28 lg:w-36">
             <div
-              className={`h-full rounded-full ${lead === 2 ? "bg-primary" : "bg-border"}`}
+              className={`h-full rounded-full ${lead === 2 ? "bg-accent-teal" : "bg-border"}`}
               style={{ width: `${v2 > 0 ? Math.max(6, Math.min(100, Math.round((v2 / max) * 100))) : 0}%` }}
             />
           </div>
@@ -742,10 +742,7 @@ export const PlayerCompare: React.FC<PlayerCompareProps> = ({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3 sm:items-center">
-        <div>
-          <h1 className="text-lg font-semibold text-text-primary sm:text-xl">{t.compare.title}</h1>
-          <p className="mt-0.5 text-xs text-text-secondary">{t.compare.subtitle}</p>
-        </div>
+        <PageHeader title={t.compare.title} subtitle={t.compare.subtitle} />
 
         <div className="flex shrink-0 items-center gap-2">
           {p1 && p2 && (
@@ -822,7 +819,7 @@ export const PlayerCompare: React.FC<PlayerCompareProps> = ({
                     <span
                       className={
                         lead.a > lead.b
-                          ? "text-primary"
+                          ? "text-accent-teal"
                           : lead.a === lead.b
                             ? "text-text-primary"
                             : "text-text-secondary"
@@ -834,7 +831,7 @@ export const PlayerCompare: React.FC<PlayerCompareProps> = ({
                     <span
                       className={
                         lead.b > lead.a
-                          ? "text-primary"
+                          ? "text-accent-teal"
                           : lead.b === lead.a
                             ? "text-text-primary"
                             : "text-text-secondary"
@@ -883,33 +880,18 @@ export const PlayerCompare: React.FC<PlayerCompareProps> = ({
           ) : (
             <div className="space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div
-                  role="group"
-                  aria-label={tr ? "İstatistik kategorisi" : "Stat category"}
-                  className="inline-flex flex-wrap items-center rounded border border-border bg-background-tertiary p-0.5 text-xs font-medium"
-                >
-                  {categoryTabs.map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      aria-pressed={category === tab.id}
-                      onClick={() => setCategory(tab.id)}
-                      className={`cursor-pointer rounded-sm px-2.5 py-1 transition-colors ${
-                        category === tab.id
-                          ? "bg-background-primary font-semibold text-text-primary"
-                          : "text-text-secondary hover:text-text-primary"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
+                <SegmentedControl
+                  ariaLabel={tr ? "İstatistik kategorisi" : "Stat category"}
+                  value={category}
+                  onChange={setCategory}
+                  items={categoryTabs}
+                />
 
                 <span className="hidden text-xs text-text-muted md:inline">{leadTooltip}</span>
               </div>
 
               <Card padding="none" className="overflow-hidden">
-                <div className="grid grid-cols-[1fr_116px_1fr] items-center gap-2 border-b border-border bg-background-tertiary/60 px-3.5 py-2 text-xs font-medium text-text-secondary sm:grid-cols-[1fr_140px_1fr] sm:gap-3">
+                <div className="grid grid-cols-[1fr_116px_1fr] items-center gap-2 border-b border-border bg-background-secondary px-3.5 py-2 text-xs font-medium text-text-secondary sm:grid-cols-[1fr_140px_1fr] sm:gap-3">
                   <span className="truncate text-right font-semibold text-text-primary">
                     {p1?.PLAYER_NAME ?? t.compare.slot1}
                   </span>

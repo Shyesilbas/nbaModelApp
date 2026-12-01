@@ -35,12 +35,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onSelectTeam,
 }) => {
   const [players, setPlayers] = useState<PlayerProfile[]>([]);
+  const [playersFailed, setPlayersFailed] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
+    let active = true;
     loadPrivateApi<PlayerProfile[]>("/frontend-data-api/player-profiles")
-      .then((data: PlayerProfile[]) => setPlayers(data || []))
-      .catch(() => {});
+      .then((data: PlayerProfile[]) => {
+        if (!active) return;
+        setPlayers(data || []);
+        setPlayersFailed(false);
+      })
+      // Teams still work from the static list; the dialog says players are missing.
+      .catch(() => active && setPlayersFailed(true));
+    return () => {
+      active = false;
+    };
   }, [isOpen]);
 
   if (!isOpen) return null;
@@ -48,6 +58,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   return (
     <CommandPaletteDialog
       players={players}
+      playersFailed={playersFailed}
       onClose={onClose}
       onSelectPlayer={onSelectPlayer}
       onSelectTeam={onSelectTeam}
@@ -57,6 +68,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
 interface CommandPaletteDialogProps {
   players: PlayerProfile[];
+  playersFailed: boolean;
   onClose: () => void;
   onSelectPlayer: (playerId: number) => void;
   onSelectTeam: (teamAbbr: string) => void;
@@ -64,6 +76,7 @@ interface CommandPaletteDialogProps {
 
 const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
   players,
+  playersFailed,
   onClose,
   onSelectPlayer,
   onSelectTeam,
@@ -255,6 +268,7 @@ const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
             type="button"
             onClick={() => dialogRef.current?.close()}
             aria-label={t.common.close}
+            // lint-design-allow-fill: rendered as the Esc key cap
             className="hidden cursor-pointer rounded border border-border bg-background-tertiary px-1.5 py-0.5 text-xs text-text-secondary hover:text-text-primary sm:inline-block"
           >
             Esc
@@ -269,6 +283,12 @@ const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
         aria-label={tr ? "Sonuçlar" : "Results"}
         className="max-h-80 overflow-y-auto p-2"
       >
+        {playersFailed && (
+          <p role="status" className="mb-1 flex items-center gap-2 px-3 py-2 text-xs text-text-secondary">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-status-warning" aria-hidden="true" />
+            {tr ? "Oyuncu listesi yüklenemedi; yalnızca takımlar aranıyor." : "Player list failed to load; searching teams only."}
+          </p>
+        )}
         {results.length === 0 ? (
           <div className="py-8 text-center text-sm text-text-secondary">
             {tr

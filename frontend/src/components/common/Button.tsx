@@ -24,22 +24,22 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      "inline-flex items-center justify-center font-medium rounded transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-border-focus focus-visible:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed select-none";
+      "inline-flex items-center justify-center font-medium rounded transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:opacity-50 disabled:cursor-not-allowed select-none";
 
     const sizeStyles = {
       sm: "h-8 px-2.5 text-xs gap-1.5",
-      md: "h-9 px-3.5 text-xs sm:text-sm gap-2 min-h-[36px]",
-      lg: "h-11 px-5 text-sm sm:text-base gap-2.5 min-h-[44px]",
+      md: "h-9 px-3.5 text-sm gap-2",
+      lg: "h-11 px-5 text-sm gap-2.5",
     }[size];
 
     const variantStyles = {
-      primary: "bg-primary text-white dark:text-background-secondary hover:bg-primary-hover active:bg-primary-hover",
+      primary: "bg-primary text-text-inverse hover:bg-primary-hover active:bg-primary-hover",
       secondary:
         "border border-border bg-background-primary text-text-primary hover:bg-background-tertiary active:bg-background-tertiary",
       ghost:
         "bg-transparent text-text-secondary hover:bg-background-tertiary hover:text-text-primary active:bg-background-tertiary",
       danger:
-        "border border-status-error/40 bg-background-primary text-status-error hover:bg-status-error/10 active:bg-status-error/15",
+        "border border-status-error-border bg-background-primary text-status-error-text hover:bg-status-error-bg active:bg-status-error-bg",
     }[variant];
 
     return (

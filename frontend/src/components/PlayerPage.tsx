@@ -6,9 +6,6 @@ import {
   ArrowRightLeft,
   X,
   User,
-  TrendingUp,
-  TrendingDown,
-  Minus,
   ChevronRight,
   ChevronDown,
 } from "lucide-react";
@@ -21,15 +18,7 @@ import PlayerHeroCard from "./player/PlayerHeroCard";
 import PlayerGameCard from "./player/PlayerGameCard";
 import { fmtPct, fmtStat } from "./player/format";
 import type { PlayerProfile, SeasonAverages } from "./player/types";
-import {
-  Card,
-  Button,
-  Badge,
-  Input,
-  Skeleton,
-  EmptyState,
-  InlineError,
-} from "./common";
+import { Card, Button, Badge, Input, Skeleton, EmptyState, InlineError, SegmentedControl, PageHeader } from "./common";
 import { useLanguage } from "../context/useLanguage";
 
 /* ─────────── Types ─────────── */
@@ -141,18 +130,18 @@ function GameLogTable({
 
   const pmColor = (pm: number | null | undefined) => {
     if (pm == null) return "text-text-muted";
-    if (pm > 0) return "text-status-success font-semibold";
-    if (pm < 0) return "text-status-error font-semibold";
+    if (pm > 0) return "text-status-success-text font-semibold";
+    if (pm < 0) return "text-status-error-text font-semibold";
     return "text-text-secondary";
   };
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto rounded border border-border bg-background-primary">
+      <div className="overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm">
         <table className="w-full text-xs">
           <thead>
-            <tr className="border-b border-border bg-background-tertiary/60 text-xs font-medium text-text-secondary">
-              <th className="sticky left-0 w-32 bg-background-tertiary/60 px-3 py-2.5 text-left">
+            <tr className="border-b border-border bg-background-secondary text-xs font-medium text-text-secondary">
+              <th className="sticky left-0 w-32 bg-background-secondary px-3 py-2.5 text-left">
                 {tr ? "Tarih" : "Date"}
               </th>
               <th className="px-2 py-2.5 text-left">{tr ? "Rakip" : "Opponent"}</th>
@@ -230,10 +219,10 @@ function GameLogTable({
                   aria-label={clickable ? `${g.MATCHUP ?? ""} ${fmtGameDate(g.GAME_DATE)} - ${tr ? "kutu skoru" : "box score"}` : undefined}
                   className={`transition-colors duration-150 ${isDnp
                     ? "opacity-60"
-                    : "hover:bg-background-tertiary/50"
+                    : "hover:bg-background-tertiary"
                     } ${clickable ? "group cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-border-focus" : ""}`}
                 >
-                  <td className="sticky left-0 bg-background-primary px-3 py-3 group-hover:bg-background-tertiary/50 transition-colors">
+                  <td className="sticky left-0 bg-background-primary px-3 py-3 group-hover:bg-background-tertiary transition-colors">
                     <p className="text-xs font-medium text-text-primary tabular-nums whitespace-nowrap">
                       {fmtGameDate(g.GAME_DATE)}
                     </p>
@@ -257,7 +246,7 @@ function GameLogTable({
                   ) : (
                     <>
                       <td className="whitespace-nowrap px-2 py-3 text-right tabular-nums">
-                        <span className={`mr-1.5 font-semibold ${g.WL === "W" ? "text-status-success" : g.WL === "L" ? "text-status-error" : "text-text-muted"}`}>
+                        <span className={`mr-1.5 font-semibold ${g.WL === "W" ? "text-status-success-text" : g.WL === "L" ? "text-status-error-text" : "text-text-muted"}`}>
                           {g.WL === "W" ? (tr ? "G" : "W") : g.WL === "L" ? (tr ? "M" : "L") : "-"}
                         </span>
                         <span className="text-text-secondary">{score}</span>
@@ -330,7 +319,7 @@ function GameLogTable({
                   type="button"
                   onClick={() => setPage(pg)}
                   className={`h-8 w-8 rounded text-xs font-medium tabular-nums transition-colors cursor-pointer ${pg === page
-                    ? "bg-primary text-white"
+                    ? "border border-accent-teal bg-accent-teal-50 text-accent-teal-800"
                     : "border border-border bg-background-primary text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
                     }`}
                 >
@@ -366,6 +355,7 @@ function PlayerTrendRadar({ games, seasonAvgs, season }: TrendRadarProps) {
   const { language, formatDate } = useLanguage();
   const tr = language === "tr";
   const [metric, setMetric] = useState<TrendMetric>("PTS");
+  const [activePoint, setActivePoint] = useState<number | null>(null);
 
   // Filter out DNP games and sort chronologically (oldest to newest for charting)
   const playedGamesChronological = useMemo(() => {
@@ -421,24 +411,26 @@ function PlayerTrendRadar({ games, seasonAvgs, season }: TrendRadarProps) {
   ];
 
   const lastGame = recent10[recent10.length - 1];
+  const metricName = metricLabels.find((m) => m.id === metric)?.label ?? metric;
+  const formatValue = (v: number) => (metric === "PLUS_MINUS" && v > 0 ? `+${v}` : String(v));
+
+  // Opponent, venue and score for one game row, from the player's team point of view.
+  const gameInfo = (g: GameRow) => {
+    const team = g.TEAM_ABBREVIATION ?? "";
+    const isHome = g.HOME_TEAM_ABBREVIATION ? g.HOME_TEAM_ABBREVIATION === team : (g.MATCHUP ?? "").includes("vs");
+    const opp = (isHome ? g.AWAY_TEAM_ABBREVIATION : g.HOME_TEAM_ABBREVIATION) || (g.MATCHUP ?? "").split(" ").pop() || "";
+    const teamScore = isHome ? g.HOME_SCORE : g.AWAY_SCORE;
+    const oppScore = isHome ? g.AWAY_SCORE : g.HOME_SCORE;
+    return { isHome, opp, teamScore, oppScore };
+  };
+
+  const active = activePoint != null ? points[activePoint] : null;
+  const activeInfo = active ? gameInfo(active.game) : null;
 
   return (
     <Card padding="md" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-light pb-3">
         <div className="flex items-center gap-2.5">
-          {diffFromSeason >= 1 ? (
-            <div className="flex h-7 w-7 items-center justify-center rounded bg-status-success/10 text-status-success">
-              <TrendingUp size={16} strokeWidth={1.5} />
-            </div>
-          ) : diffFromSeason <= -1 ? (
-            <div className="flex h-7 w-7 items-center justify-center rounded bg-status-error/10 text-status-error">
-              <TrendingDown size={16} strokeWidth={1.5} />
-            </div>
-          ) : (
-            <div className="flex h-7 w-7 items-center justify-center rounded bg-background-tertiary text-text-secondary">
-              <Minus size={16} strokeWidth={1.5} />
-            </div>
-          )}
           <div>
             <h3 className="text-sm font-semibold text-text-primary">
               {tr ? "Form ve Trend" : "Form & Trend"}
@@ -449,75 +441,49 @@ function PlayerTrendRadar({ games, seasonAvgs, season }: TrendRadarProps) {
           </div>
         </div>
 
-        {/* Metric Selector Segmented Control */}
-        <div className="inline-flex flex-wrap items-center rounded border border-border bg-background-tertiary p-0.5 text-xs font-medium">
-          {metricLabels.map((m) => (
-            <button
-              key={m.id}
-              type="button"
-              aria-pressed={metric === m.id}
-              onClick={() => setMetric(m.id)}
-              className={`cursor-pointer rounded-sm px-2.5 py-1 transition-colors ${metric === m.id
-                ? "bg-background-primary font-semibold text-text-primary"
-                : "text-text-secondary hover:text-text-primary"
-                }`}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl ariaLabel={tr ? "Metrik" : "Metric"} value={metric} onChange={setMetric} items={metricLabels} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 lg:items-center">
-        {/* Left Side: Summary Cards */}
-        <div className="grid grid-cols-3 gap-2 lg:col-span-4">
-          <div className="rounded border border-border-light bg-background-secondary p-2.5">
-            <span className="text-xs font-medium text-text-secondary">
-              {tr ? `Son ${recent5.length} maç` : `Last ${recent5.length}`}
-            </span>
-            <p className="mt-1 text-base font-semibold tabular-nums text-text-primary">
+      <div className="space-y-4">
+        {/* Summary row: recent form against the season baseline */}
+        <dl className="grid grid-cols-3 gap-4">
+          <div className="min-w-0">
+            <dt className="truncate text-xs text-text-secondary">
+              {tr ? `Son ${recent5.length}` : `Last ${recent5.length}`}
+            </dt>
+            <dd className="mt-0.5 text-xl font-semibold tabular-nums text-text-primary">
               {l5Avg.toFixed(1)}
-            </p>
-            <div className="mt-1 text-xs font-medium tabular-nums">
+            </dd>
+            <dd className="mt-0.5 truncate text-xs font-medium tabular-nums">
               {diffFromSeason > 0.3 ? (
-                <span className="text-status-success">
-                  +{diffFromSeason.toFixed(1)} ({tr ? "Yükseliş" : "Up"})
+                <span className="text-status-success-text">
+                  +{diffFromSeason.toFixed(1)} {tr ? "sezona göre" : "vs season"}
                 </span>
               ) : diffFromSeason < -0.3 ? (
-                <span className="text-status-error">
-                  {diffFromSeason.toFixed(1)} ({tr ? "Düşüş" : "Down"})
+                <span className="text-status-error-text">
+                  {diffFromSeason.toFixed(1)} {tr ? "sezona göre" : "vs season"}
                 </span>
               ) : (
                 <span className="text-text-muted">{tr ? "Stabil" : "Steady"}</span>
               )}
-            </div>
+            </dd>
           </div>
 
-          <div className="rounded border border-border-light bg-background-secondary p-2.5">
-            <span className="text-xs font-medium text-text-secondary">
-              {tr ? "Son 10 maç" : "Last 10"}
-            </span>
-            <p className="mt-1 text-base font-semibold tabular-nums text-text-primary">
-              {l10Avg.toFixed(1)}
-            </p>
-            <span className="mt-1 block text-xs tabular-nums text-text-muted">
-              {recent10.length} {tr ? "maç ort." : "gm avg"}
-            </span>
+          <div className="min-w-0">
+            <dt className="truncate text-xs text-text-secondary">{tr ? `Son ${recent10.length}` : `Last ${recent10.length}`}</dt>
+            <dd className="mt-0.5 text-xl font-semibold tabular-nums text-text-primary">{l10Avg.toFixed(1)}</dd>
+            <dd className="mt-0.5 truncate text-xs text-text-muted">{tr ? "maç ortalaması" : "game average"}</dd>
           </div>
 
-          <div className="rounded border border-border-light bg-background-secondary p-2.5">
-            <span className="text-xs font-medium text-text-secondary">
-              {tr ? "Sezon ort." : "Season"}
-            </span>
-            <p className="mt-1 text-base font-semibold tabular-nums text-text-primary">
-              {seasonBenchmark.toFixed(1)}
-            </p>
-            <span className="mt-1 block text-xs text-text-muted">{tr ? "Referans" : "Baseline"}</span>
+          <div className="min-w-0">
+            <dt className="truncate text-xs text-text-secondary">{tr ? "Sezon" : "Season"}</dt>
+            <dd className="mt-0.5 text-xl font-semibold tabular-nums text-text-primary">{seasonBenchmark.toFixed(1)}</dd>
+            <dd className="mt-0.5 truncate text-xs text-text-muted">{tr ? "referans" : "baseline"}</dd>
           </div>
-        </div>
+        </dl>
 
-        {/* Right Side: Trend Sparkline Chart */}
-        <div className="rounded border border-border-light bg-background-secondary p-3 lg:col-span-8">
+        {/* Trend sparkline */}
+        <div className="border-t border-border-light pt-4">
           <div className="mb-2 flex items-center justify-between text-xs text-text-secondary">
             <span>
               {tr ? `Son ${recent10.length} karşılaşma` : `Last ${recent10.length} games`}
@@ -552,7 +518,7 @@ function PlayerTrendRadar({ games, seasonAvgs, season }: TrendRadarProps) {
                   <polyline
                     points={polylinePoints}
                     fill="none"
-                    className="stroke-primary"
+                    className="stroke-accent-teal"
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -561,16 +527,80 @@ function PlayerTrendRadar({ games, seasonAvgs, season }: TrendRadarProps) {
                 )}
               </svg>
 
-              {points.map((p, i) => (
-                <span
-                  key={i}
-                  title={`${p.game.GAME_DATE ? formatDate(p.game.GAME_DATE) : ""} · ${p.game.MATCHUP ?? ""}: ${p.val} ${metric}`}
-                  className={`absolute -translate-x-1/2 translate-y-1/2 rounded-full bg-primary ${
-                    i === points.length - 1 ? "h-2.5 w-2.5 ring-2 ring-background-primary" : "h-2 w-2"
+              {points.map((p, i) => {
+                const info = gameInfo(p.game);
+                const isActive = activePoint === i;
+                const isLast = i === points.length - 1;
+                return (
+                  <button
+                    key={p.game.GAME_ID || i}
+                    type="button"
+                    aria-label={`${p.game.GAME_DATE ? formatDate(p.game.GAME_DATE) : ""}, ${info.isHome ? "vs" : "@"} ${info.opp}: ${formatValue(p.val)} ${metricName}`}
+                    aria-pressed={isActive}
+                    onMouseEnter={() => setActivePoint(i)}
+                    onMouseLeave={() => setActivePoint(null)}
+                    onFocus={() => setActivePoint(i)}
+                    onBlur={() => setActivePoint(null)}
+                    onClick={() => setActivePoint(i)}
+                    className="absolute flex h-8 w-8 -translate-x-1/2 translate-y-1/2 cursor-pointer items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+                    style={{ left: `${p.xPct}%`, bottom: `${p.yPct}%` }}
+                  >
+                    <span
+                      className={`rounded-full bg-accent-teal transition-transform duration-150 ${
+                        isActive ? "h-3 w-3 ring-2 ring-background-primary" : isLast ? "h-2.5 w-2.5 ring-2 ring-background-primary" : "h-2 w-2"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+
+              {active && activeInfo && (
+                <div
+                  role="tooltip"
+                  className={`pointer-events-none absolute z-dropdown w-max min-w-40 rounded border border-border bg-background-primary px-3 py-2 text-left shadow-md ${
+                    active.xPct < 20 ? "-translate-x-3" : active.xPct > 80 ? "translate-x-3" : "-translate-x-1/2"
                   }`}
-                  style={{ left: `${p.xPct}%`, bottom: `${p.yPct}%` }}
-                />
-              ))}
+                  style={{
+                    // Near the edges the card anchors to that side; near the top it opens below the point.
+                    ...(active.xPct > 80 ? { right: `${100 - active.xPct}%` } : { left: `${active.xPct}%` }),
+                    ...(active.yPct > 55
+                      ? { top: `calc(${100 - active.yPct}% + 0.875rem)` }
+                      : { bottom: `calc(${active.yPct}% + 0.875rem)` }),
+                  }}
+                >
+                  <p className="text-xs tabular-nums text-text-tertiary">
+                    {active.game.GAME_DATE ? formatDate(active.game.GAME_DATE) : "—"}
+                  </p>
+                  <p className="mt-1 flex items-center gap-1.5 text-sm font-medium text-text-primary">
+                    <span className="text-text-tertiary">{activeInfo.isHome ? "vs" : "@"}</span>
+                    {activeInfo.opp && <TeamLogo abbr={activeInfo.opp} name={activeInfo.opp} size={16} className="shrink-0" />}
+                    {isKnownTeamAbbr(activeInfo.opp) ? TEAM_NAME_BY_ABBR[activeInfo.opp] : activeInfo.opp}
+                  </p>
+                  {(active.game.WL || activeInfo.teamScore != null) && (
+                    <p className="mt-0.5 text-xs tabular-nums text-text-secondary">
+                      {active.game.WL && (
+                        <span
+                          className={`mr-1.5 font-semibold ${
+                            active.game.WL === "W" ? "text-status-success-text" : "text-status-error-text"
+                          }`}
+                        >
+                          {active.game.WL === "W" ? (tr ? "Galibiyet" : "Win") : (tr ? "Mağlubiyet" : "Loss")}
+                        </span>
+                      )}
+                      {activeInfo.teamScore != null && activeInfo.oppScore != null && `${activeInfo.teamScore}-${activeInfo.oppScore}`}
+                    </p>
+                  )}
+                  <p className="mt-1.5 flex items-baseline gap-1 border-t border-border-light pt-1.5">
+                    <span className="text-base font-semibold tabular-nums text-accent-teal">{formatValue(active.val)}</span>
+                    <span className="text-xs text-text-secondary">{metricName}</span>
+                    {metric !== "MIN" && active.game.MIN != null && (
+                      <span className="ml-auto pl-3 text-xs tabular-nums text-text-tertiary">
+                        {Math.round(Number(active.game.MIN))} {tr ? "dk" : "min"}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -672,7 +702,7 @@ function DiscoveryGrid({
   const reset = () => setShown(PAGE_SIZE);
 
   const selectCls =
-    "h-9 rounded border border-border bg-background-primary px-3 text-sm font-medium text-text-primary focus:border-border-focus focus:ring-1 focus:ring-border-focus focus:outline-none transition-colors";
+    "h-9 rounded border border-border-light bg-background-primary shadow-sm px-3 text-sm font-medium text-text-primary focus:border-border-focus focus:ring-1 focus:ring-border-focus focus:outline-none transition-colors";
 
   return (
     <div className="space-y-4">
@@ -721,39 +751,29 @@ function DiscoveryGrid({
               </option>
             ))}
           </select>
-          <div
-            role="group"
-            aria-label={language === "tr" ? "Pozisyon" : "Position"}
-            className="inline-flex rounded border border-border bg-background-tertiary p-0.5"
-          >
-            {POSITION_GROUPS.map((g) => (
-              <button
-                key={g.id}
-                type="button"
-                aria-pressed={position === g.id}
-                onClick={() => {
-                  setPosition(g.id);
-                  reset();
-                }}
-                className={`h-8 cursor-pointer rounded-sm px-3 text-xs font-medium transition-colors sm:text-sm ${position === g.id
-                  ? "bg-background-primary font-semibold text-text-primary"
-                  : "text-text-secondary hover:text-text-primary"
-                  }`}
-              >
-                {g.id === "all"
+          <SegmentedControl
+            ariaLabel={language === "tr" ? "Pozisyon" : "Position"}
+            value={position}
+            onChange={(id) => {
+              setPosition(id);
+              reset();
+            }}
+            items={POSITION_GROUPS.map((g) => ({
+              id: g.id,
+              label:
+                g.id === "all"
                   ? (language === "tr" ? "Tümü" : "All")
                   : g.id === "FORWARD"
                     ? (language === "tr" ? "Forvet" : "Forward")
                     : g.id === "CENTER"
                       ? (language === "tr" ? "Pivot" : "Center")
-                      : g.label}
-              </button>
-            ))}
-          </div>
+                      : g.label,
+            }))}
+          />
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded border border-border bg-background-primary">
+      <div className="overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-background-tertiary text-left text-xs font-semibold text-text-secondary">
@@ -774,7 +794,7 @@ function DiscoveryGrid({
                       }`}
                   >
                     <span>{c.label}</span>
-                    {sortKey === c.key && <ChevronDown size={14} strokeWidth={1.5} className="text-primary" />}
+                    {sortKey === c.key && <ChevronDown size={14} strokeWidth={1.5} className="text-accent-teal" />}
                   </button>
                 </th>
               ))}
@@ -996,7 +1016,7 @@ export default function PlayerPage({
     if (initialPlayerId != null) {
       loadPrivateApi(
         `/frontend-data-api/players/${encodeURIComponent(String(initialPlayerId))}`
-      ).catch(() => { });
+      ).catch(() => undefined); // Warm-up prefetch; the real request below reports errors.
     }
 
     loadPrivateApi<string[]>("/frontend-data-api/seasons")
@@ -1006,7 +1026,8 @@ export default function PlayerPage({
           setSeasonsList(asc);
         }
       })
-      .catch(() => { });
+      // Optional: on failure the built-in season list stays in place.
+      .catch(() => undefined);
 
     Promise.all([
       loadPrivateApi<PlayerProfile[]>("/frontend-data-api/player-profiles"),
@@ -1182,6 +1203,17 @@ export default function PlayerPage({
 
   return (
     <div className="space-y-6">
+      {/* The hero card carries the h1 once a player is open. */}
+      {!selectedPlayer && (
+        <PageHeader
+          title={language === "tr" ? "Oyuncu profili" : "Player profile"}
+          subtitle={
+            language === "tr"
+              ? "Bir oyuncu arayın ya da lig liderleri listesinden seçin."
+              : "Search for a player or pick one from the league leaders."
+          }
+        />
+      )}
       {/* Search bar */}
       <div className="relative w-full">
         <Input
@@ -1223,7 +1255,7 @@ export default function PlayerPage({
         )}
 
         {showDropdown && search.trim().length > 0 && (
-          <div className="absolute left-0 right-0 z-50 mt-1.5 max-h-72 overflow-y-auto rounded border border-border bg-background-primary shadow-md divide-y divide-border-light">
+          <div className="absolute left-0 right-0 z-dropdown mt-1.5 max-h-72 overflow-y-auto rounded border border-border bg-background-primary shadow-md divide-y divide-border-light">
             {filteredProfiles.length > 0 ? (
               filteredProfiles.map((p) => (
                 <button
@@ -1367,38 +1399,22 @@ export default function PlayerPage({
                   )}
 
                   <div className="flex flex-wrap items-center gap-2.5 sm:ml-auto">
-                    <div
-                      role="group"
-                      aria-label={language === "tr" ? "Maç türü" : "Game type"}
-                      className="inline-flex items-center rounded border border-border bg-background-tertiary p-0.5 text-xs font-medium"
-                    >
-                      {(
-                        [
-                          ["all", language === "tr" ? "Tümü" : "All"],
-                          ["RS", language === "tr" ? "Normal sezon" : "Regular"],
-                          ["PO", "Playoff"],
-                        ] as const
-                      ).map(([id, label]) => (
-                        <button
-                          key={id}
-                          type="button"
-                          aria-pressed={typeFilter === id}
-                          onClick={() => setTypeFilter(id)}
-                          className={`cursor-pointer rounded-sm px-2.5 py-1 transition-colors ${typeFilter === id
-                            ? "bg-background-primary font-semibold text-text-primary"
-                            : "text-text-secondary hover:text-text-primary"
-                            }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
+                    <SegmentedControl
+                      ariaLabel={language === "tr" ? "Maç türü" : "Game type"}
+                      value={typeFilter}
+                      onChange={setTypeFilter}
+                      items={[
+                        { id: "all", label: language === "tr" ? "Tümü" : "All" },
+                        { id: "RS", label: language === "tr" ? "Normal sezon" : "Regular" },
+                        { id: "PO", label: "Playoff" },
+                      ]}
+                    />
                     <button
                       type="button"
                       aria-pressed={hideDnp}
                       onClick={() => setHideDnp((v) => !v)}
                       className={`cursor-pointer rounded border px-2.5 py-1 text-xs font-medium transition-colors ${hideDnp
-                        ? "border-primary bg-background-primary font-semibold text-text-primary"
+                        ? "border-accent-teal bg-accent-teal-50 font-semibold text-accent-teal-800"
                         : "border-border bg-background-primary text-text-secondary hover:text-text-primary"
                         }`}
                     >

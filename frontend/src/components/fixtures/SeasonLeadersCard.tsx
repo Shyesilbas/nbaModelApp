@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
-import { Skeleton } from "../common";
+import { InlineError, Skeleton, Tabs } from "../common";
 import { loadPrivateApi } from "../../lib/dataCache";
 import { useLanguage } from "../../context/useLanguage";
 import type { PlayerProfile, SeasonAverages } from "../player/types";
@@ -31,6 +31,7 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
     averages: Record<string, Record<string, SeasonAverages>>;
   } | null>(null);
   const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -41,7 +42,9 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
       ),
     ])
       .then(([profiles, averages]) => {
-        if (active) setData({ profiles, averages });
+        if (!active) return;
+        setData({ profiles, averages });
+        setFailed(false);
       })
       .catch(() => {
         if (active) setFailed(true);
@@ -49,7 +52,7 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
     return () => {
       active = false;
     };
-  }, []);
+  }, [retry]);
 
   const leaders = useMemo(() => {
     if (!data) return [];
@@ -65,11 +68,9 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
       .slice(0, TOP_N);
   }, [data, season, stat]);
 
-  if (failed) return null;
-
   return (
     <aside
-      className="rounded border border-border bg-background-primary"
+      className="rounded border border-border-light bg-background-primary shadow-sm"
       aria-label={tr ? "Sezon liderleri" : "Season leaders"}
     >
       <div className="flex items-center justify-between gap-2 border-b border-border-light px-4 py-3">
@@ -79,26 +80,25 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
         <span className="text-xs tabular-nums text-text-muted">{season}</span>
       </div>
 
-      <div role="tablist" className="flex gap-4 border-b border-border-light px-4">
-        {STATS.map((s) => (
-          <button
-            key={s.key}
-            type="button"
-            role="tab"
-            aria-selected={stat === s.key}
-            onClick={() => setStat(s.key)}
-            className={`-mb-px cursor-pointer border-b-2 py-2 text-xs transition-colors ${
-              stat === s.key
-                ? "border-primary font-semibold text-text-primary"
-                : "border-transparent font-medium text-text-secondary hover:text-text-primary"
-            }`}
-          >
-            {tr ? s.tr : s.en}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        ariaLabel={tr ? "Lider kategorisi" : "Leader category"}
+        activeKey={stat}
+        onChange={setStat}
+        className="px-4"
+        items={STATS.map((s) => ({ id: s.key, label: tr ? s.tr : s.en }))}
+      />
 
-      {!data ? (
+      {failed && !data ? (
+        <InlineError
+          title={tr ? "Liderler yüklenemedi" : "Leaders failed to load"}
+          message={tr ? "Bağlantıyı kontrol edip tekrar deneyin." : "Check the connection and try again."}
+          onRetry={() => {
+            setFailed(false);
+            setRetry((n) => n + 1);
+          }}
+          bordered={false}
+        />
+      ) : !data ? (
         <div className="space-y-2 p-4" aria-busy="true">
           {Array.from({ length: TOP_N }, (_, i) => (
             <Skeleton key={i} className="h-8 w-full rounded" />
@@ -123,7 +123,7 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
                   {p.PLAYER_NAME}
                 </span>
                 {team && <TeamLogo abbr={team} name={team} size={18} className="shrink-0" />}
-                <span className="w-10 text-right text-sm font-semibold tabular-nums text-text-primary">
+                <span className="w-10 text-right text-sm font-semibold tabular-nums text-accent-teal">
                   {value.toFixed(1)}
                 </span>
               </button>

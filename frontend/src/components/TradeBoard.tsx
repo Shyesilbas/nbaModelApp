@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import TeamLogo from "./TeamLogo";
 import PlayerPhoto from "./PlayerPhoto";
-import { Button, Card, DatePicker, EmptyState, InlineError, Select, Skeleton } from "./common";
+import { Button, Card, DatePicker, EmptyState, InlineError, Select, Skeleton, PageHeader, SegmentedControl } from "./common";
 import { loadPrivateApi } from "../lib/dataCache";
 import { TEAM_NAME_BY_ABBR, type NbaTeamAbbr } from "../lib/nbaTeams";
 import { useLanguage } from "../context/useLanguage";
@@ -53,7 +53,7 @@ function TierTag({ impact }: { impact: number | null | undefined }) {
   if (impact == null) return null;
   const tier = tierOf(impact);
   return (
-    <span className="rounded-sm border border-border bg-background-tertiary px-2 py-0.5 text-xs font-medium text-text-secondary">
+    <span className="text-xs font-medium text-text-secondary">
       {language === "tr" ? tier.tr : tier.label} · <span className="tabular-nums">{impact.toFixed(1)}</span>
     </span>
   );
@@ -120,7 +120,7 @@ function SideColumn({
             <button
               type="button"
               onClick={() => onSelectTeam(side.team)}
-              className="cursor-pointer truncate text-left text-sm font-semibold text-text-primary transition-colors hover:text-primary hover:underline"
+              className="cursor-pointer truncate text-left text-sm font-semibold text-text-primary transition-colors hover:text-accent-teal hover:underline"
             >
               {resolvedTeam}
             </button>
@@ -146,7 +146,7 @@ function SideColumn({
                   <button
                     type="button"
                     onClick={() => onSelectPlayer(p.id)}
-                    className="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-text-primary transition-colors hover:text-primary hover:underline"
+                    className="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-text-primary transition-colors hover:text-accent-teal hover:underline"
                   >
                     {p.name}
                   </button>
@@ -196,7 +196,7 @@ function TradeCard({
         </div>
         <div className="flex items-center gap-3 text-xs text-text-secondary">
           <span className="tabular-nums">{formatDate(trade.date)}</span>
-          <span className="rounded-sm border border-border bg-background-tertiary px-2 py-0.5 font-medium tabular-nums">
+          <span className="font-medium tabular-nums">
             {count} {tr ? "oyuncu" : count === 1 ? "player" : "players"}
           </span>
         </div>
@@ -248,7 +248,7 @@ function MovesCard({
                 <button
                   type="button"
                   onClick={() => onSelectPlayer(m.player.id)}
-                  className="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-text-primary transition-colors hover:text-primary hover:underline"
+                  className="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-text-primary transition-colors hover:text-accent-teal hover:underline"
                 >
                   {m.player.name}
                 </button>
@@ -396,15 +396,13 @@ export default function TradeBoard({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-text-primary sm:text-xl">{t.trades.title}</h1>
-          <p className="mt-0.5 text-xs text-text-secondary">{t.trades.subtitle}</p>
-        </div>
-        {!loading && !error && events.length > 0 && (
-          <span className="text-xs tabular-nums text-text-secondary">{summary}</span>
-        )}
-      </div>
+      <PageHeader
+        title={t.trades.title}
+        subtitle={t.trades.subtitle}
+        actions={!loading && !error && events.length > 0 ? (
+          <span className="text-sm tabular-nums text-text-tertiary">{summary}</span>
+        ) : undefined}
+      />
 
       {loading ? (
         <TradesSkeleton label={t.trades.loading} />
@@ -467,31 +465,19 @@ export default function TradeBoard({
               </div>
             )}
 
-            <div
-              role="group"
-              aria-label={tr ? "Hareket türü" : "Movement type"}
-              className="inline-flex items-center rounded border border-border bg-background-tertiary p-0.5 text-xs font-medium"
-            >
-              {KINDS.map((k) => (
-                <button
-                  key={k}
-                  type="button"
-                  aria-pressed={kind === k}
-                  onClick={() => {
-                    setKind(k);
-                    setDateChoice(null);
-                    setShown(PAGE);
-                  }}
-                  className={`cursor-pointer rounded-sm px-2.5 py-1.5 transition-colors ${
-                    kind === k
-                      ? "bg-background-primary font-semibold text-text-primary"
-                      : "text-text-secondary hover:text-text-primary"
-                  }`}
-                >
-                  {k === "all" ? t.trades.all : k === "trade" ? t.trades.tradesOnly : t.trades.waiversOnly}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              ariaLabel={tr ? "Hareket türü" : "Movement type"}
+              value={kind}
+              onChange={(k) => {
+                setKind(k);
+                setDateChoice(null);
+                setShown(PAGE);
+              }}
+              items={KINDS.map((k) => ({
+                id: k,
+                label: k === "all" ? t.trades.all : k === "trade" ? t.trades.tradesOnly : t.trades.waiversOnly,
+              }))}
+            />
 
             <div className="w-48">
               <Select

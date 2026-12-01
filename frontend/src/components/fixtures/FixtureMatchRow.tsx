@@ -113,11 +113,11 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
 
         <div className="flex w-20 shrink-0 items-center justify-center text-center tabular-nums sm:w-24">
           {!isCompleted ? (
-            <span className="inline-flex items-center whitespace-nowrap rounded-sm bg-background-tertiary px-2 py-1 text-xs font-medium tabular-nums text-text-secondary">
+            <span className="inline-flex items-center whitespace-nowrap text-xs font-medium tabular-nums text-text-secondary">
               {statusText}
             </span>
           ) : (
-            <div className="inline-flex items-center justify-center gap-1.5 rounded bg-background-tertiary px-2.5 py-1 text-sm sm:text-base">
+            <div className="inline-flex items-center justify-center gap-1.5 text-base tabular-nums">
               <span className={awayWon ? "font-semibold text-text-primary" : "font-medium text-text-secondary"}>
                 {game.AWAY_SCORE}
               </span>
@@ -144,7 +144,7 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
             }}
             className="inline-flex items-center gap-1 rounded-sm border border-border bg-background-primary px-2 py-1 text-xs font-medium text-text-secondary transition-colors hover:border-card-border-hover hover:text-text-primary disabled:opacity-50"
           >
-            <RefreshCw size={12} strokeWidth={1.5} className={isRefreshing ? "animate-spin text-primary" : ""} />
+            <RefreshCw size={12} strokeWidth={1.5} className={isRefreshing ? "animate-spin text-accent-teal" : ""} />
             <span className="hidden sm:inline">{isRefreshing ? "..." : tr ? "Yenile" : "Refresh"}</span>
           </button>
         ) : isCompleted ? (
@@ -161,7 +161,7 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
               event.stopPropagation();
               onPredict();
             }}
-            className="inline-flex items-center gap-1 rounded-sm px-1.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-background-primary hover:text-primary"
+            className="inline-flex items-center gap-1 rounded-sm px-1.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-background-primary hover:text-accent-teal"
           >
             <Sparkles size={13} strokeWidth={1.5} />
             <span className="hidden sm:inline">{tr ? "Tahmin" : "Predict"}</span>

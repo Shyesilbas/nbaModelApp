@@ -115,7 +115,7 @@ export function PlayerBoxTable({
     const pMin = parseMinutes(p.MIN);
     return (
       <tr key={p.PLAYER_ID} className="group transition-colors hover:bg-background-tertiary">
-        <td className="sticky left-0 z-10 bg-background-primary px-3 py-2 transition-colors group-hover:bg-background-tertiary">
+        <td className="sticky left-0 z-sticky bg-background-primary px-3 py-2 transition-colors group-hover:bg-background-tertiary">
           <button
             type="button"
             onClick={() => goToPlayer(p.PLAYER_ID)}
@@ -133,7 +133,7 @@ export function PlayerBoxTable({
           <div className="flex items-center justify-end gap-2">
             <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-background-tertiary md:block">
               <div
-                className="h-full rounded-full bg-primary"
+                className="h-full rounded-full bg-accent-teal"
                 style={{ width: `${maxPts > 0 ? ((p.PTS ?? 0) / maxPts) * 100 : 0}%` }}
               />
             </div>
@@ -150,9 +150,9 @@ export function PlayerBoxTable({
             pm == null
               ? "text-text-muted"
               : pm > 0
-                ? "font-medium text-status-success"
+                ? "font-medium text-status-success-text"
                 : pm < 0
-                  ? "font-medium text-status-error"
+                  ? "font-medium text-status-error-text"
                   : "text-text-secondary"
           }`}
         >
@@ -180,14 +180,14 @@ export function PlayerBoxTable({
   );
 
   return (
-    <div className="overflow-x-auto rounded border border-border bg-background-primary">
+    <div className="overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm">
       <table className="w-full text-xs">
         <thead>
           <tr className="border-b border-border bg-background-tertiary">
             <th
               scope="col"
               aria-sort={sortCol === "Player" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
-              className="sticky left-0 z-10 min-w-40 bg-background-tertiary px-3 py-2.5 text-left text-xs font-medium text-text-secondary sm:min-w-48"
+              className="sticky left-0 z-sticky min-w-40 bg-background-tertiary px-3 py-2.5 text-left text-xs font-medium text-text-secondary sm:min-w-48"
             >
               <button
                 type="button"
@@ -198,7 +198,7 @@ export function PlayerBoxTable({
                   {tr ? "Oyuncu" : "Player"}
                 </span>
                 {sortCol === "Player" &&
-                  (sortDir === "asc" ? <ChevronUp size={16} className="text-primary" /> : <ChevronDown size={16} className="text-primary" />)}
+                  (sortDir === "asc" ? <ChevronUp size={16} className="text-accent-teal" /> : <ChevronDown size={16} className="text-accent-teal" />)}
               </button>
             </th>
             {STAT_COLUMNS.map(({ key, label, hideOnMobile }) => {
@@ -219,7 +219,7 @@ export function PlayerBoxTable({
                   >
                     <span>{label}</span>
                     {isActive &&
-                      (sortDir === "asc" ? <ChevronUp size={16} className="text-primary" /> : <ChevronDown size={16} className="text-primary" />)}
+                      (sortDir === "asc" ? <ChevronUp size={16} className="text-accent-teal" /> : <ChevronDown size={16} className="text-accent-teal" />)}
                   </button>
                 </th>
               );
@@ -247,7 +247,7 @@ export function PlayerBoxTable({
         {played.length > 0 && (
           <tfoot>
             <tr className="border-t border-border bg-background-tertiary">
-              <td className="sticky left-0 z-10 bg-background-tertiary px-3 py-2.5 text-xs font-semibold text-text-primary">
+              <td className="sticky left-0 z-sticky bg-background-tertiary px-3 py-2.5 text-xs font-semibold text-text-primary">
                 {tr ? "Takım toplamı" : "Team totals"}
               </td>
               <td />

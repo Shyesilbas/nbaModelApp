@@ -13,7 +13,7 @@ export const LanguageToggle: React.FC<LanguageToggleProps> = ({ className = "" }
     <button
       type="button"
       onClick={toggleLanguage}
-      className={`inline-flex items-center gap-1.5 rounded border border-border bg-background-primary px-2.5 py-1.5 text-xs font-semibold text-text-primary transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${className}`}
+      className={`inline-flex items-center gap-1.5 rounded border border-border-light bg-background-primary shadow-sm px-2.5 py-1.5 text-xs font-semibold text-text-primary transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${className}`}
       title={t.common.toggleLanguage}
       aria-label={t.common.toggleLanguage}
     >

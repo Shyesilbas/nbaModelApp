@@ -219,7 +219,7 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background-primary text-text-primary">
+    <div className="min-h-screen bg-background-page text-text-primary">
       <div className="flex min-h-screen">
         {/* ── Sidebar ── */}
         <aside
@@ -259,8 +259,8 @@ export default function App() {
                   title={sidebarCollapsed ? item.label : undefined}
                   aria-label={sidebarCollapsed ? item.label : undefined}
                   aria-current={activeTab === item.id ? "page" : undefined}
-                  className={`flex w-full items-center gap-3 rounded px-3 py-2 text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${activeTab === item.id
-                      ? "bg-primary text-white dark:text-background-secondary"
+                  className={`flex w-full items-center gap-3 rounded px-3 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${activeTab === item.id
+                      ? "bg-accent-teal-50 text-accent-teal-800"
                       : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
                     } ${sidebarCollapsed ? "justify-center px-0" : ""}`}
                 >
@@ -277,21 +277,22 @@ export default function App() {
         {/* ── Main ── */}
         <div className="min-w-0 flex-1">
           {/* Top Bar for Desktop and Mobile */}
-          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-border bg-background-primary px-4 py-2.5 lg:px-8">
-            <div className="flex items-center gap-2 lg:hidden">
-              <div className="flex h-7 w-7 items-center justify-center rounded bg-primary text-white dark:text-background-secondary">
+          <header className="sticky top-0 z-header flex items-center justify-between gap-2 border-b border-border-light bg-background-primary px-4 py-2.5 lg:px-8">
+            <div className="flex shrink-0 items-center gap-2 lg:hidden">
+              <div className="flex h-7 w-7 items-center justify-center rounded bg-primary text-text-inverse">
                 <BarChart2 size={16} strokeWidth={1.5} />
               </div>
-              <span className="text-sm font-semibold text-text-primary">NBA Intel</span>
+              <span className="hidden whitespace-nowrap text-sm font-semibold text-text-primary sm:inline">NBA Intel</span>
             </div>
 
             {/* Global Search Bar (Trigger for Cmd+K) */}
-            <div className="flex-1 max-w-md mx-2 sm:mx-0">
+            <div className="min-w-0 max-w-md flex-1">
               <button
                 type="button"
                 onClick={() => setCommandPaletteOpen(true)}
                 aria-label={t.common.searchCmdK}
-                className="flex h-9 w-full items-center justify-between rounded border border-border bg-background-secondary px-3 text-xs text-text-muted hover:border-card-border-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+                // lint-design-allow-fill: the search trigger looks like an input on purpose
+                className="flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded border border-border bg-background-secondary px-3 text-sm text-text-muted transition-colors duration-150 hover:border-card-border-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <Search size={16} strokeWidth={1.5} className="shrink-0" />
@@ -303,7 +304,7 @@ export default function App() {
               </button>
             </div>
 
-            <div className="flex items-center gap-2 ml-auto">
+            <div className="flex shrink-0 items-center gap-2">
               <LanguageToggle />
               <ThemeToggle />
             </div>
@@ -311,7 +312,7 @@ export default function App() {
 
           {/* Mobile nav */}
           <nav
-            className="flex gap-1 overflow-x-auto border-b border-border bg-background-primary px-3 py-2 lg:hidden"
+            className="scrollbar-none flex gap-1 overflow-x-auto border-b border-border-light bg-background-primary px-3 py-2 lg:hidden"
             aria-label={t.common.mobileNav}
           >
             {menu.map((item) => (
@@ -328,11 +329,11 @@ export default function App() {
             ))}
           </nav>
 
-          <main className="mx-auto w-full max-w-6xl p-4 lg:p-8">
+          <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
             <div>
               {error ? (
-                <div className="mx-auto flex max-w-lg flex-col items-center justify-center gap-4 rounded border border-border bg-background-primary p-6 text-center">
-                  <div className="text-status-error">
+                <div className="mx-auto flex max-w-lg flex-col items-center justify-center gap-4 rounded border border-border-light bg-background-primary shadow-sm p-6 text-center">
+                  <div className="text-status-error-text">
                     <RefreshCw size={24} strokeWidth={1.5} />
                   </div>
                   <div>
@@ -341,9 +342,9 @@ export default function App() {
                     </h2>
                     <p className="mt-1 text-sm text-text-secondary">{error}</p>
                   </div>
-                  <p className="rounded border border-border bg-background-tertiary px-3 py-2 text-xs text-text-secondary">
+                  <code className="block rounded border border-border bg-background-tertiary px-3 py-2 font-mono text-xs text-text-secondary">
                     PYTHONPATH=. python3 scripts/build_frontend_store.py
-                  </p>
+                  </code>
                 </div>
               ) : (
                 <div className="space-y-4">

@@ -104,11 +104,11 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
   return (
     <div
       onClick={onOpen}
-      className="group flex w-full cursor-pointer flex-col gap-3 rounded border border-border bg-background-primary p-4 transition-colors hover:border-card-border-hover"
+      className="group flex w-full cursor-pointer flex-col gap-3 rounded border border-border-light bg-background-primary shadow-sm p-4 transition-colors hover:border-card-border-hover"
     >
       <div className="flex items-center justify-between gap-2 empty:hidden">
         {!isCompleted && (
-          <span className="inline-flex items-center rounded-sm bg-background-tertiary px-2 py-0.5 text-xs font-medium tabular-nums text-text-primary">
+          <span className="inline-flex items-center text-xs font-medium tabular-nums text-text-primary">
             {meta[0]}
           </span>
         )}
@@ -137,7 +137,7 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
               }}
               className="inline-flex items-center gap-1 font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
             >
-              <RefreshCw size={14} className={isRefreshing ? "animate-spin text-primary" : ""} />
+              <RefreshCw size={14} className={isRefreshing ? "animate-spin text-accent-teal" : ""} />
               {isRefreshing ? "..." : tr ? "Yenile" : "Refresh"}
             </button>
           )}
@@ -148,7 +148,7 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
                 event.stopPropagation();
                 onPredict();
               }}
-              className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+              className="inline-flex items-center gap-1 font-semibold text-accent-teal hover:underline"
             >
               <Sparkles size={14} />
               {tr ? "Tahmin" : "Predict"}

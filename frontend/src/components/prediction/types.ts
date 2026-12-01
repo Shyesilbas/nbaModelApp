@@ -5,9 +5,9 @@ export interface TeamInfo {
 }
 
 export const INJURY_TONE: Record<string, string> = {
-  Out: "text-status-error",
-  Doubtful: "text-status-warning",
-  Questionable: "text-status-warning",
+  Out: "text-status-error-text",
+  Doubtful: "text-status-warning-text",
+  Questionable: "text-status-warning-text",
   Probable: "text-text-secondary",
-  Available: "text-status-success",
+  Available: "text-status-success-text",
 };

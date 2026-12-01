@@ -18,7 +18,7 @@ export function TeamComparisonBars({
 
   if (!home || !away) {
     return (
-      <div className="rounded border border-border bg-background-primary p-4 sm:p-5 text-xs text-text-secondary">
+      <div className="rounded border border-border-light bg-background-primary shadow-sm p-4 sm:p-5 text-xs text-text-secondary">
         {language === "tr" ? "Takım istatistikleri bu maç için bulunamadı." : "Team stats are not available for this game."}
       </div>
     );
@@ -55,7 +55,7 @@ export function TeamComparisonBars({
   ];
 
   return (
-    <div className="flex flex-col justify-between rounded border border-border bg-background-primary p-4 sm:p-5">
+    <div className="flex flex-col justify-between rounded border border-border-light bg-background-primary shadow-sm p-4 sm:p-5">
       <div className="mb-4 flex items-center justify-between border-b border-border-light pb-3">
         <div>
           <h3 className="text-sm font-semibold text-text-primary">
@@ -68,13 +68,13 @@ export function TeamComparisonBars({
         <div className="flex items-center gap-2 text-xs font-medium">
           <div className="flex items-center gap-1.5">
             <TeamLogo abbr={away.TEAM_ABBREVIATION} size={16} />
-            <span className="rounded-sm border border-border bg-background-tertiary px-1.5 py-0.5 text-text-secondary">
+            <span className="text-text-secondary">
               {away.TEAM_ABBREVIATION}
             </span>
           </div>
           <span className="text-text-muted">vs</span>
           <div className="flex items-center gap-1.5">
-            <span className="rounded-sm border border-border bg-background-tertiary px-1.5 py-0.5 text-text-secondary">
+            <span className="text-text-secondary">
               {home.TEAM_ABBREVIATION}
             </span>
             <TeamLogo abbr={home.TEAM_ABBREVIATION} size={16} />
@@ -106,11 +106,11 @@ export function TeamComparisonBars({
 
               <div className="relative h-1.5 overflow-hidden rounded-full bg-background-tertiary flex">
                 <div
-                  className={`h-full rounded-l-full transition-all ${awayWins && !tied ? "bg-primary" : "bg-border"}`}
+                  className={`h-full rounded-l-full transition-all duration-300 ${awayWins && !tied ? "bg-accent-teal" : "bg-border"}`}
                   style={{ width: `${awayPct}%` }}
                 />
                 <div
-                  className={`h-full rounded-r-full transition-all ${homeWins && !tied ? "bg-primary" : "bg-border"}`}
+                  className={`h-full rounded-r-full transition-all duration-300 ${homeWins && !tied ? "bg-accent-teal" : "bg-border"}`}
                   style={{ width: `${100 - awayPct}%` }}
                 />
               </div>

@@ -54,10 +54,10 @@ export function PlayerSpotlight({ players, homeInfo, awayInfo, gameDate, season 
   const tr = language === "tr";
 
   const statusTag = (p: PlayerMatchupData) => {
-    if (p.status === "OUT") return { text: "OUT", cls: "text-status-error" };
-    if (p.status === "RESTRICTED") return { text: tr ? "Kısıtlı" : "Restricted", cls: "text-status-warning" };
-    if (p.status === "DOUBTFUL") return { text: tr ? "Şüpheli" : "Doubtful", cls: "text-status-warning" };
-    if (p.status === "QUESTIONABLE") return { text: tr ? "Belirsiz" : "Questionable", cls: "text-status-warning" };
+    if (p.status === "OUT") return { text: "OUT", cls: "text-status-error-text" };
+    if (p.status === "RESTRICTED") return { text: tr ? "Kısıtlı" : "Restricted", cls: "text-status-warning-text" };
+    if (p.status === "DOUBTFUL") return { text: tr ? "Şüpheli" : "Doubtful", cls: "text-status-warning-text" };
+    if (p.status === "QUESTIONABLE") return { text: tr ? "Belirsiz" : "Questionable", cls: "text-status-warning-text" };
     return null;
   };
 
@@ -109,7 +109,7 @@ export function PlayerSpotlight({ players, homeInfo, awayInfo, gameDate, season 
               </div>
 
               <div className="overflow-x-auto rounded border border-border">
-                <table className="w-full min-w-[360px] text-xs">
+                <table className="w-full min-w-96 text-xs">
                   <thead className="border-b border-border bg-background-tertiary text-text-secondary">
                     <tr>
                       <th scope="col" className="px-3 py-2 text-left font-medium">{t.common.player}</th>
@@ -128,13 +128,13 @@ export function PlayerSpotlight({ players, homeInfo, awayInfo, gameDate, season 
                         <tr
                           key={p.player_id}
                           {...openRow(p, side.isHome)}
-                          className="group cursor-pointer transition-colors hover:bg-background-tertiary/40 focus-visible:bg-background-tertiary/40 focus-visible:outline-none"
+                          className="group cursor-pointer transition-colors hover:bg-background-tertiary focus-visible:bg-background-secondary focus-visible:outline-none"
                         >
                           <td className="px-3 py-2">
                             <div className="flex items-center gap-2.5">
                               <PlayerPhoto playerId={p.player_id} name={p.player_name} size={32} className="shrink-0 rounded-full border border-border" />
                               <div className="min-w-0">
-                                <p className={`truncate text-sm font-semibold transition-colors group-hover:text-primary ${isOut ? "text-text-secondary" : "text-text-primary"}`}>
+                                <p className={`truncate text-sm font-semibold transition-colors group-hover:text-accent-teal ${isOut ? "text-text-secondary" : "text-text-primary"}`}>
                                   {p.player_name}
                                 </p>
                                 <p className="text-xs text-text-muted">

@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 
 import TeamLogo from "./TeamLogo";
-import { Button, DatePicker, EmptyState, InlineError, Input, Skeleton } from "./common";
+import { Button, DatePicker, EmptyState, InlineError, Input, Skeleton, PageHeader, Tabs } from "./common";
 import {
   normalizeGameFullPrediction,
   predictGameFull,
@@ -242,14 +242,12 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-lg font-semibold text-text-primary sm:text-xl">{t.menu.predictions}</h1>
-        <p className="mt-0.5 text-xs text-text-secondary">
-          {tr
-            ? "Oynanmamış maçlar için kazanma olasılığı, skor farkı ve oyuncu projeksiyonları üretin."
-            : "Generate win probabilities, score projections, and player stat lines for upcoming games."}
-        </p>
-      </div>
+      <PageHeader
+        title={t.menu.predictions}
+        subtitle={tr
+          ? "Oynanmamış maçlar için kazanma olasılığı, skor farkı ve oyuncu projeksiyonları üretin."
+          : "Generate win probabilities, score projections, and player stat lines for upcoming games."}
+      />
 
       {loadingData ? (
         <div className="space-y-5" aria-busy="true" aria-label={t.predictions.loadingEngine}>
@@ -259,20 +257,20 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
       ) : (
         <div className="space-y-5">
           {dataError && (
-            <div className="flex items-start gap-3 rounded border border-status-warning/20 bg-status-warning/10 p-4 text-status-warning">
+            <div className="flex items-start gap-3 rounded border border-status-warning-border bg-status-warning-bg p-4 text-status-warning-text">
               <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
               <p className="m-0 text-xs font-medium">{dataError}</p>
             </div>
           )}
 
           {/* SECTION 1: SELECTION PANEL */}
-          <div className="overflow-hidden rounded border border-border bg-background-primary">
+          <div className="overflow-hidden rounded border border-border-light bg-background-primary shadow-sm">
             <button
               id="selector-toggle"
               type="button"
               aria-expanded={selectorOpen}
               onClick={() => setSelectorOpen((v) => !v)}
-              className="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-background-secondary/50"
+              className="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-background-tertiary"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <Calendar size={16} className="shrink-0 text-text-secondary" aria-hidden="true" />
@@ -323,15 +321,14 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
                 </div>
 
                 {filteredSchedule.length === 0 ? (
-                  <div className="rounded border border-border bg-background-secondary p-6 text-center text-xs text-text-secondary">
-                    {teamQuery
-                      ? tr
-                        ? "Aramaya uyan maç bulunamadı."
-                        : "No games match your search."
-                      : tr
-                        ? "Bu tarih için henüz oynanmamış maç bulunamadı."
-                        : "No upcoming games found for this date."}
-                  </div>
+                  <EmptyState
+                    compact
+                    title={
+                      teamQuery
+                        ? (tr ? "Aramaya uyan maç bulunamadı" : "No games match your search")
+                        : (tr ? "Bu tarih için oynanmamış maç yok" : "No upcoming games for this date")
+                    }
+                  />
                 ) : (
                   <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                     {filteredSchedule.map((g) => {
@@ -349,7 +346,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
                           aria-pressed={isSelected}
                           className={`flex cursor-pointer items-center justify-between gap-3 rounded border p-3 text-left transition-colors ${
                             isSelected
-                              ? "border-primary bg-background-secondary"
+                              ? "border-accent-teal bg-accent-teal-50"
                               : "border-border bg-background-primary hover:border-card-border-hover"
                           }`}
                         >
@@ -451,7 +448,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
               {(result.win_probability?.error ||
                 result.score_prediction?.error ||
                 result.score_prediction?.confidence_warning) && (
-                <div className="space-y-1 rounded border border-status-warning/20 bg-status-warning/10 p-4 text-xs font-medium text-status-warning">
+                <div className="space-y-1 rounded border border-status-warning-border bg-status-warning-bg p-4 text-xs font-medium text-status-warning-text">
                   {result.win_probability?.error && (
                     <p className="m-0 flex items-center gap-1.5">
                       <AlertTriangle size={16} aria-hidden="true" />
@@ -477,12 +474,9 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
               {(result.is_preseason ||
                 result.season_type === "Pre Season" ||
                 result.season_type === "Preseason") && (
-                <div className="flex items-center gap-3 rounded border border-border bg-background-secondary p-4 text-xs text-text-primary">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded border border-border bg-background-primary text-xs font-semibold text-primary">
-                    PRE
-                  </div>
+                <div className="flex items-start gap-2.5 border-l-2 border-status-info pl-3">
                   <div className="space-y-0.5">
-                    <p className="m-0 text-xs font-semibold text-text-primary">
+                    <p className="m-0 text-sm font-medium text-text-primary">
                       {tr ? "Hazırlık Maçı Kalibrasyonu Devrede" : "Pre-Season Calibration Active"}
                     </p>
                     <p className="m-0 text-xs leading-relaxed text-text-secondary">
@@ -506,33 +500,18 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
 
               <InjuryReportStamp published={result.injury_report?.published_et} mode="used" />
 
-              <section className="overflow-hidden rounded border border-border bg-background-primary">
-                <div
-                  role="tablist"
-                  aria-label={tr ? "Tahmin raporu bölümleri" : "Prediction report sections"}
-                  className="flex border-b border-border bg-background-primary px-3 sm:px-4"
-                >
-                  {([
-                    { id: "overview", label: tr ? "Genel Bakış" : "Overview" },
+              <section className="overflow-hidden rounded border border-border-light bg-background-primary shadow-sm">
+                <Tabs
+                  ariaLabel={tr ? "Tahmin raporu bölümleri" : "Prediction report sections"}
+                  activeKey={activeResultTab}
+                  onChange={setActiveResultTab}
+                  className="px-4 sm:px-5"
+                  items={[
+                    { id: "overview", label: tr ? "Genel bakış" : "Overview" },
                     { id: "explanation", label: tr ? "Gerekçe" : "Rationale" },
                     { id: "players", label: tr ? "Oyuncular" : "Players" },
-                  ] as const).map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={activeResultTab === tab.id}
-                      onClick={() => setActiveResultTab(tab.id)}
-                      className={`cursor-pointer border-b-2 px-3 py-3 text-xs font-medium transition-colors sm:text-sm ${
-                        activeResultTab === tab.id
-                          ? "border-primary font-semibold text-text-primary"
-                          : "border-transparent text-text-secondary hover:border-border hover:text-text-primary"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
+                  ]}
+                />
 
                 <div role="tabpanel" className="space-y-5 p-4 sm:p-5 lg:p-6">
                   {activeResultTab === "overview" && (
@@ -545,10 +524,10 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
                           winnerInfo={winnerInfo}
                         />
                       )}
-                      <div className="rounded border border-border bg-background-secondary p-3.5 text-xs leading-relaxed text-text-secondary">
+                      <div className="border-t border-border-light pt-3 text-xs leading-relaxed text-text-tertiary">
                         {t.predictions.disclaimerText}
                         {result.final_display_recommendation?.warning && (
-                          <span className="mt-1 block font-medium text-status-warning">
+                          <span className="mt-1 block font-medium text-status-warning-text">
                             {result.final_display_recommendation.warning}
                           </span>
                         )}
@@ -577,11 +556,11 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
                         />
                       </div>
                     ) : (
-                      <div className="rounded border border-border bg-background-secondary p-6 text-center text-xs text-text-secondary">
-                        {tr
-                          ? "Bu tahminde oyuncu projeksiyonları oluşturulamadı."
-                          : "Player projections could not be generated for this prediction."}
-                      </div>
+                      <EmptyState
+                        compact
+                        title={tr ? "Oyuncu projeksiyonu yok" : "No player projections"}
+                        description={tr ? "Bu tahmin için oyuncu projeksiyonları oluşturulamadı." : "Player projections could not be generated for this prediction."}
+                      />
                     ))}
                 </div>
               </section>

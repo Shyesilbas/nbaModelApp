@@ -42,7 +42,7 @@ export function QuarterScores({
   const homeWon = winnerAbbr ? winnerAbbr === homeAbbr : homeTotal > awayTotal;
 
   return (
-    <div className="rounded border border-border bg-background-primary p-4 sm:p-5">
+    <div className="rounded border border-border-light bg-background-primary shadow-sm p-4 sm:p-5">
       <div className="mb-3 flex items-center justify-between border-b border-border-light pb-3">
         <div>
           <h3 className="text-sm font-semibold text-text-primary">

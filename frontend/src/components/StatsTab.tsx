@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Card, EmptyState, InlineError, Select, Skeleton } from "./common";
+import { Card, EmptyState, InlineError, Select, Skeleton, PageHeader } from "./common";
 import PlayerPhoto from "./PlayerPhoto";
 import TeamLogo from "./TeamLogo";
 import { loadPrivateApi, loadPrivateApiFresh } from "../lib/dataCache";
@@ -38,6 +38,9 @@ function PlayerList({ title, rows, digits = 0, onSelectPlayer, onSelectGame }: {
   onSelectPlayer?: (id: number) => void;
   onSelectGame?: (gameId: string) => void;
 }) {
+  const { formatDate } = useLanguage();
+  // Season highs arrive as "AWY @ HOM, YYYY-MM-DD"; show the date the way the rest of the app does.
+  const subText = (sub: string) => sub.replace(/, (\d{4}-\d{2}-\d{2})$/, (_, d: string) => ` · ${formatDate(d)}`);
   return (
     <Card padding="none">
       <p className="border-b border-border px-4 py-3 text-xs font-medium text-text-secondary">{title}</p>
@@ -45,31 +48,33 @@ function PlayerList({ title, rows, digits = 0, onSelectPlayer, onSelectGame }: {
         {rows.map((r, i) => (
           <li key={`${r.id}-${r.gameId ?? i}`} className="flex items-center gap-3 px-4 py-2.5">
             <span className="w-4 text-xs tabular-nums text-text-muted">{i + 1}</span>
-            <PlayerPhoto playerId={r.id} name={r.name} size={i === 0 ? 48 : 36} />
+            <PlayerPhoto playerId={r.id} name={r.name} size={i === 0 ? 44 : 36} />
             <div className="min-w-0 flex-1">
               <button
                 type="button"
                 onClick={() => onSelectPlayer?.(r.id)}
-                className="block max-w-full cursor-pointer truncate text-left text-sm font-medium text-text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+                title={r.name}
+                className="line-clamp-2 block max-w-full cursor-pointer break-words text-left text-sm font-medium leading-snug text-text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
               >
                 {r.name}
               </button>
-              <div className="flex items-center gap-1.5 text-xs tabular-nums text-text-muted">
+              <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs tabular-nums text-text-muted">
                 {r.team && <TeamLogo abbr={r.team} size={14} />}
                 {r.gameId && onSelectGame ? (
                   <button
                     type="button"
                     onClick={() => onSelectGame(r.gameId!)}
-                    className="cursor-pointer truncate hover:text-text-primary hover:underline"
+                    title={subText(r.sub)}
+                    className="min-w-0 cursor-pointer truncate text-left hover:text-text-primary hover:underline"
                   >
-                    {r.sub}
+                    {subText(r.sub)}
                   </button>
                 ) : (
-                  <span className="truncate">{r.sub}</span>
+                  <span className="min-w-0 truncate" title={subText(r.sub)}>{subText(r.sub)}</span>
                 )}
               </div>
             </div>
-            <span className={`tabular-nums text-text-primary ${i === 0 ? "text-2xl font-semibold" : "text-lg font-medium"}`}>
+            <span className={`shrink-0 tabular-nums text-text-primary ${i === 0 ? "text-2xl font-semibold" : "text-lg font-medium"}`}>
               {r.value.toFixed(digits)}
             </span>
           </li>
@@ -100,17 +105,19 @@ function GameList({ title, games, onSelectGame }: {
                 className="flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
               >
                 <span className="w-4 text-xs tabular-nums text-text-muted">{i + 1}</span>
-                <div className="flex min-w-0 flex-1 items-center gap-2 text-sm tabular-nums">
-                  <TeamLogo abbr={g.AWAY_TEAM_ABBREVIATION} size={28} />
-                  <span className="font-medium text-text-primary">{g.AWAY_SCORE}</span>
-                  <span className="text-text-muted">-</span>
-                  <span className="font-medium text-text-primary">{g.HOME_SCORE}</span>
-                  <TeamLogo abbr={g.HOME_TEAM_ABBREVIATION} size={28} />
-                  <span className="ml-2 truncate text-xs text-text-muted">
-                    {g.AWAY_TEAM_ABBREVIATION} @ {g.HOME_TEAM_ABBREVIATION}, {formatDate(g.GAME_DATE)}
-                  </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-sm tabular-nums">
+                    <TeamLogo abbr={g.AWAY_TEAM_ABBREVIATION} size={24} />
+                    <span className="font-medium text-text-primary">{g.AWAY_SCORE}</span>
+                    <span className="text-text-muted">-</span>
+                    <span className="font-medium text-text-primary">{g.HOME_SCORE}</span>
+                    <TeamLogo abbr={g.HOME_TEAM_ABBREVIATION} size={24} />
+                  </div>
+                  <p className="mt-0.5 truncate text-xs tabular-nums text-text-muted">
+                    {g.AWAY_TEAM_ABBREVIATION} @ {g.HOME_TEAM_ABBREVIATION} · {formatDate(g.GAME_DATE)}
+                  </p>
                 </div>
-                <span className={`tabular-nums text-text-primary ${i === 0 ? "text-2xl font-semibold" : "text-lg font-medium"}`}>
+                <span className={`shrink-0 tabular-nums text-text-primary ${i === 0 ? "text-2xl font-semibold" : "text-lg font-medium"}`}>
                   {total}
                 </span>
               </button>
@@ -233,7 +240,7 @@ export default function StatsTab({ onSelectPlayer, onSelectGame }: {
   return (
     <div className="space-y-6">
       <div className="flex items-end justify-between gap-3">
-        <h2 className="text-base font-semibold text-text-primary">{tr ? "İstatistikler" : "Statistics"}</h2>
+        <PageHeader title={tr ? "İstatistikler" : "Statistics"} />
         <div className="w-40">
           <Select
             aria-label={tr ? "Sezon" : "Season"}
@@ -264,10 +271,12 @@ export default function StatsTab({ onSelectPlayer, onSelectGame }: {
           <Section
             title={tr ? "Tek maçta en yüksek" : "Single-game highs"}
           >
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
               <PlayerList title={tr ? "Sayı" : "Points"} rows={highs.PTS} onSelectPlayer={onSelectPlayer} onSelectGame={onSelectGame} />
               <PlayerList title={tr ? "Asist" : "Assists"} rows={highs.AST} onSelectPlayer={onSelectPlayer} onSelectGame={onSelectGame} />
-              <PlayerList title={tr ? "Ribaund" : "Rebounds"} rows={highs.REB} onSelectPlayer={onSelectPlayer} onSelectGame={onSelectGame} />
+              <div className="md:col-span-2 xl:col-span-1">
+                <PlayerList title={tr ? "Ribaund" : "Rebounds"} rows={highs.REB} onSelectPlayer={onSelectPlayer} onSelectGame={onSelectGame} />
+              </div>
             </div>
           </Section>
 

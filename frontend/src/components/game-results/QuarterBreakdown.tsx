@@ -1,4 +1,5 @@
 import PlayerPhoto from "../PlayerPhoto";
+import { Tabs } from "../common";
 import {
   EMPTY_QUARTER_LINE,
   formatSeconds,
@@ -19,26 +20,18 @@ export function PeriodTabs({
   onChange: (v: number | "total") => void;
   totalLabel: string;
 }) {
-  const items: { id: number | "total"; label: string }[] = [
+  const items = [
     { id: "total", label: totalLabel },
-    ...periods.map((p) => ({ id: p.period, label: p.label })),
+    ...periods.map((p) => ({ id: String(p.period), label: p.label })),
   ];
   return (
-    <div role="tablist" className="flex gap-4 text-xs">
-      {items.map((it) => (
-        <button
-          key={String(it.id)}
-          type="button"
-          role="tab"
-          aria-selected={value === it.id}
-          onClick={() => onChange(it.id)}
-          className={`cursor-pointer transition-colors ${value === it.id ? "font-semibold text-text-primary" : "text-text-muted hover:text-text-primary"
-            }`}
-        >
-          {it.label}
-        </button>
-      ))}
-    </div>
+    <Tabs
+      variant="segmented"
+      ariaLabel={totalLabel}
+      activeKey={String(value)}
+      onChange={(id) => onChange(id === "total" ? "total" : Number(id))}
+      items={items}
+    />
   );
 }
 

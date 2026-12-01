@@ -47,19 +47,20 @@ export function GameCard({
   return (
     <div
       onClick={onOpen}
-      className="group relative flex w-full cursor-pointer flex-col justify-between rounded border border-border bg-background-primary text-left transition-colors hover:border-card-border-hover"
+      className="group relative flex w-full cursor-pointer flex-col justify-between rounded border border-border-light bg-background-primary shadow-sm text-left transition-colors hover:border-card-border-hover"
     >
       {/* Top Meta Bar */}
       <div className="flex items-center justify-between gap-3 border-b border-border-light px-4 py-2.5">
         <div className="flex items-center gap-1.5">
           <span className="text-xs font-medium text-text-secondary">{seasonLabel}</span>
           {game.SERIES_GAME_NUMBER != null && (
-            <span className="rounded-sm border border-border bg-background-tertiary px-1.5 py-0.5 text-xs tabular-nums text-text-secondary">
+            <span className="text-xs tabular-nums text-text-secondary">
               {tr ? `Maç ${game.SERIES_GAME_NUMBER}` : `Game ${game.SERIES_GAME_NUMBER}`}
             </span>
           )}
           {game.IS_ELIMINATION_GAME && (
-            <span className="rounded-sm border border-border bg-background-tertiary px-1.5 py-0.5 text-xs font-medium text-status-error">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-status-error-text">
+              <span className="h-1.5 w-1.5 rounded-full bg-status-error" aria-hidden="true" />
               {tr ? "Eleme" : "Elimination"}
             </span>
           )}
@@ -186,7 +187,7 @@ export function GameCard({
                   e.stopPropagation();
                   onRefresh?.();
                 }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded border border-border bg-background-primary px-2.5 py-1 text-xs font-medium text-text-primary transition-colors hover:bg-background-tertiary disabled:opacity-50"
+                className="inline-flex cursor-pointer items-center gap-1 rounded border border-border-light bg-background-primary shadow-sm px-2.5 py-1 text-xs font-medium text-text-primary transition-colors hover:bg-background-tertiary disabled:opacity-50"
               >
                 <RefreshCw size={16} className={isRefreshing ? "animate-spin" : ""} aria-hidden="true" />
                 {isRefreshing ? (tr ? "Güncelleniyor..." : "Refreshing...") : tr ? "Yenile" : "Refresh"}
@@ -199,7 +200,7 @@ export function GameCard({
                   e.stopPropagation();
                   onPredict();
                 }}
-                className="inline-flex cursor-pointer items-center gap-1 rounded bg-primary px-2.5 py-1 text-xs font-medium text-white transition-colors hover:bg-primary-hover dark:text-background-secondary"
+                className="inline-flex cursor-pointer items-center gap-1 rounded bg-primary px-2.5 py-1 text-xs font-medium text-text-inverse transition-colors duration-150 hover:bg-primary-hover"
               >
                 <Sparkles size={16} aria-hidden="true" />
                 {tr ? "Tahmin Et" : "Predict"}

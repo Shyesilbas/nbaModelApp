@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Trophy } from "lucide-react";
 import TeamLogo from "../TeamLogo";
+import { SegmentedControl } from "../common";
 import type { ConferenceFilter, TeamStanding } from "./types";
 import type { GameFeedRow } from "../../types/gameFeed";
 import { computeSeasonTeamRecords } from "../../lib/teamRecords";
@@ -86,11 +87,11 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
   }, [standings, conferenceFilter]);
 
   return (
-    <div className="space-y-4 rounded border border-border bg-background-primary p-4 sm:p-5 ">
+    <div className="space-y-4 rounded border border-border-light bg-background-primary shadow-sm p-4 sm:p-5 ">
       {/* Header: Title + Conference Toggle */}
       <div className="flex flex-col items-start justify-between gap-3 border-b border-border pb-3 sm:flex-row sm:items-center">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded bg-status-warning/10 text-status-warning">
+          <div className="flex h-9 w-9 items-center justify-center rounded bg-status-warning-bg text-status-warning-text">
             <Trophy className="h-5 w-5" />
           </div>
           <div>
@@ -104,54 +105,25 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
         </div>
 
         {/* Conference Tabs */}
-        <div
-          role="group"
-          aria-label={language === "tr" ? "Konferans filtresi" : "Conference filter"}
-          className="flex items-center justify-center gap-1 self-stretch rounded border border-border bg-background-tertiary p-1 sm:self-auto"
-        >
-          <button
-            type="button"
-            aria-pressed={conferenceFilter === "all"}
-            onClick={() => setConferenceFilter("all")}
-            className={`cursor-pointer rounded px-3 py-1.5 text-xs font-semibold transition-all ${conferenceFilter === "all"
-                ? "bg-primary text-white dark:text-background-secondary"
-                : "text-text-secondary hover:text-text-primary"
-              }`}
-          >
-            {t.common.all}
-          </button>
-          <button
-            type="button"
-            aria-pressed={conferenceFilter === "east"}
-            onClick={() => setConferenceFilter("east")}
-            className={`cursor-pointer rounded px-3 py-1.5 text-xs font-semibold transition-all ${conferenceFilter === "east"
-                ? "bg-primary text-white dark:text-background-secondary"
-                : "text-text-secondary hover:text-text-primary"
-              }`}
-          >
-            {t.fixtures.easternConference}
-          </button>
-          <button
-            type="button"
-            aria-pressed={conferenceFilter === "west"}
-            onClick={() => setConferenceFilter("west")}
-            className={`cursor-pointer rounded px-3 py-1.5 text-xs font-semibold transition-all ${conferenceFilter === "west"
-                ? "bg-primary text-white dark:text-background-secondary"
-                : "text-text-secondary hover:text-text-primary"
-              }`}
-          >
-            {t.fixtures.westernConference}
-          </button>
-        </div>
+        <SegmentedControl
+          ariaLabel={language === "tr" ? "Konferans filtresi" : "Conference filter"}
+          value={conferenceFilter}
+          onChange={setConferenceFilter}
+          items={[
+            { id: "all", label: t.common.all },
+            { id: "east", label: t.fixtures.easternConference },
+            { id: "west", label: t.fixtures.westernConference },
+          ]}
+        />
       </div>
 
       {/* Standings Table */}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse text-left text-xs">
           <thead>
-            <tr className="border-b border-border bg-background-tertiary/50 text-xs font-semibold text-text-secondary">
+            <tr className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">
               <th scope="col" className="w-12 px-3 py-2.5 text-center">#</th>
-              <th scope="col" className="min-w-[180px] px-3 py-2.5">{t.common.team}</th>
+              <th scope="col" className="min-w-44 px-3 py-2.5">{t.common.team}</th>
               <th scope="col" className="w-10 px-2 py-2.5 text-center" title={language === "tr" ? "Oynanan maç" : "Games Played"}>
                 {language === "tr" ? "O" : "GP"}
               </th>
@@ -233,7 +205,7 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectTeam?.(t.abbr)}
-                        className="truncate text-left font-semibold text-text-primary transition-colors hover:text-primary hover:underline"
+                        className="truncate text-left font-semibold text-text-primary transition-colors hover:text-accent-teal hover:underline"
                         title={t.fullName || t.name}
                       >
                         <span className="hidden md:inline">{t.name}</span>
@@ -247,20 +219,30 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
 
                   {/* Stats */}
                   <td className="px-2 py-2.5 text-center font-semibold tabular-nums text-text-primary">{t.gp}</td>
-                  <td className="px-2 py-2.5 text-center font-semibold tabular-nums text-status-success">{t.w}</td>
+                  <td className="px-2 py-2.5 text-center font-semibold tabular-nums text-status-success-text">{t.w}</td>
                   <td className="px-2 py-2.5 text-center tabular-nums text-text-secondary">{t.l}</td>
                   <td className="px-2 py-2.5 text-center font-semibold tabular-nums text-text-primary">{t.pctFormatted}</td>
                   <td className="px-2 py-2.5 text-center tabular-nums text-text-secondary">{t.gb}</td>
                   <td className="hidden px-2 py-2.5 text-center tabular-nums text-text-secondary md:table-cell">{t.ppg}</td>
                   <td className="hidden px-2 py-2.5 text-center tabular-nums text-text-secondary md:table-cell">{t.oppPpg}</td>
-                  <td className={`px-2 py-2.5 text-center font-semibold tabular-nums ${t.diffNum > 0 ? "text-status-success" : t.diffNum < 0 ? "text-status-error" : "text-text-secondary"
+                  <td className={`px-2 py-2.5 text-center font-semibold tabular-nums ${t.diffNum > 0 ? "text-status-success-text" : t.diffNum < 0 ? "text-status-error-text" : "text-text-secondary"
                     }`}>
                     {t.diff}
                   </td>
                   <td className="hidden px-2 py-2.5 text-center tabular-nums text-text-secondary lg:table-cell">{t.homeRecord}</td>
                   <td className="hidden px-2 py-2.5 text-center tabular-nums text-text-secondary lg:table-cell">{t.awayRecord}</td>
                   <td className="hidden px-2 py-2.5 text-center tabular-nums text-text-secondary sm:table-cell">{t.l10}</td>
-                  <td className="hidden px-2 py-2.5 text-center font-semibold tabular-nums text-text-primary sm:table-cell">{t.streak}</td>
+                  <td
+                    className={`hidden px-2 py-2.5 text-center font-semibold tabular-nums sm:table-cell ${
+                      /^W/i.test(String(t.streak ?? ""))
+                        ? "text-status-success-text"
+                        : /^L/i.test(String(t.streak ?? ""))
+                          ? "text-status-error-text"
+                          : "text-text-secondary"
+                    }`}
+                  >
+                    {t.streak}
+                  </td>
 
                   {/* Form */}
                   <td className="hidden px-3 py-2.5 text-center sm:table-cell">
