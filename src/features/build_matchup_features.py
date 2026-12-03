@@ -323,6 +323,31 @@ def _pregame_rows_cached(season: str, date_str: str, matchups: tuple) -> dict:
     return _pregame_rows_versioned(season, date_str, matchups, raw_mtime, prev_mtime)
 
 
+def _with_scheduled_day(games_df: pd.DataFrame, schedule_df: pd.DataFrame, pred_dt: pd.Timestamp) -> pd.DataFrame:
+    """``games_df`` plus the games scheduled on ``pred_dt`` that it does not hold yet.
+
+    Unplayed games are only in the schedule, so without them ``pregame_team_rows`` sees one
+    matchup per request and rebuilds the whole league's features for every game of the day.
+    The added rows carry no season type, as the requested game did before (placeholder rows
+    then default to the regular season), so the feature values do not change.
+    """
+    if schedule_df is None or schedule_df.empty or "GAME_DATE" not in schedule_df.columns:
+        return games_df
+    day = schedule_df[schedule_df["GAME_DATE"].dt.normalize() == pred_dt.normalize()]
+    if day.empty:
+        return games_df
+    played = set()
+    if not games_df.empty:
+        same_day = games_df[games_df["GAME_DATE"].dt.normalize() == pred_dt.normalize()]
+        played = set(zip(same_day["HOME_TEAM_ABBREVIATION"], same_day["AWAY_TEAM_ABBREVIATION"]))
+    new = [(h, a) not in played for h, a in zip(day["HOME_TEAM_ABBREVIATION"], day["AWAY_TEAM_ABBREVIATION"])]
+    extra = day.loc[new, ["GAME_ID", "GAME_DATE", "HOME_TEAM_ABBREVIATION", "AWAY_TEAM_ABBREVIATION"]].copy()
+    if extra.empty:
+        return games_df
+    extra["SEASON_TYPE"] = None
+    return pd.concat([games_df, extra], ignore_index=True)
+
+
 def pregame_team_rows(season: str, pred_dt: pd.Timestamp, home_team: str, away_team: str, full_games_df: pd.DataFrame) -> dict:
     """Pregame rows for every game scheduled on ``pred_dt`` (one feature build per day)."""
     day = full_games_df[full_games_df["GAME_DATE"].dt.normalize() == pred_dt.normalize()] if not full_games_df.empty else full_games_df
@@ -426,7 +451,8 @@ def build_features(home_team: str, away_team: str, prediction_date: str, season:
     # with true pregame rows for this game.
     venue_home, venue_away = (home_team, away_team) if team_is_home else (away_team, home_team)
     try:
-        pregame = pregame_team_rows(season, pred_dt, venue_home, venue_away, full_games_df)
+        day_games_df = _with_scheduled_day(full_games_df, schedule_df, pred_dt)
+        pregame = pregame_team_rows(season, pred_dt, venue_home, venue_away, day_games_df)
         home_row = pregame.get((home_team, venue_home, venue_away), home_row)
         away_row = pregame.get((away_team, venue_home, venue_away), away_row)
     except Exception as e:

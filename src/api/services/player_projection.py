@@ -331,12 +331,21 @@ def opponent_allowance(opponent_team: str, pred_dt, season: str) -> dict:
 def _load_player_dataset(season: str = None):
     global _player_df_cache
 
-    v4_path = PLAYER_TRAINING_CSV
-    # Without the full training dataset (cloud snapshot) the slim history carries the same raw
-    # game lines; NBA_PLAYER_HISTORY=slim forces it, to check both sources agree.
-    slim = not v4_path.exists() or os.environ.get("NBA_PLAYER_HISTORY") == "slim"
-    if slim:
-        v4_path = PLAYER_HISTORY_SLIM_CSV
+    # The slim history holds the raw game lines of the training dataset, and live form is
+    # recomputed from them, so projections match the full file (checked on game_full output)
+    # at about 80 MB less memory. The full file is used when the slim one is missing or older
+    # than it; NBA_PLAYER_HISTORY=full or =slim forces a source, to check both agree.
+    from src.processing.player_history_slim import slim_is_stale
+
+    forced = os.environ.get("NBA_PLAYER_HISTORY")
+    if forced == "full":
+        slim = False
+    elif forced == "slim":
+        slim = True
+    else:
+        slim = PLAYER_HISTORY_SLIM_CSV.exists() and not slim_is_stale()
+    slim = slim or not PLAYER_TRAINING_CSV.exists()
+    v4_path = PLAYER_HISTORY_SLIM_CSV if slim else PLAYER_TRAINING_CSV
     season_path = None
     if season:
         season_path = Path(get_data_paths(season).player_games_raw)

@@ -10,7 +10,6 @@ import pandas as pd
 from pathlib import Path
 from typing import Dict, Any, Optional
 
-import shap
 from src.core.artifact_paths import resolve_artifact_path
 from src.inference.win_blend import blend_win_probability
 
@@ -69,6 +68,8 @@ class ShapExplainer:
 
         X_imp = imputer.transform(X_local) if imputer else X_local
         X_scaled = scaler.transform(X_imp) if scaler else X_imp
+
+        import shap  # loaded on first use: about 40 MB that the served pages never need
 
         clf_type = type(clf).__name__.lower()
         if "lgbm" in clf_type or "xgb" in clf_type or "catboost" in clf_type or "tree" in clf_type or "forest" in clf_type:
@@ -195,6 +196,8 @@ class ShapExplainer:
         def contributions(model, X):
             if hasattr(model, "named_steps"):  # Ridge pipeline (score_v10 estimator: ridge)
                 return linear_contributions(model, X)
+            import shap
+
             exp = shap.TreeExplainer(model)
             vals = exp.shap_values(X)
             base = exp.expected_value
