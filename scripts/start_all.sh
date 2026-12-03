@@ -63,11 +63,6 @@ if command -v python3 >/dev/null 2>&1; then
       .venv/bin/pip install -q -r requirements.txt >/dev/null 2>&1 || echo "Warning: could not sync requirements.txt"
     fi
 
-    # keep pulling the cloud sync while the app is closed too (launchd agent, macOS only)
-    if [ "$(uname)" = "Darwin" ] && [ ! -f "$HOME/Library/LaunchAgents/com.nbamodelapp.catch-up.plist" ]; then
-      scripts/ops/install_auto_catch_up.sh || echo "Warning: could not install the catch-up agent"
-    fi
-
     # free port 8001 if already bound by an orphan process
     lsof -ti :8001 | xargs kill -9 2>/dev/null || true
 
