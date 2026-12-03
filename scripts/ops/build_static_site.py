@@ -118,6 +118,17 @@ class Exporter:
         self._write(prediction_file(date, home, away), response.json())
 
 
+def newest_report_published(season: str, day: str) -> str | None:
+    """Eastern publish time (ISO) of the newest official injury report of ``day``, None if none or offline."""
+    from src.ingestion.nba_injury_report import latest_report_url
+
+    try:
+        hit = latest_report_url(season, day)
+    except Exception:
+        return None
+    return hit[0].isoformat() if hit else None
+
+
 def _gid(value) -> str:
     return str(value).split(".")[0].zfill(10)
 
@@ -190,9 +201,14 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
             if not _is_final(row):
                 continue
             gid = _gid(row["GAME_ID"])
-            ex.get_once(f"{DATA}/games/{gid}?season={season}")
-            ex.get_once(f"{DATA}/play-by-play/{gid}?season={season}")
-            ex.get_once(f"{DATA}/game-quarters/{gid}?season={season}")
+            urls = [f"{DATA}/{kind}/{gid}?season={season}" for kind in ("games", "play-by-play", "game-quarters")]
+            # A finished game is kept once its play-by-play is exported; until then (ESPN not ready)
+            # all three are rewritten, so the detail picks up officials when the play-by-play lands.
+            if keep_existing and ex.exists(urls[1]):
+                ex.kept += len(urls)
+                continue
+            for url in urls:
+                ex.get(url)
         print(f"  {season}: {len(rows)} games, {ex.written} files so far ({time.time() - started:.0f}s)", flush=True)
 
     for profile in profiles:
@@ -206,8 +222,11 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
         if day != today.isoformat():
             ex.get_once(f"{DATA}/injuries?season={current}&date={day}")
 
-    # Predictions for the scheduled games in the injury report window.
+    # Predictions for the scheduled games in the injury report window. The newest report is noted
+    # before predicting, so a report published during the export only makes the site look older.
     from src.api.services.slate_warmup import slate
+
+    report_published = newest_report_published(current, today.isoformat())
 
     for offset in range(prediction_days):
         day = (today + timedelta(days=offset)).isoformat()
@@ -222,7 +241,13 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
     ex._write(static_file(f"{DATA}/data-sync"), status)
     for season in all_seasons:
         ex._write(static_file(f"{DATA}/data-sync?season={season}"), status)
-    ex._write("site.json", {"built_at": built_at, "current_season": current, "prediction_days": prediction_days})
+    ex._write("site.json", {
+        "built_at": built_at,
+        "current_season": current,
+        "prediction_days": prediction_days,
+        # scripts/ops/pages_stale.py compares this with the newest published report.
+        "injury_report_published": report_published,
+    })
     return ex
 
 

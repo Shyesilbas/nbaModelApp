@@ -7,7 +7,8 @@ name: pages demo
 #   stores-closed.tar.gz  frontend stores of the closed seasons (built once on a machine with their raw data)
 #   static-api.tar.gz     the previous export; finished games and past injury days are kept from it, so
 #                         games exported locally keep their stats.nba.com play-by-play and arena details
-# Each run rebuilds the current season's store from the tracked raw logs, refreshes the live documents
+# Each run rebuilds the current season's store from the tracked raw logs, fetches play-by-play, arena
+# and officials of new games from ESPN (scripts/ops/fetch_espn_extras.py), refreshes the live documents
 # (fixtures, players, model tracking, injuries, today's and tomorrow's predictions), adds new games,
 # saves the export back to the release and deploys.
 #
@@ -57,18 +58,17 @@ jobs:
           tar -xzf "$RUNNER_TEMP/demo/stores-closed.tar.gz" -C data/frontend_store
           tar -xzf "$RUNNER_TEMP/demo/static-api.tar.gz" -C site
 
+      - name: Rebuild the current season box scores
+        run: |
+          PYTHONPATH=. python3 -c "from src.core.season_utils import get_default_season; from src.ingestion.boxscore_service import BoxscoreService; BoxscoreService(save=True, season=get_default_season(), warm_summaries=False).run_and_export()"
+
+      - name: Fetch play-by-play, arena and officials of new games from ESPN
+        continue-on-error: true
+        run: PYTHONPATH=. python3 scripts/ops/fetch_espn_extras.py --site site/api --limit 60
+
       - name: Build the current season store
         run: |
-          PYTHONPATH=. python3 - <<'EOF'
-          from src.core.season_utils import get_default_season
-          from src.frontend_store.builders import build_global_store, build_season_store
-          from src.ingestion.boxscore_service import BoxscoreService
-
-          season = get_default_season()
-          BoxscoreService(save=True, season=season, warm_summaries=False).run_and_export()
-          build_season_store(season, force=True)
-          build_global_store()
-          EOF
+          PYTHONPATH=. python3 -c "from src.core.season_utils import get_default_season; from src.frontend_store.builders import build_global_store, build_season_store; build_season_store(get_default_season(), force=True); build_global_store()"
 
       - name: Export the static API
         run: |

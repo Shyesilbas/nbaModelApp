@@ -87,3 +87,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh workflow run pages.yml --ref main
+      - name: Refresh the Pages demo when a newer injury report is out
+        if: steps.commit.outputs.committed != 'true' && !inputs.dry_run
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: |
+          busy=$(gh run list --workflow pages.yml --limit 10 --json status -q '[.[] | select(.status != "completed")] | length')
+          if [ "$busy" -gt 0 ]; then echo "A Pages build is already queued or running."; exit 0; fi
+          state=$(PYTHONPATH=. python3 scripts/ops/pages_stale.py --site-url "$SITE_URL")
+          echo "Pages demo: $state"
+          if [ "$state" = "stale" ]; then gh workflow run pages.yml --ref main; fi
