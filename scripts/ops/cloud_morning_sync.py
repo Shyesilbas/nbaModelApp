@@ -172,6 +172,22 @@ def _mark_schedule_final(season: str, fetched_game_ids: List[str]) -> None:
     logger.info("Marked %d game(s) Final in %s", int(mask.sum()), sched_path)
 
 
+def _apply_espn_reschedules(season: str, dry_run: bool) -> int:
+    """Move games the NBA rescheduled to ESPN's date and tip-off (see src/ingestion/espn_schedule.py)."""
+    from src.ingestion.espn_schedule import reschedule_from_espn
+
+    sched_path = get_data_paths(season).raw_schedule
+    if not os.path.exists(sched_path):
+        return 0
+    df = pd.read_csv(sched_path, dtype={"GAME_ID": str})
+    fixed, changes = reschedule_from_espn(df, datetime.now(ET).date())
+    for change in changes:
+        logger.info("Rescheduled %s %s: %s -> %s", change["GAME_ID"], change["matchup"], change["from"], change["to"])
+    if changes and not dry_run:
+        write_csv_atomic(fixed, sched_path)
+    return len(changes)
+
+
 def _features_lag_raw(season: str) -> bool:
     """True when non-preseason games in raw/team_games.csv are not yet in features/team_features.csv."""
     paths = get_data_paths(season)
@@ -255,6 +271,7 @@ def main() -> int:
     season = normalize_season(args.season or get_default_season())
     logger.info("=== Cloud Morning Sync (%s) ===", season)
 
+    rescheduled = _apply_espn_reschedules(season, args.dry_run)
     missing_df = find_missing_due_games(season, only_date=args.date)
     missing_raw_ids = set(missing_df["GAME_ID"]) if not missing_df.empty else set()
 
@@ -333,7 +350,7 @@ def main() -> int:
     if not args.skip_transactions:
         _refresh_espn_transactions()
 
-    needs_rebuild = bool(fetched_ids) or bool(aux_updated) or args.force_rebuild or _features_lag_raw(season)
+    needs_rebuild = bool(fetched_ids) or bool(aux_updated) or bool(rescheduled) or args.force_rebuild or _features_lag_raw(season)
     if needs_rebuild:
         _rebuild_derived_inputs(season)
         if not args.skip_reports:
