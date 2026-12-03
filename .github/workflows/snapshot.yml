@@ -56,6 +56,9 @@ jobs:
   snapshot:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -67,6 +70,7 @@ jobs:
       - name: Snapshot games about to start
         run: PYTHONPATH=. python3 scripts/paper_trading_snapshot.py --pre-tip "${{ inputs.pre_tip || '15' }}" --final-attempt 6 ${{ inputs.dry_run && '--dry-run' || '' }}
       - name: Commit the ledger
+        id: commit
         run: |
           git config user.name "snapshot-bot"
           git config user.email "snapshot-bot@users.noreply.github.com"
@@ -75,3 +79,11 @@ jobs:
           git commit -m "ledger: pre-tip snapshot $(date -u +%FT%TZ)"
           git pull --rebase
           git push
+          echo "committed=true" >> "$GITHUB_OUTPUT"
+      - name: Refresh the Pages demo when the ledger changed
+        if: steps.commit.outputs.committed == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run pages.yml --ref main

@@ -1,0 +1,105 @@
+name: pages demo
+
+# Public static demo on GitHub Pages: the frontend built with VITE_STATIC_DATA=1 plus JSON files that
+# scripts/ops/build_static_site.py exports from the real API (no server runs anywhere).
+#
+# State lives in the `demo-data` release:
+#   stores-closed.tar.gz  frontend stores of the closed seasons (built once on a machine with their raw data)
+#   static-api.tar.gz     the previous export; finished games and past injury days are kept from it, so
+#                         games exported locally keep their stats.nba.com play-by-play and arena details
+# Each run rebuilds the current season's store from the tracked raw logs, refreshes the live documents
+# (fixtures, players, model tracking, injuries, today's and tomorrow's predictions), adds new games,
+# saves the export back to the release and deploys.
+#
+# Dispatched by morning-sync.yml after the daily data sync and by snapshot.yml after each ledger commit;
+# the hourly schedule is only a fallback, since GitHub drops most scheduled runs.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 * * * *"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-demo
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements-snapshot.txt
+      - run: pip install -r requirements-snapshot.txt httpx uvicorn
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+        working-directory: frontend
+
+      - name: Restore closed-season stores and the previous export
+        run: |
+          gh release download demo-data -p stores-closed.tar.gz -p static-api.tar.gz -D "$RUNNER_TEMP/demo"
+          mkdir -p data/frontend_store site
+          tar -xzf "$RUNNER_TEMP/demo/stores-closed.tar.gz" -C data/frontend_store
+          tar -xzf "$RUNNER_TEMP/demo/static-api.tar.gz" -C site
+
+      - name: Build the current season store
+        run: |
+          PYTHONPATH=. python3 - <<'EOF'
+          from src.core.season_utils import get_default_season
+          from src.frontend_store.builders import build_global_store, build_season_store
+          from src.ingestion.boxscore_service import BoxscoreService
+
+          season = get_default_season()
+          BoxscoreService(save=True, season=season, warm_summaries=False).run_and_export()
+          build_season_store(season, force=True)
+          build_global_store()
+          EOF
+
+      - name: Export the static API
+        run: |
+          season=$(PYTHONPATH=. python3 -c "from src.core.season_utils import get_default_season; print(get_default_season())")
+          PYTHONPATH=. python3 scripts/ops/build_static_site.py --out site --season "$season" --keep-existing
+
+      - name: Save the export for the next run
+        run: |
+          tar -czf "$RUNNER_TEMP/static-api.tar.gz" -C site api
+          gh release upload demo-data "$RUNNER_TEMP/static-api.tar.gz" --clobber
+
+      - name: Build the frontend
+        working-directory: frontend
+        env:
+          VITE_STATIC_DATA: "1"
+          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+        run: |
+          npm run build
+          cp -R ../site/api dist/api
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

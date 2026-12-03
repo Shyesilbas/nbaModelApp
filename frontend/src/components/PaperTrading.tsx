@@ -7,6 +7,7 @@ import { CalibrationChart, RollingAccuracyChart } from "./paper/PaperCharts";
 import { BaselineComparison, VersionTable, type Evaluation } from "./paper/PaperBaselines";
 import BacktestCalibration from "./paper/BacktestCalibration";
 import PublishSnapshotButton from "./PublishSnapshotButton";
+import { STATIC_DATA } from "../lib/staticData";
 import { loadPrivateApiFresh } from "../lib/dataCache";
 import { CURRENT_SEASON } from "../lib/constants";
 import { fill } from "../lib/fill";
@@ -259,7 +260,7 @@ export default function PaperTrading() {
   if (games.length === 0) {
     return (
       <div className="space-y-4">
-        <PageHeader title={p.title} actions={<PublishSnapshotButton />} />
+        <PageHeader title={p.title} actions={STATIC_DATA ? undefined : <PublishSnapshotButton />} />
         <EmptyState icon={<ClipboardCheck size={32} strokeWidth={1.5} />} title={p.emptyTitle} description={p.emptyBody} />
       </div>
     );
@@ -331,7 +332,7 @@ export default function PaperTrading() {
           >
             {p.howTitle}
           </Button>
-          <PublishSnapshotButton />
+          {!STATIC_DATA && <PublishSnapshotButton />}
         </div>
       </div>
 

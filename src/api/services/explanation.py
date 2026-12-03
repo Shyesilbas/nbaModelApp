@@ -129,7 +129,6 @@ def explain_xgboost_model(model, features_list, feats_dict, perspective: str = "
     if model is None or not features_list:
         return []
 
-    import xgboost as xgb
     row = [feats_dict.get(c, 0.0) for c in features_list]
     X = pd.DataFrame([row], columns=features_list)
 
@@ -138,6 +137,8 @@ def explain_xgboost_model(model, features_list, feats_dict, perspective: str = "
             from src.inference.shap_explainer import linear_contributions
             contribs, _ = linear_contributions(model, X)
         else:
+            import xgboost as xgb  # only for an XGBoost estimator; production score models are Ridge
+
             booster = model.get_booster()
             dmat = xgb.DMatrix(X)
             contribs = booster.predict(dmat, pred_contribs=True)[0]

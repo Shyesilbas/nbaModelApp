@@ -31,6 +31,7 @@ concurrency:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   morning-sync:
@@ -81,3 +82,10 @@ jobs:
           git commit -m "data: morning sync $(date -u +%F)"
           git pull --rebase
           git push
+      - name: Refresh the Pages demo
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run pages.yml --ref main

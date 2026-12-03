@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "../lib/constants";
+import { STATIC_DATA, fetchStatic, predictionPath } from "../lib/staticData";
 import type { InjuryReportSummary } from "../components/prediction/InjuryReportPanel";
 import type { PlayerMatchupData } from "../components/prediction/PlayerMatchupModal";
 import type { NormalizedPrediction, PredictionExplanation, RawScoreRange } from "../types/prediction";
@@ -34,6 +35,11 @@ async function parseJsonResponse<T>(res: Response): Promise<T> {
 }
 
 export async function predictGameFull(request: GameFullRequest): Promise<GameFullResponse> {
+  if (STATIC_DATA) {
+    // Precomputed by scripts/ops/build_static_site.py with the official injury report applied.
+    const path = predictionPath(request.prediction_date, request.home_team_id, request.away_team_id);
+    return fetchStatic<GameFullResponse>(path, "prediction");
+  }
   const res = await fetch(`${API_BASE_URL}/predict/game_full`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

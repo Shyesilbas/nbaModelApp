@@ -1,4 +1,5 @@
 import { API_BASE_URL, API_DATA_TOKEN } from "./constants";
+import { STATIC_DATA, fetchStatic, staticPath, staticUnavailableMessage } from "./staticData";
 
 // All frontend data comes from the ML service (`/frontend-data-api/*`), which serves
 // the SQLite store built by scripts/build_frontend_store.py.
@@ -25,6 +26,10 @@ async function fetchWithStartupRetry(url: string, init?: RequestInit): Promise<R
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  if (STATIC_DATA) {
+    if (init?.method && init.method !== "GET") throw new Error(staticUnavailableMessage("action"));
+    return fetchStatic<T>(staticPath(path));
+  }
   const response = await fetchWithStartupRetry(`${API_BASE_URL}${path}`, init);
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body?.detail || `Server returned ${response.status}`);

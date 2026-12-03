@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""Export every read the frontend makes into static JSON files for the GitHub Pages demo.
+
+The public demo has no server: each GET the frontend sends to ``/frontend-data-api/*`` is answered
+once here, through the real FastAPI app (in-process, no network), and written to a file whose path
+``static_file()`` derives from the URL. ``frontend/src/lib/staticData.ts`` maps a URL to the same
+path, so the two must stay in step (``tests/test_static_site.py`` pins the mapping).
+
+Predictions cannot be computed in the browser, so ``POST /predict/game_full`` is answered here for
+the scheduled games of today and tomorrow (Eastern time), the window the official injury report
+covers, and stored as ``api/predict/game_full/<date>_<home>_<away>.json``.
+
+Incremental mode (``--keep-existing``, used by .github/workflows/pages.yml): the output directory
+already holds the previous export. Closed seasons, finished games, older injury days and trade impact
+values need data only this machine has (stats.nba.com box scores and play-by-play, older raw seasons),
+so files already written are kept and only new games and live documents are written.
+
+Usage:
+    PYTHONPATH=. python3 scripts/ops/build_static_site.py --out site            # full export, all seasons
+    PYTHONPATH=. python3 scripts/ops/build_static_site.py --out site --season 2026-27 --keep-existing
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+# In-process export: no background threads, no rate limit on the thousands of local requests.
+os.environ.setdefault("NBA_WARM_SLATE", "0")
+os.environ.pop("NBA_AUTO_CATCH_UP", None)
+for _name in ("RATE_LIMIT_PREDICT_MAX", "RATE_LIMIT_DATA_API_MAX", "RATE_LIMIT_DEFAULT_MAX"):
+    os.environ[_name] = "100000000"
+
+DATA = "/frontend-data-api"
+_UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
+
+
+def static_file(url: str) -> str:
+    """Relative file for a GET URL: ``/a/b?y=2&x=1`` -> ``a/b/x_1_y_2.json``, no query -> ``a/b/index.json``.
+
+    Query parameters are sorted and every character outside ``[A-Za-z0-9._-]`` becomes ``_``.
+    Mirrored by ``staticPath`` in frontend/src/lib/staticData.ts.
+    """
+    parts = urlsplit(url)
+    path = parts.path.strip("/")
+    query = urlencode(sorted(parse_qsl(parts.query, keep_blank_values=True)))
+    name = _UNSAFE.sub("_", query.replace("=", "_").replace("&", "_")) if query else "index"
+    return f"{path}/{name}.json"
+
+
+def prediction_file(date: str, home: str, away: str) -> str:
+    return f"predict/game_full/{date}_{home.upper()}_{away.upper()}.json"
+
+
+class Exporter:
+    def __init__(self, out: Path, keep_existing: bool = False):
+        from fastapi.testclient import TestClient
+
+        from src.api.main import app
+        from src.api.services.win_prediction import init_model
+
+        init_model()
+        self.client = TestClient(app)  # not entered as a context manager: skips the warmup lifespan
+        self.out = out
+        self.keep_existing = keep_existing
+        self.kept = 0
+        self.written = 0
+        self.bytes = 0
+        self.missing: list[str] = []
+
+    def _write(self, rel: str, payload) -> None:
+        path = self.out / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
+        path.write_text(text, encoding="utf-8")
+        self.written += 1
+        self.bytes += len(text.encode("utf-8"))
+
+    def exists(self, url: str) -> bool:
+        return (self.out / static_file(url)).exists()
+
+    def read(self, url: str):
+        path = self.out / static_file(url)
+        return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
+
+    def get_once(self, url: str):
+        """``get`` unless incremental mode already holds the file (finished games, past days)."""
+        if self.keep_existing and self.exists(url):
+            self.kept += 1
+            return None
+        return self.get(url)
+
+    def get(self, url: str):
+        response = self.client.get(url)
+        if response.status_code != 200:
+            self.missing.append(f"{response.status_code} {url}")
+            return None
+        payload = response.json()
+        self._write(static_file(url), payload)
+        return payload
+
+    def predict(self, date: str, home: str, away: str) -> None:
+        body = {"home_team_id": home, "away_team_id": away, "prediction_date": date}
+        response = self.client.post("/predict/game_full", json=body)
+        if response.status_code != 200:
+            self.missing.append(f"{response.status_code} POST game_full {date} {home}-{away}")
+            return
+        self._write(prediction_file(date, home, away), response.json())
+
+
+def _gid(value) -> str:
+    return str(value).split(".")[0].zfill(10)
+
+
+def _is_final(row: dict) -> bool:
+    return row.get("HOME_SCORE") is not None and str(row.get("GAME_STATUS", "Final")).lower() != "scheduled"
+
+
+def _player_dicts(node):
+    """Every dict in a trade entry that carries a player ``id`` and ``impact``."""
+    if isinstance(node, dict):
+        if "id" in node and "impact" in node:
+            yield node
+        for value in node.values():
+            yield from _player_dicts(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _player_dicts(value)
+
+
+def _fill_trade_impacts(new: list, old: list | None) -> int:
+    """Copy player impact values the new trade list lacks from the previous export (same entry id).
+
+    Impact comes from season averages; the cloud lacks the raw data of older seasons, so entries it
+    rebuilds can miss values the full local export had.
+    """
+    if not old:
+        return 0
+    previous = {entry.get("id"): entry for entry in old}
+    filled = 0
+    for entry in new:
+        match = previous.get(entry.get("id"))
+        if not match:
+            continue
+        impacts = {p["id"]: p["impact"] for p in _player_dicts(match) if p.get("impact") is not None}
+        for player in _player_dicts(entry):
+            if player.get("impact") is None and player["id"] in impacts:
+                player["impact"] = impacts[player["id"]]
+                filled += 1
+    return filled
+
+
+def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_existing: bool = False) -> Exporter:
+    from src.core.season_utils import get_default_season
+    from src.ingestion.nba_injury_report import ET
+
+    current = get_default_season()
+    ex = Exporter(out, keep_existing=keep_existing)
+    started = time.time()
+
+    # Cross-season documents.
+    all_seasons = ex.get(f"{DATA}/seasons") or []
+    profiles = ex.get(f"{DATA}/player-profiles") or []
+    for url in ("player-season-averages", "team-rosters", "backtest-calibration"):
+        ex.get(f"{DATA}/{url}")
+    trades_url = f"{DATA}/trades"
+    previous_trades = ex.read(trades_url) if keep_existing else None
+    trades = ex.get(trades_url)
+    if trades is not None and _fill_trade_impacts(trades, previous_trades):
+        ex._write(static_file(trades_url), trades)
+    ex.get(f"{DATA}/paper-trading?season={current}")
+
+    # Per season: index, rosters, highs, and every game's detail, play-by-play and quarters.
+    for season in seasons or all_seasons:
+        games = ex.get(f"{DATA}/games?season={season}") or []
+        ex.get(f"{DATA}/team-rosters?season={season}")
+        ex.get(f"{DATA}/season-highs?season={season}")
+        rows = games if isinstance(games, list) else games.get("games", [])
+        for row in rows:
+            if not _is_final(row):
+                continue
+            gid = _gid(row["GAME_ID"])
+            ex.get_once(f"{DATA}/games/{gid}?season={season}")
+            ex.get_once(f"{DATA}/play-by-play/{gid}?season={season}")
+            ex.get_once(f"{DATA}/game-quarters/{gid}?season={season}")
+        print(f"  {season}: {len(rows)} games, {ex.written} files so far ({time.time() - started:.0f}s)", flush=True)
+
+    for profile in profiles:
+        ex.get(f"{DATA}/players/{profile['PLAYER_ID']}")
+    print(f"  players: {len(profiles)} profiles ({time.time() - started:.0f}s)", flush=True)
+
+    # Injury reports: today, then every stored day the page lets you pick.
+    today = datetime.now(ET).date()
+    first = ex.get(f"{DATA}/injuries?season={current}&date={today.isoformat()}") or {}
+    for day in first.get("stored_days", []) or []:
+        if day != today.isoformat():
+            ex.get_once(f"{DATA}/injuries?season={current}&date={day}")
+
+    # Predictions for the scheduled games in the injury report window.
+    from src.api.services.slate_warmup import slate
+
+    for offset in range(prediction_days):
+        day = (today + timedelta(days=offset)).isoformat()
+        for home, away in slate(day, current):
+            if not isinstance(home, str) or not isinstance(away, str):
+                continue
+            ex.predict(day, home, away)
+            ex.get(f"{DATA}/injury-changes?home={home}&away={away}&date={day}")
+
+    built_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    status = {"enabled": False, "running": False, "store_built_at": built_at}
+    ex._write(static_file(f"{DATA}/data-sync"), status)
+    for season in all_seasons:
+        ex._write(static_file(f"{DATA}/data-sync?season={season}"), status)
+    ex._write("site.json", {"built_at": built_at, "current_season": current, "prediction_days": prediction_days})
+    return ex
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--out", required=True, type=Path, help="Directory that receives api/... files")
+    parser.add_argument("--season", action="append", help="Season whose games to export (repeatable; default all)")
+    parser.add_argument("--prediction-days", type=int, default=2, help="Days of scheduled games to predict (default 2)")
+    parser.add_argument("--keep-existing", action="store_true",
+                        help="Keep files of finished games and past injury days already in --out")
+    args = parser.parse_args()
+
+    started = time.time()
+    ex = export(args.out / "api", args.season, args.prediction_days, keep_existing=args.keep_existing)
+    print(
+        f"Static export: {ex.written} files written, {ex.kept} kept, {ex.bytes / 1e6:.1f} MB in "
+        f"{time.time() - started:.0f}s; {len(ex.missing)} URLs without data"
+    )
+    by_kind: dict[str, int] = {}
+    for line in ex.missing:
+        status, url = line.split(" ", 1)
+        kind = f"{status} {urlsplit(url).path.split('/')[2] if url.startswith(DATA) else url.split()[0]}"
+        by_kind[kind] = by_kind.get(kind, 0) + 1
+    for kind, count in sorted(by_kind.items()):
+        print(f"  without data: {count} x {kind}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

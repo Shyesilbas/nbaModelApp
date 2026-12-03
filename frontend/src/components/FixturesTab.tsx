@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 import type { GameDetail, GameFeedRow } from "../types/gameFeed";
 import { loadPrivateApi, loadPrivateApiFresh, postPrivateApi } from "../lib/dataCache";
+import { STATIC_DATA } from "../lib/staticData";
 import { useDataSync } from "../lib/dataSync";
 import {
   loadArchivedGameBoxscores,
@@ -795,7 +796,7 @@ export default function FixturesTab({
                   });
                 }
               }}
-              onRefresh={refreshGame}
+              onRefresh={STATIC_DATA ? undefined : refreshGame}
               refreshingGameId={refreshingGameId}
               hasActiveSearch={Boolean(search.trim())}
               onClearSearch={() => setSearch("")}
