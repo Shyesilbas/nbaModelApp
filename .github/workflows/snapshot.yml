@@ -7,6 +7,8 @@ name: paper trading snapshot
 # and :45, so a run in the last 15 minutes before tip-off always sees the report from the last
 # quarter hour. Any run that does fire in that window freezes the game. Runs with no game due exit before any
 # network call. Data inputs come from scripts/ops/publish_snapshot_data.py (run each morning).
+# The external cron dispatches it every 10 minutes around the clock (3,13,...,53 * * * *), not only in
+# game hours, because each run also rebuilds the Pages demo when a newer injury report is out.
 on:
   schedule:
     - cron: "5,15,25,35,45,55 22-23,0-3 * * 1-5"
