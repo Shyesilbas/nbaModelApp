@@ -130,7 +130,11 @@ def load_results(season: str) -> Dict[str, Dict[str, Any]]:
     path = Path(get_data_paths(season).team_games_raw)
     if not path.exists():
         return {}
-    df = pd.read_csv(path, dtype={"GAME_ID": str})
+    return results_from_frame(pd.read_csv(path, dtype={"GAME_ID": str}))
+
+
+def results_from_frame(df: pd.DataFrame) -> Dict[str, Dict[str, Any]]:
+    """load_results on an already loaded raw team game log (for example an older git revision of it)."""
     df = df[df["SEASON_TYPE"].isin(COUNTED_SEASON_TYPES)].dropna(subset=["PTS"])
     results: Dict[str, Dict[str, Any]] = {}
     for gid, grp in df.groupby("GAME_ID"):

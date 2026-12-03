@@ -69,6 +69,9 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-snapshot.txt
       - run: pip install -r requirements-snapshot.txt
+      - name: Remember the commit before this run
+        id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Snapshot games about to start
         run: PYTHONPATH=. python3 scripts/paper_trading_snapshot.py --pre-tip "${{ inputs.pre_tip || '15' }}" --final-attempt 6 ${{ inputs.dry_run && '--dry-run' || '' }}
       - name: Commit the ledger
@@ -82,6 +85,13 @@ jobs:
           git pull --rebase
           git push
           echo "committed=true" >> "$GITHUB_OUTPUT"
+      - name: Telegram notification for the new predictions
+        if: steps.commit.outputs.committed == 'true'
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: PYTHONPATH=. python3 scripts/ops/notify_telegram.py snapshot --base "${{ steps.base.outputs.sha }}"
       - name: Refresh the Pages demo when the ledger changed
         if: steps.commit.outputs.committed == 'true'
         continue-on-error: true
@@ -102,3 +112,10 @@ jobs:
           state=$(PYTHONPATH=. python3 scripts/ops/pages_stale.py --site-url "$SITE_URL")
           echo "Pages demo: $state"
           if [ "$state" = "stale" ]; then gh workflow run pages.yml --ref main; fi
+      - name: Telegram notification on failure
+        if: failure()
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 scripts/ops/notify_telegram.py failure

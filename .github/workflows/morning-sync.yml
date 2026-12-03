@@ -45,6 +45,9 @@ jobs:
           cache: pip
           cache-dependency-path: requirements-snapshot.txt
       - run: pip install -r requirements-snapshot.txt
+      - name: Remember the commit before this run
+        id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Sync missing games, features, and reports
         env:
           INPUT_SEASON: ${{ inputs.season }}
@@ -82,6 +85,17 @@ jobs:
           git commit -m "data: morning sync $(date -u +%F)"
           git pull --rebase
           git push
+      - name: Telegram notification for the new results
+        if: ${{ !inputs.dry_run }}
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          INPUT_SEASON: ${{ inputs.season }}
+        run: |
+          season_args=()
+          if [ -n "$INPUT_SEASON" ]; then season_args+=(--season "$INPUT_SEASON"); fi
+          PYTHONPATH=. python3 scripts/ops/notify_telegram.py results --base "${{ steps.base.outputs.sha }}" "${season_args[@]}"
       - name: Refresh the Pages demo
         if: ${{ !inputs.dry_run }}
         continue-on-error: true
@@ -89,3 +103,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: gh workflow run pages.yml --ref main
+      - name: Telegram notification on failure
+        if: failure()
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 scripts/ops/notify_telegram.py failure
