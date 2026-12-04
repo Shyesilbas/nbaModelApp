@@ -38,9 +38,14 @@ export function staticUnavailableMessage(kind: "data" | "action" | "prediction")
   return tr ? "Bu veri demo sürümünde yok." : "This data is not part of the demo.";
 }
 
-/** Fetch an exported file; a missing file becomes a readable error instead of a 404. */
+/**
+ * Fetch an exported file; a missing file becomes a readable error instead of a 404.
+ * GitHub Pages sends max-age=600, so a plain fetch could show a 10-minute-old prediction after a
+ * rebuild for a newer injury report. "no-cache" revalidates by ETag on every call: an unchanged
+ * file costs a 304, a rebuilt one is downloaded at once.
+ */
 export async function fetchStatic<T>(relativePath: string, kind: "data" | "prediction" = "data"): Promise<T> {
-  const response = await fetch(`${import.meta.env.BASE_URL}api/${relativePath}`);
+  const response = await fetch(`${import.meta.env.BASE_URL}api/${relativePath}`, { cache: "no-cache" });
   if (!response.ok) throw new Error(staticUnavailableMessage(kind));
   return (await response.json()) as T;
 }
