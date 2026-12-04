@@ -191,12 +191,11 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
         ex._write(static_file(trades_url), trades)
     ex.get(f"{DATA}/paper-trading?season={current}")
 
-    # League ranks of every stored season (the cloud restores the closed-season stores, so this
-    # also fills them in on an incremental run); closed seasons never change once written.
+    # League ranks of every stored season, rewritten on every run (about a second per season) so a
+    # refreshed closed-season store in the demo-data release reaches the site without a full export.
     for season in all_seasons:
-        fetch = ex.get if season == current else ex.get_once
         for kind in ("team-ranks", "player-ranks"):
-            fetch(f"{DATA}/{kind}?season={season}")
+            ex.get(f"{DATA}/{kind}?season={season}")
 
     # Per season: index, rosters, highs, and every game's detail, play-by-play and quarters.
     for season in seasons or all_seasons:
