@@ -123,7 +123,20 @@ export default function FixturesTab({
   const [seasonReloadTick, setSeasonReloadTick] = useState(0);
   // Background catch-up with the cloud sync: reload games whenever the store is rebuilt.
   const { running: syncRunning, storeBuiltAt } = useDataSync(selectedSeason);
-  const loadedStoreStamp = useRef<string | null>(null);
+  const seenStoreStamp = useRef<string | null>(null);
+
+  // Reload the games only when the store is rebuilt while the page is open. The first stamp
+  // the sync poll reports is just the baseline of the games already requested: no second request.
+  useEffect(() => {
+    if (!storeBuiltAt) return;
+    if (seenStoreStamp.current && seenStoreStamp.current !== storeBuiltAt) {
+      // cached box scores and play-by-play may be missing the newly synced games
+      setGameDetailCache({});
+      invalidateGameIndexCache();
+      setSeasonReloadTick((n) => n + 1);
+    }
+    seenStoreStamp.current = storeBuiltAt;
+  }, [storeBuiltAt]);
 
 
   useEffect(() => {
@@ -189,12 +202,6 @@ export default function FixturesTab({
       .then((rows) => {
         if (!active) return;
         const currentSeasonRows = rows.map((g) => ({ ...g, SEASON: g.SEASON ?? selectedSeason }));
-        if (storeBuiltAt && loadedStoreStamp.current && loadedStoreStamp.current !== storeBuiltAt) {
-          // the store was rebuilt: cached box scores and play-by-play may be missing new games
-          setGameDetailCache({});
-          invalidateGameIndexCache();
-        }
-        if (storeBuiltAt) loadedStoreStamp.current = storeBuiltAt;
         setAllResults((prev) => [
           ...prev.filter((g) => g.SEASON !== selectedSeason),
           ...currentSeasonRows,
@@ -211,7 +218,7 @@ export default function FixturesTab({
     return () => {
       active = false;
     };
-  }, [selectedSeason, seasonReloadTick, storeBuiltAt]);
+  }, [selectedSeason, seasonReloadTick]);
 
   // Filter pool based on season and season type
   const seasonPool = useMemo(() => {

@@ -21,12 +21,21 @@ export function invalidateGameIndexCache() {
   pbpCache.clear();
 }
 
-export async function loadArchivedGameIndex(season?: string | null): Promise<GameFeedRow[]> {
+// Pages mounted together (fixtures, predictions, team explorer) ask for the same season index;
+// callers that arrive while a request is in flight share it. Later calls still revalidate by ETag.
+const gameIndexInFlight = new Map<string, Promise<GameFeedRow[]>>();
+
+export function loadArchivedGameIndex(season?: string | null): Promise<GameFeedRow[]> {
   const seasonKey = season || CURRENT_SEASON;
-  const rows = await loadPrivateApiFresh<GameFeedRow[]>(
+  const pending = gameIndexInFlight.get(seasonKey);
+  if (pending) return pending;
+  const request = loadPrivateApiFresh<GameFeedRow[]>(
     `/frontend-data-api/games?season=${encodeURIComponent(seasonKey)}`
-  );
-  return rows.map((row) => ({ ...row, GAME_ID: normId(row.GAME_ID), SEASON: seasonKey }));
+  )
+    .then((rows) => rows.map((row) => ({ ...row, GAME_ID: normId(row.GAME_ID), SEASON: seasonKey })))
+    .finally(() => gameIndexInFlight.delete(seasonKey));
+  gameIndexInFlight.set(seasonKey, request);
+  return request;
 }
 
 export async function loadArchivedGameBoxscores(season: string | null | undefined, gameId: string) {
