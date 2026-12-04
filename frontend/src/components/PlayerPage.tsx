@@ -982,7 +982,6 @@ export default function PlayerPage({
   const [gamesData, setGamesData] = useState<Record<string, Record<string, GameRow[]>>>({});
   const [averagesData, setAveragesData] = useState<Record<string, Record<string, SeasonAverages>>>({});
   const [loading, setLoading] = useState(true);
-  const [loadedPlayerIds, setLoadedPlayerIds] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -1079,7 +1078,6 @@ export default function PlayerPage({
   );
 
   const selectedPid = selectedPlayer ? String(selectedPlayer.PLAYER_ID) : null;
-  const playerLoading = Boolean(selectedPid && !loadedPlayerIds[selectedPid]);
 
   useEffect(() => {
     if (!selectedPid) return;
@@ -1109,9 +1107,6 @@ export default function PlayerPage({
       .catch((e: unknown) => {
         if (!active) return;
         setError(e instanceof Error && e.message ? e.message : "__LOAD_ERROR__");
-      })
-      .finally(() => {
-        if (active) setLoadedPlayerIds((prev) => ({ ...prev, [selectedPid]: true }));
       });
     return () => {
       active = false;
@@ -1320,10 +1315,20 @@ export default function PlayerPage({
             season={selectedSeason}
             seasons={availableSeasons}
             avgs={currentAvgs}
-            loading={playerLoading}
             onSeasonChange={setSelectedSeason}
             teamFor={teamForSeason}
-          />
+          >
+            {availableSeasons.length > 0 && (
+              <PlayerStatRanks
+                season={selectedSeason}
+                playerId={selectedPlayer.PLAYER_ID}
+                onSelectPlayer={(id) => {
+                  const profile = profiles.find((p) => p.PLAYER_ID === id);
+                  if (profile) handleSelectPlayer(profile);
+                }}
+              />
+            )}
+          </PlayerHeroCard>
 
           {availableSeasons.length === 0 ? (
             <EmptyState
@@ -1333,15 +1338,6 @@ export default function PlayerPage({
             />
           ) : (
             <>
-              <PlayerStatRanks
-                season={selectedSeason}
-                playerId={selectedPlayer.PLAYER_ID}
-                onSelectPlayer={(id) => {
-                  const profile = profiles.find((p) => p.PLAYER_ID === id);
-                  if (profile) handleSelectPlayer(profile);
-                }}
-              />
-
               {/* Performance Trend Radar */}
               <PlayerTrendRadar
                 games={playerGames[selectedSeason] ?? []}

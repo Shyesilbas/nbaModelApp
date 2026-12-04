@@ -8,7 +8,7 @@ import type { TeamRankKey } from "../../lib/leagueRanks";
 import { useLanguage } from "../../context/useLanguage";
 import { StatRankGrid, type StatRankGroup } from "./StatRankGrid";
 import { RankingModal, type RankingEntry } from "./RankingModal";
-import type { TeamRanksState } from "./useTeamRanks";
+import { useTeamRanks } from "./useTeamRanks";
 
 interface StatDef {
   key: TeamRankKey;
@@ -43,15 +43,15 @@ const fmt = (def: StatDef, v: number | null | undefined) =>
 interface TeamStatRanksProps {
   season: string;
   team: string;
-  ranks: TeamRanksState;
   onSelectTeam: (team: string) => void;
 }
 
 /** Team season stats with league ranks (offense and defense); a stat opens the league table. */
-export function TeamStatRanks({ season, team, ranks, onSelectTeam }: TeamStatRanksProps) {
+export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps) {
   const { language } = useLanguage();
   const tr = language === "tr";
   const [openStat, setOpenStat] = useState<TeamRankKey | null>(null);
+  const ranks = useTeamRanks(season);
   const { data } = ranks;
   const row = data?.teams.find((t) => t.team === team) ?? null;
   const lowerBetter = useMemo(() => new Set(data?.lower_is_better ?? []), [data]);

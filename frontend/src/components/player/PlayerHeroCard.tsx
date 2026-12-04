@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
-import { Card, Skeleton } from "../common";
+import { Card } from "../common";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../../lib/nbaTeams";
-import { fmtPct, fmtStat } from "./format";
 import type { PlayerProfile, SeasonAverages } from "./types";
 import { useLanguage } from "../../context/useLanguage";
 import { formatHeight } from "../../lib/formatHeight";
@@ -96,69 +95,6 @@ function SeasonSelector({
   );
 }
 
-/* ─────────── Stat blocks ─────────── */
-
-function makesOf(made: number | null, att: number | null): string | undefined {
-  return made != null && att != null ? `${fmtStat(made)}/${fmtStat(att)}` : undefined;
-}
-
-function SeasonStats({ avgs }: { avgs: SeasonAverages }) {
-  const { language } = useLanguage();
-  const tr = language === "tr";
-  const primary = [
-    { label: tr ? "Sayı" : "PTS", value: fmtStat(avgs.PTS) },
-    { label: tr ? "Ribaund" : "REB", value: fmtStat(avgs.REB) },
-    { label: tr ? "Asist" : "AST", value: fmtStat(avgs.AST) },
-    { label: tr ? "Dakika" : "MIN", value: fmtStat(avgs.MIN) },
-  ];
-  const secondary = [
-    { label: "FG%", value: fmtPct(avgs.FG_PCT), hint: makesOf(avgs.FGM, avgs.FGA) },
-    { label: "3P%", value: fmtPct(avgs.FG3_PCT), hint: makesOf(avgs.FG3M, avgs.FG3A) },
-    { label: "FT%", value: fmtPct(avgs.FT_PCT), hint: makesOf(avgs.FTM, avgs.FTA) },
-    { label: "STL", value: fmtStat(avgs.STL) },
-    { label: "BLK", value: fmtStat(avgs.BLK) },
-    { label: "TOV", value: fmtStat(avgs.TOV) },
-    { label: "OREB", value: fmtStat(avgs.OREB) },
-    { label: "DREB", value: fmtStat(avgs.DREB) },
-    { label: "+/-", value: fmtStat(avgs.PLUS_MINUS) },
-  ];
-
-  return (
-    <div className="space-y-3">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-        {primary.map((s) => (
-          <div key={s.label}>
-            <dt className="text-xs text-text-secondary">{s.label}</dt>
-            <dd className="text-2xl font-semibold tabular-nums text-accent-teal">{s.value}</dd>
-          </div>
-        ))}
-      </dl>
-      <dl className="grid grid-cols-3 gap-x-4 gap-y-2.5 border-t border-border-light pt-3 sm:grid-cols-5 lg:grid-cols-9">
-        {secondary.map((s) => (
-          <div key={s.label}>
-            <dt className="text-xs text-text-muted">{s.label}</dt>
-            <dd className="text-sm font-medium tabular-nums text-text-primary">{s.value}</dd>
-            {s.hint && <p className="text-xs tabular-nums text-text-muted">{s.hint}</p>}
-          </div>
-        ))}
-      </dl>
-    </div>
-  );
-}
-
-function StatsSkeleton({ tr }: { tr: boolean }) {
-  return (
-    <div className="space-y-3" aria-busy="true" aria-label={tr ? "Sezon ortalamaları yükleniyor" : "Loading season averages"}>
-      <div className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} className="h-12 w-full rounded" />
-        ))}
-      </div>
-      <Skeleton className="h-10 w-full rounded" />
-    </div>
-  );
-}
-
 /* ─────────── Bio ─────────── */
 
 function draftText(p: PlayerProfile, tr: boolean): string {
@@ -179,9 +115,10 @@ interface PlayerHeroCardProps {
   season: string;
   seasons: string[];
   avgs: SeasonAverages | null;
-  loading: boolean;
   onSeasonChange: (s: string) => void;
   teamFor: (s: string) => string | null;
+  /** Season stats shown under the identity row (the league-rank grid). */
+  children?: ReactNode;
 }
 
 export default function PlayerHeroCard({
@@ -189,9 +126,9 @@ export default function PlayerHeroCard({
   season,
   seasons,
   avgs,
-  loading,
   onSeasonChange,
   teamFor,
+  children,
 }: PlayerHeroCardProps) {
   const { language } = useLanguage();
   const tr = language === "tr";
@@ -203,7 +140,6 @@ export default function PlayerHeroCard({
     { label: tr ? "Okul" : "College", value: player.COLLEGE },
     { label: "Draft", value: draftText(player, tr) },
   ];
-  const hasAverages = avgs != null && avgs.games_total > 0;
 
   const bioLine = bio
     .filter((b) => b.value)
@@ -245,40 +181,7 @@ export default function PlayerHeroCard({
         )}
       </div>
 
-      {seasons.length > 0 && (
-        <section className="mt-4 space-y-3 border-t border-border-light pt-3.5" aria-labelledby="player-hero-stats">
-          <h2 id="player-hero-stats" className="text-xs text-text-muted">
-            <span className="tabular-nums">{season}</span> {tr ? "maç başına ortalamalar" : "per-game averages"}
-            {hasAverages && (
-              <>
-                {" · "}
-                <span className="tabular-nums">
-                  {avgs.games_played}/{avgs.games_total}
-                </span>{" "}
-                {tr ? "maç" : "games"}
-              </>
-            )}
-          </h2>
-
-          {loading ? (
-            <StatsSkeleton tr={tr} />
-          ) : hasAverages ? (
-            <SeasonStats avgs={avgs} />
-          ) : (
-            <p className="py-2 text-sm text-text-secondary">
-              {tr ? (
-                <>
-                  <span className="tabular-nums">{season}</span> sezonu için ortalama verisi bulunamadı.
-                </>
-              ) : (
-                <>
-                  No average stats found for the <span className="tabular-nums">{season}</span> season.
-                </>
-              )}
-            </p>
-          )}
-        </section>
-      )}
+      {children && <div className="mt-4 border-t border-border-light pt-3.5">{children}</div>}
     </Card>
   );
 }

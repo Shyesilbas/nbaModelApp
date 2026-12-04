@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3 } from "lucide-react";
 import PlayerPhoto from "../PlayerPhoto";
-import { Card, EmptyState, InlineError, Skeleton } from "../common";
+import { InlineError, Skeleton } from "../common";
 import { fmtPct } from "../player/format";
 import { loadPlayerRanks, type PlayerRankKey, type PlayerRanks } from "../../lib/leagueRanks";
 import { useLanguage } from "../../context/useLanguage";
@@ -112,24 +111,23 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
   const q = data?.qualifier;
   const qualifierText = q
     ? tr
-      ? `Değerler profil kartıyla aynı sezon ortalamaları (yüzdeler sezon toplamı isabet / deneme). Maç başı sıralamalar en az ${q.min_games} maç ister; yüzdeler ayrıca en az ${q.min_made.FG_PCT} isabetli şut, ${q.min_made.FG3_PCT} üçlük, ${q.min_made.FT_PCT} serbest atış (NBA lider barajı, normal sezonun oynanan kısmına oranlanmış). Barajın altında kalan istatistikte sıra yerine "—" görünür.`
-      : `Values are the season averages of the profile card (percentages are season made / attempted). Per-game ranks need at least ${q.min_games} games; percentages also need ${q.min_made.FG_PCT} made field goals, ${q.min_made.FG3_PCT} threes, ${q.min_made.FT_PCT} free throws (NBA leader minimums, pro-rated to the regular season so far). Below the qualifier the rank shows "—".`
+      ? `Yüzdeler sezon toplamı isabet / deneme. Maç başı sıralamalar en az ${q.min_games} maç ister; yüzdeler ayrıca en az ${q.min_made.FG_PCT} isabetli şut, ${q.min_made.FG3_PCT} üçlük, ${q.min_made.FT_PCT} serbest atış (NBA lider barajı, normal sezonun oynanan kısmına oranlanmış). Barajın altında kalan istatistikte sıra yerine "—" görünür.`
+      : `Percentages are season made / attempted. Per-game ranks need at least ${q.min_games} games; percentages also need ${q.min_made.FG_PCT} made field goals, ${q.min_made.FG3_PCT} threes, ${q.min_made.FT_PCT} free throws (NBA leader minimums, pro-rated to the regular season so far). Below the qualifier the rank shows "—".`
     : "";
 
+  // Sits inside the player hero card: no card of its own.
   const header = (
-    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-      <h2 className="text-sm font-semibold text-text-primary">{tr ? "Lig sırası" : "League rank"}</h2>
-      <p className="text-xs text-text-muted">
-        <span className="tabular-nums">{season}</span>
-        {tr ? " · hazırlık maçları hariç, maç başı · dokunarak tüm sıralamayı açın" : " · all games but preseason, per game · tap for the full table"}
-      </p>
-    </div>
+    <h2 className="mb-2 text-xs text-text-muted">
+      <span className="tabular-nums">{season}</span>
+      {tr
+        ? " maç başı ortalamalar ve lig sırası · hazırlık maçları hariç · dokunarak tüm sıralamayı açın"
+        : " per-game averages and league rank · preseason excluded · tap a stat for the full table"}
+    </h2>
   );
 
   if (current?.error) {
     return (
       <InlineError
-        bordered
         size="compact"
         title={tr ? "Sıralamalar yüklenemedi" : "Rankings failed to load"}
         message={current.error}
@@ -140,7 +138,7 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
 
   if (!current) {
     return (
-      <Card padding="md" aria-busy="true">
+      <section aria-busy="true">
         {header}
         <div className="space-y-4">
           {[0, 1].map((g) => (
@@ -151,27 +149,23 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
             </div>
           ))}
         </div>
-      </Card>
+      </section>
     );
   }
 
   if (!row) {
     return (
-      <EmptyState
-        compact
-        icon={<BarChart3 size={24} strokeWidth={1.5} />}
-        title={tr ? "Bu sezon sıralama yok" : "No rankings this season"}
-        description={
-          tr
-            ? `Oyuncunun ${season} sezonunda süre aldığı maç yok.`
-            : `The player has no minutes in ${season}.`
-        }
-      />
+      <section>
+        {header}
+        <p className="py-2 text-sm text-text-secondary">
+          {tr ? `Oyuncunun ${season} sezonunda süre aldığı maç yok.` : `The player has no minutes in ${season}.`}
+        </p>
+      </section>
     );
   }
 
   return (
-    <Card padding="md">
+    <section>
       {header}
       <StatRankGrid groups={groups} columns="grid-cols-4 sm:grid-cols-7" onSelect={(k) => setOpenStat(k as PlayerRankKey)} />
       <p className="mt-3 border-t border-border-light pt-3 text-xs text-text-muted">{qualifierText}</p>
@@ -197,6 +191,6 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
           onSelectPlayer(Number(id));
         }}
       />
-    </Card>
+    </section>
   );
 }

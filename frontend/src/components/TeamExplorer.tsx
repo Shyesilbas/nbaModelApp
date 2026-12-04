@@ -11,7 +11,6 @@ import type { GameFeedRow, TeamRosterEntry } from "../types/gameFeed";
 import { Card, Skeleton, EmptyState, InlineError, Select, SegmentedControl, Tabs } from "./common";
 import { useLanguage } from "../context/useLanguage";
 import { TeamStatRanks } from "./ranks/TeamStatRanks";
-import { useTeamRanks } from "./ranks/useTeamRanks";
 
 interface TeamRosterItem {
   TEAM_ABBREVIATION: string;
@@ -52,12 +51,8 @@ function TeamExplorerSkeleton() {
         </div>
       </div>
 
-      {/* KPI strip skeleton */}
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} height={84} />
-        ))}
-      </div>
+      {/* Season stats skeleton */}
+      <Skeleton height={232} />
 
       {/* Tabs skeleton */}
       <Skeleton className="h-9 w-64 rounded" />
@@ -204,17 +199,6 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
   const activeTeam = teamsList.includes(selectedTeam) ? selectedTeam : teamsList[0] || "BOS";
   const activeTeamFull = TEAM_NAME_BY_ABBR[activeTeam as keyof typeof TEAM_NAME_BY_ABBR] || activeTeam;
   const activeRecord = teamRecords?.get(activeTeam);
-  // Scoring comes from the same season stats as the ranks card (every game but preseason).
-  const teamRanks = useTeamRanks(selectedSeason);
-  const activeScoring = teamRanks.data?.teams.find((row) => row.team === activeTeam) ?? null;
-  const scoringLine = (() => {
-    const pts = activeScoring?.values.PTS;
-    const opp = activeScoring?.values.OPP_PTS;
-    if (pts == null || opp == null) return "—";
-    const diff = pts - opp;
-    const signed = `${diff > 0 ? "+" : ""}${diff.toFixed(1)}`;
-    return tr ? `Yenen ${opp.toFixed(1)} · Fark ${signed}` : `Opp ${opp.toFixed(1)} · Diff ${signed}`;
-  })();
 
   const rawTeamRoster: TeamRosterItem[] = useMemo(() => {
     if (!activeRosters) return [];
@@ -272,8 +256,6 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
   }, [leagueTeamRanks]);
 
   const maxTeamScore = leagueTeamRanks[0]?.score ?? 1;
-  const activePowerIndex = leagueTeamRanks.findIndex((item) => item.team === activeTeam);
-  const activePowerScore = activePowerIndex >= 0 ? leagueTeamRanks[activePowerIndex].score : null;
 
   const leaguePlayerLeaders = useMemo(() => {
     if (!activeRosters) return [];
@@ -298,11 +280,6 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
       .slice(0, 6);
   }, [seasonGames, activeTeam]);
 
-  const teamLeader = useMemo(() => {
-    const played = rawTeamRoster.filter((p) => p.GP > 0);
-    if (!played.length) return null;
-    return [...played].sort((a, b) => b.IMPORTANCE_SCORE - a.IMPORTANCE_SCORE)[0];
-  }, [rawTeamRoster]);
 
   const posLabel = (k: "all" | "guard" | "forward" | "center") =>
     k === "all"
@@ -471,70 +448,9 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
       {loadingSeason && <p className="text-xs text-text-secondary">{t.team.loadingRosters}</p>}
       {loadError && <InlineError title={t.common.error} message={loadError} onRetry={fetchRosters} />}
 
-      {/* Team Summary KPI Strip */}
-      {view === "team" && (
-        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Card padding="sm" className="flex flex-col justify-between">
-            <dt className="text-xs font-medium text-text-secondary">{tr ? "Sezon Derecesi" : "Season Record"}</dt>
-            <dd className="mt-1 text-xl font-semibold tabular-nums text-text-primary">
-              {activeRecord && activeRecord.gp > 0 ? activeRecord.recordFormatted : "—"}
-            </dd>
-            <p className="mt-1 truncate text-xs tabular-nums text-text-muted">
-              {activeRecord && activeRecord.gp > 0
-                ? tr
-                  ? `İç ${activeRecord.homeRecord} · Dep ${activeRecord.awayRecord}`
-                  : `Home ${activeRecord.homeRecord} · Away ${activeRecord.awayRecord}`
-                : selectedSeason}
-            </p>
-          </Card>
-
-          <Card padding="sm" className="flex flex-col justify-between">
-            <dt className="text-xs font-medium text-text-secondary">{tr ? "Maç Başı Sayı" : "Scoring (PPG)"}</dt>
-            <dd className="mt-1 text-xl font-semibold tabular-nums text-text-primary">
-              {activeScoring?.values.PTS != null ? activeScoring.values.PTS.toFixed(1) : "—"}
-            </dd>
-            <p className="mt-1 truncate text-xs tabular-nums text-text-muted">
-              {scoringLine}
-            </p>
-          </Card>
-
-          <Card padding="sm" className="flex flex-col justify-between">
-            <dt className="text-xs font-medium text-text-secondary">{tr ? "Güç Sırası" : "Power Rank"}</dt>
-            <dd className="mt-1 text-xl font-semibold tabular-nums text-text-primary">
-              {activePowerIndex >= 0 ? `#${activePowerIndex + 1} / ${leagueTeamRanks.length}` : "—"}
-            </dd>
-            <p className="mt-1 truncate text-xs tabular-nums text-text-muted">
-              {activePowerScore != null
-                ? tr
-                  ? `Etki ${activePowerScore.toFixed(1)} · Lig ort. ${leagueAverage.toFixed(1)}`
-                  : `Impact ${activePowerScore.toFixed(1)} · Avg ${leagueAverage.toFixed(1)}`
-                : "—"}
-            </p>
-          </Card>
-
-          <Card
-            padding="sm"
-            className={`flex flex-col justify-between ${teamLeader ? "cursor-pointer transition-colors hover:border-card-border-hover" : ""}`}
-            onClick={() => teamLeader && onSelectPlayer(teamLeader.PLAYER_ID)}
-          >
-            <dt className="text-xs font-medium text-text-secondary">{tr ? "Takım Lideri" : "Team Leader"}</dt>
-            <dd className="mt-1 truncate text-base font-semibold text-text-primary sm:text-lg">
-              {teamLeader ? teamLeader.PLAYER_NAME : "—"}
-            </dd>
-            <p className="mt-1 truncate text-xs tabular-nums text-text-muted">
-              {teamLeader
-                ? tr
-                  ? `${teamLeader.AVG_PTS.toFixed(1)} SAY · ${teamLeader.AVG_REB.toFixed(1)} RİB · ${teamLeader.AVG_AST.toFixed(1)} AST`
-                  : `${teamLeader.AVG_PTS.toFixed(1)} PTS · ${teamLeader.AVG_REB.toFixed(1)} REB · ${teamLeader.AVG_AST.toFixed(1)} AST`
-                : "—"}
-            </p>
-          </Card>
-        </dl>
-      )}
-
       {/* Season stats with league ranks */}
       {view === "team" && (
-        <TeamStatRanks season={selectedSeason} team={activeTeam} ranks={teamRanks} onSelectTeam={setSelectedTeam} />
+        <TeamStatRanks season={selectedSeason} team={activeTeam} onSelectTeam={setSelectedTeam} />
       )}
 
       {/* View Switcher */}
