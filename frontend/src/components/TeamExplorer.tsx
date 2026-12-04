@@ -10,6 +10,7 @@ import { computeSeasonTeamRecords, type TeamRecordsMap } from "../lib/teamRecord
 import type { GameFeedRow, TeamRosterEntry } from "../types/gameFeed";
 import { Card, Skeleton, EmptyState, InlineError, Select, SegmentedControl, Tabs } from "./common";
 import { useLanguage } from "../context/useLanguage";
+import { TeamStatRanks } from "./ranks/TeamStatRanks";
 
 interface TeamRosterItem {
   TEAM_ABBREVIATION: string;
@@ -521,6 +522,11 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
             </p>
           </Card>
         </dl>
+      )}
+
+      {/* Season stats with league ranks */}
+      {view === "team" && (
+        <TeamStatRanks season={selectedSeason} team={activeTeam} onSelectTeam={setSelectedTeam} />
       )}
 
       {/* View Switcher */}

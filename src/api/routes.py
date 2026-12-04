@@ -42,6 +42,7 @@ from .services.frontend_data import (
     get_game_detail,
     get_game_index,
     get_game_results,
+    get_league_ranks,
     get_multi_team_players,
     get_game_quarters,
     get_play_by_play,
@@ -203,6 +204,16 @@ def frontend_game_index(season: str = None, start_date: str = None, end_date: st
 @data_router.get("/season-highs")
 def frontend_season_highs(season: str = None):
     return _run_endpoint(lambda: get_season_highs(season))
+
+
+@data_router.get("/team-ranks")
+def frontend_team_ranks(season: str = None):
+    return _run_endpoint(lambda: get_league_ranks("teams", season))
+
+
+@data_router.get("/player-ranks")
+def frontend_player_ranks(season: str = None):
+    return _run_endpoint(lambda: get_league_ranks("players", season))
 
 
 @data_router.get("/data-sync")

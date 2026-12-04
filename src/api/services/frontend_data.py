@@ -15,6 +15,7 @@ from typing import Any
 from fastapi import HTTPException, Request, Response
 
 from src.core.season_utils import get_default_season
+from src.frontend_store.league_ranks import league_ranks_json
 from src.frontend_store.season_highs import DOC_NAME as SEASON_HIGHS_DOC, compute_season_highs
 from src.frontend_store.store import connect_ro, global_db_path, read_meta, season_db_path, stored_seasons
 
@@ -159,6 +160,27 @@ def get_season_highs(season: str | None = None) -> Response:
         return _json_response(json.dumps(compute_season_highs(conn)))
     finally:
         conn.close()
+
+
+@lru_cache(maxsize=16)
+def _league_ranks(db_path: str, kind: str, mtime_ns: int) -> str:
+    del mtime_ns  # cache key only: a rebuilt or upserted store recomputes
+    conn = connect_ro(Path(db_path))
+    if conn is None:
+        raise HTTPException(status_code=404, detail="No frontend data for this season")
+    try:
+        return league_ranks_json(conn, kind)
+    finally:
+        conn.close()
+
+
+def get_league_ranks(kind: str, season: str | None = None) -> Response:
+    """Regular-season team or player stats with league ranks, computed from the season store."""
+    season = season or DEFAULT_SEASON
+    path = season_db_path(season)
+    if not path.exists():
+        raise HTTPException(status_code=404, detail=f"No frontend data for season {season}")
+    return _json_response(_league_ranks(str(path), kind, _mtime(path)))
 
 
 def get_season_weeks(season: str | None = None) -> list[dict[str, Any]]:

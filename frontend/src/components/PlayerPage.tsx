@@ -17,6 +17,7 @@ import TeamLogo from "./TeamLogo";
 import PlayerHeroCard from "./player/PlayerHeroCard";
 import PlayerGameCard from "./player/PlayerGameCard";
 import { fmtPct, fmtStat } from "./player/format";
+import { PlayerStatRanks } from "./ranks/PlayerStatRanks";
 import type { PlayerProfile, SeasonAverages } from "./player/types";
 import { Card, Button, Badge, Input, Skeleton, EmptyState, InlineError, SegmentedControl, PageHeader } from "./common";
 import { useLanguage } from "../context/useLanguage";
@@ -1332,6 +1333,15 @@ export default function PlayerPage({
             />
           ) : (
             <>
+              <PlayerStatRanks
+                season={selectedSeason}
+                playerId={selectedPlayer.PLAYER_ID}
+                onSelectPlayer={(id) => {
+                  const profile = profiles.find((p) => p.PLAYER_ID === id);
+                  if (profile) handleSelectPlayer(profile);
+                }}
+              />
+
               {/* Performance Trend Radar */}
               <PlayerTrendRadar
                 games={playerGames[selectedSeason] ?? []}
