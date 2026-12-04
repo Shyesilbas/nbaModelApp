@@ -28,6 +28,7 @@ interface TeamRosterItem {
 interface TeamExplorerProps {
   rosters?: TeamRosterEntry[];
   onSelectPlayer: (playerId: number) => void;
+  onSelectGame?: (gameId: string, season: string) => void;
   initialTeam?: string;
 }
 
@@ -95,7 +96,7 @@ const hasCurrentSeasonStats = (entry: TeamRosterEntry, season: string): boolean 
   return s !== "previous" && (s == null || s === season);
 };
 
-const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam }) => {
+const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGame, initialTeam }) => {
   const { t, language, formatDate } = useLanguage();
   const tr = language === "tr";
   const [selectedSeason, setSelectedSeason] = useState<string>(CURRENT_SEASON);
@@ -273,11 +274,11 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
       .slice(0, 15);
   }, [activeRosters, selectedSeason]);
 
+  // Every completed game of the season, newest first; the list scrolls inside its card.
   const teamRecentGames = useMemo(() => {
     return seasonGames
       .filter((g) => (g.HOME_TEAM_ABBREVIATION === activeTeam || g.AWAY_TEAM_ABBREVIATION === activeTeam) && isGameCompleted(g))
-      .sort((a, b) => (b.GAME_DATE ?? "").localeCompare(a.GAME_DATE ?? ""))
-      .slice(0, 6);
+      .sort((a, b) => (b.GAME_DATE ?? "").localeCompare(a.GAME_DATE ?? ""));
   }, [seasonGames, activeTeam]);
 
 
@@ -509,7 +510,10 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
             <Card padding="none" className="overflow-hidden">
               <div className="flex items-center justify-between border-b border-border-light px-4 py-3">
                 <h2 className="text-sm font-semibold text-text-primary">
-                  {tr ? "Son Maçlar" : "Recent Games"}
+                  {tr ? "Maçlar" : "Games"}
+                  <span className="ml-2 text-xs font-normal tabular-nums text-text-muted">
+                    ({teamRecentGames.length})
+                  </span>
                 </h2>
                 {activeRecord?.form && activeRecord.form.length > 0 && (
                   <div className="flex items-center gap-1" title={tr ? "Son 5 maç formu" : "Last 5 form"}>
@@ -537,7 +541,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                   </p>
                 </div>
               ) : (
-                <ul className="divide-y divide-border-light">
+                <ul className="max-h-96 divide-y divide-border-light overflow-y-auto">
                   {teamRecentGames.map((g) => {
                     const isHome = g.HOME_TEAM_ABBREVIATION === activeTeam;
                     const oppAbbr = (isHome ? g.AWAY_TEAM_ABBREVIATION : g.HOME_TEAM_ABBREVIATION) || "";
@@ -551,9 +555,9 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
                       <li key={g.GAME_ID}>
                       <button
                         type="button"
-                        onClick={() => oppAbbr && setSelectedTeam(oppAbbr)}
+                        onClick={() => onSelectGame?.(g.GAME_ID, selectedSeason)}
                         className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
-                        title={tr ? `${getTeamShortName(oppAbbr, oppAbbr)} takımına geç` : `View ${getTeamShortName(oppAbbr, oppAbbr)}`}
+                        title={tr ? "Maç ekranını aç" : "Open game"}
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span

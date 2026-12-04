@@ -430,6 +430,12 @@ export default function App() {
                           <TeamExplorer
                             rosters={rosters}
                             initialTeam={targetTeam ?? undefined}
+                            onSelectGame={(gameId, season) => {
+                              // the fixtures page opens on the season the game belongs to
+                              sessionStorage.setItem("nba-results-season", season);
+                              setActiveTab("game-results");
+                              updateUrlRoute({ tab: "game-results", gameId });
+                            }}
                             onSelectPlayer={(playerId) => {
                               setProfileTargetPlayerId(playerId);
                               setActiveTab("player-profile");
