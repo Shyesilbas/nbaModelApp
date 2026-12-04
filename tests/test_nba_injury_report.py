@@ -71,3 +71,24 @@ def test_display_name_handles_suffix_after_comma():
     assert _display_name("Lively II, Dereck") == "Dereck Lively II"
     assert _display_name("Udeh, Jr., Ernest") == "Ernest Udeh Jr."
     assert _plain(_display_name("Udeh, Jr., Ernest")) == _plain("Ernest Udeh Jr.")
+
+
+def test_filed_requires_the_game_on_the_report_and_no_pending_marker():
+    report = parse_report(SAMPLE)
+    assert report.filed("10/22/2026", "CLE", "PHI", "PHI")
+    assert report.filed("10/22/2026", "DEN", "OKC", "OKC")
+    assert not report.filed("10/22/2026", "DEN", "OKC", "DEN")
+    assert not report.filed("10/23/2026", "CHI", "MIL", "MIL")
+    assert not report.filed("10/24/2026", "BOS", "NYK", "BOS")  # game not on the report yet
+
+
+def test_unlisted_player_who_skipped_last_game_is_cleared_once_filed(monkeypatch):
+    from src.api.services import auto_status, availability
+
+    monkeypatch.setattr(availability, "assumed_out_ids", lambda team, day, overrides=None, preseason=False:
+                        {2544} if team == "PHI" else set())
+    report = parse_report(SAMPLE)
+    cleared = auto_status.cleared_by_report(report, "2026-27", "10/22/2026", "CLE", "PHI", [])
+    assert [(o["player_id"], o["status"], o["status_factor"]) for o in cleared] == [(2544, "ACTIVE", 1.0)]
+    # not filed yet: the carry-forward default stays
+    assert auto_status.cleared_by_report(report, "2026-27", "10/23/2026", "CHI", "MIL", []) == []

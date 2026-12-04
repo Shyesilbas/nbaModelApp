@@ -5,6 +5,8 @@ snapshot, so both predict from the same roster status. Out players become OUT; Q
 Doubtful keep their own labels, with the measured probability of playing as factor
 (nba_injury_report.STATUS_FACTOR). RESTRICTED is left to minute limits set by hand. When a starter
 of the team's previous game is out, the best remaining players from that game move into the lineup.
+Once a team has filed its report, a rotation player who skipped the previous game but is not listed
+plays (cleared_by_report); before that the carry-forward default still counts him out.
 """
 from __future__ import annotations
 
@@ -30,6 +32,8 @@ STARTERS = 5
 # Position groups in data/reference/player_metadata.csv. A replacement comes from the same group as
 # the starter he replaces; if the bench has nobody there, from the closest group, then anyone.
 NEXT_BEST_GROUPS = {"BIG": ("WING", "GUARD"), "WING": ("GUARD", "BIG"), "GUARD": ("WING", "BIG")}
+# A player the filed report does not list counts as available, like any other unlisted player.
+UNLISTED_PLAY_FACTOR = 1.0
 
 _cache_lock = threading.Lock()
 _cache: Dict[str, Tuple[float, Optional[inj.InjuryReport]]] = {}
@@ -116,6 +120,32 @@ def starter_replacements(team: str, game_date: str, out_ids: set, season: str) -
     return promoted
 
 
+def cleared_by_report(report: inj.InjuryReport, season: str, mm_dd_yyyy: str, away: str, home: str,
+                      overrides: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """ACTIVE overrides for rotation players the models would otherwise assume out (they skipped the
+    team's previous game) when the team has filed its report for this game and does not list them.
+
+    Without this a rested star (second night of a back-to-back) stays out of the next game's
+    prediction although the report, which must list every player not expected to play, is silent.
+    """
+    from .availability import assumed_out_ids
+
+    out: List[Dict[str, Any]] = []
+    game_date = datetime.strptime(mm_dd_yyyy, "%m/%d/%Y").strftime("%Y-%m-%d")
+    for team in (away, home):
+        if not report.filed(mm_dd_yyyy, away, home, team):
+            continue
+        try:
+            ids = assumed_out_ids(team, game_date, overrides)
+        except Exception as exc:
+            logger.warning("Report clearance failed for %s: %s", team, exc)
+            continue
+        for pid in sorted(ids):
+            out.append({"player_id": int(pid), "status": "ACTIVE", "status_factor": UNLISTED_PLAY_FACTOR,
+                        "cleared_by_report": True})
+    return out
+
+
 def build_overrides(report: Optional[inj.InjuryReport], season: str, game_date: str, away: str, home: str
                     ) -> Tuple[Optional[List[Dict[str, Any]]], Optional[Dict[str, Any]]]:
     """Model overrides for one game and the summary shown in the UI and frozen in the ledger."""
@@ -134,11 +164,14 @@ def build_overrides(report: Optional[inj.InjuryReport], season: str, game_date: 
                 promoted_names.append(f"{team} #{pid}")
         except Exception as exc:
             logger.warning("Starter adjustment failed for %s: %s", team, exc)
+    cleared = cleared_by_report(report, season, mm_dd_yyyy, away, home, overrides)
+    overrides.extend(cleared)
     summary = {
         "published_et": report.published_et,
         "submitted": {away: report.submitted(away, home, away), home: report.submitted(away, home, home)},
         "players": [{k: e[k] for k in ("team", "player_name", "status", "reason")} for e in entries],
         "promoted_starters": [o["player_id"] for o in overrides if o.get("is_starter")],
+        "cleared_by_report": [o["player_id"] for o in cleared],
         "unmatched": unmatched,
     }
     return overrides, summary

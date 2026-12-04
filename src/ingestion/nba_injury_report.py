@@ -66,6 +66,8 @@ class InjuryReport:
     published_et: str
     entries: List[Dict[str, Any]] = field(default_factory=list)
     not_submitted: set = field(default_factory=set)  # (matchup, team abbreviation)
+    games: set = field(default_factory=set)  # (game date MM/DD/YYYY, matchup) the report lists
+    pending: set = field(default_factory=set)  # (game date, matchup, team) marked NOT YET SUBMITTED
 
     def for_matchup(self, away: str, home: str) -> List[Dict[str, Any]]:
         return [e for e in self.entries if e["matchup"] == f"{away}@{home}"]
@@ -74,6 +76,13 @@ class InjuryReport:
         """True when the team filed its report (even an empty one is not listed, so absence of the
         marker is treated as filed)."""
         return (f"{away}@{home}", team) not in self.not_submitted
+
+    def filed(self, game_date: str, away: str, home: str, team: str) -> bool:
+        """True only when the report lists this game (MM/DD/YYYY) and the team is not marked
+        NOT YET SUBMITTED for it. Stricter than ``submitted``: a game missing from the report
+        (tomorrow's slate before it is posted) does not count as filed."""
+        matchup = f"{away}@{home}"
+        return (game_date, matchup) in self.games and (game_date, matchup, team) not in self.pending
 
 
 def parse_report(pdf_text: str) -> InjuryReport:
@@ -100,11 +109,15 @@ def parse_report(pdf_text: str) -> InjuryReport:
             game_time = l
         elif _MATCHUP.match(l):
             matchup = l
+            if game_date:
+                report.games.add((game_date, matchup))
         elif l in TEAM_ABBR:
             team = l
         elif l == NOT_SUBMITTED:
             if matchup and team:
                 report.not_submitted.add((matchup, TEAM_ABBR[team]))
+                if game_date:
+                    report.pending.add((game_date, matchup, TEAM_ABBR[team]))
         elif nxt in STATUSES and "," in l and matchup and team:
             reason = []
             j = i + 2
