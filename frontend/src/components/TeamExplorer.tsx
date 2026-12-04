@@ -11,6 +11,7 @@ import type { GameFeedRow, TeamRosterEntry } from "../types/gameFeed";
 import { Card, Skeleton, EmptyState, InlineError, Select, SegmentedControl, Tabs } from "./common";
 import { useLanguage } from "../context/useLanguage";
 import { TeamStatRanks } from "./ranks/TeamStatRanks";
+import { useTeamRanks } from "./ranks/useTeamRanks";
 
 interface TeamRosterItem {
   TEAM_ABBREVIATION: string;
@@ -203,6 +204,17 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
   const activeTeam = teamsList.includes(selectedTeam) ? selectedTeam : teamsList[0] || "BOS";
   const activeTeamFull = TEAM_NAME_BY_ABBR[activeTeam as keyof typeof TEAM_NAME_BY_ABBR] || activeTeam;
   const activeRecord = teamRecords?.get(activeTeam);
+  // Scoring comes from the same season stats as the ranks card (every game but preseason).
+  const teamRanks = useTeamRanks(selectedSeason);
+  const activeScoring = teamRanks.data?.teams.find((row) => row.team === activeTeam) ?? null;
+  const scoringLine = (() => {
+    const pts = activeScoring?.values.PTS;
+    const opp = activeScoring?.values.OPP_PTS;
+    if (pts == null || opp == null) return "—";
+    const diff = pts - opp;
+    const signed = `${diff > 0 ? "+" : ""}${diff.toFixed(1)}`;
+    return tr ? `Yenen ${opp.toFixed(1)} · Fark ${signed}` : `Opp ${opp.toFixed(1)} · Diff ${signed}`;
+  })();
 
   const rawTeamRoster: TeamRosterItem[] = useMemo(() => {
     if (!activeRosters) return [];
@@ -479,14 +491,10 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
           <Card padding="sm" className="flex flex-col justify-between">
             <dt className="text-xs font-medium text-text-secondary">{tr ? "Maç Başı Sayı" : "Scoring (PPG)"}</dt>
             <dd className="mt-1 text-xl font-semibold tabular-nums text-text-primary">
-              {activeRecord && activeRecord.gp > 0 ? activeRecord.ppg : "—"}
+              {activeScoring?.values.PTS != null ? activeScoring.values.PTS.toFixed(1) : "—"}
             </dd>
             <p className="mt-1 truncate text-xs tabular-nums text-text-muted">
-              {activeRecord && activeRecord.gp > 0
-                ? tr
-                  ? `Yenen ${activeRecord.oppPpg} · Fark ${activeRecord.diff}`
-                  : `Opp ${activeRecord.oppPpg} · Diff ${activeRecord.diff}`
-                : "—"}
+              {scoringLine}
             </p>
           </Card>
 
@@ -526,7 +534,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, initialTeam
 
       {/* Season stats with league ranks */}
       {view === "team" && (
-        <TeamStatRanks season={selectedSeason} team={activeTeam} onSelectTeam={setSelectedTeam} />
+        <TeamStatRanks season={selectedSeason} team={activeTeam} ranks={teamRanks} onSelectTeam={setSelectedTeam} />
       )}
 
       {/* View Switcher */}

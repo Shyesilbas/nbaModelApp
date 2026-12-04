@@ -1,13 +1,14 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { BarChart3 } from "lucide-react";
 import TeamLogo from "../TeamLogo";
 import { Card, EmptyState, InlineError, Skeleton } from "../common";
 import { fmtPct } from "../player/format";
 import { TEAM_NAME_BY_ABBR } from "../../lib/nbaTeams";
-import { loadTeamRanks, type TeamRankKey, type TeamRanks } from "../../lib/leagueRanks";
+import type { TeamRankKey } from "../../lib/leagueRanks";
 import { useLanguage } from "../../context/useLanguage";
 import { StatRankGrid, type StatRankGroup } from "./StatRankGrid";
 import { RankingModal, type RankingEntry } from "./RankingModal";
+import type { TeamRanksState } from "./useTeamRanks";
 
 interface StatDef {
   key: TeamRankKey;
@@ -42,30 +43,16 @@ const fmt = (def: StatDef, v: number | null | undefined) =>
 interface TeamStatRanksProps {
   season: string;
   team: string;
+  ranks: TeamRanksState;
   onSelectTeam: (team: string) => void;
 }
 
 /** Team season stats with league ranks (offense and defense); a stat opens the league table. */
-export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps) {
+export function TeamStatRanks({ season, team, ranks, onSelectTeam }: TeamStatRanksProps) {
   const { language } = useLanguage();
   const tr = language === "tr";
-  const [result, setResult] = useState<{ key: string; data?: TeamRanks; error?: string } | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
   const [openStat, setOpenStat] = useState<TeamRankKey | null>(null);
-  const requestKey = `${season}:${reloadKey}`;
-
-  useEffect(() => {
-    let cancelled = false;
-    loadTeamRanks(season)
-      .then((data) => !cancelled && setResult({ key: requestKey, data }))
-      .catch((e: Error) => !cancelled && setResult({ key: requestKey, error: e.message }));
-    return () => {
-      cancelled = true;
-    };
-  }, [season, requestKey]);
-
-  const current = result?.key === requestKey ? result : null;
-  const data = current?.data;
+  const { data } = ranks;
   const row = data?.teams.find((t) => t.team === team) ?? null;
   const lowerBetter = useMemo(() => new Set(data?.lower_is_better ?? []), [data]);
 
@@ -108,24 +95,24 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
       <h2 className="text-sm font-semibold text-text-primary">{tr ? "Sezon istatistikleri" : "Season stats"}</h2>
       <p className="text-xs text-text-muted">
         <span className="tabular-nums">{season}</span>
-        {tr ? " normal sezon · lig sırası, dokunarak tüm sıralamayı açın" : " regular season · league rank, tap for the full table"}
+        {tr ? " · hazırlık maçları hariç, maç başı · dokunarak tüm sıralamayı açın" : " · all games but preseason, per game · tap for the full table"}
       </p>
     </div>
   );
 
-  if (current?.error) {
+  if (ranks.error) {
     return (
       <InlineError
         bordered
         size="compact"
         title={tr ? "Sıralamalar yüklenemedi" : "Rankings failed to load"}
-        message={current.error}
-        onRetry={() => setReloadKey((n) => n + 1)}
+        message={ranks.error}
+        onRetry={ranks.retry}
       />
     );
   }
 
-  if (!current) {
+  if (ranks.loading) {
     return (
       <Card padding="md" aria-busy="true">
         {header}
@@ -150,8 +137,8 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
         title={tr ? "Henüz sıralama yok" : "No rankings yet"}
         description={
           tr
-            ? `${season} normal sezonunda bu takımın oynanmış maçı yok.`
-            : `This team has no regular-season games in ${season} yet.`
+            ? `Bu takımın ${season} sezonunda oynanmış maçı yok.`
+            : `This team has no games in ${season} yet.`
         }
       />
     );
@@ -167,7 +154,7 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
         title={openDef ? openDef.long[tr ? 0 : 1] : ""}
         description={
           openDef
-            ? `${season} ${tr ? "normal sezon" : "regular season"} · ${
+            ? `${season} · ${
                 lowerBetter.has(openDef.key)
                   ? tr ? "düşük olan önde" : "lower is better"
                   : tr ? "yüksek olan önde" : "higher is better"

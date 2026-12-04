@@ -1,8 +1,9 @@
 import { CURRENT_SEASON } from "./constants";
 import { loadPrivateApi, loadPrivateApiFresh } from "./dataCache";
 
-// Regular-season stats with league ranks, computed by the API from the season store
-// (src/frontend_store/league_ranks.py). A null rank means the row did not qualify.
+// Season stats with league ranks, computed by the API from the season store with the same season
+// definition as the player averages (src/frontend_store/season_stats.py: every game but preseason,
+// percentages from season totals). A null rank means the row did not qualify.
 
 export type TeamRankKey =
   | "PTS" | "FG_PCT" | "FG3_PCT" | "FT_PCT" | "AST" | "TOV"
@@ -29,13 +30,11 @@ export interface PlayerRankRow {
 }
 
 export interface TeamRanks {
-  season_type: string;
   lower_is_better: string[];
   teams: TeamRankRow[];
 }
 
 export interface PlayerRanks {
-  season_type: string;
   season_games: number;
   qualifier: { min_games: number; min_made: { FG_PCT: number; FG3_PCT: number; FT_PCT: number } };
   lower_is_better: string[];

@@ -14,6 +14,8 @@ from datetime import date, datetime
 
 import pandas as pd
 
+from src.frontend_store.season_stats import counts_toward_season, season_line
+
 STAT_COLS = ["MIN", "PTS", "REB", "AST", "STL", "BLK", "TOV",
              "FGM", "FGA", "FG_PCT", "FG3M", "FG3A", "FG3_PCT",
              "FTM", "FTA", "FT_PCT", "OREB", "DREB", "PLUS_MINUS"]
@@ -52,13 +54,11 @@ def load_game_results(season_key: str, season_path: str) -> pd.DataFrame:
 
 
 def compute_averages(games: list) -> dict:
-    """Season averages over regular-season and postseason games; preseason games stay in the log only."""
-    counted = [g for g in games if g.get("SEASON_TYPE") != "Pre Season"]
+    """Season averages (see `season_stats`): preseason games stay in the log only."""
+    counted = [g for g in games if counts_toward_season(g.get("SEASON_TYPE"))]
     played = [g for g in counted if not g["DID_NOT_PLAY"]]
     result = {"games_played": len(played), "games_total": len(counted)}
-    for col in STAT_COLS:
-        vals = [g[col] for g in played if g.get(col) is not None]
-        result[col] = round(sum(vals) / len(vals), 2) if vals else None
+    result.update(season_line(played, STAT_COLS))
     teams = []
     for g in games:
         t = g.get("TEAM_ABBREVIATION")

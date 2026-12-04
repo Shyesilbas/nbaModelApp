@@ -112,8 +112,8 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
   const q = data?.qualifier;
   const qualifierText = q
     ? tr
-      ? `Maç başı sıralamalar en az ${q.min_games} maç ister; yüzdeler ayrıca en az ${q.min_made.FG_PCT} isabetli şut, ${q.min_made.FG3_PCT} üçlük, ${q.min_made.FT_PCT} serbest atış (NBA lider barajı, sezonun oynanan kısmına oranlanmış). Barajın altında kalan istatistikte sıra yerine "—" görünür.`
-      : `Per-game ranks need at least ${q.min_games} games; percentages also need ${q.min_made.FG_PCT} made field goals, ${q.min_made.FG3_PCT} threes, ${q.min_made.FT_PCT} free throws (NBA leader minimums, pro-rated to the season so far). Below the qualifier the rank shows "—".`
+      ? `Değerler profil kartıyla aynı sezon ortalamaları (yüzdeler sezon toplamı isabet / deneme). Maç başı sıralamalar en az ${q.min_games} maç ister; yüzdeler ayrıca en az ${q.min_made.FG_PCT} isabetli şut, ${q.min_made.FG3_PCT} üçlük, ${q.min_made.FT_PCT} serbest atış (NBA lider barajı, normal sezonun oynanan kısmına oranlanmış). Barajın altında kalan istatistikte sıra yerine "—" görünür.`
+      : `Values are the season averages of the profile card (percentages are season made / attempted). Per-game ranks need at least ${q.min_games} games; percentages also need ${q.min_made.FG_PCT} made field goals, ${q.min_made.FG3_PCT} threes, ${q.min_made.FT_PCT} free throws (NBA leader minimums, pro-rated to the regular season so far). Below the qualifier the rank shows "—".`
     : "";
 
   const header = (
@@ -121,7 +121,7 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
       <h2 className="text-sm font-semibold text-text-primary">{tr ? "Lig sırası" : "League rank"}</h2>
       <p className="text-xs text-text-muted">
         <span className="tabular-nums">{season}</span>
-        {tr ? " normal sezon, maç başı · dokunarak tüm sıralamayı açın" : " regular season, per game · tap for the full table"}
+        {tr ? " · hazırlık maçları hariç, maç başı · dokunarak tüm sıralamayı açın" : " · all games but preseason, per game · tap for the full table"}
       </p>
     </div>
   );
@@ -163,8 +163,8 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
         title={tr ? "Bu sezon sıralama yok" : "No rankings this season"}
         description={
           tr
-            ? `Oyuncunun ${season} normal sezonunda süre aldığı maç yok.`
-            : `The player has no regular-season minutes in ${season}.`
+            ? `Oyuncunun ${season} sezonunda süre aldığı maç yok.`
+            : `The player has no minutes in ${season}.`
         }
       />
     );
@@ -181,7 +181,7 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
         title={openDef ? openDef.long[tr ? 0 : 1] : ""}
         description={
           openDef
-            ? `${season} ${tr ? "normal sezon" : "regular season"} · ${tr ? "yüksek olan önde" : "highest first"}${
+            ? `${season} · ${tr ? "yüksek olan önde" : "highest first"}${
                 openDef.key === "G"
                   ? ""
                   : tr

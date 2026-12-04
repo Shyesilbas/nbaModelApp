@@ -22,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[2]
 STORE_DIR = Path(os.environ.get("FRONTEND_STORE_DIR", ROOT / "data" / "frontend_store"))
 
 # Bump when the schema or the builders change, so closed seasons get rebuilt once.
-STORE_VERSION = "2"
+STORE_VERSION = "3"
 
 SEASON_SCHEMA = """
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);

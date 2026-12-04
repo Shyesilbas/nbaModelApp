@@ -1,15 +1,18 @@
 """League ranks of team and player season stats for one season store.
 
-Computed from the store's own `team_boxscores` and `player_boxscores` (regular season only), so a
-store built by any STORE_VERSION can answer and new games count as soon as they are upserted. The
-API caches the result per database file version (see `src/api/services/frontend_data.py`).
+Same season scope and percentage rule as the player page (`season_stats.py`): every game except
+preseason counts, and percentages are season totals. Player values are read from the stored player
+averages (`player_games.averages_json`, built by `player_history.compute_averages`), so a rank card
+always shows the numbers of the profile card. Team values come from `team_boxscores`. The API
+caches the result per database file version (see `src/api/services/frontend_data.py`).
 
 Ranks use competition ranking (ties share the best rank). Lower is better for team turnovers and
 for everything the opponent does; player turnovers rank highest first, as on NBA leader boards.
 
-Player qualifier: per-game ranks need at least half of the league's most team games so far.
-Percentage ranks also need made shots pro-rated from the NBA's full-season leader minimums
-(300 FGM, 82 3PM, 125 FTM over 82 games). Games played ranks every player who played.
+Player qualifier, scaled to how far the regular season has gone (the most regular-season games any
+team has played): per-game ranks need half of those games; percentage ranks also need made shots
+pro-rated from the NBA's full-season leader minimums (300 FGM, 82 3PM, 125 FTM over 82 games).
+Games played ranks every player who played.
 """
 from __future__ import annotations
 
@@ -17,7 +20,9 @@ import json
 import math
 import sqlite3
 
-SEASON_TYPE = "Regular Season"
+from src.frontend_store.season_stats import counts_toward_season, shooting_pct
+
+REGULAR_SEASON = "Regular Season"
 FULL_SEASON_GAMES = 82
 MIN_GAMES_SHARE = 0.5
 MIN_MADE = {"FG_PCT": ("FGM", 300), "FG3_PCT": ("FG3M", 82), "FT_PCT": ("FTM", 125)}
@@ -33,7 +38,6 @@ PLAYER_STATS = (
     ("PLUS_MINUS", True),
 )
 _BOX = ("PTS", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA", "AST", "TOV", "BLK", "STL", "REB")
-_PLAYER_BOX = (*_BOX, "MIN", "PLUS_MINUS")
 
 
 def _num(value) -> float:
@@ -42,10 +46,6 @@ def _num(value) -> float:
     except (TypeError, ValueError):
         return 0.0
     return 0.0 if math.isnan(out) else out
-
-
-def _ratio(made: float, att: float) -> float | None:
-    return round(made / att, 4) if att > 0 else None
 
 
 def _rank(rows: list[dict], stats, eligible=lambda row, key: True) -> None:
@@ -64,16 +64,18 @@ def _rank(rows: list[dict], stats, eligible=lambda row, key: True) -> None:
 
 
 def _box_rows(conn: sqlite3.Connection, table: str, fields: tuple[str, ...], extra: tuple[str, ...]):
-    cols = ", ".join(f"json_extract(data_json, '$.{f}')" for f in (*extra, *fields))
-    query = f"SELECT game_id, {cols} FROM {table} WHERE json_extract(data_json, '$.SEASON_TYPE') = ?"
-    for game_id, *values in conn.execute(query, (SEASON_TYPE,)):
+    """``(game_id, season_type, extra values, box)`` for every row that counts toward the season."""
+    cols = ", ".join(f"json_extract(data_json, '$.{f}')" for f in ("SEASON_TYPE", *extra, *fields))
+    for game_id, season_type, *values in conn.execute(f"SELECT game_id, {cols} FROM {table}"):
+        if not counts_toward_season(season_type):
+            continue
         head, box = values[: len(extra)], values[len(extra):]
-        yield game_id, head, {f: _num(v) for f, v in zip(fields, box)}
+        yield game_id, season_type, head, {f: _num(v) for f, v in zip(fields, box)}
 
 
 def compute_team_ranks(conn: sqlite3.Connection) -> dict:
     by_game: dict[str, list[tuple[str, str, dict]]] = {}
-    for game_id, (team, name), box in _box_rows(conn, "team_boxscores", _BOX, ("TEAM_ABBREVIATION", "TEAM_NAME")):
+    for game_id, _, (team, name), box in _box_rows(conn, "team_boxscores", _BOX, ("TEAM_ABBREVIATION", "TEAM_NAME")):
         if team:
             by_game.setdefault(game_id, []).append((team, name or team, box))
 
@@ -93,17 +95,16 @@ def compute_team_ranks(conn: sqlite3.Connection) -> dict:
     for team, t in sorted(totals.items()):
         g, own, opp = t["g"], t["own"], t["opp"]
         values = {
-            "PTS": round(own["PTS"] / g, 2), "FG_PCT": _ratio(own["FGM"], own["FGA"]),
-            "FG3_PCT": _ratio(own["FG3M"], own["FG3A"]), "FT_PCT": _ratio(own["FTM"], own["FTA"]),
+            "PTS": round(own["PTS"] / g, 2), "FG_PCT": shooting_pct(own["FGM"], own["FGA"]),
+            "FG3_PCT": shooting_pct(own["FG3M"], own["FG3A"]), "FT_PCT": shooting_pct(own["FTM"], own["FTA"]),
             "AST": round(own["AST"] / g, 2), "TOV": round(own["TOV"] / g, 2),
-            "OPP_PTS": round(opp["PTS"] / g, 2), "OPP_FG_PCT": _ratio(opp["FGM"], opp["FGA"]),
-            "OPP_FG3_PCT": _ratio(opp["FG3M"], opp["FG3A"]),
+            "OPP_PTS": round(opp["PTS"] / g, 2), "OPP_FG_PCT": shooting_pct(opp["FGM"], opp["FGA"]),
+            "OPP_FG3_PCT": shooting_pct(opp["FG3M"], opp["FG3A"]),
             "BLK": round(own["BLK"] / g, 2), "STL": round(own["STL"] / g, 2), "REB": round(own["REB"] / g, 2),
         }
         rows.append({"team": team, "name": t["name"], "g": g, "values": values, "ranks": {}})
     _rank(rows, TEAM_STATS)
     return {
-        "season_type": SEASON_TYPE,
         "lower_is_better": [k for k, higher in TEAM_STATS if not higher],
         "teams": rows,
     }
@@ -111,37 +112,37 @@ def compute_team_ranks(conn: sqlite3.Connection) -> dict:
 
 def compute_player_ranks(conn: sqlite3.Connection) -> dict:
     team_games: dict[str, int] = {}
-    for _, (team,), _ in _box_rows(conn, "team_boxscores", (), ("TEAM_ABBREVIATION",)):
-        if team:
+    for _, season_type, (team,), _ in _box_rows(conn, "team_boxscores", (), ("TEAM_ABBREVIATION",)):
+        if team and season_type == REGULAR_SEASON:
             team_games[team] = team_games.get(team, 0) + 1
     season_games = max(team_games.values(), default=0)
 
-    players: dict[int, dict] = {}
-    extra = ("PLAYER_ID", "PLAYER_NAME", "TEAM_ABBREVIATION", "GAME_DATE")
-    for _, (pid, name, team, date), box in _box_rows(conn, "player_boxscores", _PLAYER_BOX, extra):
-        if pid is None or box["MIN"] <= 0:
+    index = {}
+    row = conn.execute("SELECT data_json FROM docs WHERE name = 'player_index'").fetchone()
+    if row:
+        index = json.loads(row[0])
+
+    rows = []
+    for pid, averages_json in conn.execute("SELECT player_id, averages_json FROM player_games"):
+        avg = json.loads(averages_json)
+        games = int(avg.get("games_played") or 0)
+        if games <= 0:
             continue
-        p = players.setdefault(int(pid), {"name": name or str(pid), "team": team or "", "last": "", "g": 0,
-                                          "sum": dict.fromkeys(_PLAYER_BOX, 0.0)})
-        p["g"] += 1
-        for f in _PLAYER_BOX:
-            p["sum"][f] += box[f]
-        if team and (date or "") >= p["last"]:
-            p["team"], p["last"] = team, date or ""
+        entry = index.get(str(pid), {})
+        teams = avg.get("teams") or []
+        values = {"G": games, **{key: avg.get(key) for key, _ in PLAYER_STATS if key != "G"}}
+        made = {key: round((avg.get(col) or 0) * games) for key, (col, _) in MIN_MADE.items()}
+        rows.append({
+            "id": int(pid),
+            "name": entry.get("boxscore_name") or entry.get("roster_name") or str(pid),
+            "team": teams[-1] if teams else entry.get("boxscore_team") or "",
+            "values": values,
+            "made": made,
+            "ranks": {},
+        })
 
     min_games = math.ceil(season_games * MIN_GAMES_SHARE)
     min_made = {key: math.ceil(full * season_games / FULL_SEASON_GAMES) for key, (_, full) in MIN_MADE.items()}
-    rows = []
-    for pid, p in players.items():
-        g, s = p["g"], p["sum"]
-        values = {"G": g}
-        for key in ("PTS", "REB", "AST", "STL", "BLK", "TOV", "MIN", "FG3A", "FTA", "PLUS_MINUS"):
-            values[key] = round(s[key] / g, 2)
-        values["FG_PCT"] = _ratio(s["FGM"], s["FGA"])
-        values["FG3_PCT"] = _ratio(s["FG3M"], s["FG3A"])
-        values["FT_PCT"] = _ratio(s["FTM"], s["FTA"])
-        made = {key: int(s[col]) for key, (col, _) in MIN_MADE.items()}
-        rows.append({"id": pid, "name": p["name"], "team": p["team"], "values": values, "made": made, "ranks": {}})
 
     def eligible(row: dict, key: str) -> bool:
         if key == "G":
@@ -155,7 +156,6 @@ def compute_player_ranks(conn: sqlite3.Connection) -> dict:
         del row["made"]
     rows.sort(key=lambda r: (r["ranks"]["PTS"] is None, r["ranks"]["PTS"] or 0, r["name"]))
     return {
-        "season_type": SEASON_TYPE,
         "season_games": season_games,
         "qualifier": {"min_games": min_games, "min_made": min_made},
         "lower_is_better": [k for k, higher in PLAYER_STATS if not higher],

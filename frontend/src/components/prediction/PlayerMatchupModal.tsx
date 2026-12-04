@@ -199,8 +199,10 @@ export function PlayerMatchupModal({
     const ast = recentGames.reduce((acc, g) => acc + (g.AST || 0), 0) / count;
     const min = recentGames.reduce((acc, g) => acc + (g.MIN || 0), 0) / count;
     const pra = pts + reb + ast;
-    const fgPctSum = recentGames.reduce((acc, g) => acc + (g.FG_PCT || 0), 0);
-    const fgPct = count > 0 ? fgPctSum / count : 0;
+    // Made over attempted across the games, the same rule as the season averages.
+    const fgm = recentGames.reduce((acc, g) => acc + (g.FGM || 0), 0);
+    const fga = recentGames.reduce((acc, g) => acc + (g.FGA || 0), 0);
+    const fgPct = fga > 0 ? fgm / fga : 0;
 
     return { pts, reb, ast, min, pra, fgPct, count };
   }, [recentGames]);
