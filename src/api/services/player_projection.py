@@ -328,6 +328,14 @@ def opponent_allowance(opponent_team: str, pred_dt, season: str) -> dict:
     return recent.rename(allowance_column_names(stat_cols)).to_dict()
 
 
+def _compact_player_dataset(df: pd.DataFrame) -> pd.DataFrame:
+    """Store repeated text columns as categories: values are unchanged, memory roughly halves."""
+    for col in df.columns[(df.dtypes == object) | df.dtypes.map(pd.api.types.is_string_dtype)]:
+        if df[col].nunique(dropna=True) < len(df) // 10:
+            df[col] = df[col].astype("category")
+    return df
+
+
 def _load_player_dataset(season: str = None):
     global _player_df_cache
 
@@ -380,6 +388,7 @@ def _load_player_dataset(season: str = None):
         canonical = normalized_df["PLAYER_ID"].map(meta.set_index("PLAYER_ID")["POSITION_GROUP"])
         for col in ("PLAYER_POSITION_GROUP", "POSITION_GROUP"):
             normalized_df[col] = canonical.fillna(normalized_df[col])
+    normalized_df = _compact_player_dataset(normalized_df)
     _player_df_cache[cache_key] = normalized_df
     return normalized_df
 

@@ -66,10 +66,10 @@ if command -v python3 >/dev/null 2>&1; then
     # free port 8001 if already bound by an orphan process
     lsof -ti :8001 | xargs kill -9 2>/dev/null || true
 
-    # start uvicorn from REPO_ROOT; reload on any change under src/ (the API imports it)
+    # start uvicorn from REPO_ROOT without --reload: no file watcher, so no idle CPU
     # NBA_AUTO_CATCH_UP: the API pulls the cloud morning sync and rebuilds the local store when new
     # (scripts/ops/local_catch_up.py, at startup and every 30 minutes; log in logs/local_catch_up.log)
-    NBA_AUTO_CATCH_UP=1 .venv/bin/python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8001 --reload --reload-dir src &
+    NBA_AUTO_CATCH_UP=1 .venv/bin/python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8001 &
     ML_PID=$!
     echo "ML service started (PID $ML_PID) on port 8001"
   else
@@ -97,10 +97,15 @@ if command -v npm >/dev/null 2>&1 && [ -f "frontend/package.json" ]; then
     echo "Installing frontend dependencies (npm install) — this may take a while..."
     npm install --silent
   fi
-  echo "Launching frontend dev server (npm run dev) — press Ctrl+C to stop everything"
+  # no dev server / file watcher: serve the production build (rebuilt only when src/ changed)
+  if [ ! -f dist/index.html ] || [ -n "$(find src index.html package.json -newer dist/index.html -type f -print -quit 2>/dev/null)" ]; then
+    echo "Building frontend (npm run build)..."
+    npm run build --silent
+  fi
+  echo "Serving frontend build (vite preview) — press Ctrl+C to stop everything"
   # run in background + wait so INT/TERM/HUP traps fire immediately (bash defers traps
   # while a foreground child runs) and cleanup can kill the whole vite process tree
-  npm run dev &
+  npm run preview -- --port 5173 --strictPort &
   FE_PID=$!
   wait "$FE_PID" || true
 else
