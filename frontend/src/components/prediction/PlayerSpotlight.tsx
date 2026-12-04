@@ -134,7 +134,7 @@ export function PlayerSpotlight({ players, homeInfo, awayInfo, gameDate, season 
                             <div className="flex items-center gap-2.5">
                               <PlayerPhoto playerId={p.player_id} name={p.player_name} size={32} className="shrink-0 rounded-full border border-border" />
                               <div className="min-w-0">
-                                <p className={`truncate text-sm font-semibold transition-colors group-hover:text-accent-teal ${isOut ? "text-text-secondary" : "text-text-primary"}`}>
+                                <p className={`truncate text-sm font-semibold transition-colors group-hover:text-accent-blue ${isOut ? "text-text-secondary" : "text-text-primary"}`}>
                                   {p.player_name}
                                 </p>
                                 <p className="text-xs text-text-muted">

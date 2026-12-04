@@ -359,7 +359,7 @@ export function VersionTable({ evaluation }: { evaluation: Evaluation }) {
                         {g.version}
                       </span>
                       {current && (
-                        <span className="rounded-sm bg-accent-teal-50 px-1.5 py-0.5 text-xs font-semibold text-accent-teal-800">
+                        <span className="rounded-sm bg-accent-blue-50 px-1.5 py-0.5 text-xs font-semibold text-accent-blue-800">
                           {p.currentBadge}
                         </span>
                       )}

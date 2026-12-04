@@ -260,7 +260,7 @@ export default function App() {
                   aria-label={sidebarCollapsed ? item.label : undefined}
                   aria-current={activeTab === item.id ? "page" : undefined}
                   className={`flex w-full items-center gap-3 rounded px-3 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${activeTab === item.id
-                      ? "bg-accent-teal-50 text-accent-teal-800"
+                      ? "bg-accent-blue-50 text-accent-blue-800"
                       : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
                     } ${sidebarCollapsed ? "justify-center px-0" : ""}`}
                 >

@@ -346,7 +346,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
                           aria-pressed={isSelected}
                           className={`flex cursor-pointer items-center justify-between gap-3 rounded border p-3 text-left transition-colors ${
                             isSelected
-                              ? "border-accent-teal bg-accent-teal-50"
+                              ? "border-accent-blue bg-accent-blue-50"
                               : "border-border bg-background-primary hover:border-card-border-hover"
                           }`}
                         >

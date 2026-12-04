@@ -686,7 +686,7 @@ export default function FixturesTab({
 
             {syncRunning && !batchRunning && (
               <span role="status" className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
-                <RefreshCw size={14} className="animate-spin text-accent-teal" aria-hidden="true" />
+                <RefreshCw size={14} className="animate-spin text-accent-blue" aria-hidden="true" />
                 {language === "tr" ? "Yeni maç verileri yükleniyor..." : "Loading new game data..."}
               </span>
             )}
@@ -701,7 +701,7 @@ export default function FixturesTab({
                   className="inline-flex h-9 items-center gap-1.5 rounded border border-border-light bg-background-primary shadow-sm px-3 text-xs font-medium text-text-secondary transition-colors hover:border-card-border-hover hover:text-text-primary disabled:opacity-50"
                   title={language === "tr" ? `${pendingDateGames.length} tamamlanan maçın kutu puanını çek` : `Fetch box scores for ${pendingDateGames.length} finished games`}
                 >
-                  <RefreshCw size={14} className={batchRunning ? "animate-spin text-accent-teal" : ""} />
+                  <RefreshCw size={14} className={batchRunning ? "animate-spin text-accent-blue" : ""} />
                   {batchRunning
                     ? language === "tr" ? "Çekiliyor..." : "Fetching..."
                     : language === "tr" ? `Eksik kutu puanları (${pendingDateGames.length})` : `Missing box scores (${pendingDateGames.length})`}
@@ -710,7 +710,7 @@ export default function FixturesTab({
                   <div className="flex items-center gap-2 text-xs text-text-secondary">
                     <div className="h-1.5 w-24 overflow-hidden rounded-full bg-background-tertiary">
                       <div
-                        className="h-full bg-accent-teal transition-all duration-300"
+                        className="h-full bg-accent-blue transition-all duration-300"
                         style={{ width: `${Math.round((batchProgress.current / (batchProgress.total || 1)) * 100)}%` }}
                       />
                     </div>

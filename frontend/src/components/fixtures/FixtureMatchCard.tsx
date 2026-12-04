@@ -137,7 +137,7 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
               }}
               className="inline-flex items-center gap-1 font-medium text-text-secondary hover:text-text-primary disabled:opacity-50"
             >
-              <RefreshCw size={14} className={isRefreshing ? "animate-spin text-accent-teal" : ""} />
+              <RefreshCw size={14} className={isRefreshing ? "animate-spin text-accent-blue" : ""} />
               {isRefreshing ? "..." : tr ? "Yenile" : "Refresh"}
             </button>
           )}
@@ -148,7 +148,7 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
                 event.stopPropagation();
                 onPredict();
               }}
-              className="inline-flex items-center gap-1 font-semibold text-accent-teal hover:underline"
+              className="inline-flex items-center gap-1 font-semibold text-accent-blue hover:underline"
             >
               <Sparkles size={14} />
               {tr ? "Tahmin" : "Predict"}

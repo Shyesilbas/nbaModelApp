@@ -358,7 +358,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
                         size={28}
                         className="shrink-0 rounded-full border border-border"
                       />
-                      <span className="truncate text-sm font-medium text-text-primary transition-colors group-hover:text-accent-teal">
+                      <span className="truncate text-sm font-medium text-text-primary transition-colors group-hover:text-accent-blue">
                         {p.PLAYER_NAME}
                       </span>
                     </div>
@@ -632,7 +632,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
                     </span>
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-background-tertiary">
                       <div
-                        className="h-full rounded-full bg-accent-teal"
+                        className="h-full rounded-full bg-accent-blue"
                         style={{ width: `${barPct}%` }}
                       />
                     </div>

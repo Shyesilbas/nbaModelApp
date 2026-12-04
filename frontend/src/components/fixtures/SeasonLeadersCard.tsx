@@ -123,7 +123,7 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
                   {p.PLAYER_NAME}
                 </span>
                 {team && <TeamLogo abbr={team} name={team} size={18} className="shrink-0" />}
-                <span className="w-10 text-right text-sm font-semibold tabular-nums text-accent-teal">
+                <span className="w-10 text-right text-sm font-semibold tabular-nums text-accent-blue">
                   {value.toFixed(1)}
                 </span>
               </button>

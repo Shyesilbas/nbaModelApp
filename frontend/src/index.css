@@ -5,7 +5,7 @@
 @tailwind utilities;
 
 :root {
-  /* Light theme. Hierarchy: page canvas < white surfaces < inner fills. One accent: teal. */
+  /* Light theme. Hierarchy: page canvas < white surfaces < inner fills. One accent: NBA blue. */
   --color-primary: #0f172a;
   --color-primary-hover: #1e293b;
   --color-text-on-primary: #ffffff;
@@ -20,17 +20,17 @@
   --color-text-secondary: #475569;
   --color-text-tertiary: #586578;
   --color-text-muted: #586578;
-  --color-text-link: #0f766e;
-  --color-text-link-hover: #115e59;
+  --color-text-link: #17408b;
+  --color-text-link-hover: #0f2d66;
 
   --color-border: #e2e8f0;
   --color-border-light: #edf1f5;
-  --color-border-focus: #0f766e;
+  --color-border-focus: #17408b;
   --color-border-hover: #cbd5e1;
 
-  --color-accent-teal: #0f766e;
-  --color-accent-teal-50: #f0fdfa;
-  --color-accent-teal-800: #115e59;
+  --color-accent-blue: #17408b;
+  --color-accent-blue-50: #eef3fb;
+  --color-accent-blue-800: #0f2d66;
 
   --color-status-success: #047857;
   --color-status-success-bg: #ecfdf5;
@@ -58,10 +58,10 @@
 }
 
 .dark {
-  /* Dark theme: the same three-tone stack on slate, teal accent lifted for contrast. */
-  --color-primary: #2dd4bf;
-  --color-primary-hover: #5eead4;
-  --color-text-on-primary: #042f2e;
+  /* Dark theme: the same three-tone stack on slate, blue accent lifted for contrast. */
+  --color-primary: #7ea6ee;
+  --color-primary-hover: #a3c0f4;
+  --color-text-on-primary: #0b1b3a;
 
   --color-bg-page: #090d16;
   --color-bg-primary: #111827;
@@ -73,17 +73,17 @@
   --color-text-secondary: #a3b1c6;
   --color-text-tertiary: #8b9ab0;
   --color-text-muted: #8b9ab0;
-  --color-text-link: #2dd4bf;
-  --color-text-link-hover: #5eead4;
+  --color-text-link: #7ea6ee;
+  --color-text-link-hover: #a3c0f4;
 
   --color-border: #263449;
   --color-border-light: #1b2638;
-  --color-border-focus: #2dd4bf;
+  --color-border-focus: #7ea6ee;
   --color-border-hover: #3b4a63;
 
-  --color-accent-teal: #2dd4bf;
-  --color-accent-teal-50: #0d2a2a;
-  --color-accent-teal-800: #99f6e4;
+  --color-accent-blue: #7ea6ee;
+  --color-accent-blue-50: #0f1f3d;
+  --color-accent-blue-800: #c3d6f8;
 
   --color-status-success: #34d399;
   --color-status-success-bg: #0f2a22;
@@ -149,8 +149,8 @@
   /* Plain variables instead of @apply so this rule does not depend on the Tailwind config load order. */
   .nav-btn-active,
   .nav-btn-active:hover {
-    background-color: var(--color-accent-teal-50);
-    color: var(--color-accent-teal-800);
+    background-color: var(--color-accent-blue-50);
+    color: var(--color-accent-blue-800);
   }
 
   .team-logo-image {
@@ -205,7 +205,7 @@
   background: var(--scrollbar-thumb-hover);
 }
 
-/* Text on the primary fill follows the theme (white on navy, dark on teal).
+/* Text on the primary fill follows the theme (white on navy, dark on light blue).
    Attribute selector avoids a Tailwind circular @apply on .bg-primary; specificity beats text-white. */
 .dark [class~="bg-primary"] {
   color: var(--color-text-on-primary);

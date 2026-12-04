@@ -320,7 +320,7 @@ function GameLogTable({
                   type="button"
                   onClick={() => setPage(pg)}
                   className={`h-8 w-8 rounded text-xs font-medium tabular-nums transition-colors cursor-pointer ${pg === page
-                    ? "border border-accent-teal bg-accent-teal-50 text-accent-teal-800"
+                    ? "border border-accent-blue bg-accent-blue-50 text-accent-blue-800"
                     : "border border-border bg-background-primary text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
                     }`}
                 >
@@ -519,7 +519,7 @@ function PlayerTrendRadar({ games, seasonAvgs, season }: TrendRadarProps) {
                   <polyline
                     points={polylinePoints}
                     fill="none"
-                    className="stroke-accent-teal"
+                    className="stroke-accent-blue"
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -547,7 +547,7 @@ function PlayerTrendRadar({ games, seasonAvgs, season }: TrendRadarProps) {
                     style={{ left: `${p.xPct}%`, bottom: `${p.yPct}%` }}
                   >
                     <span
-                      className={`rounded-full bg-accent-teal transition-transform duration-150 ${
+                      className={`rounded-full bg-accent-blue transition-transform duration-150 ${
                         isActive ? "h-3 w-3 ring-2 ring-background-primary" : isLast ? "h-2.5 w-2.5 ring-2 ring-background-primary" : "h-2 w-2"
                       }`}
                     />
@@ -592,7 +592,7 @@ function PlayerTrendRadar({ games, seasonAvgs, season }: TrendRadarProps) {
                     </p>
                   )}
                   <p className="mt-1.5 flex items-baseline gap-1 border-t border-border-light pt-1.5">
-                    <span className="text-base font-semibold tabular-nums text-accent-teal">{formatValue(active.val)}</span>
+                    <span className="text-base font-semibold tabular-nums text-accent-blue">{formatValue(active.val)}</span>
                     <span className="text-xs text-text-secondary">{metricName}</span>
                     {metric !== "MIN" && active.game.MIN != null && (
                       <span className="ml-auto pl-3 text-xs tabular-nums text-text-tertiary">
@@ -795,7 +795,7 @@ function DiscoveryGrid({
                       }`}
                   >
                     <span>{c.label}</span>
-                    {sortKey === c.key && <ChevronDown size={14} strokeWidth={1.5} className="text-accent-teal" />}
+                    {sortKey === c.key && <ChevronDown size={14} strokeWidth={1.5} className="text-accent-blue" />}
                   </button>
                 </th>
               ))}
@@ -1422,7 +1422,7 @@ export default function PlayerPage({
                       aria-pressed={hideDnp}
                       onClick={() => setHideDnp((v) => !v)}
                       className={`cursor-pointer rounded border px-2.5 py-1 text-xs font-medium transition-colors ${hideDnp
-                        ? "border-accent-teal bg-accent-teal-50 font-semibold text-accent-teal-800"
+                        ? "border-accent-blue bg-accent-blue-50 font-semibold text-accent-blue-800"
                         : "border-border bg-background-primary text-text-secondary hover:text-text-primary"
                         }`}
                     >

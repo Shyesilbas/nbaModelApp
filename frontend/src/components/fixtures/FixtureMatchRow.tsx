@@ -144,7 +144,7 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
             }}
             className="inline-flex items-center gap-1 rounded-sm border border-border bg-background-primary px-2 py-1 text-xs font-medium text-text-secondary transition-colors hover:border-card-border-hover hover:text-text-primary disabled:opacity-50"
           >
-            <RefreshCw size={12} strokeWidth={1.5} className={isRefreshing ? "animate-spin text-accent-teal" : ""} />
+            <RefreshCw size={12} strokeWidth={1.5} className={isRefreshing ? "animate-spin text-accent-blue" : ""} />
             <span className="hidden sm:inline">{isRefreshing ? "..." : tr ? "Yenile" : "Refresh"}</span>
           </button>
         ) : isCompleted ? (
@@ -161,7 +161,7 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
               event.stopPropagation();
               onPredict();
             }}
-            className="inline-flex items-center gap-1 rounded-sm px-1.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-background-primary hover:text-accent-teal"
+            className="inline-flex items-center gap-1 rounded-sm px-1.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-background-primary hover:text-accent-blue"
           >
             <Sparkles size={13} strokeWidth={1.5} />
             <span className="hidden sm:inline">{tr ? "Tahmin" : "Predict"}</span>

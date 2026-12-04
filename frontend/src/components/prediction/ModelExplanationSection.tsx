@@ -76,7 +76,7 @@ function ReasonRow({
           <span className="text-xs text-text-muted">{tr ? "Nötr" : "Neutral"}</span>
         )}
         <div className="h-1 w-full overflow-hidden rounded-full bg-background-tertiary" aria-hidden="true">
-          <div className="h-full rounded-full bg-accent-teal" style={{ width: `${share}%` }} />
+          <div className="h-full rounded-full bg-accent-blue" style={{ width: `${share}%` }} />
         </div>
         <span className="text-xs tabular-nums text-text-muted">
           {tr ? "Etki" : "Impact"} %{share}

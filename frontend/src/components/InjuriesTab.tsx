@@ -424,7 +424,7 @@ export default function InjuriesTab() {
               onClick={() => setRotationOnly((v) => !v)}
               className={`h-9 cursor-pointer rounded border px-3 text-sm font-medium tabular-nums transition-colors duration-150 ${
                 rotationOnly
-                  ? "border-accent-teal bg-accent-teal-50 text-accent-teal-800"
+                  ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
                   : "border-border bg-background-primary text-text-secondary hover:text-text-primary"
               }`}
             >

@@ -116,7 +116,7 @@ const WARNING = "border-status-warning-border bg-status-warning-bg text-status-w
 const SUCCESS = "border-status-success-border bg-status-success-bg text-status-success-text";
 const ERROR = "border-status-error-border bg-status-error-bg text-status-error-text";
 const INFO = "border-status-info-border bg-status-info-bg text-status-info-text";
-const PRIMARY = "border-accent-teal bg-accent-teal-50 text-accent-teal-800";
+const PRIMARY = "border-accent-blue bg-accent-blue-50 text-accent-blue-800";
 
 function reasonMeta(reason: string, event: PbpEvent, tr: boolean): ReasonMeta {
   const d = event.moment_detail ?? {};
@@ -332,7 +332,7 @@ const ACCENT_BORDER: Record<string, string> = {
   [WARNING]: "border-l-status-warning",
   [SUCCESS]: "border-l-status-success",
   [INFO]: "border-l-status-info",
-  [PRIMARY]: "border-l-accent-teal",
+  [PRIMARY]: "border-l-accent-blue",
   [NEUTRAL]: "border-l-border",
 };
 
@@ -341,7 +341,7 @@ const ACCENT_TEXT: Record<string, string> = {
   [WARNING]: "text-status-warning-text",
   [SUCCESS]: "text-status-success-text",
   [INFO]: "text-status-info-text",
-  [PRIMARY]: "text-accent-teal-800",
+  [PRIMARY]: "text-accent-blue-800",
   [NEUTRAL]: "text-text-secondary",
 };
 

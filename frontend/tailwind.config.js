@@ -29,10 +29,10 @@ export default {
           inverse: 'var(--color-text-on-primary)',
         },
         accent: {
-          teal: {
-            DEFAULT: 'var(--color-accent-teal)',
-            50: 'var(--color-accent-teal-50)',
-            800: 'var(--color-accent-teal-800)',
+          blue: {
+            DEFAULT: 'var(--color-accent-blue)',
+            50: 'var(--color-accent-blue-50)',
+            800: 'var(--color-accent-blue-800)',
           },
         },
         border: {

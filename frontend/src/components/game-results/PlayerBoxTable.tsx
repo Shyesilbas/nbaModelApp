@@ -133,7 +133,7 @@ export function PlayerBoxTable({
           <div className="flex items-center justify-end gap-2">
             <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-background-tertiary md:block">
               <div
-                className="h-full rounded-full bg-accent-teal"
+                className="h-full rounded-full bg-accent-blue"
                 style={{ width: `${maxPts > 0 ? ((p.PTS ?? 0) / maxPts) * 100 : 0}%` }}
               />
             </div>
@@ -198,7 +198,7 @@ export function PlayerBoxTable({
                   {tr ? "Oyuncu" : "Player"}
                 </span>
                 {sortCol === "Player" &&
-                  (sortDir === "asc" ? <ChevronUp size={16} className="text-accent-teal" /> : <ChevronDown size={16} className="text-accent-teal" />)}
+                  (sortDir === "asc" ? <ChevronUp size={16} className="text-accent-blue" /> : <ChevronDown size={16} className="text-accent-blue" />)}
               </button>
             </th>
             {STAT_COLUMNS.map(({ key, label, hideOnMobile }) => {
@@ -219,7 +219,7 @@ export function PlayerBoxTable({
                   >
                     <span>{label}</span>
                     {isActive &&
-                      (sortDir === "asc" ? <ChevronUp size={16} className="text-accent-teal" /> : <ChevronDown size={16} className="text-accent-teal" />)}
+                      (sortDir === "asc" ? <ChevronUp size={16} className="text-accent-blue" /> : <ChevronDown size={16} className="text-accent-blue" />)}
                   </button>
                 </th>
               );

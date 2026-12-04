@@ -41,7 +41,7 @@ function Row({ entry, active, onSelect }: { entry: RankingEntry; active: boolean
       </span>
     </>
   );
-  const tone = active ? "bg-accent-teal-50 text-accent-teal-800" : "";
+  const tone = active ? "bg-accent-blue-50 text-accent-blue-800" : "";
   const layout = "flex w-full items-center gap-3 rounded px-2 py-1.5 text-left";
   return onSelect && !active ? (
     <button

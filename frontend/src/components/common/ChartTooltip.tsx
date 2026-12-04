@@ -12,7 +12,7 @@ export function ChartPoint({
   label,
   onActivate,
   onDeactivate,
-  dotClassName = "bg-accent-teal",
+  dotClassName = "bg-accent-blue",
 }: {
   xPct: number;
   yPct: number;

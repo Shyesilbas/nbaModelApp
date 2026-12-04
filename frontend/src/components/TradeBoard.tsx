@@ -120,7 +120,7 @@ function SideColumn({
             <button
               type="button"
               onClick={() => onSelectTeam(side.team)}
-              className="cursor-pointer truncate text-left text-sm font-semibold text-text-primary transition-colors hover:text-accent-teal hover:underline"
+              className="cursor-pointer truncate text-left text-sm font-semibold text-text-primary transition-colors hover:text-accent-blue hover:underline"
             >
               {resolvedTeam}
             </button>
@@ -146,7 +146,7 @@ function SideColumn({
                   <button
                     type="button"
                     onClick={() => onSelectPlayer(p.id)}
-                    className="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-text-primary transition-colors hover:text-accent-teal hover:underline"
+                    className="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-text-primary transition-colors hover:text-accent-blue hover:underline"
                   >
                     {p.name}
                   </button>
@@ -248,7 +248,7 @@ function MovesCard({
                 <button
                   type="button"
                   onClick={() => onSelectPlayer(m.player.id)}
-                  className="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-text-primary transition-colors hover:text-accent-teal hover:underline"
+                  className="block max-w-full cursor-pointer truncate text-left text-sm font-semibold text-text-primary transition-colors hover:text-accent-blue hover:underline"
                 >
                   {m.player.name}
                 </button>

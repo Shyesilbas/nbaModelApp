@@ -215,7 +215,7 @@ function PlayerCompareCard({
   return (
     <Card
       padding="sm"
-      className={`h-full transition-colors lg:relative ${isLeadingOverall ? "border-accent-teal ring-1 ring-accent-teal" : ""}`}
+      className={`h-full transition-colors lg:relative ${isLeadingOverall ? "border-accent-blue ring-1 ring-accent-blue" : ""}`}
       ref={ref}
       aria-label={slot}
     >
@@ -235,14 +235,14 @@ function PlayerCompareCard({
                 type="button"
                 onClick={() => onOpenProfile(player.PLAYER_ID)}
                 title={tr ? "Oyuncu profiline git" : "Open player profile"}
-                className="group inline-flex max-w-full cursor-pointer items-center justify-center gap-1 text-sm font-semibold leading-snug text-text-primary transition-colors hover:text-accent-teal md:justify-start"
+                className="group inline-flex max-w-full cursor-pointer items-center justify-center gap-1 text-sm font-semibold leading-snug text-text-primary transition-colors hover:text-accent-blue md:justify-start"
               >
                 <span className="group-hover:underline">{player.PLAYER_NAME}</span>
                 <ArrowUpRight
                   size={13}
                   strokeWidth={1.5}
                   aria-hidden="true"
-                  className="hidden shrink-0 text-text-muted transition-colors group-hover:text-accent-teal md:inline-block"
+                  className="hidden shrink-0 text-text-muted transition-colors group-hover:text-accent-blue md:inline-block"
                 />
               </button>
             ) : (
@@ -413,7 +413,7 @@ function CompareRow({
 
   const valClass = (side: 1 | 2, val: number | null) => {
     if (val == null) return "text-text-muted";
-    if (lead === side) return "font-semibold text-accent-teal";
+    if (lead === side) return "font-semibold text-accent-blue";
     if (metric.informational) return "font-medium text-text-primary";
     return "font-medium text-text-secondary";
   };
@@ -425,7 +425,7 @@ function CompareRow({
         {showBars && v1 != null && (
           <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-background-tertiary sm:flex sm:justify-end md:w-28 lg:w-36">
             <div
-              className={`h-full rounded-full ${lead === 1 ? "bg-accent-teal" : "bg-border"}`}
+              className={`h-full rounded-full ${lead === 1 ? "bg-accent-blue" : "bg-border"}`}
               style={{ width: `${v1 > 0 ? Math.max(6, Math.min(100, Math.round((v1 / max) * 100))) : 0}%` }}
             />
           </div>
@@ -453,7 +453,7 @@ function CompareRow({
         {showBars && v2 != null && (
           <div className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-background-tertiary sm:flex md:w-28 lg:w-36">
             <div
-              className={`h-full rounded-full ${lead === 2 ? "bg-accent-teal" : "bg-border"}`}
+              className={`h-full rounded-full ${lead === 2 ? "bg-accent-blue" : "bg-border"}`}
               style={{ width: `${v2 > 0 ? Math.max(6, Math.min(100, Math.round((v2 / max) * 100))) : 0}%` }}
             />
           </div>
@@ -819,7 +819,7 @@ export const PlayerCompare: React.FC<PlayerCompareProps> = ({
                     <span
                       className={
                         lead.a > lead.b
-                          ? "text-accent-teal"
+                          ? "text-accent-blue"
                           : lead.a === lead.b
                             ? "text-text-primary"
                             : "text-text-secondary"
@@ -831,7 +831,7 @@ export const PlayerCompare: React.FC<PlayerCompareProps> = ({
                     <span
                       className={
                         lead.b > lead.a
-                          ? "text-accent-teal"
+                          ? "text-accent-blue"
                           : lead.b === lead.a
                             ? "text-text-primary"
                             : "text-text-secondary"

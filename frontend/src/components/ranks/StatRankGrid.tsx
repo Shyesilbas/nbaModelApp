@@ -48,7 +48,7 @@ export function StatRankGrid({ groups, columns, onSelect }: StatRankGridProps) {
                 >
                   <span className="max-w-full truncate text-xs text-text-muted">{item.label}</span>
                   <span className="text-base font-semibold tabular-nums text-text-primary">{item.value}</span>
-                  <span className={`text-xs tabular-nums ${item.rank != null ? "font-medium text-accent-teal" : "text-text-muted"}`}>
+                  <span className={`text-xs tabular-nums ${item.rank != null ? "font-medium text-accent-blue" : "text-text-muted"}`}>
                     {formatRank(item.rank, tr)}
                   </span>
                 </button>

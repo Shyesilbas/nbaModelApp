@@ -86,7 +86,7 @@ export function Tabs<K extends string>({
         const state = segmented
           ? segmentedState(active)
           : active
-            ? "border-accent-teal text-text-primary"
+            ? "border-accent-blue text-text-primary"
             : "border-transparent text-text-secondary hover:text-text-primary";
         return (
           <button

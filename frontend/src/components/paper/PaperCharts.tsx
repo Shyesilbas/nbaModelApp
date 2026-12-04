@@ -147,7 +147,7 @@ export function RollingAccuracyChart({ games }: { games: ChartGame[] }) {
       legend={
         <Legend
           items={[
-            { label: p.chartModel, className: "bg-accent-teal" },
+            { label: p.chartModel, className: "bg-accent-blue" },
             { label: p.chartHome, className: "bg-text-muted" },
           ]}
         />
@@ -156,7 +156,7 @@ export function RollingAccuracyChart({ games }: { games: ChartGame[] }) {
       <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 h-full w-full overflow-visible" aria-hidden="true">
         <line x1="0" x2="100" y1="50" y2="50" className="stroke-border-light" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         <polyline points={line("home")} fill="none" className="stroke-text-muted" strokeWidth="2" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
-        <polyline points={line("model")} fill="none" className="stroke-accent-teal" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+        <polyline points={line("model")} fill="none" className="stroke-accent-blue" strokeWidth="2" vectorEffect="non-scaling-stroke" />
       </svg>
       {points.map((pt, i) => (
         <ChartPoint
@@ -185,7 +185,7 @@ export function RollingAccuracyChart({ games }: { games: ChartGame[] }) {
             <dl className="mt-1.5 space-y-1 text-sm tabular-nums">
               <div className="flex items-center justify-between gap-4">
                 <dt className="flex items-center gap-1.5 text-text-secondary">
-                  <span className="h-1.5 w-1.5 rounded-full bg-accent-teal" aria-hidden="true" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent-blue" aria-hidden="true" />
                   {p.chartModel}
                 </dt>
                 <dd className="font-semibold text-text-primary">{pct(pt.model, 1)}</dd>

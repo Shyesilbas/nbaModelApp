@@ -142,7 +142,7 @@ export default function PlayerGameCard({
         <button
           type="button"
           onClick={() => onOpenGame(game.GAME_ID)}
-          className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-accent-teal hover:underline"
+          className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-accent-blue hover:underline"
         >
           {tr ? "Maç detayını aç" : "Open game details"}
           <ChevronRight size={14} strokeWidth={1.5} />

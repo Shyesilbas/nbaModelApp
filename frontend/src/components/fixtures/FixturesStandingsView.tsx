@@ -205,7 +205,7 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onSelectTeam?.(t.abbr)}
-                        className="truncate text-left font-semibold text-text-primary transition-colors hover:text-accent-teal hover:underline"
+                        className="truncate text-left font-semibold text-text-primary transition-colors hover:text-accent-blue hover:underline"
                         title={t.fullName || t.name}
                       >
                         <span className="hidden md:inline">{t.name}</span>

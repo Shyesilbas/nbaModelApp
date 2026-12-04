@@ -515,7 +515,7 @@ export default function PaperTrading() {
                             <div className="flex items-center gap-2">
                               <TeamLogo abbr={g.predicted_winner} name={teamName(g.predicted_winner)} size={18} />
                               <span className="font-semibold text-text-primary">{shortTeam(g.predicted_winner)}</span>
-                              <span className="rounded-sm bg-accent-teal-50 px-1.5 py-0.5 text-xs font-semibold text-accent-teal-800">
+                              <span className="rounded-sm bg-accent-blue-50 px-1.5 py-0.5 text-xs font-semibold text-accent-blue-800">
                                 {pct(conf, 0)}
                               </span>
                             </div>

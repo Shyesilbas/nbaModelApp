@@ -106,11 +106,11 @@ export function TeamComparisonBars({
 
               <div className="relative h-1.5 overflow-hidden rounded-full bg-background-tertiary flex">
                 <div
-                  className={`h-full rounded-l-full transition-all duration-300 ${awayWins && !tied ? "bg-accent-teal" : "bg-border"}`}
+                  className={`h-full rounded-l-full transition-all duration-300 ${awayWins && !tied ? "bg-accent-blue" : "bg-border"}`}
                   style={{ width: `${awayPct}%` }}
                 />
                 <div
-                  className={`h-full rounded-r-full transition-all duration-300 ${homeWins && !tied ? "bg-accent-teal" : "bg-border"}`}
+                  className={`h-full rounded-r-full transition-all duration-300 ${homeWins && !tied ? "bg-accent-blue" : "bg-border"}`}
                   style={{ width: `${100 - awayPct}%` }}
                 />
               </div>

@@ -166,7 +166,7 @@ export function TopPerformers({
               {/* Stat Value & Line Summary */}
               <div className="mt-4 pt-3 border-t border-border-light flex items-baseline justify-between">
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-2xl font-semibold tabular-nums text-accent-teal leading-none">
+                  <span className="text-2xl font-semibold tabular-nums text-accent-blue leading-none">
                     {item.val}
                   </span>
                   <span className="text-xs font-semibold text-text-secondary">

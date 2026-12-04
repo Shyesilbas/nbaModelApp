@@ -25,7 +25,7 @@ export const Badge: React.FC<BadgeProps> = ({
     error: "border border-status-error-border bg-status-error-bg text-status-error-text",
     warning: "border border-status-warning-border bg-status-warning-bg text-status-warning-text",
     info: "border border-status-info-border bg-status-info-bg text-status-info-text",
-    primary: "border border-accent-teal bg-accent-teal-50 text-accent-teal-800",
+    primary: "border border-accent-blue bg-accent-blue-50 text-accent-blue-800",
   }[variant];
 
   const dotColors = {
@@ -34,7 +34,7 @@ export const Badge: React.FC<BadgeProps> = ({
     error: "bg-status-error",
     warning: "bg-status-warning",
     info: "bg-status-info",
-    primary: "bg-accent-teal",
+    primary: "bg-accent-blue",
   }[variant];
 
   return (
