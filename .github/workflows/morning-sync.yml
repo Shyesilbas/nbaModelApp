@@ -38,7 +38,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # A run queued behind another one (concurrency group) must start from the branch tip, not from
+      # the commit it was triggered on, or it repeats the work just pushed and its rebase conflicts.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
