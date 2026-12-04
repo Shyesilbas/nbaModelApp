@@ -40,8 +40,8 @@ def _warm_caches() -> None:
     try:
         # The first lineup request would otherwise spend ~6 s reading the season's player data.
         from src.core.season_utils import get_default_season
-        from .services.player_projection import _load_player_dataset
-        _load_player_dataset(get_default_season())
+        from .services.player_projection import warm_player_history
+        warm_player_history(get_default_season())
     except Exception as e:
         logger.warning("Player data warmup failed on startup: %s", e)
 

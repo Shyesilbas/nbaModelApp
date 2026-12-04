@@ -336,9 +336,8 @@ def _compact_player_dataset(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def _load_player_dataset(season: str = None):
-    global _player_df_cache
-
+def _player_sources(season: str = None):
+    """(slim, v4_path, season_path, meta_path, cache_key) for the player history files in use."""
     # The slim history holds the raw game lines of the training dataset, and live form is
     # recomputed from them, so projections match the full file (checked on game_full output)
     # at about 80 MB less memory. The full file is used when the slim one is missing or older
@@ -362,6 +361,13 @@ def _load_player_dataset(season: str = None):
     meta_path = PLAYER_METADATA_CSV
     sources = [p for p in (v4_path, season_path, meta_path) if p is not None and p.exists()]
     cache_key = tuple((str(p), p.stat().st_mtime_ns) for p in sources)
+    return slim, v4_path, season_path, meta_path, cache_key
+
+
+def _load_player_dataset(season: str = None):
+    global _player_df_cache
+
+    slim, v4_path, season_path, meta_path, cache_key = _player_sources(season)
     if cache_key in _player_df_cache:
         return _player_df_cache[cache_key]
     _player_df_cache.clear()
@@ -391,6 +397,26 @@ def _load_player_dataset(season: str = None):
     normalized_df = _compact_player_dataset(normalized_df)
     _player_df_cache[cache_key] = normalized_df
     return normalized_df
+
+
+def _player_history(season: str):
+    """The history a projection reads: the SQLite store (rows per request, no league frame in RAM)
+    for the slim source, else the in-memory frame."""
+    from . import player_history_db
+
+    if player_history_db.enabled():
+        slim, *_, cache_key = _player_sources(season)
+        if slim:
+            try:
+                return player_history_db.open_history(season, cache_key)
+            except Exception as exc:
+                logger.warning("Player history store unavailable (%s); loading the frame into memory.", exc)
+    return _load_player_dataset(season)
+
+
+def warm_player_history(season: str) -> None:
+    """Make the first lineup request fast: build/open the store, or load the frame."""
+    _player_history(season)
 
 
 @lru_cache(maxsize=32)
@@ -568,26 +594,34 @@ _pregame_rows_memo: dict = {}
 
 def _team_pregame_rows(df, past_df, team: str, player_ids: frozenset, pred_dt) -> pd.DataFrame:
     """``pregame_player_rows`` for one team's players, cached per dataset object, date and player set."""
-    key = (id(df), team, pd.Timestamp(pred_dt), player_ids)
+    # A frame read from the SQLite store is rebuilt per request, so it is identified by the store
+    # version it came from; an in-memory frame by its identity.
+    token = df.attrs.get("history_token")
+    key = (token or id(df), team, pd.Timestamp(pred_dt), player_ids)
     hit = _pregame_rows_memo.get(key)
-    if hit is not None and hit[0]() is df:
+    if hit is not None and (token is not None or hit[0]() is df):
         return hit[1]
-    if len(_pregame_rows_memo) > 256 or any(ref() is None for ref, _ in _pregame_rows_memo.values()):
+    if len(_pregame_rows_memo) > 256 or any(ref is not None and ref() is None for ref, _ in _pregame_rows_memo.values()):
         _pregame_rows_memo.clear()
     rows = pregame_player_rows(past_df[past_df["PLAYER_ID"].isin(player_ids)], "PLAYER_ID", pred_dt)
-    _pregame_rows_memo[key] = (weakref.ref(df), rows)
+    _pregame_rows_memo[key] = (None if token is not None else weakref.ref(df), rows)
     return rows
 
 
 def _build_future_rosters(df, home_team: str, away_team: str, pred_dt, prediction_date: str, roll_forward: bool = True):
-    past_df = df[df["GAME_DATE"] < pred_dt]
-    if len(past_df) == 0:
-        past_df = df
-
     season = date_to_season(pred_dt)
 
     home_active, home_roster_df = _active_roster_ids(home_team, season, pred_dt)
     away_active, away_roster_df = _active_roster_ids(away_team, season, pred_dt)
+
+    if not isinstance(df, pd.DataFrame):
+        # SQLite store: read only the two teams' players and recent games.
+        scoped = df.scoped(pred_dt, {home_team: home_active, away_team: away_active})
+        df = scoped if len(scoped) else _load_player_dataset(season)
+
+    past_df = df[df["GAME_DATE"] < pred_dt]
+    if len(past_df) == 0:
+        past_df = df
 
     # Form is computed per player, so only the two teams' players (anyone who ever
     # played for either, plus the listed rosters) need rolling forward, not the league.
@@ -701,13 +735,17 @@ def _roster_frames(home_team, away_team, prediction_date, is_preseason=None, rol
     if is_preseason is None:
         is_preseason = is_preseason_match(pred_dt, home_team, away_team, season)
 
-    df = _load_player_dataset(season)
+    df = _player_history(season)
 
     # A played game from the model-ready dataset reuses its stored pregame rows; this season's
     # rows come from the raw box scores and carry no form features, so they are rolled forward.
-    stored = df[~df["_LIVE_ROW"].eq(True)] if "_LIVE_ROW" in df.columns else df
-    historical_home = stored[(stored['TEAM_ABBREVIATION'] == home_team) & (stored['GAME_DATE'] == pred_dt)].copy()
-    historical_away = stored[(stored['TEAM_ABBREVIATION'] == away_team) & (stored['GAME_DATE'] == pred_dt)].copy()
+    # The slim history (and so the SQLite store) holds no stored pregame rows.
+    if isinstance(df, pd.DataFrame):
+        stored = df[~df["_LIVE_ROW"].eq(True)] if "_LIVE_ROW" in df.columns else df
+        historical_home = stored[(stored['TEAM_ABBREVIATION'] == home_team) & (stored['GAME_DATE'] == pred_dt)].copy()
+        historical_away = stored[(stored['TEAM_ABBREVIATION'] == away_team) & (stored['GAME_DATE'] == pred_dt)].copy()
+    else:
+        historical_home = historical_away = []
 
     if len(historical_home) > 0 and len(historical_away) > 0:
         home_X = historical_home
