@@ -1,4 +1,4 @@
-"""Background warmup of the per-day feature caches for today's and tomorrow's games.
+"""Background warmup of the per-day feature caches for today's games.
 
 The first /predict/game_full call for a game spends several seconds rolling team and player
 form forward to the game date. Those results are cached per date and data file version, so
@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
-from datetime import datetime, timedelta
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 import pandas as pd
@@ -45,13 +45,14 @@ def warm_day(day: str) -> int:
 
 
 def _run() -> None:
-    today = datetime.now(ET).date()
-    for day in (today, today + timedelta(days=1)):
-        try:
-            n = warm_day(day.isoformat())
-            logger.info("Slate warmup done for %s: %d games", day, n)
-        except Exception as exc:
-            logger.info("Slate warmup failed for %s: %s", day, exc)
+    # Today only: another day's games compute on their first request (a few seconds) and are
+    # then cached, which keeps a day's worth of per-game frames out of the API's memory.
+    day = datetime.now(ET).date()
+    try:
+        n = warm_day(day.isoformat())
+        logger.info("Slate warmup done for %s: %d games", day, n)
+    except Exception as exc:
+        logger.info("Slate warmup failed for %s: %s", day, exc)
 
 
 def start_background_warmup() -> None:
