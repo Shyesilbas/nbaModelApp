@@ -388,3 +388,6 @@ GAME_ID,GAME_DATE,HOME_TEAM_ABBREVIATION,HOME_TEAM_NAME,HOME_SCORE,AWAY_TEAM_ABB
 0022600335,2026-12-02,LAC,Clippers,122,MIN,Timberwolves,124,MIN,LAC,Regular Season,False,Final,7.0,,,0,0,False,False,Intuit Dome,"Inglewood, CA"
 0022600336,2026-12-02,ATL,Hawks,119,IND,Pacers,127,IND,ATL,Regular Season,False,Final,7.0,,,0,0,False,False,State Farm Arena,"Atlanta, GA"
 0022600339,2026-12-02,SAS,Spurs,120,TOR,Raptors,109,SAS,TOR,Regular Season,False,Final,7.0,,,0,0,False,False,Frost Bank Center,"San Antonio, TX"
+0022600337,2026-12-03,MIA,Heat,125,WAS,Wizards,121,MIA,WAS,Regular Season,False,Final,7.0,,,0,0,False,False,Kaseya Center,"Miami, FL"
+0022600338,2026-12-03,CHI,Bulls,104,CLE,Cavaliers,116,CLE,CHI,Regular Season,False,Final,7.0,,,0,0,False,False,United Center,"Chicago, IL"
+0022600340,2026-12-03,POR,Trail Blazers,118,UTA,Jazz,109,POR,UTA,Regular Season,False,Final,7.0,,,0,0,False,False,Moda Center,"Portland, OR"
