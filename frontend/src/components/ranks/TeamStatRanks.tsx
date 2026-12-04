@@ -66,8 +66,8 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
         rank: row?.ranks[d.key] ?? null,
       }));
     return [
-      { title: tr ? "Hücum" : "Offense", items: items(OFFENSE) },
-      { title: tr ? "Savunma" : "Defense", items: items(DEFENSE) },
+      { key: "offense", title: tr ? "Hücum" : "Offense", items: items(OFFENSE) },
+      { key: "defense", title: tr ? "Savunma" : "Defense", items: items(DEFENSE) },
     ];
   }, [row, tr]);
 

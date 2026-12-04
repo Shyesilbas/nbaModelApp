@@ -11,7 +11,9 @@ export interface StatRankItem {
 }
 
 export interface StatRankGroup {
-  title: string;
+  /** Group heading; omit for an unlabelled row. */
+  title?: string;
+  key: string;
   items: StatRankItem[];
 }
 
@@ -29,8 +31,8 @@ export function StatRankGrid({ groups, columns, onSelect }: StatRankGridProps) {
   return (
     <div className="divide-y divide-border-light">
       {groups.map((group) => (
-        <section key={group.title} className="py-3 first:pt-0 last:pb-0">
-          <h3 className="mb-1.5 text-xs font-medium text-text-secondary">{group.title}</h3>
+        <section key={group.key} className="py-3 first:pt-0 last:pb-0">
+          {group.title && <h3 className="mb-1.5 text-xs font-medium text-text-secondary">{group.title}</h3>}
           <ul className={`grid gap-1 ${columns}`}>
             {group.items.map((item) => (
               <li key={item.key}>

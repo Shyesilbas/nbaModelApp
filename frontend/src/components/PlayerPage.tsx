@@ -897,8 +897,8 @@ function DiscoveryGrid({
 function PlayerPageSkeleton({ initialPlayer }: { initialPlayer?: boolean }) {
   return (
     <div className="space-y-6">
-      {/* Search Bar Skeleton */}
-      <Skeleton className="h-10 w-full rounded" />
+      {/* Search Bar Skeleton (list view only) */}
+      {!initialPlayer && <Skeleton className="h-10 w-full rounded" />}
 
       {initialPlayer ? (
         <div className="space-y-5">
@@ -1210,89 +1210,91 @@ export default function PlayerPage({
           }
         />
       )}
-      {/* Search bar */}
-      <div className="relative w-full">
-        <Input
-          id="player-profile-search"
-          type="text"
-          aria-label={t.player.searchAria}
-          autoComplete="off"
-          placeholder={t.player.searchPlaceholder}
-          leftIcon={<Search size={16} strokeWidth={1.5} />}
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setShowDropdown(true);
-          }}
-          onFocus={() => {
-            if (search.trim().length > 0) setShowDropdown(true);
-          }}
-          onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && filteredProfiles.length > 0) {
-              handleSelectPlayer(filteredProfiles[0]);
-              setShowDropdown(false);
-            }
-          }}
-          className="h-10 pr-9"
-        />
-        {search && (
-          <button
-            type="button"
-            onClick={() => {
-              setSearch("");
-              setShowDropdown(false);
+      {/* Search bar: only on the list; the open profile switches players from the global search. */}
+      {!selectedPlayer && (
+        <div className="relative w-full">
+          <Input
+            id="player-profile-search"
+            type="text"
+            aria-label={t.player.searchAria}
+            autoComplete="off"
+            placeholder={t.player.searchPlaceholder}
+            leftIcon={<Search size={16} strokeWidth={1.5} />}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setShowDropdown(true);
             }}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus cursor-pointer"
-            aria-label={t.player.clearSearch}
-          >
-            <X size={16} strokeWidth={1.5} />
-          </button>
-        )}
+            onFocus={() => {
+              if (search.trim().length > 0) setShowDropdown(true);
+            }}
+            onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && filteredProfiles.length > 0) {
+                handleSelectPlayer(filteredProfiles[0]);
+                setShowDropdown(false);
+              }
+            }}
+            className="h-10 pr-9"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setShowDropdown(false);
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus cursor-pointer"
+              aria-label={t.player.clearSearch}
+            >
+              <X size={16} strokeWidth={1.5} />
+            </button>
+          )}
 
-        {showDropdown && search.trim().length > 0 && (
-          <div className="absolute left-0 right-0 z-dropdown mt-1.5 max-h-72 overflow-y-auto rounded border border-border bg-background-primary shadow-md divide-y divide-border-light">
-            {filteredProfiles.length > 0 ? (
-              filteredProfiles.map((p) => (
-                <button
-                  key={p.PLAYER_ID}
-                  type="button"
-                  onMouseDown={() => {
-                    handleSelectPlayer(p);
-                    setShowDropdown(false);
-                  }}
-                  className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-background-tertiary focus-visible:bg-background-tertiary focus-visible:outline-none cursor-pointer"
-                >
-                  <PlayerPhoto
-                    playerId={p.PLAYER_ID}
-                    name={p.PLAYER_NAME ?? ""}
-                    size={32}
-                    className="border border-border"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-semibold text-text-primary">{p.PLAYER_NAME}</p>
-                    <p className="text-xs text-text-secondary truncate">
-                      {[
-                        p.OFFICIAL_POSITION,
-                        p.CURRENT_TEAM,
-                        p.FROM_YEAR && p.TO_YEAR && `${p.FROM_YEAR}–${p.TO_YEAR}`,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
-                  </div>
-                </button>
-              ))
-            ) : (
-              <div className="p-4 text-center text-xs text-text-muted">
-                {language === "tr"
-                  ? `"${search}" ile eşleşen oyuncu bulunamadı.`
-                  : `No players matching "${search}".`}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+          {showDropdown && search.trim().length > 0 && (
+            <div className="absolute left-0 right-0 z-dropdown mt-1.5 max-h-72 overflow-y-auto rounded border border-border bg-background-primary shadow-md divide-y divide-border-light">
+              {filteredProfiles.length > 0 ? (
+                filteredProfiles.map((p) => (
+                  <button
+                    key={p.PLAYER_ID}
+                    type="button"
+                    onMouseDown={() => {
+                      handleSelectPlayer(p);
+                      setShowDropdown(false);
+                    }}
+                    className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-background-tertiary focus-visible:bg-background-tertiary focus-visible:outline-none cursor-pointer"
+                  >
+                    <PlayerPhoto
+                      playerId={p.PLAYER_ID}
+                      name={p.PLAYER_NAME ?? ""}
+                      size={32}
+                      className="border border-border"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-text-primary">{p.PLAYER_NAME}</p>
+                      <p className="text-xs text-text-secondary truncate">
+                        {[
+                          p.OFFICIAL_POSITION,
+                          p.CURRENT_TEAM,
+                          p.FROM_YEAR && p.TO_YEAR && `${p.FROM_YEAR}–${p.TO_YEAR}`,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </p>
+                    </div>
+                  </button>
+                ))
+              ) : (
+                <div className="p-4 text-center text-xs text-text-muted">
+                  {language === "tr"
+                    ? `"${search}" ile eşleşen oyuncu bulunamadı.`
+                    : `No players matching "${search}".`}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Player Profile View */}
       {selectedPlayer && (

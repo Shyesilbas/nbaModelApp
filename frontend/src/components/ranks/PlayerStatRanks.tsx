@@ -83,8 +83,8 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
         rank: row?.ranks[d.key] ?? null,
       }));
     return [
-      { title: tr ? "Temel" : "Basics", items: items(BASIC) },
-      { title: tr ? "Dakika ve şut" : "Minutes and shooting", items: items(SHOOTING) },
+      { key: "basics", items: items(BASIC) },
+      { key: "shooting", items: items(SHOOTING) },
     ];
   }, [row, tr]);
 
@@ -115,15 +115,6 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
       : `Percentages are season made / attempted. Per-game ranks need at least ${q.min_games} games; percentages also need ${q.min_made.FG_PCT} made field goals, ${q.min_made.FG3_PCT} threes, ${q.min_made.FT_PCT} free throws (NBA leader minimums, pro-rated to the regular season so far). Below the qualifier the rank shows "—".`
     : "";
 
-  // Sits inside the player hero card: no card of its own.
-  const header = (
-    <h2 className="mb-2 text-xs text-text-muted">
-      <span className="tabular-nums">{season}</span>
-      {tr
-        ? " maç başı ortalamalar ve lig sırası · hazırlık maçları hariç · dokunarak tüm sıralamayı açın"
-        : " per-game averages and league rank · preseason excluded · tap a stat for the full table"}
-    </h2>
-  );
 
   if (current?.error) {
     return (
@@ -138,8 +129,7 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
 
   if (!current) {
     return (
-      <section aria-busy="true">
-        {header}
+      <section aria-busy="true" aria-label={tr ? "İstatistikler yükleniyor" : "Loading stats"}>
         <div className="space-y-4">
           {[0, 1].map((g) => (
             <div key={g} className="grid grid-cols-4 gap-3 sm:grid-cols-7">
@@ -156,7 +146,6 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
   if (!row) {
     return (
       <section>
-        {header}
         <p className="py-2 text-sm text-text-secondary">
           {tr ? `Oyuncunun ${season} sezonunda süre aldığı maç yok.` : `The player has no minutes in ${season}.`}
         </p>
@@ -165,8 +154,7 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
   }
 
   return (
-    <section>
-      {header}
+    <section aria-label={tr ? `${season} maç başı istatistikler ve lig sırası` : `${season} per-game stats and league rank`}>
       <StatRankGrid groups={groups} columns="grid-cols-4 sm:grid-cols-7" onSelect={(k) => setOpenStat(k as PlayerRankKey)} />
       <p className="mt-3 border-t border-border-light pt-3 text-xs text-text-muted">{qualifierText}</p>
       <RankingModal
