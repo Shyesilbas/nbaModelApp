@@ -723,7 +723,7 @@ export default function FixturesTab({
               </div>
             )}
 
-            <div className="relative ml-auto min-w-44 flex-1 sm:max-w-60 sm:flex-initial">
+            <div className="relative ml-auto min-w-28 flex-1 sm:max-w-60 sm:flex-initial">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-secondary" />
               <input
                 type="text"

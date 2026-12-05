@@ -119,7 +119,7 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
               >
                 <span className="w-3 text-xs tabular-nums text-text-secondary">{i + 1}</span>
                 <PlayerPhoto playerId={p.PLAYER_ID} name={p.PLAYER_NAME ?? ""} size={28} className="shrink-0" />
-                <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">
+                <span className="min-w-0 flex-1 text-sm font-medium leading-tight text-text-primary line-clamp-2">
                   {p.PLAYER_NAME}
                 </span>
                 {team && <TeamLogo abbr={team} name={team} size={18} className="shrink-0" />}

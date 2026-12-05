@@ -108,7 +108,53 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
       onClick={onOpen}
       className="group flex cursor-pointer items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-background-tertiary sm:gap-4"
     >
-      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
+      <div className="min-w-0 flex-1 space-y-2.5 sm:hidden">
+        {[
+          { abbr: awayAbbr, name: awayFullName, record: awayRecord, won: awayWon, score: game.AWAY_SCORE },
+          { abbr: homeAbbr, name: homeFullName, record: homeRecord, won: homeWon, score: game.HOME_SCORE },
+        ].map((t) => (
+          <div key={t.abbr} className="flex items-center gap-3">
+            <TeamLogo abbr={t.abbr} name={t.name} size={28} className="shrink-0" />
+            <div className="min-w-0 flex-1">
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onSelectTeam?.(t.abbr);
+                }}
+                className={`block max-w-full truncate text-sm transition-colors ${
+                  !isCompleted
+                    ? "font-medium text-text-primary"
+                    : t.won
+                      ? "font-semibold text-text-primary"
+                      : "font-normal text-text-secondary"
+                }`}
+                title={t.name}
+              >
+                {getTeamShortName(t.abbr, t.name)}
+              </button>
+              {t.record && <span className="block text-xs tabular-nums text-text-muted">{t.record}</span>}
+            </div>
+            {isCompleted && (
+              <span
+                className={`text-base tabular-nums ${
+                  t.won ? "font-semibold text-text-primary" : "font-medium text-text-secondary"
+                }`}
+              >
+                {t.score}
+              </span>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {!isCompleted && (
+        <span className="shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-text-secondary sm:hidden">
+          {statusText}
+        </span>
+      )}
+
+      <div className="hidden min-w-0 flex-1 items-center gap-2 sm:flex sm:gap-4">
         {side(awayAbbr, awayFullName, awayRecord, awayWon, "right")}
 
         <div className="flex w-20 shrink-0 items-center justify-center text-center tabular-nums sm:w-24">
