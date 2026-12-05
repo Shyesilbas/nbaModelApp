@@ -122,8 +122,8 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">
-              <th scope="col" className="w-12 px-3 py-2.5 text-center">#</th>
-              <th scope="col" className="min-w-44 px-3 py-2.5">{t.common.team}</th>
+              <th scope="col" className="w-8 px-2 py-2.5 text-center sm:w-12 sm:px-3">#</th>
+              <th scope="col" className="px-2 py-2.5 sm:min-w-44 sm:px-3">{t.common.team}</th>
               <th scope="col" className="w-10 px-2 py-2.5 text-center" title={language === "tr" ? "Oynanan maç" : "Games Played"}>
                 {language === "tr" ? "O" : "GP"}
               </th>
@@ -136,7 +136,7 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
               <th scope="col" className="w-12 px-2 py-2.5 text-center font-semibold text-text-primary" title={t.fixtures.winRate}>
                 {t.fixtures.pct}
               </th>
-              <th scope="col" className="w-12 px-2 py-2.5 text-center" title={t.fixtures.gamesBehind}>
+              <th scope="col" className="hidden w-12 px-2 py-2.5 text-center sm:table-cell" title={t.fixtures.gamesBehind}>
                 {t.fixtures.gamesBehind}
               </th>
               <th scope="col" className="hidden w-14 px-2 py-2.5 text-center md:table-cell" title={t.fixtures.pointsFor}>
@@ -177,7 +177,7 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
                   className="group transition-colors hover:bg-background-tertiary"
                 >
                   {/* Rank */}
-                  <td className="px-3 py-2.5 text-center font-semibold tabular-nums text-text-secondary">
+                  <td className="px-2 py-2.5 text-center font-semibold tabular-nums text-text-secondary sm:px-3">
                     <div className="flex items-center justify-center gap-1.5">
                       {isDirectPlayoff && (
                         <span
@@ -199,7 +199,7 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
                   </td>
 
                   {/* Team */}
-                  <td className="px-3 py-2.5">
+                  <td className="px-2 py-2.5 sm:px-3">
                     <div className="flex items-center gap-2.5">
                       <TeamLogo abbr={t.abbr} name={t.name} size={22} className="shrink-0" />
                       <button
@@ -222,7 +222,7 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
                   <td className="px-2 py-2.5 text-center font-semibold tabular-nums text-status-success-text">{t.w}</td>
                   <td className="px-2 py-2.5 text-center tabular-nums text-text-secondary">{t.l}</td>
                   <td className="px-2 py-2.5 text-center font-semibold tabular-nums text-text-primary">{t.pctFormatted}</td>
-                  <td className="px-2 py-2.5 text-center tabular-nums text-text-secondary">{t.gb}</td>
+                  <td className="hidden px-2 py-2.5 text-center tabular-nums text-text-secondary sm:table-cell">{t.gb}</td>
                   <td className="hidden px-2 py-2.5 text-center tabular-nums text-text-secondary md:table-cell">{t.ppg}</td>
                   <td className="hidden px-2 py-2.5 text-center tabular-nums text-text-secondary md:table-cell">{t.oppPpg}</td>
                   <td className={`px-2 py-2.5 text-center font-semibold tabular-nums ${t.diffNum > 0 ? "text-status-success-text" : t.diffNum < 0 ? "text-status-error-text" : "text-text-secondary"

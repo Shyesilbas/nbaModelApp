@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Card, SegmentedControl } from "../common";
 import { fill } from "../../lib/fill";
 import { useLanguage } from "../../context/useLanguage";
@@ -149,7 +149,59 @@ export function BaselineComparison({ evaluation }: { evaluation: Evaluation }) {
           <p className="text-sm text-text-secondary">{p.baselineNone}</p>
         </div>
       ) : (
-        <div className="overflow-x-auto">
+        <>
+        <ul className="divide-y divide-border-light sm:hidden">
+          {rows.map((r) => {
+            const v = r.ci === undefined ? null : verdictOf(r.ci);
+            const isGoodDiff =
+              r.rawDiff != null && r.rawDiff !== 0
+                ? r.betterWhenNegative
+                  ? r.rawDiff < 0
+                  : r.rawDiff > 0
+                : null;
+            return (
+              <li key={r.label} className="space-y-2 px-4 py-3">
+                <p className="text-sm font-medium text-text-primary">{r.label}</p>
+                <div className="grid grid-cols-3 gap-2 tabular-nums">
+                  <div>
+                    <p className="text-xs text-text-muted">{p.colModel}</p>
+                    <p className="text-sm font-semibold text-text-primary">{r.model}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-text-muted">{p.colBaseline}</p>
+                    <p className="text-sm text-text-secondary">{r.baseline}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-text-muted">{p.colDiff}</p>
+                    <p
+                      className={`text-sm font-semibold ${isGoodDiff === true
+                          ? "text-status-success-text"
+                          : isGoodDiff === false
+                            ? "text-status-error-text"
+                            : "text-text-secondary"
+                        }`}
+                    >
+                      {r.diff}
+                    </p>
+                  </div>
+                </div>
+                {v != null && (
+                  <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                    <span className={`inline-flex rounded-sm px-2 py-0.5 text-xs font-semibold ${VERDICT_BADGE[v]}`}>
+                      {verdictLabel[v]}
+                    </span>
+                    {r.ci && (
+                      <span className="text-xs text-text-secondary">
+                        [{signed(r.ci.ci_low, r.digits)}, {signed(r.ci.ci_high, r.digits)}]
+                      </span>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        <div className="hidden overflow-x-auto sm:block">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">
               <tr>
@@ -206,6 +258,7 @@ export function BaselineComparison({ evaluation }: { evaluation: Evaluation }) {
             </tbody>
           </table>
         </div>
+        </>
       )}
     </Card>
   );
@@ -333,7 +386,50 @@ export function VersionTable({ evaluation }: { evaluation: Evaluation }) {
         )}
       </div>
 
-      <div className="overflow-x-auto">
+      <ul className="divide-y divide-border-light sm:hidden">
+        {rows.map((g) => {
+          const current = g.version === evaluation.production_release && g.liveGames > 0;
+          const beatsElo = g.brier != null && g.elo_brier != null && g.brier < g.elo_brier;
+          const cell = (label: string, value: ReactNode, strong = false, good = false) => (
+            <div>
+              <p className="text-xs text-text-muted">{label}</p>
+              <p className={`text-sm ${good ? "font-semibold text-status-success-text" : strong ? "font-semibold text-text-primary" : "text-text-secondary"}`}>
+                {value}
+              </p>
+            </div>
+          );
+          return (
+            <li key={g.key} className="space-y-2 px-4 py-3">
+              <div className="flex flex-wrap items-center gap-2 tabular-nums">
+                <span className={current ? "font-semibold text-text-primary" : "font-medium text-text-secondary"}>
+                  {g.version}
+                </span>
+                {current && (
+                  <span className="rounded-sm bg-accent-blue-50 px-1.5 py-0.5 text-xs font-semibold text-accent-blue-800">
+                    {p.currentBadge}
+                  </span>
+                )}
+                <span className="text-xs text-text-secondary">
+                  {g.liveGames > 0 && g.backfillGames > 0
+                    ? `${p.originLive}: ${g.liveGames} · ${p.originBackfill}: ${g.backfillGames}`
+                    : g.liveGames > 0
+                      ? p.originLive
+                      : p.originBackfill}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-x-2 gap-y-2 tabular-nums">
+                {cell(p.colGames, g.games, true)}
+                {cell(p.colAccuracy, pct(g.accuracy), true)}
+                {cell(p.colBrier, num(g.brier, 4), true, beatsElo)}
+                {cell(p.colEloBrier, num(g.elo_brier, 4))}
+                {cell(p.colTotalMae, num(g.mae_total, 2))}
+                {cell(p.colMarginMae, num(g.mae_margin, 2))}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="hidden overflow-x-auto sm:block">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">
             <tr>

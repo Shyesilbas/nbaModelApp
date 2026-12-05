@@ -109,10 +109,10 @@ export function PlayerSpotlight({ players, homeInfo, awayInfo, gameDate, season 
               </div>
 
               <div className="overflow-x-auto rounded border border-border">
-                <table className="w-full min-w-96 text-xs">
+                <table className="w-full text-xs sm:min-w-96">
                   <thead className="border-b border-border bg-background-tertiary text-text-secondary">
                     <tr>
-                      <th scope="col" className="px-3 py-2 text-left font-medium">{t.common.player}</th>
+                      <th scope="col" className="px-2 py-2 text-left font-medium sm:px-3">{t.common.player}</th>
                       <th scope="col" className="px-2 py-2 text-right font-medium">PTS</th>
                       <th scope="col" className="px-2 py-2 text-right font-medium">REB</th>
                       <th scope="col" className="px-2 py-2 text-right font-medium">AST</th>
@@ -130,11 +130,11 @@ export function PlayerSpotlight({ players, homeInfo, awayInfo, gameDate, season 
                           {...openRow(p, side.isHome)}
                           className="group cursor-pointer transition-colors hover:bg-background-tertiary focus-visible:bg-background-secondary focus-visible:outline-none"
                         >
-                          <td className="px-3 py-2">
+                          <td className="px-2 py-2 sm:px-3">
                             <div className="flex items-center gap-2.5">
-                              <PlayerPhoto playerId={p.player_id} name={p.player_name} size={32} className="shrink-0 rounded-full border border-border" />
+                              <PlayerPhoto playerId={p.player_id} name={p.player_name} size={32} className="hidden shrink-0 rounded-full border border-border sm:block" />
                               <div className="min-w-0">
-                                <p className={`truncate text-sm font-semibold transition-colors group-hover:text-accent-blue ${isOut ? "text-text-secondary" : "text-text-primary"}`}>
+                                <p className={`text-sm font-semibold leading-tight transition-colors sm:truncate group-hover:text-accent-blue ${isOut ? "text-text-secondary" : "text-text-primary"}`}>
                                   {p.player_name}
                                 </p>
                                 <p className="text-xs text-text-muted">

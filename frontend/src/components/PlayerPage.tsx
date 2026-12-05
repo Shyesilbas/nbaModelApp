@@ -10,7 +10,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { loadPrivateApi } from "../lib/dataCache";
-import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../lib/nbaTeams";
+import { TEAM_NAME_BY_ABBR, getTeamShortName, isKnownTeamAbbr } from "../lib/nbaTeams";
 import { updateUrlRoute, parseUrlRoute } from "../lib/router";
 import PlayerPhoto from "./PlayerPhoto";
 import TeamLogo from "./TeamLogo";
@@ -138,7 +138,83 @@ function GameLogTable({
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm">
+      {/* Phone layout: one card per game so every stat fits without sideways scrolling. */}
+      <ul className="divide-y divide-border-light overflow-hidden rounded border border-border-light bg-background-primary shadow-sm sm:hidden">
+        {visible.map((item, idx) => {
+          if (item.type === "trade") {
+            return (
+              <li key={`m-trade-${idx}`} className="flex items-center gap-2 bg-background-tertiary px-4 py-2 text-xs text-text-secondary">
+                <ArrowRightLeft size={14} strokeWidth={1.5} aria-hidden="true" />
+                <TeamLogo abbr={item.from} name={item.from} size={16} />
+                <span>{item.from}</span>
+                <span aria-hidden="true">→</span>
+                <TeamLogo abbr={item.to} name={item.to} size={16} />
+                <span className="font-semibold text-text-primary">{item.to}</span>
+              </li>
+            );
+          }
+          const g = item.data;
+          const away = !g.MATCHUP?.includes("vs.");
+          const oppAbbr = away ? g.HOME_TEAM_ABBREVIATION : g.AWAY_TEAM_ABBREVIATION;
+          const ownScore = away ? g.AWAY_SCORE : g.HOME_SCORE;
+          const oppScore = away ? g.HOME_SCORE : g.AWAY_SCORE;
+          const score = ownScore != null && oppScore != null ? `${ownScore} – ${oppScore}` : "—";
+          const clickable = !!onGameClick && !!g.GAME_ID;
+          const cell = (label: string, value: React.ReactNode, strong = false) => (
+            <div className="min-w-0">
+              <p className="text-xs text-text-muted">{label}</p>
+              <p className={`text-sm tabular-nums ${strong ? "font-semibold text-text-primary" : "text-text-secondary"}`}>{value}</p>
+            </div>
+          );
+          return (
+            <li key={`m-${g.GAME_ID}-${idx}`}>
+              <button
+                type="button"
+                disabled={!clickable}
+                onClick={clickable ? () => onGameClick!(g) : undefined}
+                className={`block w-full px-4 py-3 text-left transition-colors ${g.DID_NOT_PLAY ? "opacity-60" : ""} ${clickable ? "cursor-pointer hover:bg-background-tertiary" : ""}`}
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <span className="text-xs text-text-muted">{away ? "@" : "vs"}</span>
+                    {oppAbbr && <TeamLogo abbr={oppAbbr} name={oppAbbr} size={20} />}
+                    <span className="truncate text-sm font-medium text-text-primary">
+                      {oppAbbr && isKnownTeamAbbr(oppAbbr) ? getTeamShortName(oppAbbr, TEAM_NAME_BY_ABBR[oppAbbr]) : (oppAbbr ?? g.MATCHUP ?? "—")}
+                    </span>
+                  </div>
+                  <span className="shrink-0 text-xs tabular-nums text-text-secondary">{fmtGameDate(g.GAME_DATE)}</span>
+                </div>
+                {g.DID_NOT_PLAY ? (
+                  <p className="mt-2 text-xs text-text-muted">{tr ? "Oynamadı" : "Did Not Play"}</p>
+                ) : (
+                  <>
+                    <p className="mt-1 text-xs tabular-nums">
+                      <span className={`mr-1.5 font-semibold ${g.WL === "W" ? "text-status-success-text" : g.WL === "L" ? "text-status-error-text" : "text-text-muted"}`}>
+                        {g.WL === "W" ? (tr ? "G" : "W") : g.WL === "L" ? (tr ? "M" : "L") : "-"}
+                      </span>
+                      <span className="text-text-secondary">{score}</span>
+                    </p>
+                    <div className="mt-2 grid grid-cols-5 gap-x-2 gap-y-2">
+                      {cell("PTS", g.PTS ?? "—", true)}
+                      {cell("REB", g.REB ?? "—", true)}
+                      {cell("AST", g.AST ?? "—", true)}
+                      {cell("MIN", g.MIN != null ? Math.round(g.MIN) : "—")}
+                      {cell("+/-", g.PLUS_MINUS != null ? `${g.PLUS_MINUS > 0 ? "+" : ""}${g.PLUS_MINUS}` : "—")}
+                      {cell("STL", g.STL ?? "—")}
+                      {cell("BLK", g.BLK ?? "—")}
+                      {cell("TOV", g.TOV ?? "—")}
+                      {cell("FG", <ShotCell made={g.FGM} att={g.FGA} pct={g.FG_PCT} />)}
+                      {cell("3P", <ShotCell made={g.FG3M} att={g.FG3A} pct={g.FG3_PCT} />)}
+                    </div>
+                  </>
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="hidden overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm sm:block">
         <table className="w-full text-xs">
           <thead>
             <tr className="border-b border-border bg-background-secondary text-xs font-medium text-text-secondary">
@@ -778,12 +854,12 @@ function DiscoveryGrid({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-border bg-background-tertiary text-left text-xs font-semibold text-text-secondary">
-              <th className="w-10 px-3 py-2.5">#</th>
+              <th className="w-8 px-2 py-2.5 sm:w-10 sm:px-3">#</th>
               <th className="px-3 py-2.5">{language === "tr" ? "Oyuncu" : "Player"}</th>
-              <th className="px-3 py-2.5">{language === "tr" ? "Takım" : "Team"}</th>
-              <th className="px-3 py-2.5 text-right">{language === "tr" ? "Maç" : "GP"}</th>
-              {LEADER_COLS.map((c) => (
-                <th key={c.key} className="px-2 py-1 text-right">
+              <th className="hidden px-3 py-2.5 sm:table-cell">{language === "tr" ? "Takım" : "Team"}</th>
+              <th className="hidden px-3 py-2.5 text-right sm:table-cell">{language === "tr" ? "Maç" : "GP"}</th>
+              {LEADER_COLS.map((c, ci) => (
+                <th key={c.key} className={`px-0.5 py-1 text-right sm:px-2 ${ci >= 3 ? "hidden sm:table-cell" : ""}`}>
                   <button
                     type="button"
                     onClick={() => {
@@ -791,7 +867,7 @@ function DiscoveryGrid({
                       reset();
                     }}
                     aria-sort={sortKey === c.key ? "descending" : "none"}
-                    className={`inline-flex cursor-pointer items-center justify-end gap-0.5 rounded px-1.5 py-1 transition-colors hover:text-text-primary ${sortKey === c.key ? "font-semibold text-text-primary" : ""
+                    className={`inline-flex cursor-pointer items-center justify-end gap-0.5 rounded px-1 py-1 transition-colors hover:text-text-primary sm:px-1.5 ${sortKey === c.key ? "font-semibold text-text-primary" : ""
                       }`}
                   >
                     <span>{c.label}</span>
@@ -808,15 +884,15 @@ function DiscoveryGrid({
                 onClick={() => onSelect(p)}
                 className="cursor-pointer hover:bg-background-tertiary transition-colors"
               >
-                <td className="px-3 py-2.5 tabular-nums text-text-secondary text-xs">{i + 1}</td>
-                <td className="px-3 py-2.5">
+                <td className="px-2 py-2.5 tabular-nums text-text-secondary text-xs sm:px-3">{i + 1}</td>
+                <td className="px-2 py-2.5 sm:px-3">
                   <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       onSelect(p);
                     }}
-                    className="flex items-center gap-3 text-left cursor-pointer"
+                    className="flex items-center gap-2 text-left cursor-pointer sm:gap-3"
                   >
                     <PlayerPhoto
                       playerId={p.PLAYER_ID}
@@ -824,31 +900,31 @@ function DiscoveryGrid({
                       size={32}
                       className="rounded-full border border-border"
                     />
-                    <div>
+                    <div className="max-w-28 leading-tight sm:max-w-none sm:whitespace-nowrap">
                       <span className="font-medium text-text-primary">{p.PLAYER_NAME}</span>
                       {p.OFFICIAL_POSITION && (
-                        <span className="ml-2 text-xs text-text-secondary font-normal">
+                        <span className="ml-2 hidden text-xs text-text-secondary font-normal sm:inline">
                           {p.OFFICIAL_POSITION}
                         </span>
                       )}
                     </div>
                   </button>
                 </td>
-                <td className="px-3 py-2.5">
+                <td className="hidden px-3 py-2.5 sm:table-cell">
                   {t && (
                     <span className="flex items-center gap-2 text-text-secondary text-xs font-medium">
-                      <TeamLogo abbr={t} name="" size={20} />
-                      {t}
+                      <TeamLogo abbr={t} name={t} size={20} />
+                      <span className="hidden sm:inline">{t}</span>
                     </span>
                   )}
                 </td>
-                <td className="px-3 py-2.5 text-right tabular-nums text-text-secondary text-xs whitespace-nowrap">
+                <td className="hidden px-3 py-2.5 text-right tabular-nums text-text-secondary text-xs whitespace-nowrap sm:table-cell">
                   {a.games_played}/{a.games_total}
                 </td>
-                {LEADER_COLS.map((c) => (
+                {LEADER_COLS.map((c, ci) => (
                   <td
                     key={c.key}
-                    className={`px-3 py-2.5 text-right tabular-nums text-xs ${sortKey === c.key
+                    className={`px-2 py-2.5 text-right tabular-nums text-xs sm:px-3 ${ci >= 3 ? "hidden sm:table-cell" : ""} ${sortKey === c.key
                       ? "font-semibold text-text-primary"
                       : "text-text-secondary font-normal"
                       }`}

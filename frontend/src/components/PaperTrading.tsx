@@ -97,7 +97,7 @@ function KpiCard({
     <Card padding="sm" className="flex flex-col justify-between" title={tooltip}>
       <dt className="text-xs font-medium text-text-secondary">{label}</dt>
       <dd className={`mt-1 text-xl font-semibold tabular-nums sm:text-2xl ${valueColor}`}>{value}</dd>
-      <p className="mt-1 truncate text-xs tabular-nums text-text-muted">{hint}</p>
+      <p className="mt-1 text-xs tabular-nums text-text-muted sm:truncate">{hint}</p>
     </Card>
   );
 }
@@ -456,7 +456,60 @@ export default function PaperTrading() {
           </div>
 
           <Card padding="none" className="overflow-hidden">
-            <div className="overflow-x-auto">
+            {/* Phone layout: one card per game, no sideways scrolling. */}
+            <ul className="divide-y divide-border-light sm:hidden">
+              {filteredDayGames.length === 0 ? (
+                <li className="px-4 py-8 text-center text-xs text-text-secondary">
+                  {tr ? "Seçili filtreyle eşleşen maç bulunamadı." : "No games match the selected filter."}
+                </li>
+              ) : (
+                filteredDayGames.map((g) => {
+                  const conf = Math.max(g.home_win_probability, 1 - g.home_win_probability);
+                  return (
+                    <li key={g.game_id} className="space-y-2 px-4 py-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <MatchupCell game={g} />
+                          {g.model_version !== latestVersion && (
+                            <span className="text-xs font-medium tabular-nums text-text-muted">{g.model_version}</span>
+                          )}
+                        </div>
+                        <div className="shrink-0">{resultBadges(g)}</div>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm tabular-nums">
+                        <span className="w-14 shrink-0 text-xs text-text-muted">{p.colPrediction}</span>
+                        <TeamLogo abbr={g.predicted_winner} name={teamName(g.predicted_winner)} size={18} />
+                        <span className="font-semibold text-text-primary">{shortTeam(g.predicted_winner)}</span>
+                        <span className="rounded-sm bg-accent-blue-50 px-1.5 py-0.5 text-xs font-semibold text-accent-blue-800">
+                          {pct(conf, 0)}
+                        </span>
+                        <span className="text-xs text-text-muted">
+                          {g.predicted_away_score.toFixed(0)}–{g.predicted_home_score.toFixed(0)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 text-sm tabular-nums">
+                        <span className="w-14 shrink-0 text-xs text-text-muted">{p.colFinal}</span>
+                        {g.status === "final" ? (
+                          <>
+                            <span className="font-semibold text-text-primary">
+                              {g.away_team} {g.actual_away_score} – {g.home_team} {g.actual_home_score}
+                            </span>
+                            {g.predicted_margin != null && g.actual_margin != null && (
+                              <span className="text-xs text-text-muted">
+                                {tr ? "Fark" : "Err"} {signed(g.predicted_margin - g.actual_margin)}
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          <span className="text-xs text-text-muted">{p.resultPending}</span>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })
+              )}
+            </ul>
+            <div className="hidden overflow-x-auto sm:block">
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">
                   <tr>

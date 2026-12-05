@@ -2,7 +2,6 @@ import React, { useMemo, useRef, useState, useEffect } from "react";
 import { ArrowLeftRight, ArrowUpRight, Search, UserRound, X } from "lucide-react";
 import { loadPrivateApi } from "../lib/dataCache";
 import { CURRENT_SEASON } from "../lib/constants";
-import { formatHeight } from "../lib/formatHeight";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../lib/nbaTeams";
 import { updateUrlRoute } from "../lib/router";
 import PlayerPhoto from "./PlayerPhoto";
@@ -202,15 +201,6 @@ function PlayerCompareCard({
   const teamAbbr = getPlayerTeamAbbr(player, avgs);
   const teamName = teamAbbr && isKnownTeamAbbr(teamAbbr) ? TEAM_NAME_BY_ABBR[teamAbbr] : teamAbbr;
   const multiTeamLabel = avgs?.teams && avgs.teams.length > 1 ? avgs.teams.join(" / ") : null;
-  const pos = player?.OFFICIAL_POSITION || player?.POSITION_GROUP;
-  const bioMeta = [pos, formatHeight(player?.HEIGHT)].filter(Boolean);
-
-  const gpText = avgs
-    ? avgs.games_total && avgs.games_total > avgs.games_played
-      ? `${avgs.games_played}/${avgs.games_total}`
-      : String(avgs.games_played)
-    : null;
-  const minText = avgs?.MIN != null ? `${avgs.MIN.toFixed(1)} ${tr ? "dk" : "MPG"}` : null;
 
   return (
     <Card
@@ -264,26 +254,11 @@ function PlayerCompareCard({
                   </span>
                 </span>
               )}
-              {teamAbbr && bioMeta.length > 0 && (
-                <span className="text-text-muted" aria-hidden="true">
-                  ·
-                </span>
-              )}
-              {bioMeta.length > 0 && <span className="text-text-muted">{bioMeta.join(" · ")}</span>}
             </p>
 
-            {player && (
-              <p className="mt-1 text-xs tabular-nums text-text-secondary">
-                {avgs ? (
-                  <span>
-                    {gpText} {tr ? "maç" : "GP"}
-                    {minText ? ` · ${minText}` : ""}
-                  </span>
-                ) : (
-                  <span className="text-text-muted">
-                    {tr ? `${season} sezonunda veri yok` : `No data for ${season}`}
-                  </span>
-                )}
+            {player && !avgs && (
+              <p className="mt-1 text-xs text-text-muted">
+                {tr ? `${season} sezonunda veri yok` : `No data for ${season}`}
               </p>
             )}
           </div>

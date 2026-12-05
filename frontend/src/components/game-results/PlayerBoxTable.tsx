@@ -9,7 +9,7 @@ import { useLanguage } from "../../context/useLanguage";
 type SortKey = "Player" | "MIN" | "PTS" | "REB" | "AST" | "STL" | "BLK" | "TOV" | "+/-" | "FG" | "3P" | "FT";
 
 const STAT_COLUMNS: { key: SortKey; label: string; hideOnMobile?: boolean }[] = [
-  { key: "MIN", label: "MIN" },
+  { key: "MIN", label: "MIN", hideOnMobile: true },
   { key: "PTS", label: "PTS" },
   { key: "REB", label: "REB" },
   { key: "AST", label: "AST" },
@@ -18,7 +18,7 @@ const STAT_COLUMNS: { key: SortKey; label: string; hideOnMobile?: boolean }[] = 
   { key: "TOV", label: "TOV", hideOnMobile: true },
   { key: "+/-", label: "+/-" },
   { key: "FG", label: "FG" },
-  { key: "3P", label: "3P" },
+  { key: "3P", label: "3P", hideOnMobile: true },
   { key: "FT", label: "FT", hideOnMobile: true },
 ];
 
@@ -115,21 +115,21 @@ export function PlayerBoxTable({
     const pMin = parseMinutes(p.MIN);
     return (
       <tr key={p.PLAYER_ID} className="group transition-colors hover:bg-background-tertiary">
-        <td className="sticky left-0 z-sticky bg-background-primary px-3 py-2 transition-colors group-hover:bg-background-tertiary">
+        <td className="sticky left-0 z-sticky bg-background-primary px-1.5 py-2 sm:px-2 transition-colors group-hover:bg-background-tertiary sm:px-3">
           <button
             type="button"
             onClick={() => goToPlayer(p.PLAYER_ID)}
             className="flex min-w-0 cursor-pointer items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus"
             aria-label={`${p.PLAYER_NAME} ${tr ? "profilini aç" : "open profile"}`}
           >
-            <PlayerPhoto playerId={p.PLAYER_ID} name={p.PLAYER_NAME} size={28} />
-            <span className="truncate text-xs font-medium text-text-primary group-hover:underline">
+            <PlayerPhoto playerId={p.PLAYER_ID} name={p.PLAYER_NAME} size={28} className="hidden shrink-0 sm:block" />
+            <span className="text-xs font-medium leading-tight text-text-primary group-hover:underline sm:truncate">
               {p.PLAYER_NAME}
             </span>
           </button>
         </td>
-        <td className="px-2 py-2 text-right text-xs tabular-nums text-text-muted">{Math.round(pMin)}</td>
-        <td className="px-2 py-2">
+        <td className="hidden px-1.5 py-2 text-right text-xs tabular-nums text-text-muted sm:table-cell sm:px-2">{Math.round(pMin)}</td>
+        <td className="px-1.5 py-2 sm:px-2">
           <div className="flex items-center justify-end gap-2">
             <div className="hidden h-1 w-10 overflow-hidden rounded-full bg-background-tertiary md:block">
               <div
@@ -140,13 +140,13 @@ export function PlayerBoxTable({
             <span className="w-6 text-right text-xs font-semibold tabular-nums text-text-primary">{fmtInt(p.PTS)}</span>
           </div>
         </td>
-        <td className={`px-2 py-2 text-right text-xs tabular-nums ${lead(p.REB, maxReb)}`}>{fmtInt(p.REB)}</td>
-        <td className={`px-2 py-2 text-right text-xs tabular-nums ${lead(p.AST, maxAst)}`}>{fmtInt(p.AST)}</td>
-        <td className={`hidden px-2 py-2 text-right text-xs tabular-nums sm:table-cell ${lead(p.STL, maxStl)}`}>{fmtInt(p.STL)}</td>
-        <td className={`hidden px-2 py-2 text-right text-xs tabular-nums sm:table-cell ${lead(p.BLK, maxBlk)}`}>{fmtInt(p.BLK)}</td>
-        <td className="hidden px-2 py-2 text-right text-xs tabular-nums text-text-secondary sm:table-cell">{fmtInt(p.TOV)}</td>
+        <td className={`px-1.5 py-2 sm:px-2 text-right text-xs tabular-nums ${lead(p.REB, maxReb)}`}>{fmtInt(p.REB)}</td>
+        <td className={`px-1.5 py-2 sm:px-2 text-right text-xs tabular-nums ${lead(p.AST, maxAst)}`}>{fmtInt(p.AST)}</td>
+        <td className={`hidden px-1.5 py-2 sm:px-2 text-right text-xs tabular-nums sm:table-cell ${lead(p.STL, maxStl)}`}>{fmtInt(p.STL)}</td>
+        <td className={`hidden px-1.5 py-2 sm:px-2 text-right text-xs tabular-nums sm:table-cell ${lead(p.BLK, maxBlk)}`}>{fmtInt(p.BLK)}</td>
+        <td className="hidden px-1.5 py-2 sm:px-2 text-right text-xs tabular-nums text-text-secondary sm:table-cell">{fmtInt(p.TOV)}</td>
         <td
-          className={`px-2 py-2 text-right text-xs tabular-nums ${
+          className={`px-1.5 py-2 sm:px-2 text-right text-xs tabular-nums ${
             pm == null
               ? "text-text-muted"
               : pm > 0
@@ -158,9 +158,9 @@ export function PlayerBoxTable({
         >
           {pm == null ? "-" : pm > 0 ? `+${pm}` : pm}
         </td>
-        <td className="whitespace-nowrap px-2 py-2 text-right text-xs tabular-nums">{shotCell(p.FGM, p.FGA, p.FG_PCT)}</td>
-        <td className="whitespace-nowrap px-2 py-2 text-right text-xs tabular-nums">{shotCell(p.FG3M, p.FG3A, p.FG3_PCT)}</td>
-        <td className="hidden whitespace-nowrap px-2 py-2 text-right text-xs tabular-nums sm:table-cell">
+        <td className="whitespace-nowrap px-1.5 py-2 sm:px-2 text-right text-xs tabular-nums">{shotCell(p.FGM, p.FGA, p.FG_PCT)}</td>
+        <td className="hidden whitespace-nowrap px-1.5 py-2 sm:px-2 text-right text-xs tabular-nums sm:table-cell">{shotCell(p.FG3M, p.FG3A, p.FG3_PCT)}</td>
+        <td className="hidden whitespace-nowrap px-1.5 py-2 sm:px-2 text-right text-xs tabular-nums sm:table-cell">
           {shotCell(p.FTM, p.FTA, p.FT_PCT)}
         </td>
       </tr>
@@ -176,7 +176,7 @@ export function PlayerBoxTable({
   );
 
   const total = (v: number | string) => (
-    <td className="px-2 py-2.5 text-right text-xs font-semibold tabular-nums text-text-primary">{v}</td>
+    <td className="px-1.5 py-2.5 sm:px-2 text-right text-xs font-semibold tabular-nums text-text-primary">{v}</td>
   );
 
   return (
@@ -187,7 +187,7 @@ export function PlayerBoxTable({
             <th
               scope="col"
               aria-sort={sortCol === "Player" ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
-              className="sticky left-0 z-sticky min-w-40 bg-background-tertiary px-3 py-2.5 text-left text-xs font-medium text-text-secondary sm:min-w-48"
+              className="sticky left-0 z-sticky bg-background-tertiary px-1.5 py-2.5 sm:px-2 text-left text-xs font-medium text-text-secondary sm:min-w-48 sm:px-3"
             >
               <button
                 type="button"
@@ -208,7 +208,7 @@ export function PlayerBoxTable({
                   key={key}
                   scope="col"
                   aria-sort={isActive ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
-                  className={`px-2 py-2.5 text-right text-xs font-medium ${mobileHide(hideOnMobile)} ${
+                  className={`px-1.5 py-2.5 sm:px-2 text-right text-xs font-medium ${mobileHide(hideOnMobile)} ${
                     isActive ? "font-semibold text-text-primary" : "text-text-secondary"
                   }`}
                 >
@@ -250,17 +250,17 @@ export function PlayerBoxTable({
               <td className="sticky left-0 z-sticky bg-background-tertiary px-3 py-2.5 text-xs font-semibold text-text-primary">
                 {tr ? "Takım toplamı" : "Team totals"}
               </td>
-              <td />
+              <td className="hidden sm:table-cell" />
               {total(sum("PTS"))}
               {total(sum("REB"))}
               {total(sum("AST"))}
-              <td className="hidden px-2 py-2.5 text-right text-xs font-semibold tabular-nums text-text-primary sm:table-cell">{sum("STL")}</td>
-              <td className="hidden px-2 py-2.5 text-right text-xs font-semibold tabular-nums text-text-primary sm:table-cell">{sum("BLK")}</td>
-              <td className="hidden px-2 py-2.5 text-right text-xs font-semibold tabular-nums text-text-primary sm:table-cell">{sum("TOV")}</td>
+              <td className="hidden px-1.5 py-2.5 sm:px-2 text-right text-xs font-semibold tabular-nums text-text-primary sm:table-cell">{sum("STL")}</td>
+              <td className="hidden px-1.5 py-2.5 sm:px-2 text-right text-xs font-semibold tabular-nums text-text-primary sm:table-cell">{sum("BLK")}</td>
+              <td className="hidden px-1.5 py-2.5 sm:px-2 text-right text-xs font-semibold tabular-nums text-text-primary sm:table-cell">{sum("TOV")}</td>
               <td />
-              <td className="whitespace-nowrap px-2 py-2.5 text-right text-xs font-medium tabular-nums text-text-secondary">{sum("FGM")}/{sum("FGA")}</td>
-              <td className="whitespace-nowrap px-2 py-2.5 text-right text-xs font-medium tabular-nums text-text-secondary">{sum("FG3M")}/{sum("FG3A")}</td>
-              <td className="hidden whitespace-nowrap px-2 py-2.5 text-right text-xs font-medium tabular-nums text-text-secondary sm:table-cell">
+              <td className="whitespace-nowrap px-1.5 py-2.5 sm:px-2 text-right text-xs font-medium tabular-nums text-text-secondary">{sum("FGM")}/{sum("FGA")}</td>
+              <td className="hidden whitespace-nowrap px-1.5 py-2.5 sm:px-2 text-right text-xs font-medium tabular-nums text-text-secondary sm:table-cell">{sum("FG3M")}/{sum("FG3A")}</td>
+              <td className="hidden whitespace-nowrap px-1.5 py-2.5 sm:px-2 text-right text-xs font-medium tabular-nums text-text-secondary sm:table-cell">
                 {sum("FTM")}/{sum("FTA")}
               </td>
             </tr>

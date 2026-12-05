@@ -259,7 +259,9 @@ function MovesCard({
                 {m.teams.split(", ").join(" → ")} · {formatMoveHow(m.how, tr)}
               </p>
             </div>
-            <TierTag impact={m.player.impact} />
+            <div className="w-full pl-11 sm:w-auto sm:pl-0">
+              <TierTag impact={m.player.impact} />
+            </div>
           </li>
         ))}
       </ul>

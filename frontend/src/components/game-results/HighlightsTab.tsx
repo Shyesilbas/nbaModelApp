@@ -534,11 +534,11 @@ export function HighlightsTab({
                 </div>
               )}
               <div
-                className={`flex items-start gap-3 border-b border-l-2 border-b-border-light px-3 py-3 ${
+                className={`flex flex-wrap items-start gap-x-2 gap-y-2 border-b border-l-2 border-b-border-light px-3 py-3 sm:flex-nowrap sm:gap-3 ${
                   strong && headline ? `${ACCENT_BORDER[headline.className]} bg-background-secondary` : "border-l-transparent"
                 }`}
               >
-                <div className="w-12 shrink-0 pt-1">
+                <div className="w-11 shrink-0 pt-1 sm:w-12">
                   <p className="text-sm font-semibold tabular-nums text-text-secondary">{e.clock}</p>
                 </div>
 
@@ -613,7 +613,9 @@ export function HighlightsTab({
                   )}
                 </div>
 
-                <ScoreLine e={e} data={data} tr={tr} />
+                <div className="w-full sm:w-auto">
+                  <ScoreLine e={e} data={data} tr={tr} />
+                </div>
               </div>
             </li>
           );

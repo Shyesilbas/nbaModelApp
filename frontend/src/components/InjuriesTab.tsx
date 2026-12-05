@@ -544,10 +544,10 @@ export default function InjuriesTab() {
                 <table className="w-full text-left text-sm">
                   <thead className="bg-background-secondary text-xs text-text-secondary">
                     <tr>
-                      <th scope="col" className="px-4 py-2 font-medium">{t.common.player}</th>
-                      <th scope="col" className="px-4 py-2 font-medium">{tr ? "Dönüş tarihi" : "Return date"}</th>
-                      <th scope="col" className="hidden px-4 py-2 font-medium sm:table-cell">{tr ? "Sakatlık dönemi" : "Injury period"}</th>
-                      <th scope="col" className="px-4 py-2 text-right font-medium">{tr ? "Kaçırılan maç" : "Games missed"}</th>
+                      <th scope="col" className="px-3 py-2 sm:px-4 font-medium">{t.common.player}</th>
+                      <th scope="col" className="px-3 py-2 sm:px-4 font-medium">{tr ? "Dönüş tarihi" : "Return date"}</th>
+                      <th scope="col" className="hidden px-3 py-2 sm:px-4 font-medium sm:table-cell">{tr ? "Sakatlık dönemi" : "Injury period"}</th>
+                      <th scope="col" className="px-3 py-2 sm:px-4 text-right font-medium">{tr ? "Kaçırılan" : "Missed"}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-light">
@@ -555,26 +555,25 @@ export default function InjuriesTab() {
                       const pid = idFor(r.player_name);
                       return (
                         <tr key={`${r.team}-${r.player_name}`} className="transition-colors hover:bg-background-tertiary">
-                          <td className="whitespace-nowrap px-4 py-2">
+                          <td className="px-3 py-2 sm:whitespace-nowrap sm:px-4">
                             <button
                               type="button"
                               disabled={!pid}
                               onClick={() => openPlayer(pid)}
                               className="group inline-flex cursor-pointer items-center gap-2.5 text-left disabled:cursor-default"
                             >
-                              <PlayerPhoto playerId={pid} name={r.player_name} size={28} className="shrink-0" />
-                              <span className="font-medium text-text-primary group-hover:underline">{r.player_name}</span>
-                              <span className="text-xs text-text-muted">{r.team}</span>
+                              <PlayerPhoto playerId={pid} name={r.player_name} size={28} className="hidden shrink-0 sm:block" />
+                              <span className="font-medium leading-tight text-text-primary group-hover:underline">{r.player_name} <span className="text-xs font-normal text-text-muted">{r.team}</span></span>
                             </button>
                           </td>
-                          <td className="whitespace-nowrap px-4 py-2 tabular-nums text-text-secondary">
+                          <td className="px-3 py-2 tabular-nums text-text-secondary sm:whitespace-nowrap sm:px-4">
                             {formatDate(r.returned_on)}
                           </td>
-                          <td className="hidden whitespace-nowrap px-4 py-2 tabular-nums text-text-secondary sm:table-cell">
+                          <td className="hidden whitespace-nowrap px-3 py-2 sm:px-4 tabular-nums text-text-secondary sm:table-cell">
                             {formatDate(r.listed_from)} – {formatDate(r.listed_to)}
                           </td>
-                          <td className="px-4 py-2 text-right tabular-nums text-text-secondary">
-                            {r.games_missed} {tr ? "maç" : "games"}
+                          <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-text-secondary sm:px-4">
+                            {r.games_missed}<span className="hidden sm:inline"> {tr ? "maç" : "games"}</span>
                           </td>
                         </tr>
                       );

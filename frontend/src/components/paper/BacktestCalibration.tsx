@@ -99,24 +99,24 @@ export default function BacktestCalibration() {
         </div>
       </div>
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">
+        <table className="w-full text-left text-xs sm:text-sm">
           <thead className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">
             <tr>
-              <th scope="col" className="px-4 py-2.5">{p.colConfidence}</th>
-              <th scope="col" className="px-4 py-2.5 text-right">{p.colGames}</th>
-              <th scope="col" className="px-4 py-2.5 text-right">{p.colModelSaid}</th>
-              <th scope="col" className="px-4 py-2.5 text-right">{p.colHitRate}</th>
-              <th scope="col" className="px-4 py-2.5 text-right">{p.backtestGap}</th>
+              <th scope="col" className="px-2 py-2.5 sm:px-4">{p.colConfidence}</th>
+              <th scope="col" className="px-2 py-2.5 sm:px-4 text-right">{p.colGames}</th>
+              <th scope="col" className="px-2 py-2.5 sm:px-4 text-right">{p.colModelSaid}</th>
+              <th scope="col" className="px-2 py-2.5 sm:px-4 text-right">{p.colHitRate}</th>
+              <th scope="col" className="px-2 py-2.5 sm:px-4 text-right">{p.backtestGap}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-light">
             {table.bands.map((b) => (
               <tr key={b.label} className="transition-colors hover:bg-background-tertiary">
-                <td className="px-4 py-2.5 font-medium tabular-nums text-text-primary">{b.label}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">{b.games}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">{pct(b.mean_confidence)}</td>
-                <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-text-primary">{pct(b.accuracy)}</td>
-                <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">{gap(b)}</td>
+                <td className="whitespace-nowrap px-2 py-2.5 sm:px-4 font-medium tabular-nums text-text-primary">{b.label}</td>
+                <td className="px-2 py-2.5 sm:px-4 text-right tabular-nums text-text-secondary">{b.games}</td>
+                <td className="px-2 py-2.5 sm:px-4 text-right tabular-nums text-text-secondary">{pct(b.mean_confidence)}</td>
+                <td className="px-2 py-2.5 sm:px-4 text-right font-semibold tabular-nums text-text-primary">{pct(b.accuracy)}</td>
+                <td className="px-2 py-2.5 sm:px-4 text-right tabular-nums text-text-secondary">{gap(b)}</td>
               </tr>
             ))}
           </tbody>
