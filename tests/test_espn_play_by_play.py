@@ -80,3 +80,18 @@ def test_pages_stale_compares_report_times(monkeypatch):
     assert module.is_stale("https://example.test/demo/") is True
     site(None)
     assert module.is_stale("https://example.test/demo/") is True
+
+
+def test_pages_stale_only_inside_the_game_window():
+    spec = importlib.util.spec_from_file_location("pages_stale", ROOT / "scripts" / "ops" / "pages_stale.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    from datetime import timezone
+
+    first = datetime(2026, 12, 7, 0, 0, tzinfo=timezone.utc)
+    last = datetime(2026, 12, 7, 3, 30, tzinfo=timezone.utc)
+    windows = [(first - module.LEAD, last)]
+    assert not module.in_game_window(datetime(2026, 12, 6, 17, 0, tzinfo=timezone.utc), windows)
+    assert module.in_game_window(datetime(2026, 12, 6, 22, 0, tzinfo=timezone.utc), windows)
+    assert module.in_game_window(datetime(2026, 12, 7, 2, 0, tzinfo=timezone.utc), windows)
+    assert not module.in_game_window(datetime(2026, 12, 7, 4, 0, tzinfo=timezone.utc), windows)
