@@ -13,7 +13,12 @@ covers, and stored as ``api/predict/game_full/<date>_<home>_<away>.json``.
 Incremental mode (``--keep-existing``, used by .github/workflows/pages.yml): the output directory
 already holds the previous export. Closed seasons, finished games, older injury days and trade impact
 values need data only this machine has (stats.nba.com box scores and play-by-play, older raw seasons),
-so files already written are kept and only new games and live documents are written.
+so files already written are kept and only new games and live documents are written. Files that
+change only with new results are refreshed only when their inputs changed or the last refresh is older
+than ``REFRESH_HOURS`` (``_export_state.json`` records signatures and times): player profiles of
+players with a current-season game and the current season's ranks follow the final games of the
+current season (``current_signature``); closed-season ranks and the profiles of players without a
+current-season game follow the closed-season stores (``closed_signature``).
 
 Usage:
     PYTHONPATH=. python3 scripts/ops/build_static_site.py --out site            # full export, all seasons
@@ -42,6 +47,8 @@ for _name in ("RATE_LIMIT_PREDICT_MAX", "RATE_LIMIT_DATA_API_MAX", "RATE_LIMIT_D
     os.environ[_name] = "100000000"
 
 DATA = "/frontend-data-api"
+REFRESH_HOURS = 24
+STORE_DIR = ROOT / "data" / "frontend_store"
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
 
 
@@ -77,6 +84,33 @@ class Exporter:
         self.written = 0
         self.bytes = 0
         self.missing: list[str] = []
+        self.state_file = out / "_export_state.json"
+        self.prev_state: dict[str, dict] = {}
+        self.new_state: dict[str, dict] = {}
+        if keep_existing and self.state_file.exists():
+            try:
+                raw = json.loads(self.state_file.read_text(encoding="utf-8"))
+                self.prev_state = raw if isinstance(raw, dict) else {}
+            except (OSError, ValueError):
+                self.prev_state = {}
+
+    def needs_refresh(self, key: str, signature: str) -> bool:
+        """True unless the previous export was built from the same inputs less than ``REFRESH_HOURS`` ago."""
+        prev = self.prev_state.get(key)
+        refresh = True
+        if self.keep_existing and isinstance(prev, dict) and prev.get("signature") == signature:
+            try:
+                exported_at = datetime.fromisoformat(prev["exported_at"])
+                refresh = datetime.now(timezone.utc) - exported_at >= timedelta(hours=REFRESH_HOURS)
+            except (KeyError, TypeError, ValueError):
+                refresh = True
+        if refresh:
+            self.new_state[key] = {"signature": signature, "exported_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+        return refresh
+
+    def save_state(self) -> None:
+        self.state_file.parent.mkdir(parents=True, exist_ok=True)
+        self.state_file.write_text(json.dumps({**self.prev_state, **self.new_state}, sort_keys=True), encoding="utf-8")
 
     def _write(self, rel: str, payload) -> None:
         path = self.out / rel
@@ -93,9 +127,9 @@ class Exporter:
         path = self.out / static_file(url)
         return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
-    def get_once(self, url: str):
-        """``get`` unless incremental mode already holds the file (finished games, past days)."""
-        if self.keep_existing and self.exists(url):
+    def get_once(self, url: str, keep: bool = True):
+        """``get`` unless incremental mode already holds the file (finished games, past days) and ``keep``."""
+        if keep and self.keep_existing and self.exists(url):
             self.kept += 1
             return None
         return self.get(url)
@@ -171,6 +205,30 @@ def _fill_trade_impacts(new: list, old: list | None) -> int:
     return filled
 
 
+def closed_signature(current: str) -> str:
+    """Hash of the closed-season stores restored from the release (``stores-closed.tar.gz``)."""
+    import hashlib
+
+    digest = hashlib.sha256()
+    tag = current.replace("-", "_")
+    for path in sorted(STORE_DIR.glob("season_*.db")):
+        if tag in path.name:
+            continue
+        digest.update(path.name.encode("utf-8"))
+        with path.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                digest.update(chunk)
+    return digest.hexdigest()[:16]
+
+
+def current_signature(rows: list) -> str:
+    """Final games of the current season: new results are what change profiles and ranks."""
+    import hashlib
+
+    final = sorted(_gid(row["GAME_ID"]) for row in rows if _is_final(row))
+    return f"{len(final)}|{hashlib.sha256('|'.join(final).encode('utf-8')).hexdigest()[:16]}"
+
+
 def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_existing: bool = False) -> Exporter:
     from src.core.season_utils import get_default_season
     from src.ingestion.nba_injury_report import ET
@@ -182,7 +240,8 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
     # Cross-season documents.
     all_seasons = ex.get(f"{DATA}/seasons") or []
     profiles = ex.get(f"{DATA}/player-profiles") or []
-    for url in ("player-season-averages", "team-rosters", "backtest-calibration"):
+    averages = ex.get(f"{DATA}/player-season-averages") or {}
+    for url in ("team-rosters", "backtest-calibration"):
         ex.get(f"{DATA}/{url}")
     trades_url = f"{DATA}/trades"
     previous_trades = ex.read(trades_url) if keep_existing else None
@@ -190,12 +249,6 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
     if trades is not None and _fill_trade_impacts(trades, previous_trades):
         ex._write(static_file(trades_url), trades)
     ex.get(f"{DATA}/paper-trading?season={current}")
-
-    # League ranks of every stored season, rewritten on every run (about a second per season) so a
-    # refreshed closed-season store in the demo-data release reaches the site without a full export.
-    for season in all_seasons:
-        for kind in ("team-ranks", "player-ranks"):
-            ex.get(f"{DATA}/{kind}?season={season}")
 
     # Per season: index, rosters, highs, and every game's detail, play-by-play and quarters.
     for season in seasons or all_seasons:
@@ -217,9 +270,28 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
                 ex.get(url)
         print(f"  {season}: {len(rows)} games, {ex.written} files so far ({time.time() - started:.0f}s)", flush=True)
 
+    # Ranks and player profiles change only with new final games (current season) or a refreshed
+    # closed-season store in the demo-data release (closed seasons); otherwise the previous files stay.
+    current_games = ex.read(f"{DATA}/games?season={current}") or []
+    current_rows = current_games if isinstance(current_games, list) else current_games.get("games", [])
+    refresh_current = ex.needs_refresh("current", current_signature(current_rows))
+    refresh_closed = ex.needs_refresh("closed", closed_signature(current))
+    for season in all_seasons:
+        for kind in ("team-ranks", "player-ranks"):
+            refresh = refresh_current if season == current else refresh_closed
+            ex.get_once(f"{DATA}/{kind}?season={season}", keep=not refresh)
+
+    active = {str(pid) for pid, by_season in averages.items() if isinstance(by_season, dict) and current in by_season}
     for profile in profiles:
-        ex.get(f"{DATA}/players/{profile['PLAYER_ID']}")
-    print(f"  players: {len(profiles)} profiles ({time.time() - started:.0f}s)", flush=True)
+        pid = str(profile["PLAYER_ID"])
+        refresh = refresh_closed or (refresh_current and pid in active)
+        ex.get_once(f"{DATA}/players/{pid}", keep=not refresh)
+    print(
+        f"  players: {len(profiles)} profiles, {len(active)} with a {current} game; "
+        f"current {'refreshed' if refresh_current else 'unchanged'}, closed {'refreshed' if refresh_closed else 'unchanged'} "
+        f"({time.time() - started:.0f}s)",
+        flush=True,
+    )
 
     # Injury reports: today, then every stored day the page lets you pick.
     today = datetime.now(ET).date()
@@ -254,6 +326,7 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
         # scripts/ops/pages_stale.py compares this with the newest published report.
         "injury_report_published": report_published,
     })
+    ex.save_state()
     return ex
 
 
