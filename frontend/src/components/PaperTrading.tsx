@@ -665,7 +665,7 @@ export default function PaperTrading() {
             <CalibrationChart bands={s.bands} />
           </div>
 
-          <BacktestCalibration />
+          <BacktestCalibration live={{ season: report.season, games: s.games_graded, accuracy: s.accuracy, bands: s.bands }} />
         </div>
       )}
     </div>

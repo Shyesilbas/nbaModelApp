@@ -35,7 +35,24 @@ const gap = (b: CalibrationBand) => {
   return `${d > 0 ? "+" : ""}${d.toFixed(1)}`;
 };
 
-export default function BacktestCalibration() {
+interface LiveSeason {
+  season: string;
+  games: number;
+  accuracy: number | null;
+  bands: CalibrationBand[];
+}
+
+// Live (prospective) season in the same table shape as the backtest seasons; ECE is the games-weighted band gap.
+function liveTable(live?: LiveSeason): SeasonTable | null {
+  if (!live || live.accuracy == null || live.bands.length === 0) return null;
+  const games = live.bands.reduce((n, b) => n + b.games, 0);
+  if (games === 0) return null;
+  const ece = live.bands.reduce((n, b) => n + b.games * Math.abs(b.accuracy - b.mean_confidence), 0) / games;
+  const conf = live.bands.reduce((n, b) => n + b.games * b.mean_confidence, 0) / games;
+  return { season: live.season, games: live.games, accuracy: live.accuracy, mean_confidence: conf, ece, bands: live.bands };
+}
+
+export default function BacktestCalibration({ live }: { live?: LiveSeason }) {
   const { t } = useLanguage();
   const p = t.paper;
   const [data, setData] = useState<BacktestCalibrationData | null>(null);
@@ -75,10 +92,12 @@ export default function BacktestCalibration() {
     return <EmptyState title={p.backtestEmptyTitle} description={p.backtestEmptyBody} />;
   }
 
-  const table: CalibrationTable = selected === POOLED ? data.pooled : data.seasons.find((s) => s.season === selected) ?? data.pooled;
+  const liveSeason = liveTable(live);
+  const all = liveSeason ? [...data.seasons, liveSeason] : data.seasons;
+  const table: CalibrationTable = selected === POOLED ? data.pooled : all.find((s) => s.season === selected) ?? data.pooled;
   const options = [
     { value: POOLED, label: fill(p.backtestAllSeasons, { n: data.seasons.length }) },
-    ...data.seasons.map((s) => ({ value: s.season, label: s.season })),
+    ...all.map((s) => ({ value: s.season, label: s === liveSeason ? `${s.season} (live)` : s.season })),
   ];
 
   return (
