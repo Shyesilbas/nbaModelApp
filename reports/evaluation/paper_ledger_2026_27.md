@@ -3,9 +3,9 @@
 > Bu dosya `scripts/paper_ledger_report.py` tarafından üretilir; elle düzenlenmez.
 > Kilitli sezon: yalnızca prospektif izleme. Bu sonuçlar model seçimi veya ayar için kullanılmaz.
 
-**Rapor Tarihi:** 2026-12-05T06:47:48Z
+**Rapor Tarihi:** 2026-12-06T06:47:41Z
 **Üretim Sürümü:** `v15`
-**Defter:** 325 kayıt, 325 sonuçlanmış ve geçerli, 0 bekleyen, 0 geç (tip-off sonrası, sayılmaz). Son sonuçlanan maç: 2026-12-04
+**Defter:** 327 kayıt, 327 sonuçlanmış ve geçerli, 0 bekleyen, 0 geç (tip-off sonrası, sayılmaz). Son sonuçlanan maç: 2026-12-05
 
 ---
 
@@ -13,14 +13,14 @@
 
 | Metrik | Model | Baseline | Baseline |
 |---|---:|---:|---|
-| Maç | 281 | 281 | saf Elo eşleşen |
-| Doğruluk | %65.8 | %66.5 | saf Elo |
-| Brier | 0.2145 | 0.2127 | saf Elo |
-| ROC-AUC | 0.7194 | 0.7206 | saf Elo |
-| Log-Loss | 0.6195 | - | |
-| Ev sahibi kazanma oranı | %52.7 | - | |
-| Toplam MAE | 15.67 | 15.26 | son-10 sayı (n=277) |
-| Margin MAE | 10.99 | 11.16 | son-10 sayı + ev avantajı |
+| Maç | 283 | 283 | saf Elo eşleşen |
+| Doğruluk | %65.7 | %66.1 | saf Elo |
+| Brier | 0.2151 | 0.2141 | saf Elo |
+| ROC-AUC | 0.7191 | 0.7177 | saf Elo |
+| Log-Loss | 0.6207 | - | |
+| Ev sahibi kazanma oranı | %52.3 | - | |
+| Toplam MAE | 15.70 | 15.29 | son-10 sayı (n=279) |
+| Margin MAE | 11.02 | 11.19 | son-10 sayı + ev avantajı |
 
 Not: model MAE satırları tüm maçlar üzerindedir; baseline sütunu yalnızca iki takımın da en az 3 önceki maçı olan alt kümede hesaplanır. Anlamlılık testi aynı alt kümede eşleştirilmiştir.
 
@@ -28,17 +28,17 @@ Not: model MAE satırları tüm maçlar üzerindedir; baseline sütunu yalnızca
 
 | Karşılaştırma | Ortalama Fark | %95 CI | Model daha iyi olasılığı | Yorum |
 |---|---:|---:|---:|---|
-| Brier vs saf Elo | +0.0018 | [-0.0077, +0.0117] | %35.6 | fark anlamlı değil (CI sıfırı kapsıyor) (n=281) |
-| ROC-AUC vs saf Elo (pozitif = model iyi) | -0.0012 | [-0.0322, +0.0289] | %45.1 | fark anlamlı değil (CI sıfırı kapsıyor) (n=281) |
-| Toplam MAE vs son-10 | +0.40 | [-0.28, +1.13] | %12.2 | fark anlamlı değil (CI sıfırı kapsıyor) (n=277) |
-| Margin MAE vs son-10 | -0.15 | [-0.66, +0.34] | %73.6 | fark anlamlı değil (CI sıfırı kapsıyor) (n=277) |
+| Brier vs saf Elo | +0.0010 | [-0.0092, +0.0106] | %42.0 | fark anlamlı değil (CI sıfırı kapsıyor) (n=283) |
+| ROC-AUC vs saf Elo (pozitif = model iyi) | +0.0014 | [-0.0296, +0.0298] | %51.9 | fark anlamlı değil (CI sıfırı kapsıyor) (n=283) |
+| Toplam MAE vs son-10 | +0.40 | [-0.26, +1.10] | %12.0 | fark anlamlı değil (CI sıfırı kapsıyor) (n=279) |
+| Margin MAE vs son-10 | -0.15 | [-0.63, +0.33] | %74.4 | fark anlamlı değil (CI sıfırı kapsıyor) (n=279) |
 
 ### Kalibrasyon (tahmin edilen kazananın olasılığı)
 
 | Güven Bandı | Maç | Ortalama Güven | Gerçekleşen Doğruluk |
 |---|---:|---:|---:|
-| 50-60% | 78 | %54.5 | %53.8 |
-| 60-70% | 91 | %64.6 | %64.8 |
+| 50-60% | 79 | %54.5 | %54.4 |
+| 60-70% | 92 | %64.6 | %64.1 |
 | 70-80% | 76 | %74.7 | %72.4 |
 | 80-100% | 36 | %84.4 | %80.6 |
 
@@ -52,8 +52,8 @@ Not: model MAE satırları tüm maçlar üzerindedir; baseline sütunu yalnızca
 | `v11/live` | 12 | %50.0 | 0.2335 | 0.2227 | 14.25 | 13.13 |
 | `v12/live` | 7 | %42.9 | 0.2934 | 0.2406 | 17.10 | 15.87 |
 | `v15/backfill` | 1 | %100.0 | 0.2159 | 0.5863 | 18.40 | 13.80 |
-| `v15/live` | 281 | %65.8 | 0.2145 | 0.2127 | 15.67 | 10.99 |
-| **Tümü (karışık sürüm)** | 325 | %64.0 | 0.2185 | 0.2152 | 15.59 | 11.29 |
+| `v15/live` | 283 | %65.7 | 0.2151 | 0.2141 | 15.70 | 11.02 |
+| **Tümü (karışık sürüm)** | 327 | %63.9 | 0.2190 | 0.2164 | 15.61 | 11.32 |
 
 `backfill` kayıtları dondurulmuş çağrı değildir (maç tarihinden önceki verilerle sonradan üretildi, sakatlık raporu yok); güncel sürümün başarısı yalnızca `live` satırlarıyla ölçülür.
 
@@ -68,7 +68,7 @@ Not: model MAE satırları tüm maçlar üzerindedir; baseline sütunu yalnızca
 | 2026-11-09 | 51 | %68.6 | 0.2058 | 0.1880 | 13.82 | 12.99 |
 | 2026-11-16 | 51 | %66.7 | 0.2318 | 0.2353 | 17.60 | 9.96 |
 | 2026-11-23 | 48 | %56.2 | 0.2534 | 0.2435 | 17.05 | 11.16 |
-| 2026-11-30 | 29 | %65.5 | 0.2363 | 0.2478 | 16.38 | 8.86 |
+| 2026-11-30 | 31 | %64.5 | 0.2402 | 0.2585 | 16.55 | 9.27 |
 
 ---
 
@@ -78,7 +78,7 @@ Aynı maç önü kaydında üretim modelinin yanına yazılan aday olasılıklar
 
 | Aday | Maç | Aday Brier | Üretim Brier | Elo Brier | Aday - Üretim (%95 CI) | Aday - Elo (%95 CI) |
 |---|---:|---:|---:|---:|---|---|
-| `win_live_roster_v1` | 128 | 0.2402 | 0.2409 | 0.2412 | -0.0007 [-0.0036, +0.0022] | -0.0010 [-0.0064, +0.0049] |
+| `win_live_roster_v1` | 130 | 0.2414 | 0.2418 | 0.2439 | -0.0004 [-0.0032, +0.0025] | -0.0025 [-0.0093, +0.0038] |
 
 Karar kuralı (kayıt başlamadan sabitlendi, `reports/backtests/2026-11-16_win_live_roster_shadow/README.md`): aday yalnızca izlenir; normal sezon bitmeden ve en az 600 ortak maç birikmeden terfi değerlendirilmez.
 
@@ -86,13 +86,13 @@ Karar kuralı (kayıt başlamadan sabitlendi, `reports/backtests/2026-11-16_win_
 
 ## 5. Oyuncu Projeksiyonları (`v15` / live)
 
-128 maç, oynaması beklenen ve oynayan 2446 oyuncu satırı. Oynaması beklenenlerin %90.3'i sahaya çıktı; sahaya çıkanların %98.3'i projeksiyon listesindeydi. Dakika MAE 4.94; ham model sayı MAE 5.189.
+130 maç, oynaması beklenen ve oynayan 2487 oyuncu satırı. Oynaması beklenenlerin %90.4'i sahaya çıktı; sahaya çıkanların %98.3'i projeksiyon listesindeydi. Dakika MAE 4.95; ham model sayı MAE 5.183.
 
 | İstatistik | Satır | Model MAE | EMA-10 MAE | Fark (%95 CI) | Yorum |
 |---|---:|---:|---:|---|---|
-| PTS | 2446 | 4.635 | 4.674 | -0.039 [-0.096, +0.021] | fark anlamlı değil (CI sıfırı kapsıyor) |
-| REB | 2446 | 1.961 | 1.952 | +0.008 [-0.027, +0.051] | fark anlamlı değil (CI sıfırı kapsıyor) |
-| AST | 2446 | 1.393 | 1.390 | +0.003 [-0.022, +0.029] | fark anlamlı değil (CI sıfırı kapsıyor) |
+| PTS | 2487 | 4.628 | 4.667 | -0.038 [-0.092, +0.020] | fark anlamlı değil (CI sıfırı kapsıyor) |
+| REB | 2487 | 1.962 | 1.951 | +0.011 [-0.023, +0.051] | fark anlamlı değil (CI sıfırı kapsıyor) |
+| AST | 2487 | 1.390 | 1.388 | +0.003 [-0.023, +0.028] | fark anlamlı değil (CI sıfırı kapsıyor) |
 
 Model sütunu, sayfada gösterilen (takım skoruyla uzlaştırılmış, sakatlık raporu uygulanmış) projeksiyondur. EMA-10, oyuncunun önceki maçlarının üstel ortalamasıdır ve maçta oynayacağını bilerek hesaplanır; model ise dakikayı da tahmin eder, bu yüzden karşılaştırma walk-forward'daki koşullu ölçümden daha zordur.
 
