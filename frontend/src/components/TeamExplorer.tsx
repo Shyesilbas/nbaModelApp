@@ -287,7 +287,9 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
     return seasonGames
       .filter((g) => (g.HOME_TEAM_ABBREVIATION === activeTeam || g.AWAY_TEAM_ABBREVIATION === activeTeam) && !isGameCompleted(g))
       .sort((a, b) => (a.GAME_DATE ?? "").localeCompare(b.GAME_DATE ?? ""))
-      .slice(0, 5);
+      .slice(0, 5)
+      // Farthest first, so the nearest game sits right above the newest result.
+      .reverse();
   }, [seasonGames, activeTeam]);
 
   const posLabel = (k: "all" | "guard" | "forward" | "center") =>
