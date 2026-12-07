@@ -395,3 +395,4 @@ GAME_ID,GAME_DATE,HOME_TEAM_ABBREVIATION,HOME_TEAM_NAME,HOME_SCORE,AWAY_TEAM_ABB
 0022601203,2026-12-04,DAL,Mavericks,122,SAS,Spurs,129,SAS,DAL,Regular Season,False,Final,7.0,Emirates NBA Cup,,0,0,False,False,American Airlines Center,"Dallas, TX"
 0022601201,2026-12-05,DET,Pistons,103,BOS,Celtics,117,BOS,DET,Regular Season,False,Final,7.0,Emirates NBA Cup,,0,0,False,False,Little Caesars Arena,"Detroit, MI"
 0022601204,2026-12-05,POR,Trail Blazers,88,MEM,Grizzlies,102,MEM,POR,Regular Season,False,Final,7.0,Emirates NBA Cup,,0,0,False,False,Moda Center,"Portland, OR"
+0022601205,2026-12-06,HOU,Rockets,121,PHX,Suns,110,HOU,PHX,Regular Season,False,Final,7.0,,,0,0,False,False,Toyota Center,"Houston, TX"
