@@ -19,7 +19,7 @@ import PlayerGameCard from "./player/PlayerGameCard";
 import { fmtPct, fmtStat } from "./player/format";
 import { PlayerStatRanks } from "./ranks/PlayerStatRanks";
 import type { PlayerProfile, SeasonAverages } from "./player/types";
-import { Card, Button, Badge, Input, Skeleton, EmptyState, InlineError, SegmentedControl, PageHeader } from "./common";
+import { Card, Button, Badge, Input, Skeleton, EmptyState, InlineError, SegmentedControl } from "./common";
 import { useLanguage } from "../context/useLanguage";
 
 /* ─────────── Types ─────────── */
@@ -1275,16 +1275,9 @@ export default function PlayerPage({
 
   return (
     <div className="space-y-6">
-      {/* The hero card carries the h1 once a player is open. */}
+      {/* The hero card carries the h1 once a player is open; the list keeps a hidden one. */}
       {!selectedPlayer && (
-        <PageHeader
-          title={language === "tr" ? "Oyuncu profili" : "Player profile"}
-          subtitle={
-            language === "tr"
-              ? "Bir oyuncu arayın ya da lig liderleri listesinden seçin."
-              : "Search for a player or pick one from the league leaders."
-          }
-        />
+        <h1 className="sr-only">{language === "tr" ? "Oyuncu profili" : "Player profile"}</h1>
       )}
       {/* Search bar: only on the list; the open profile switches players from the global search. */}
       {!selectedPlayer && (
