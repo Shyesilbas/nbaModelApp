@@ -1,0 +1,157 @@
+import { X } from "lucide-react";
+import { Button } from "../common";
+import { useLanguage } from "../../context/useLanguage";
+import type { GamePick } from "./useGamePick";
+
+const ERRORS: Record<string, [string, string]> = {
+  closed: ["Maç başladı, tahminler kapandı.", "The game has started; picks are closed."],
+  unknown: ["Bu maç oyuna henüz eklenmedi.", "This game is not in the game yet."],
+  "no-odds": ["Bu maç için henüz oran yok.", "No odds for this game yet."],
+  coins: ["Yeterli coin yok.", "Not enough coins."],
+  exists: ["Bu maça zaten tahmin yaptın.", "You already picked this game."],
+};
+
+const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+
+function useFmt() {
+  const { language } = useLanguage();
+  const tr = language === "tr";
+  const locale = tr ? "tr-TR" : "en-US";
+  return {
+    tr,
+    odds: (o: number) => `${o.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`,
+    int: (n: number) => n.toLocaleString(locale),
+    pct: (p: number) => `%${Math.round(p * 100)}`,
+  };
+}
+
+/**
+ * Below the team rows: the model's win split before tip-off, the stake form after choosing a team,
+ * and the placed pick with its payout or result.
+ */
+export function PickPanel({ gp, showSplit = true }: { gp: GamePick; showSplit?: boolean }) {
+  const f = useFmt();
+  if (!gp.valid) return null;
+  const { bet } = gp;
+
+  if (bet) {
+    const payout = Math.floor(bet.stake * bet.odds);
+    const right = gp.settledWinner ? bet.pick === gp.settledWinner : null;
+    return (
+      <div onClick={stop} className="flex items-center justify-between gap-3 text-xs">
+        <span className="min-w-0 text-text-secondary">
+          {f.tr ? "Tahminin" : "Your pick"} <span className="font-medium text-text-primary">{bet.pick}</span>
+          <span className="tabular-nums">
+            {" · "}
+            {f.int(bet.stake)} coin · {f.odds(bet.odds)}
+          </span>
+        </span>
+        {right == null ? (
+          gp.final ? (
+            <span className="shrink-0 text-text-tertiary">{f.tr ? "Sonuç işleniyor" : "Paying out"}</span>
+          ) : (
+            <span className="shrink-0 tabular-nums text-text-secondary">
+              {f.tr ? "Kazanırsan" : "Pays"} <span className="font-semibold text-text-primary">{f.int(payout)}</span>
+            </span>
+          )
+        ) : (
+          <span className={`shrink-0 font-semibold tabular-nums ${right ? "text-status-success-text" : "text-status-error-text"}`}>
+            {right ? `+${f.int(payout - bet.stake)}` : `-${f.int(bet.stake)}`} coin
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  if (gp.started) return null;
+
+  if (gp.homeProb == null) {
+    return <p className="text-xs text-text-tertiary">{f.tr ? "Oranlar henüz açılmadı" : "Odds not open yet"}</p>;
+  }
+
+  const awayProb = 1 - gp.homeProb;
+  const chosenOdds = gp.chosen ? gp.oddsOf(gp.chosen) : null;
+
+  return (
+    <div onClick={stop} className="space-y-3">
+      {showSplit && (
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between text-xs tabular-nums text-text-tertiary">
+            <span>
+              {gp.away} {f.pct(awayProb)}
+            </span>
+            <span>{f.tr ? "Model" : "Model"}</span>
+            <span>
+              {f.pct(gp.homeProb)} {gp.home}
+            </span>
+          </div>
+          <div className="flex h-1 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+            <span className="h-full rounded-full bg-text-secondary" style={{ width: `${awayProb * 100}%` }} />
+            <span className="h-full flex-1 rounded-full bg-border" />
+          </div>
+        </div>
+      )}
+
+      {gp.chosen && chosenOdds != null && gp.signedIn && (
+        <form
+          className="space-y-2 border-t border-border-light pt-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void gp.submit();
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <label className="shrink-0 text-xs text-text-secondary" htmlFor={`stake-${gp.gameId}`}>
+              {gp.chosen} {f.tr ? "için coin" : "coins"}
+            </label>
+            <input
+              id={`stake-${gp.gameId}`}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={gp.maxStake}
+              step={1}
+              value={gp.stakeText}
+              onChange={(e) => gp.setStakeText(e.target.value)}
+              className="h-10 min-w-0 flex-1 rounded-sm border border-border bg-background-primary px-2 text-right text-sm tabular-nums text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8"
+            />
+            <Button type="submit" variant="primary" size="sm" className="h-10 sm:h-8" disabled={!gp.stakeValid || gp.pending}>
+              {gp.pending ? "..." : f.tr ? "Onayla" : "Confirm"}
+            </Button>
+            <button
+              type="button"
+              onClick={gp.cancel}
+              aria-label={f.tr ? "Vazgeç" : "Cancel"}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm text-text-tertiary transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 sm:w-8"
+            >
+              <X size={16} strokeWidth={1.5} />
+            </button>
+          </div>
+          <p className="flex justify-between gap-3 text-xs tabular-nums text-text-tertiary">
+            <span>
+              {gp.stakeValid
+                ? f.tr
+                  ? `Kazanırsan ${f.int(Math.floor(gp.stake * chosenOdds))} coin`
+                  : `Pays ${f.int(Math.floor(gp.stake * chosenOdds))} coins`
+                : f.tr
+                  ? `1 ile ${f.int(gp.maxStake)} arası`
+                  : `From 1 to ${f.int(gp.maxStake)}`}
+            </span>
+            {gp.balance != null && (
+              <span>
+                {f.tr ? "Bakiye" : "Balance"} {f.int(gp.balance)}
+              </span>
+            )}
+          </p>
+          <p className="text-xs text-text-tertiary">{f.tr ? "Onaydan sonra değiştirilemez." : "Final once confirmed."}</p>
+        </form>
+      )}
+
+      {gp.errorCode && (
+        <p className="text-xs text-status-error-text">
+          {ERRORS[gp.errorCode] ? ERRORS[gp.errorCode][f.tr ? 0 : 1] : f.tr ? "Tahmin kaydedilemedi." : "Pick was not saved."}
+        </p>
+      )}
+    </div>
+  );
+}

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Calendar,
   ArrowRightLeft,
+  ArrowLeftRight,
   X,
   User,
   ChevronRight,
@@ -15,6 +16,7 @@ import { updateUrlRoute, parseUrlRoute } from "../lib/router";
 import PlayerPhoto from "./PlayerPhoto";
 import TeamLogo from "./TeamLogo";
 import PlayerHeroCard from "./player/PlayerHeroCard";
+import HeaderAction from "./common/HeaderAction";
 import PlayerGameCard from "./player/PlayerGameCard";
 import { fmtPct, fmtStat } from "./player/format";
 import { PlayerStatRanks } from "./ranks/PlayerStatRanks";
@@ -1042,9 +1044,12 @@ function PlayerPageSkeleton({ initialPlayer }: { initialPlayer?: boolean }) {
 export default function PlayerPage({
   initialPlayerId = null,
   onSelectGame,
+  onCompare,
 }: {
   initialPlayerId?: number | null;
   onSelectGame?: (gameId: string) => void;
+  /** Opens head-to-head with this player on the left. */
+  onCompare?: (playerId: number) => void;
 }) {
   const { t, language } = useLanguage();
   const [seasonsList, setSeasonsList] = useState<string[]>([
@@ -1388,6 +1393,13 @@ export default function PlayerPage({
             avgs={currentAvgs}
             onSeasonChange={setSelectedSeason}
             teamFor={teamForSeason}
+            actions={
+              onCompare && (
+                <HeaderAction icon={<ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden />} onClick={() => onCompare(selectedPlayer.PLAYER_ID)}>
+                  {language === "tr" ? "Karşılaştır" : "Compare"}
+                </HeaderAction>
+              )
+            }
           >
             {availableSeasons.length > 0 && (
               <PlayerStatRanks

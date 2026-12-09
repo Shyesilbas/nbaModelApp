@@ -13,8 +13,7 @@ name: pages demo
 # saves the export back to the release and deploys.
 #
 # Dispatched by morning-sync.yml after the daily data sync, and by snapshot.yml (every 10 minutes, all
-# day) after each ledger commit or when NBA has published a newer injury report than the site uses
-# (only from 2 hours before the day's first tip-off to its last one, see scripts/ops/pages_stale.py);
+# day) after each ledger commit or when NBA has published a newer injury report than the site uses;
 # the hourly schedule is only a fallback, since GitHub drops most scheduled runs.
 # A push that changes the site's code or config rebuilds it too (bot data commits use GITHUB_TOKEN,
 # which does not trigger push events, so they keep going through the dispatches above).

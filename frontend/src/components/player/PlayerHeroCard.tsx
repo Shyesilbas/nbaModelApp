@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import FavoriteButton from "../profile/FavoriteButton";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
@@ -119,6 +120,8 @@ interface PlayerHeroCardProps {
   teamFor: (s: string) => string | null;
   /** Season stats shown under the identity row (the league-rank grid). */
   children?: ReactNode;
+  /** Buttons next to the favorite star (e.g. compare). */
+  actions?: ReactNode;
 }
 
 export default function PlayerHeroCard({
@@ -129,6 +132,7 @@ export default function PlayerHeroCard({
   onSeasonChange,
   teamFor,
   children,
+  actions,
 }: PlayerHeroCardProps) {
   const { language } = useLanguage();
   const tr = language === "tr";
@@ -157,9 +161,13 @@ export default function PlayerHeroCard({
             className="shrink-0 border border-border"
           />
           <div className="min-w-0">
-            <h1 id="player-hero-name" className="text-xl font-semibold text-text-primary">
-              {player.PLAYER_NAME}
-            </h1>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 id="player-hero-name" className="text-xl font-semibold text-text-primary">
+                {player.PLAYER_NAME}
+              </h1>
+              <FavoriteButton kind="player" refId={player.PLAYER_ID} name={player.PLAYER_NAME ?? String(player.PLAYER_ID)} />
+              {actions}
+            </div>
             {teams.length > 0 && (
               <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-text-secondary">
                 {teams.map((abbr, i) => (

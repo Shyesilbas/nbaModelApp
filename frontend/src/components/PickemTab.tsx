@@ -1,13 +1,22 @@
-import { useEffect, useState } from "react";
-import { AlertTriangle, Trophy } from "lucide-react";
-import { Button, Card, EmptyState, InlineError, PageHeader, Skeleton, Tabs } from "./common";
-import { fetchLeaderboard, fetchModelRecord, fetchWeeklyLeaderboard, type LeaderRow, type ModelRecord } from "../api/pickem";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, ArrowUpRight } from "lucide-react";
+import { Button, PageHeader, Tabs } from "./common";
+import {
+  fetchLeaderboard,
+  fetchModelRecord,
+  fetchMyHistory,
+  fetchWeeklyLeaderboard,
+  type BetHistoryRow,
+  type LeaderRow,
+  type ModelRecord,
+} from "../api/pickem";
 import { CURRENT_SEASON } from "../lib/constants";
 import { openSignIn, useAuth } from "../lib/auth";
 import { useLanguage } from "../context/useLanguage";
+import { LeaderboardCard, type LeaderboardScope } from "./pickem/LeaderboardCard";
 import { MyPicks } from "./pickem/MyPicks";
 
-type Scope = "week" | "season";
+type ViewTab = "picks" | "leaderboard";
 
 /** Monday of the current US week (game dates are US dates), as YYYY-MM-DD. */
 function weekStart(): string {
@@ -18,25 +27,37 @@ function weekStart(): string {
   return `${us.getFullYear()}-${pad(us.getMonth() + 1)}-${pad(us.getDate())}`;
 }
 
-const pct = (correct: number, graded: number) => (graded > 0 ? `${Math.round((correct / graded) * 100)}%` : "-");
-
-interface Loaded {
+interface BoardLoaded {
   key: string;
   rows: LeaderRow[];
   model: ModelRecord | null;
   error: string | null;
 }
 
-/** "Modeli yen": the pick'em table for this week and the season, with the model as a reference row. */
-export default function PickemTab() {
+interface HistoryLoaded {
+  key: string;
+  rows: BetHistoryRow[];
+  error: string | null;
+  at: number;
+}
+
+/** "Modeli yen": two-tab view with the user's pick cards and the weekly/season leaderboard. */
+export default function PickemTab({ onOpenFixtures }: { onOpenFixtures?: () => void }) {
   const { language } = useLanguage();
   const tr = language === "tr";
   const auth = useAuth();
-  const [scope, setScope] = useState<Scope>("week");
-  const [reloadKey, setReloadKey] = useState(0);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const userId = auth.session?.user.id ?? null;
+
+  const [view, setView] = useState<ViewTab>("picks");
+  const [scope, setScope] = useState<LeaderboardScope>("week");
+  const [boardReload, setBoardReload] = useState(0);
+  const [historyReload, setHistoryReload] = useState(0);
+  const [boardLoaded, setBoardLoaded] = useState<BoardLoaded | null>(null);
+  const [historyLoaded, setHistoryLoaded] = useState<HistoryLoaded | null>(null);
+
   const week = weekStart();
-  const key = `${scope}|${week}|${reloadKey}`;
+  const boardKey = `${scope}|${week}|${boardReload}`;
+  const historyKey = userId ? `${userId}|${historyReload}` : null;
 
   useEffect(() => {
     let cancelled = false;
@@ -44,135 +65,136 @@ export default function PickemTab() {
       scope === "week" ? fetchWeeklyLeaderboard(CURRENT_SEASON, week) : fetchLeaderboard(CURRENT_SEASON),
       fetchModelRecord(CURRENT_SEASON),
     ]).then(
-      ([rows, model]) => !cancelled && setLoaded({ key, rows, model, error: null }),
-      (err) => !cancelled && setLoaded({ key, rows: [], model: null, error: err instanceof Error ? err.message : String(err) }),
+      ([rows, model]) => !cancelled && setBoardLoaded({ key: boardKey, rows, model, error: null }),
+      (err) =>
+        !cancelled &&
+        setBoardLoaded({
+          key: boardKey,
+          rows: [],
+          model: null,
+          error: err instanceof Error ? err.message : String(err),
+        }),
     );
     return () => {
       cancelled = true;
     };
-  }, [key, scope, week]);
+  }, [boardKey, scope, week]);
 
-  const current = loaded?.key === key ? loaded : null;
-  const rows = [...(current?.rows ?? [])].sort(
-    (a, b) => b.correct - a.correct || a.graded - b.graded || a.display_name.localeCompare(b.display_name),
+  useEffect(() => {
+    if (!historyKey || !userId) return;
+    let cancelled = false;
+    fetchMyHistory(userId).then(
+      (rows) => !cancelled && setHistoryLoaded({ key: historyKey, rows, error: null, at: Date.now() }),
+      (err) =>
+        !cancelled &&
+        setHistoryLoaded({
+          key: historyKey,
+          rows: [],
+          error: err instanceof Error ? err.message : String(err),
+          at: Date.now(),
+        }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [historyKey, userId]);
+
+  const board = boardLoaded?.key === boardKey ? boardLoaded : null;
+  const history = historyKey && historyLoaded?.key === historyKey ? historyLoaded : null;
+
+  const rows = useMemo(
+    () =>
+      [...(board?.rows ?? [])].sort(
+        (a, b) => b.correct - a.correct || a.graded - b.graded || a.display_name.localeCompare(b.display_name),
+      ),
+    [board?.rows],
   );
-  const myId = auth.session?.user.id;
 
   return (
     <div className="space-y-6">
-      <div
-        role="note"
-        className="flex items-start gap-3 rounded border border-status-warning-border bg-status-warning-bg p-4 text-status-warning-text"
-      >
-        <AlertTriangle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden="true" />
-        <p className="text-sm">
-          <span className="font-semibold">{tr ? "Uyarı:" : "Disclaimer:"}</span>{" "}
-          {tr
-            ? "Bu oranlar asla bahis oranı değildir, ürettiğim modelin verdiği çıktılardır. Asla ve asla gerçek para ile bahis yapılmaz ve yapılamaz; sadece hiçbir karşılığı olmayan sanal coin ile oynanan bir tahmin oyunudur."
-            : "These odds are never betting odds; they are purely outputs produced by my model. Real-money betting is never and cannot be done here; this is strictly a prediction game played with virtual coins that have no real-world value."}
-        </p>
+      <div className="space-y-4">
+        <PageHeader
+          eyebrow={CURRENT_SEASON}
+          title={tr ? "Tahminler" : "Predictions"}
+          subtitle={
+            tr
+              ? "Fikstürde maç başlamadan kazananı seç. Doğru tahminler burada sayılır; model de aynı maçlarda yarışır."
+              : "Pick the winner in Fixtures before tip-off. Correct picks count here; the model competes on the same games."
+          }
+          actions={
+            <>
+              {onOpenFixtures && (
+                <Button variant={userId ? "primary" : "secondary"} size="sm" onClick={onOpenFixtures}>
+                  {tr ? "Fikstüre git" : "Open Fixtures"}
+                  <ArrowUpRight size={15} strokeWidth={1.5} aria-hidden="true" />
+                </Button>
+              )}
+              {!auth.session && auth.ready && (
+                <Button variant="primary" size="sm" onClick={() => openSignIn()}>
+                  {tr ? "Giriş yap ve katıl" : "Sign in to play"}
+                </Button>
+              )}
+            </>
+          }
+        />
+
+        <div
+          role="note"
+          className="flex items-start gap-2.5 rounded border border-status-warning-border bg-status-warning-bg px-4 py-3 text-status-warning-text"
+        >
+          <AlertTriangle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <p className="text-xs leading-relaxed sm:text-sm">
+            <span className="font-semibold">{tr ? "Uyarı:" : "Disclaimer:"}</span>{" "}
+            {tr
+              ? "Bu oranlar asla bahis oranı değildir, ürettiğim modelin verdiği çıktılardır. Asla ve asla gerçek para ile bahis yapılmaz ve yapılamaz; sadece hiçbir karşılığı olmayan sanal coin ile oynanan bir tahmin oyunudur."
+              : "These odds are never betting odds; they are purely outputs produced by my model. Real-money betting is never and cannot be done here; this is strictly a prediction game played with virtual coins that have no real-world value."}
+          </p>
+        </div>
       </div>
 
-      <PageHeader
-        title={tr ? "Modeli Yen" : "Beat the Model"}
-        subtitle={
-          tr
-            ? "Fikstürde maç başlamadan kazananı seç. Doğru tahminler burada sayılır; model de aynı maçlarda yarışır."
-            : "Pick the winner in Fixtures before tip-off. Correct picks count here; the model competes on the same games."
-        }
-        actions={
-          !auth.session && auth.ready ? (
-            <Button variant="primary" size="sm" onClick={() => openSignIn()}>
-              {tr ? "Giriş yap ve katıl" : "Sign in to play"}
-            </Button>
-          ) : undefined
-        }
-      />
-
-      <MyPicks />
-
-      <h2 className="text-base font-semibold text-text-primary">{tr ? "Puan tablosu" : "Leaderboard"}</h2>
       <Tabs
-        variant="segmented"
-        ariaLabel={tr ? "Dönem" : "Period"}
-        activeKey={scope}
-        onChange={setScope}
+        variant="underline"
+        ariaLabel={tr ? "Tahminler sekmeleri" : "Predictions sections"}
+        activeKey={view}
+        onChange={setView}
         items={[
-          { id: "week", label: tr ? "Bu hafta" : "This week" },
-          { id: "season", label: tr ? "Sezon" : "Season" },
+          {
+            id: "picks",
+            label: tr ? "Tahminlerim" : "My picks",
+            count: userId && history ? history.rows.length : undefined,
+          },
+          {
+            id: "leaderboard",
+            label: tr ? "Puan tablosu" : "Leaderboard",
+            count: board ? rows.length : undefined,
+          },
         ]}
       />
 
-      {!current ? (
-        <Card padding="none">
-          <div className="space-y-3 p-4">
-            {Array.from({ length: 5 }, (_, i) => (
-              <Skeleton key={i} className="h-6 w-full" />
-            ))}
-          </div>
-        </Card>
-      ) : current.error ? (
-        <InlineError
-          title={tr ? "Puan tablosu yüklenemedi" : "Leaderboard failed to load"}
-          message={current.error}
-          onRetry={() => setReloadKey((k) => k + 1)}
-        />
-      ) : rows.length === 0 ? (
-        <EmptyState
-          icon={<Trophy size={20} strokeWidth={1.5} />}
-          title={tr ? "Henüz sonuçlanan tahmin yok" : "No graded picks yet"}
-          description={
-            tr
-              ? "Tahminler maç bitince sayılır. Fikstürde bir maç seç, sonuç gelince burada görünürsün."
-              : "Picks count once the game is final. Pick a game in Fixtures and you appear here after the result."
-          }
+      {view === "picks" ? (
+        <MyPicks
+          signedIn={Boolean(userId)}
+          balance={auth.balance}
+          loading={Boolean(userId) && !history}
+          error={history?.error ?? null}
+          rows={history?.rows ?? []}
+          loadedAt={history?.at ?? 0}
+          onRetry={() => setHistoryReload((k) => k + 1)}
+          onSignIn={() => openSignIn()}
+          onOpenFixtures={onOpenFixtures}
         />
       ) : (
-        <Card padding="none" className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border-light text-xs text-text-secondary">
-                <th className="w-10 px-4 py-2.5 text-left font-medium">#</th>
-                <th className="px-2 py-2.5 text-left font-medium">{tr ? "Oyuncu" : "Player"}</th>
-                <th className="px-2 py-2.5 text-right font-medium">{tr ? "Doğru" : "Correct"}</th>
-                <th className="px-2 py-2.5 text-right font-medium">%</th>
-                <th className="px-4 py-2.5 text-right font-medium">{tr ? "Model aynı maçlarda" : "Model, same games"}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-light">
-              {rows.map((r, i) => {
-                const diff = r.correct - r.model_correct;
-                return (
-                  <tr key={r.user_id} className={r.user_id === myId ? "bg-accent-blue-50" : undefined}>
-                    <td className="px-4 py-2.5 tabular-nums text-text-secondary">{i + 1}</td>
-                    <td className="px-2 py-2.5 font-medium text-text-primary">{r.display_name}</td>
-                    <td className="px-2 py-2.5 text-right tabular-nums text-text-primary">
-                      {r.correct}/{r.graded}
-                    </td>
-                    <td className="px-2 py-2.5 text-right tabular-nums text-text-secondary">{pct(r.correct, r.graded)}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">
-                      <span className="text-text-secondary">{r.model_correct}/{r.model_graded}</span>
-                      {r.model_graded > 0 && diff !== 0 && (
-                        <span className={`ml-2 font-medium ${diff > 0 ? "text-status-success-text" : "text-status-error-text"}`}>
-                          {diff > 0 ? `+${diff}` : diff}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </Card>
-      )}
-
-      {current && !current.error && current.model && (
-        <p className="text-sm text-text-secondary">
-          {tr ? "Modelin sezon başarısı" : "Model this season"}:{" "}
-          <span className="font-medium tabular-nums text-text-primary">
-            {current.model.correct}/{current.model.graded} ({pct(current.model.correct, current.model.graded)})
-          </span>
-        </p>
+        <LeaderboardCard
+          scope={scope}
+          onScopeChange={setScope}
+          loading={!board}
+          error={board?.error ?? null}
+          rows={rows}
+          model={board?.model ?? null}
+          myId={userId ?? undefined}
+          onRetry={() => setBoardReload((k) => k + 1)}
+          onOpenFixtures={onOpenFixtures}
+        />
       )}
     </div>
   );

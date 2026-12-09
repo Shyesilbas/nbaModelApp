@@ -7,7 +7,6 @@ import type { GameFeedRow } from "../../types/gameFeed";
 import { useLanguage } from "../../context/useLanguage";
 import { EmptyState, Skeleton } from "../common";
 import { matchupKey, type LiveGame } from "../../api/liveGame";
-import { PickControl, usePicks } from "../pickem";
 
 interface FixturesScheduleViewProps {
   loading: boolean;
@@ -17,7 +16,6 @@ interface FixturesScheduleViewProps {
   teamRecords?: Map<string, string>;
   onOpenGame: (gameId: string) => void;
   onSelectTeam?: (abbr: string) => void;
-  onPredict?: (game: GameFeedRow) => void;
   onRefresh?: (game: GameFeedRow) => void;
   refreshingGameId?: string | null;
   hasActiveSearch?: boolean;
@@ -34,7 +32,6 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
   teamRecords,
   onOpenGame,
   onSelectTeam,
-  onPredict,
   onRefresh,
   refreshingGameId,
   hasActiveSearch,
@@ -42,9 +39,6 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
   liveGames,
 }) => {
   const { language } = useLanguage();
-  const picks = usePicks(
-    dayGroups.flatMap((d) => d.games.map((g) => g.GAME_ID)),
-  );
 
   if (loading) {
     return (
@@ -167,27 +161,19 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
                 const awayAbbr = game.AWAY_TEAM_ABBREVIATION ?? "";
                 const homeAbbr = game.HOME_TEAM_ABBREVIATION ?? "";
                 return (
-                  <div key={game.GAME_ID}>
-                    <FixtureMatchRow
-                      game={game}
-                      onOpen={() => onOpenGame(game.GAME_ID)}
-                      onSelectTeam={onSelectTeam}
-                      onPredict={onPredict ? () => onPredict(game) : undefined}
-                      onRefresh={onRefresh ? () => onRefresh(game) : undefined}
-                      isRefreshing={refreshingGameId === game.GAME_ID}
-                      awayForm={teamForms.get(awayAbbr) || []}
-                      homeForm={teamForms.get(homeAbbr) || []}
-                      awayRecord={teamRecords?.get(awayAbbr)}
-                      homeRecord={teamRecords?.get(homeAbbr)}
-                      live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
-                    />
-                    <PickControl
-                      game={game}
-                      live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
-                      picks={picks}
-                      className="px-4 pb-3"
-                    />
-                  </div>
+                  <FixtureMatchRow
+                    key={game.GAME_ID}
+                    game={game}
+                    onOpen={() => onOpenGame(game.GAME_ID)}
+                    onSelectTeam={onSelectTeam}
+                    onRefresh={onRefresh ? () => onRefresh(game) : undefined}
+                    isRefreshing={refreshingGameId === game.GAME_ID}
+                    awayForm={teamForms.get(awayAbbr) || []}
+                    homeForm={teamForms.get(homeAbbr) || []}
+                    awayRecord={teamRecords?.get(awayAbbr)}
+                    homeRecord={teamRecords?.get(homeAbbr)}
+                    live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
+                  />
                 );
               })}
             </div>
@@ -202,7 +188,6 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
                     game={game}
                     onOpen={() => onOpenGame(game.GAME_ID)}
                     onSelectTeam={onSelectTeam}
-                    onPredict={onPredict ? () => onPredict(game) : undefined}
                     onRefresh={onRefresh ? () => onRefresh(game) : undefined}
                     isRefreshing={refreshingGameId === game.GAME_ID}
                     awayForm={teamForms.get(awayAbbr) || []}
@@ -210,13 +195,6 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
                     awayRecord={teamRecords?.get(awayAbbr)}
                     homeRecord={teamRecords?.get(homeAbbr)}
                     live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
-                    pick={
-                      <PickControl
-                        game={game}
-                        live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
-                        picks={picks}
-                      />
-                    }
                   />
                 );
               })}
@@ -227,3 +205,4 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
     </div>
   );
 };
+

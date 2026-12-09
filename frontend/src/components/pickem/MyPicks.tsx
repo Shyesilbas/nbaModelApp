@@ -1,169 +1,317 @@
-import { useEffect, useState } from "react";
-import { ListChecks } from "lucide-react";
-import { Card, EmptyState, InlineError, Skeleton } from "../common";
+import { useMemo, useState } from "react";
+import { Check, ChevronDown, ChevronUp, ListChecks } from "lucide-react";
+import { Button, Card, EmptyState, InlineError, SegmentedControl, Skeleton } from "../common";
 import TeamLogo from "../TeamLogo";
-import { fetchMyHistory, type BetHistoryRow } from "../../api/pickem";
-import { useAuth } from "../../lib/auth";
+import { pickStatusOf, type BetHistoryRow, type PickStatus } from "../../api/pickem";
+import { getTeamShortName, TEAM_NAME_BY_ABBR } from "../../lib/nbaTeams";
 import { useLanguage } from "../../context/useLanguage";
 
-type Status = "open" | "settling" | "won" | "lost";
+type PickFilter = "all" | "pending" | "settled";
 
-const statusOf = (r: BetHistoryRow, now: number): Status =>
-  r.winner ? (r.pick === r.winner ? "won" : "lost") : Date.parse(r.start_utc) <= now ? "settling" : "open";
+const INITIAL_VISIBLE = 9;
 
-const DOT: Record<Status, string> = {
+const DOT: Record<PickStatus, string> = {
   open: "bg-text-tertiary",
   settling: "bg-accent-blue",
   won: "bg-status-success",
   lost: "bg-status-error",
 };
 
-/** The signed-in user's picks on the "Modeli Yen" page: waiting, won or lost, with the coins. */
-export function MyPicks() {
+const TOP_BAR: Record<PickStatus, string> = {
+  open: "bg-border",
+  settling: "bg-accent-blue",
+  won: "bg-status-success",
+  lost: "bg-status-error",
+};
+
+const STATUS_TEXT: Record<PickStatus, string> = {
+  open: "text-text-secondary",
+  settling: "text-accent-blue",
+  won: "text-status-success-text",
+  lost: "text-status-error-text",
+};
+
+const fullTeamName = (abbr: string) => TEAM_NAME_BY_ABBR[abbr as keyof typeof TEAM_NAME_BY_ABBR] || abbr;
+const shortTeam = (abbr: string) => getTeamShortName(abbr, abbr);
+
+export interface MyPicksProps {
+  signedIn: boolean;
+  balance: number | null;
+  loading: boolean;
+  error: string | null;
+  rows: BetHistoryRow[];
+  loadedAt: number;
+  onRetry: () => void;
+  onSignIn: () => void;
+  onOpenFixtures?: () => void;
+}
+
+/** The signed-in user's picks as compact matchup cards. */
+export function MyPicks({
+  signedIn,
+  balance,
+  loading,
+  error,
+  rows,
+  loadedAt,
+  onRetry,
+  onSignIn,
+  onOpenFixtures,
+}: MyPicksProps) {
   const { language } = useLanguage();
   const tr = language === "tr";
-  const { session, balance } = useAuth();
-  const userId = session?.user.id ?? null;
-  const [reloadKey, setReloadKey] = useState(0);
-  const [loaded, setLoaded] = useState<{ key: string; rows: BetHistoryRow[]; error: string | null; at: number } | null>(null);
-  const key = userId ? `${userId}|${reloadKey}` : null;
+  const [filter, setFilter] = useState<PickFilter>("all");
+  const [expanded, setExpanded] = useState(false);
 
-  useEffect(() => {
-    if (!key || !userId) return;
-    let cancelled = false;
-    fetchMyHistory(userId).then(
-      (rows) => !cancelled && setLoaded({ key, rows, error: null, at: Date.now() }),
-      (err) => !cancelled && setLoaded({ key, rows: [], error: err instanceof Error ? err.message : String(err), at: Date.now() }),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [key, userId]);
-
-  if (!userId) return null;
-  const current = loaded?.key === key ? loaded : null;
   const fmtInt = (n: number) => n.toLocaleString(tr ? "tr-TR" : "en-US");
   const fmtOdds = (o: number) =>
     `${o.toLocaleString(tr ? "tr-TR" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
-  const dateFmt = new Intl.DateTimeFormat(tr ? "tr-TR" : "en-US", {
-    timeZone: "Europe/Istanbul",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  const label: Record<Status, string> = tr
+  const dateFmt = useMemo(
+    () =>
+      new Intl.DateTimeFormat(tr ? "tr-TR" : "en-US", {
+        timeZone: "Europe/Istanbul",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      }),
+    [tr],
+  );
+
+  const statusLabel: Record<PickStatus, string> = tr
     ? { open: "Bekliyor", settling: "Sonuç bekleniyor", won: "Kazandı", lost: "Kaybetti" }
     : { open: "Waiting", settling: "Awaiting result", won: "Won", lost: "Lost" };
 
-  const rows = current?.rows ?? [];
-  const counts = { open: 0, settling: 0, won: 0, lost: 0 } as Record<Status, number>;
-  let net = 0;
-  rows.forEach((r) => {
-    const st = statusOf(r, current?.at ?? 0);
-    counts[st] += 1;
-    if (st === "won") net += Math.floor(r.stake * r.odds) - r.stake;
-    if (st === "lost") net -= r.stake;
-  });
+  const enriched = useMemo(
+    () => rows.map((row) => ({ row, status: pickStatusOf(row, loadedAt) })),
+    [rows, loadedAt],
+  );
+
+  const pendingCount = enriched.filter((e) => e.status === "open" || e.status === "settling").length;
+  const settledCount = enriched.length - pendingCount;
+  const showFilter = pendingCount > 0 && settledCount > 0;
+  const effectiveFilter: PickFilter = showFilter ? filter : "all";
+
+  const filtered = useMemo(() => {
+    if (effectiveFilter === "pending") return enriched.filter((e) => e.status === "open" || e.status === "settling");
+    if (effectiveFilter === "settled") return enriched.filter((e) => e.status === "won" || e.status === "lost");
+    return enriched;
+  }, [enriched, effectiveFilter]);
+
+  const visible = expanded ? filtered : filtered.slice(0, INITIAL_VISIBLE);
+  const hasMore = filtered.length > INITIAL_VISIBLE;
+
+  if (!signedIn) {
+    return (
+      <EmptyState
+        icon={<ListChecks size={20} strokeWidth={1.5} />}
+        title={tr ? "Tahminlerini görmek için giriş yap" : "Sign in to view your picks"}
+        description={
+          tr
+            ? "Fikstürdeki maçlara sanal coin ile tahmin yap, kazandığın ve bekleyen tahminlerini buradan takip et."
+            : "Place virtual coin picks on games in Fixtures and track your active and settled picks here."
+        }
+        actionLabel={tr ? "Giriş yap" : "Sign in"}
+        onAction={onSignIn}
+      />
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 3 }, (_, i) => (
+          <Card key={i} padding="none" className="overflow-hidden">
+            <div className="flex items-center justify-between border-b border-border-light px-3.5 py-2">
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-3 w-14" />
+            </div>
+            <div className="flex items-center justify-between px-3.5 py-3">
+              <Skeleton className="h-6 w-24" />
+              <Skeleton className="h-4 w-8" />
+              <Skeleton className="h-6 w-24" />
+            </div>
+            <div className="flex items-center justify-between border-t border-border-light px-3.5 py-2">
+              <Skeleton className="h-3.5 w-20" />
+              <Skeleton className="h-3.5 w-16" />
+            </div>
+          </Card>
+        ))}
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <InlineError
+        title={tr ? "Tahminler yüklenemedi" : "Picks failed to load"}
+        message={error}
+        onRetry={onRetry}
+      />
+    );
+  }
+
+  if (rows.length === 0) {
+    return (
+      <EmptyState
+        icon={<ListChecks size={20} strokeWidth={1.5} />}
+        title={tr ? "Henüz tahmin yok" : "No picks yet"}
+        description={
+          tr
+            ? "Fikstürde başlamamış bir maçın kartında takımını ve coin miktarını seç."
+            : "In Fixtures, choose a team and coin stake on a game that has not started."
+        }
+        actionLabel={onOpenFixtures ? (tr ? "Fikstüre git" : "Open Fixtures") : undefined}
+        onAction={onOpenFixtures}
+      />
+    );
+  }
 
   return (
-    <section className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold text-text-primary">{tr ? "Tahminlerim" : "My picks"}</h2>
-        {current && !current.error && rows.length > 0 && (
-          <p className="text-sm tabular-nums text-text-secondary">
-            {counts.open + counts.settling} {tr ? "bekleyen" : "waiting"} · {counts.won} {tr ? "kazanılan" : "won"} · {counts.lost}{" "}
-            {tr ? "kaybedilen" : "lost"} ·{" "}
-            <span className={net > 0 ? "text-status-success-text" : net < 0 ? "text-status-error-text" : ""}>
-              {net > 0 ? "+" : ""}
-              {fmtInt(net)} coin
-            </span>
-            {balance != null && (
-              <>
-                {" · "}
-                {tr ? "Bakiye" : "Balance"} <span className="font-medium text-text-primary">{fmtInt(balance)}</span>
-              </>
-            )}
-          </p>
-        )}
+    <div className="space-y-4">
+      {(showFilter || balance != null) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {showFilter ? (
+            <SegmentedControl
+              ariaLabel={tr ? "Tahmin filtresi" : "Pick filter"}
+              value={effectiveFilter}
+              onChange={(next) => {
+                setFilter(next);
+                setExpanded(false);
+              }}
+              items={[
+                { id: "all", label: tr ? "Tümü" : "All", count: rows.length },
+                { id: "pending", label: tr ? "Bekleyen" : "Pending", count: pendingCount },
+                { id: "settled", label: tr ? "Sonuçlanan" : "Settled", count: settledCount },
+              ]}
+            />
+          ) : (
+            <span />
+          )}
+
+          {balance != null && (
+            <p className="text-sm tabular-nums text-text-secondary">
+              {tr ? "Bakiye" : "Balance"}:{" "}
+              <span className="font-semibold text-text-primary">{fmtInt(balance)} coin</span>
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {visible.map(({ row: r, status: st }) => {
+          const payout = Math.floor(r.stake * r.odds);
+          const scored = r.home_score != null && r.away_score != null;
+          const awayWon = r.winner === r.away;
+          const homeWon = r.winner === r.home;
+          const pickedAway = r.pick === r.away;
+          const pickedHome = r.pick === r.home;
+
+          return (
+            <Card key={r.game_id} padding="none" className="overflow-hidden">
+              <div className={`h-0.5 w-full ${TOP_BAR[st]}`} aria-hidden="true" />
+
+              <div className="flex items-center justify-between gap-2 border-b border-border-light px-3.5 py-2 text-xs">
+                <span className="tabular-nums text-text-tertiary">{dateFmt.format(new Date(r.start_utc))}</span>
+                <span className={`inline-flex items-center gap-1.5 font-medium ${STATUS_TEXT[st]}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${DOT[st]}`} aria-hidden="true" />
+                  {statusLabel[st]}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 px-3.5 py-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <TeamLogo abbr={r.away} name={fullTeamName(r.away)} size={24} className="shrink-0" />
+                  <span
+                    title={fullTeamName(r.away)}
+                    className={`truncate text-sm ${
+                      pickedAway
+                        ? "font-semibold text-accent-blue"
+                        : awayWon
+                          ? "font-semibold text-text-primary"
+                          : "font-medium text-text-secondary"
+                    }`}
+                  >
+                    {shortTeam(r.away)}
+                  </span>
+                  {pickedAway && <Check size={13} strokeWidth={2} className="shrink-0 text-accent-blue" aria-hidden="true" />}
+                </div>
+
+                <div className="shrink-0 px-1 text-center tabular-nums">
+                  {scored ? (
+                    <span className="text-sm">
+                      <span className={awayWon ? "font-semibold text-text-primary" : "text-text-tertiary"}>
+                        {r.away_score}
+                      </span>
+                      <span className="mx-1 text-text-tertiary">-</span>
+                      <span className={homeWon ? "font-semibold text-text-primary" : "text-text-tertiary"}>
+                        {r.home_score}
+                      </span>
+                    </span>
+                  ) : (
+                    <span className="text-xs font-medium text-text-tertiary">vs</span>
+                  )}
+                </div>
+
+                <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+                  {pickedHome && <Check size={13} strokeWidth={2} className="shrink-0 text-accent-blue" aria-hidden="true" />}
+                  <span
+                    title={fullTeamName(r.home)}
+                    className={`truncate text-right text-sm ${
+                      pickedHome
+                        ? "font-semibold text-accent-blue"
+                        : homeWon
+                          ? "font-semibold text-text-primary"
+                          : "font-medium text-text-secondary"
+                    }`}
+                  >
+                    {shortTeam(r.home)}
+                  </span>
+                  <TeamLogo abbr={r.home} name={fullTeamName(r.home)} size={24} className="shrink-0" />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-border-light px-3.5 py-2 text-xs tabular-nums">
+                <span className="text-text-secondary">
+                  <span className="font-medium text-text-primary">{fmtInt(r.stake)} coin</span>
+                  <span className="mx-1.5 text-text-tertiary">·</span>
+                  <span>{fmtOdds(r.odds)}</span>
+                </span>
+
+                {st === "won" ? (
+                  <span className="font-semibold text-status-success-text">+{fmtInt(payout - r.stake)} coin</span>
+                ) : st === "lost" ? (
+                  <span className="font-semibold text-status-error-text">-{fmtInt(r.stake)} coin</span>
+                ) : (
+                  <span className="text-text-tertiary">
+                    {tr ? "Olası" : "Pays"}{" "}
+                    <span className="font-semibold text-text-primary">{fmtInt(payout)} coin</span>
+                  </span>
+                )}
+              </div>
+            </Card>
+          );
+        })}
       </div>
 
-      {!current ? (
-        <Card padding="none">
-          <div className="space-y-3 p-4">
-            {Array.from({ length: 3 }, (_, i) => (
-              <Skeleton key={i} className="h-10 w-full" />
-            ))}
-          </div>
-        </Card>
-      ) : current.error ? (
-        <InlineError
-          title={tr ? "Tahminler yüklenemedi" : "Picks failed to load"}
-          message={current.error}
-          onRetry={() => setReloadKey((k) => k + 1)}
-        />
-      ) : rows.length === 0 ? (
-        <EmptyState
-          compact
-          icon={<ListChecks size={20} strokeWidth={1.5} />}
-          title={tr ? "Henüz tahmin yok" : "No picks yet"}
-          description={
-            tr
-              ? "Fikstürde başlamamış bir maçın kartında takımını ve coin'ini seç."
-              : "In Fixtures, choose a team and coins on a game that has not started."
-          }
-        />
-      ) : (
-        <Card padding="none">
-          <ul className="divide-y divide-border-light">
-            {rows.map((r) => {
-              const st = statusOf(r, current.at);
-              const payout = Math.floor(r.stake * r.odds);
-              const scored = r.home_score != null && r.away_score != null;
-              return (
-                <li key={r.game_id} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3">
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <TeamLogo abbr={r.pick} name={r.pick} size={28} className="shrink-0" />
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-text-primary">
-                        {r.away} @ {r.home}
-                        {scored && (
-                          <span className="ml-2 font-normal tabular-nums text-text-secondary">
-                            {r.away_score}-{r.home_score}
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-xs tabular-nums text-text-secondary">
-                        {dateFmt.format(new Date(r.start_utc))} · {tr ? "Seçim" : "Pick"}{" "}
-                        <span className="font-medium text-text-primary">{r.pick}</span> · {fmtInt(r.stake)} coin ·{" "}
-                        {fmtOdds(r.odds)}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-3 text-sm">
-                    <span className="inline-flex items-center gap-1.5 text-text-secondary">
-                      <span className={`h-1.5 w-1.5 rounded-full ${DOT[st]}`} aria-hidden="true" />
-                      {label[st]}
-                    </span>
-                    <span
-                      className={`w-24 text-right font-medium tabular-nums ${
-                        st === "won" ? "text-status-success-text" : st === "lost" ? "text-status-error-text" : "text-text-secondary"
-                      }`}
-                    >
-                      {st === "won"
-                        ? `+${fmtInt(payout - r.stake)}`
-                        : st === "lost"
-                          ? `-${fmtInt(r.stake)}`
-                          : `${tr ? "en çok" : "up to"} ${fmtInt(payout)}`}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
+      {hasMore && (
+        <div className="flex justify-center">
+          <Button variant="secondary" size="sm" onClick={() => setExpanded((e) => !e)}>
+            {expanded ? (
+              <>
+                <ChevronUp size={14} strokeWidth={1.5} aria-hidden="true" />
+                {tr ? "Daha az göster" : "Show less"}
+              </>
+            ) : (
+              <>
+                <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
+                {tr ? `Tümünü göster (${filtered.length})` : `Show all (${filtered.length})`}
+              </>
+            )}
+          </Button>
+        </div>
       )}
-    </section>
+    </div>
   );
 }

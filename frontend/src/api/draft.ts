@@ -77,6 +77,16 @@ export async function fetchScores(gameIds: string[]): Promise<ScoreMap> {
   return Object.fromEntries((data ?? []).map((s) => [scoreKey(s.game_id, s.player_id), { fp: Number(s.fp), final: Boolean(s.final) }]));
 }
 
+/** Every lineup row of the day the caller may see: their own, and everyone's once that game has started. */
+export async function fetchDayEntries(day: string): Promise<(DraftEntry & { user_id: string })[]> {
+  const { data, error } = await supabase
+    .from("draft_entries")
+    .select("user_id, player_id, game_id, multiplier")
+    .eq("game_date", day);
+  fail(error);
+  return (data ?? []).map((r) => ({ ...r, multiplier: Number(r.multiplier) })) as (DraftEntry & { user_id: string })[];
+}
+
 export async function fetchDraftLeaderboard(day: string): Promise<DraftLeaderRow[]> {
   const { data, error } = await supabase
     .from("draft_leaderboard")
@@ -117,4 +127,50 @@ export async function removeFromLineup(userId: string, day: string, playerId: nu
     .select("player_id");
   fail(error);
   return (data ?? []).length > 0;
+}
+
+export interface DraftDayResult {
+  game_date: string;
+  players: number;
+  points: number;
+  scored: number;
+  /** Rank among the day's lineups (null before the first game of the day starts). */
+  rank: number | null;
+  entrants: number;
+}
+
+/** The signed-in user's draft days, newest first, with points and rank among that day's lineups. */
+export async function fetchMyDraftHistory(userId: string, days = 30): Promise<DraftDayResult[]> {
+  const { data, error } = await supabase
+    .from("draft_entries")
+    .select("game_date")
+    .eq("user_id", userId)
+    .order("game_date", { ascending: false })
+    .limit(days * 5);
+  fail(error);
+  const counts = new Map<string, number>();
+  for (const r of data ?? []) counts.set(r.game_date, (counts.get(r.game_date) ?? 0) + 1);
+  const dates = [...counts.keys()].slice(0, days);
+  if (dates.length === 0) return [];
+  const board = await supabase.from("draft_leaderboard").select("user_id, game_date, scored, points").in("game_date", dates);
+  fail(board.error);
+  const byDay = new Map<string, { user_id: string; scored: number; points: number }[]>();
+  for (const r of board.data ?? []) {
+    const list = byDay.get(r.game_date) ?? [];
+    list.push({ user_id: r.user_id, scored: r.scored, points: Number(r.points) });
+    byDay.set(r.game_date, list);
+  }
+  return dates.map((d) => {
+    const list = (byDay.get(d) ?? []).sort((a, b) => b.points - a.points);
+    const idx = list.findIndex((r) => r.user_id === userId);
+    const mine = idx >= 0 ? list[idx] : null;
+    return {
+      game_date: d,
+      players: counts.get(d) ?? 0,
+      points: mine?.points ?? 0,
+      scored: mine?.scored ?? 0,
+      rank: mine ? list.filter((r) => r.points > mine.points).length + 1 : null,
+      entrants: list.length,
+    };
+  });
 }

@@ -1,5 +1,5 @@
 import React from "react";
-import { Sparkles, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import TeamLogo from "../TeamLogo";
 import type { GameFeedRow } from "../../types/gameFeed";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../../lib/nbaTeams";
@@ -13,7 +13,6 @@ interface FixtureMatchCardProps {
   game: GameFeedRow;
   onOpen: () => void;
   onSelectTeam?: (abbr: string) => void;
-  onPredict?: () => void;
   onRefresh?: () => void;
   isRefreshing?: boolean;
   homeForm?: ("W" | "L")[];
@@ -22,15 +21,12 @@ interface FixtureMatchCardProps {
   awayRecord?: string;
   /** ESPN live state for this matchup, if the day is being polled. */
   live?: LiveGame | null;
-  /** Pick'em control, shown above the footer. */
-  pick?: React.ReactNode;
 }
 
 export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
   game,
   onOpen,
   onSelectTeam,
-  onPredict,
   onRefresh,
   isRefreshing = false,
   homeForm = [],
@@ -38,7 +34,6 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
   homeRecord,
   awayRecord,
   live,
-  pick,
 }) => {
   const { language } = useLanguage();
   const tr = language === "tr";
@@ -152,8 +147,6 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
         {team(homeAbbr, homeFullName, homeRecord, homeWon, homeScore, homeForm, (homeScore ?? 0) > (awayScore ?? 0))}
       </div>
 
-      {pick}
-
       <div className="flex items-center justify-between gap-2 border-t border-border-light pt-3 text-xs text-text-secondary">
         <span className="min-w-0 truncate tabular-nums" title={game.ARENA ?? undefined}>
           {game.ARENA}
@@ -171,19 +164,6 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
             >
               <RefreshCw size={14} className={isRefreshing ? "animate-spin text-accent-blue" : ""} />
               {isRefreshing ? "..." : tr ? "Yenile" : "Refresh"}
-            </button>
-          )}
-          {!isCompleted && !isLive && onPredict && (
-            <button
-              type="button"
-              onClick={(event) => {
-                event.stopPropagation();
-                onPredict();
-              }}
-              className="inline-flex items-center gap-1 font-semibold text-accent-blue hover:underline"
-            >
-              <Sparkles size={14} />
-              {tr ? "Tahmin" : "Predict"}
             </button>
           )}
           <span className="font-medium text-text-secondary transition-colors group-hover:text-text-primary">

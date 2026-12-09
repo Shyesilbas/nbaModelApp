@@ -1,6 +1,8 @@
 import React, { useState, useMemo, useEffect, useCallback } from "react";
-import { ArrowDown, ArrowUp, Calendar, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, Calendar, RefreshCw, Users } from "lucide-react";
+import HeaderAction from "./common/HeaderAction";
 import TeamLogo from "./TeamLogo";
+import FavoriteButton from "./profile/FavoriteButton";
 import PlayerPhoto from "./PlayerPhoto";
 import { NBA_TEAM_ABBRS, TEAM_NAME_BY_ABBR, getTeamShortName } from "../lib/nbaTeams";
 import { loadPrivateApi } from "../lib/dataCache";
@@ -30,6 +32,8 @@ interface TeamExplorerProps {
   onSelectPlayer: (playerId: number) => void;
   onSelectGame?: (gameId: string, season: string) => void;
   initialTeam?: string;
+  /** Opens the trade analysis page (button in the header). */
+  onOpenTrade?: () => void;
 }
 
 type SortKey = "IMPORTANCE_SCORE" | "GP" | "AVG_MIN" | "AVG_PTS" | "AVG_REB" | "AVG_AST";
@@ -96,7 +100,7 @@ const hasCurrentSeasonStats = (entry: TeamRosterEntry, season: string): boolean 
   return s !== "previous" && (s == null || s === season);
 };
 
-const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGame, initialTeam }) => {
+const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGame, initialTeam, onOpenTrade }) => {
   const { t, language, formatDate } = useLanguage();
   const tr = language === "tr";
   const [selectedSeason, setSelectedSeason] = useState<string>(CURRENT_SEASON);
@@ -423,6 +427,12 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
         </div>
 
         <div className="flex gap-2">
+          {onOpenTrade && (
+            <HeaderAction icon={<RefreshCw size={16} strokeWidth={1.5} aria-hidden />} onClick={onOpenTrade}>
+              {tr ? "Takas analizi" : "Trade analysis"}
+            </HeaderAction>
+          )}
+          <FavoriteButton kind="team" refId={activeTeam} name={activeTeamFull} />
           <div className="w-44">
             <Select
               aria-label={t.team.selectTeam}

@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from "react";
-import { Trophy } from "lucide-react";
 import TeamLogo from "../TeamLogo";
 import { SegmentedControl } from "../common";
 import type { ConferenceFilter, TeamStanding } from "./types";
@@ -106,38 +105,21 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
   }, [standings, conferenceFilter, conferenceRankByAbbr]);
 
   return (
-    <div className="space-y-4 rounded border border-border-light bg-background-primary shadow-sm p-4 sm:p-5 ">
-      {/* Header: Title + Conference Toggle */}
-      <div className="flex flex-col items-start justify-between gap-3 border-b border-border pb-3 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded bg-status-warning-bg text-status-warning-text">
-            <Trophy className="h-5 w-5" />
-          </div>
-          <div>
-            <h3 className="text-sm font-semibold text-text-primary">
-              {t.fixtures.standingsTitle}
-            </h3>
-            <p className="text-xs text-text-secondary">
-              {t.fixtures.standingsSubtitle.replace("{season}", season)}
-            </p>
-          </div>
-        </div>
-
-        {/* Conference Tabs */}
-        <SegmentedControl
-          ariaLabel={language === "tr" ? "Konferans filtresi" : "Conference filter"}
-          value={conferenceFilter}
-          onChange={setConferenceFilter}
-          items={[
-            { id: "all", label: t.common.all },
-            { id: "east", label: t.fixtures.easternConference },
-            { id: "west", label: t.fixtures.westernConference },
-          ]}
-        />
-      </div>
+    <div className="space-y-3">
+      <SegmentedControl
+        ariaLabel={language === "tr" ? "Konferans filtresi" : "Conference filter"}
+        value={conferenceFilter}
+        onChange={setConferenceFilter}
+        items={[
+          { id: "all", label: t.common.all },
+          { id: "east", label: t.fixtures.easternConference },
+          { id: "west", label: t.fixtures.westernConference },
+        ]}
+      />
 
       {/* Standings Table */}
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm">
+        <h2 className="sr-only">{t.fixtures.standingsSubtitle.replace("{season}", season)}</h2>
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">

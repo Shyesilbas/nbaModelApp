@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronRight, RefreshCw, Sparkles } from "lucide-react";
+import { ChevronRight, RefreshCw } from "lucide-react";
 import TeamLogo from "../TeamLogo";
 import type { GameFeedRow } from "../../types/gameFeed";
 import { fmtTipoffTR, isGameEligibleForRefresh } from "../game-results/utils";
@@ -12,7 +12,6 @@ interface FixtureMatchRowProps {
   game: GameFeedRow;
   onOpen: () => void;
   onSelectTeam?: (abbr: string) => void;
-  onPredict?: () => void;
   onRefresh?: () => void;
   isRefreshing?: boolean;
   homeForm?: ("W" | "L")[];
@@ -27,7 +26,6 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
   game,
   onOpen,
   onSelectTeam,
-  onPredict,
   onRefresh,
   isRefreshing = false,
   homeRecord,
@@ -217,19 +215,6 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
               {extra.join(" · ")}
             </p>
           )
-        ) : onPredict && !isLive ? (
-          <button
-            type="button"
-            aria-label={tr ? "Tahmin" : "Predict"}
-            onClick={(event) => {
-              event.stopPropagation();
-              onPredict();
-            }}
-            className="inline-flex items-center gap-1 rounded-sm px-1.5 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-background-primary hover:text-accent-blue"
-          >
-            <Sparkles size={13} strokeWidth={1.5} />
-            <span className="hidden sm:inline">{tr ? "Tahmin" : "Predict"}</span>
-          </button>
         ) : null}
         <ChevronRight
           size={16}

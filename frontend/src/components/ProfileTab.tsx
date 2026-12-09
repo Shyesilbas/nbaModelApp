@@ -1,0 +1,491 @@
+import { useEffect, useState } from "react";
+import { ChevronRight, LogOut, Pencil, Star, Target, Trophy, UserCircle } from "lucide-react";
+import { Button, Card, EmptyState, InlineError, Input, PageHeader, Skeleton } from "./common";
+import PlayerPhoto from "./PlayerPhoto";
+import TeamLogo from "./TeamLogo";
+import { useLanguage } from "../context/useLanguage";
+import { openSignIn, saveDisplayName, signOut, useAuth } from "../lib/auth";
+import { toggleFavorite, useFavorites, type Favorite } from "../lib/favorites";
+import { fetchMyHistory, type BetHistoryRow } from "../api/pickem";
+import { fetchMyDraftHistory, type DraftDayResult } from "../api/draft";
+import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../lib/nbaTeams";
+
+interface Props {
+  onOpenTeam: (abbr: string) => void;
+  onOpenPlayer: (playerId: number) => void;
+  onOpenTab: (tab: string) => void;
+}
+
+type Status = "open" | "settling" | "won" | "lost";
+const statusOf = (r: BetHistoryRow, now: number): Status =>
+  r.winner ? (r.pick === r.winner ? "won" : "lost") : Date.parse(r.start_utc) <= now ? "settling" : "open";
+
+const RECENT = 8;
+
+/** The signed-in user's page: identity, coin and draft numbers, favorites, recent picks, draft days. */
+export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Props) {
+  const { language } = useLanguage();
+  const tr = language === "tr";
+  const auth = useAuth();
+  const fav = useFavorites();
+  const userId = auth.session?.user.id ?? null;
+  const [reloadKey, setReloadKey] = useState(0);
+  const [data, setData] = useState<{
+    key: string;
+    picks: BetHistoryRow[];
+    drafts: DraftDayResult[];
+    error: string | null;
+    at: number;
+  } | null>(null);
+  const key = `${userId}|${reloadKey}`;
+
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    Promise.all([fetchMyHistory(userId, 200), fetchMyDraftHistory(userId)]).then(
+      ([picks, drafts]) => !cancelled && setData({ key, picks, drafts, error: null, at: Date.now() }),
+      (err) =>
+        !cancelled && setData({ key, picks: [], drafts: [], error: err instanceof Error ? err.message : String(err), at: Date.now() }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [key, userId]);
+
+  const locale = tr ? "tr-TR" : "en-US";
+  const int = (n: number) => n.toLocaleString(locale);
+  const dec = (n: number) => n.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const dateFmt = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" });
+  const longDate = new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" });
+
+  if (!auth.ready) return <Skeleton className="h-40 w-full" />;
+
+  if (!userId) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title={tr ? "Profil" : "Profile"} />
+        <EmptyState
+          icon={<UserCircle size={20} strokeWidth={1.5} />}
+          title={tr ? "Profilini görmek için giriş yap" : "Sign in to see your profile"}
+          description={
+            tr
+              ? "Tahminlerin, draft sonuçların ve favori oyuncu ve takımların burada toplanır."
+              : "Your picks, draft results and favorite players and teams live here."
+          }
+          actionLabel={tr ? "Giriş yap" : "Sign in"}
+          onAction={() => openSignIn()}
+        />
+      </div>
+    );
+  }
+
+  const current = data?.key === key ? data : null;
+  const picks = current?.picks ?? [];
+  const now = current?.at ?? 0;
+  const won = picks.filter((r) => statusOf(r, now) === "won");
+  const lost = picks.filter((r) => statusOf(r, now) === "lost");
+  const settled = won.length + lost.length;
+  const net = won.reduce((s, r) => s + Math.floor(r.stake * r.odds) - r.stake, 0) - lost.reduce((s, r) => s + r.stake, 0);
+  const drafts = current?.drafts ?? [];
+  const ranked = drafts.filter((d) => d.rank != null);
+  const bestRank = ranked.length ? Math.min(...ranked.map((d) => d.rank as number)) : null;
+  const teams = fav.items.filter((f) => f.kind === "team");
+  const players = fav.items.filter((f) => f.kind === "player");
+  const memberSince = auth.session?.user.created_at ? longDate.format(new Date(auth.session.user.created_at)) : null;
+
+  const stats: { label: string; value: string; tone?: string }[] = [
+    { label: tr ? "Bakiye" : "Balance", value: auth.balance != null ? `${int(auth.balance)} coin` : "-" },
+    {
+      label: tr ? "Tahmin" : "Picks",
+      value: settled ? `${won.length}-${lost.length}` : "-",
+    },
+    { label: tr ? "İsabet" : "Hit rate", value: settled ? `%${Math.round((won.length / settled) * 100)}` : "-" },
+    {
+      label: tr ? "Net coin" : "Net coins",
+      value: settled ? `${net > 0 ? "+" : ""}${int(net)}` : "-",
+      tone: net > 0 ? "text-status-success-text" : net < 0 ? "text-status-error-text" : undefined,
+    },
+    { label: tr ? "Draft günü" : "Draft days", value: drafts.length ? int(drafts.length) : "-" },
+    { label: tr ? "En iyi sıra" : "Best finish", value: bestRank ? `${bestRank}.` : "-" },
+  ];
+
+  return (
+    <div className="space-y-6">
+      <ProfileHeader
+        name={auth.profile?.display_name ?? (tr ? "İsimsiz" : "No name")}
+        memberSince={memberSince}
+        tr={tr}
+      />
+
+      <Card padding="none">
+        <dl className="grid grid-cols-2 divide-border-light sm:grid-cols-3 lg:grid-cols-6 lg:divide-x">
+          {stats.map((s) => (
+            <div key={s.label} className="px-5 py-4">
+              <dt className="text-xs text-text-tertiary">{s.label}</dt>
+              <dd className={`mt-1 text-xl font-semibold tabular-nums ${s.tone ?? "text-text-primary"}`}>
+                {current ? s.value : <Skeleton className="h-6 w-16" />}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+
+      {current?.error && (
+        <InlineError title={tr ? "Profil verisi yüklenemedi" : "Profile data failed to load"} message={current.error} onRetry={() => setReloadKey((k) => k + 1)} />
+      )}
+
+      <section className="space-y-3">
+        <SectionTitle icon={<Star size={16} strokeWidth={1.5} />} title={tr ? "Favoriler" : "Favorites"} />
+        {!fav.loaded ? (
+          <Skeleton className="h-28 w-full" />
+        ) : fav.items.length === 0 ? (
+          <EmptyState
+            compact
+            icon={<Star size={20} strokeWidth={1.5} />}
+            title={tr ? "Henüz favorin yok" : "No favorites yet"}
+            description={
+              tr
+                ? "Oyuncu ve takım sayfalarındaki Favori düğmesiyle ekle; hepsi burada toplanır."
+                : "Use the Favorite button on player and team pages; they all gather here."
+            }
+          />
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <FavoriteList
+              title={tr ? "Takımlar" : "Teams"}
+              items={teams}
+              empty={tr ? "Takım sayfasından ekleyebilirsin." : "Add one from a team page."}
+              render={(f) => (
+                <>
+                  <TeamLogo abbr={f.ref} size={32} className="shrink-0" />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">
+                    {isKnownTeamAbbr(f.ref) ? TEAM_NAME_BY_ABBR[f.ref] : (f.name ?? f.ref)}
+                  </span>
+                </>
+              )}
+              onOpen={(f) => onOpenTeam(f.ref)}
+              tr={tr}
+            />
+            <FavoriteList
+              title={tr ? "Oyuncular" : "Players"}
+              items={players}
+              empty={tr ? "Oyuncu sayfasından ekleyebilirsin." : "Add one from a player page."}
+              render={(f) => (
+                <>
+                  <PlayerPhoto playerId={f.ref} name={f.name ?? f.ref} size={32} className="shrink-0" />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">{f.name ?? f.ref}</span>
+                </>
+              )}
+              onOpen={(f) => onOpenPlayer(Number(f.ref))}
+              tr={tr}
+            />
+          </div>
+        )}
+      </section>
+
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <section className="space-y-3">
+          <SectionTitle
+            icon={<Target size={16} strokeWidth={1.5} />}
+            title={tr ? "Son tahminler" : "Recent picks"}
+            action={picks.length > 0 ? { label: tr ? "Tümü" : "All", onClick: () => onOpenTab("pickem") } : undefined}
+          />
+          <Card padding="none">
+            {!current ? (
+              <ListSkeleton />
+            ) : picks.length === 0 ? (
+              <EmptyLine
+                text={tr ? "Henüz tahmin yapmadın. Fikstürde maç kartlarındaki oranlara tıkla." : "No picks yet. Tap the odds on a fixture card."}
+                action={tr ? "Fikstüre git" : "Open fixtures"}
+                onAction={() => onOpenTab("game-results")}
+              />
+            ) : (
+              <ul className="divide-y divide-border-light">
+                {picks.slice(0, RECENT).map((r) => {
+                  const st = statusOf(r, now);
+                  const payout = Math.floor(r.stake * r.odds);
+                  const opp = r.pick === r.home ? r.away : r.home;
+                  return (
+                    <li key={r.game_id} className="flex items-center gap-3 px-4 py-3">
+                      <TeamLogo abbr={r.pick} size={28} className="shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-text-primary">
+                          {r.pick} <span className="font-normal text-text-tertiary">{r.pick === r.home ? "vs" : "@"} {opp}</span>
+                        </p>
+                        <p className="text-xs tabular-nums text-text-tertiary">
+                          {dateFmt.format(new Date(`${r.game_date}T12:00:00Z`))} · {int(r.stake)} coin ·{" "}
+                          {r.odds.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x
+                        </p>
+                      </div>
+                      <PickStatusCell status={st} payout={payout} stake={r.stake} int={int} tr={tr} />
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        </section>
+
+        <section className="space-y-3">
+          <SectionTitle
+            icon={<Trophy size={16} strokeWidth={1.5} />}
+            title={tr ? "Draft sonuçları" : "Draft results"}
+            action={{ label: tr ? "Draft'a git" : "Open draft", onClick: () => onOpenTab("draft") }}
+          />
+          <Card padding="none">
+            {!current ? (
+              <ListSkeleton />
+            ) : drafts.length === 0 ? (
+              <EmptyLine
+                text={tr ? "Henüz draft kadrosu kurmadın." : "You have not drafted a lineup yet."}
+                action={tr ? "Kadro kur" : "Build a lineup"}
+                onAction={() => onOpenTab("draft")}
+              />
+            ) : (
+              <ul className="divide-y divide-border-light">
+                {drafts.map((d) => (
+                  <li key={d.game_date} className="flex items-center gap-3 px-4 py-3">
+                    <div className="w-12 shrink-0 text-center">
+                      <p className={`text-lg font-semibold tabular-nums ${d.rank === 1 ? "text-accent-blue" : "text-text-primary"}`}>
+                        {d.rank != null ? `${d.rank}.` : "-"}
+                      </p>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-text-primary">{dateFmt.format(new Date(`${d.game_date}T12:00:00Z`))}</p>
+                      <p className="text-xs tabular-nums text-text-tertiary">
+                        {d.rank != null
+                          ? tr
+                            ? `${int(d.entrants)} kadro arasında · ${d.scored}/${d.players} oyuncu puanlandı`
+                            : `of ${int(d.entrants)} lineups · ${d.scored}/${d.players} players scored`
+                          : tr
+                            ? `${d.players}/5 oyuncu · maçlar başlamadı`
+                            : `${d.players}/5 players · games not started`}
+                      </p>
+                    </div>
+                    <p className="shrink-0 text-right">
+                      <span className="block text-base font-semibold tabular-nums text-text-primary">{dec(d.points)}</span>
+                      <span className="text-xs text-text-tertiary">{tr ? "puan" : "pts"}</span>
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function ProfileHeader({ name, memberSince, tr }: { name: string; memberSince: string | null; tr: boolean }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(name);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+
+  const save = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await saveDisplayName(draft);
+      setEditing(false);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setError(msg === "taken" ? (tr ? "Bu isim alınmış." : "That name is taken.") : tr ? "2 ile 24 karakter arası bir isim gir." : "Use 2 to 24 characters.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 items-center gap-4">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary text-lg font-semibold text-text-inverse">
+          {initials || "?"}
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-text-tertiary">{tr ? "Profil" : "Profile"}</p>
+          {editing ? (
+            <form
+              className="mt-1 flex flex-wrap items-center gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void save();
+              }}
+            >
+              <h1 className="sr-only">{name}</h1>
+              <Input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={24} aria-label={tr ? "Görünen ad" : "Display name"} autoFocus />
+              <Button type="submit" size="sm" disabled={saving}>
+                {saving ? "..." : tr ? "Kaydet" : "Save"}
+              </Button>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(false)}>
+                {tr ? "Vazgeç" : "Cancel"}
+              </Button>
+            </form>
+          ) : (
+            <h1 className="truncate text-2xl font-semibold text-text-primary">{name}</h1>
+          )}
+          {memberSince && !editing && (
+            <p className="mt-0.5 text-sm text-text-secondary">{tr ? `Üyelik: ${memberSince}` : `Member since ${memberSince}`}</p>
+          )}
+          {error && <p className="mt-1 text-sm text-status-error-text">{error}</p>}
+        </div>
+      </div>
+      {!editing && (
+        <div className="flex shrink-0 gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            leftIcon={<Pencil size={14} strokeWidth={1.5} />}
+            onClick={() => {
+              setDraft(name);
+              setEditing(true);
+            }}
+          >
+            {tr ? "İsmi değiştir" : "Rename"}
+          </Button>
+          <Button variant="ghost" size="sm" leftIcon={<LogOut size={14} strokeWidth={1.5} />} onClick={() => void signOut()}>
+            {tr ? "Çıkış yap" : "Sign out"}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SectionTitle({
+  icon,
+  title,
+  action,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  action?: { label: string; onClick: () => void };
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h2 className="flex items-center gap-2 text-lg font-semibold text-text-primary">
+        <span className="text-text-tertiary">{icon}</span>
+        {title}
+      </h2>
+      {action && (
+        <button
+          type="button"
+          onClick={action.onClick}
+          className="inline-flex items-center gap-0.5 rounded-sm text-sm font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+        >
+          {action.label}
+          <ChevronRight size={14} strokeWidth={1.5} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function FavoriteList({
+  title,
+  items,
+  empty,
+  render,
+  onOpen,
+  tr,
+}: {
+  title: string;
+  items: Favorite[];
+  empty: string;
+  render: (f: Favorite) => React.ReactNode;
+  onOpen: (f: Favorite) => void;
+  tr: boolean;
+}) {
+  return (
+    <Card padding="none">
+      <div className="flex items-baseline justify-between px-4 pb-2 pt-4">
+        <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
+        <span className="text-xs tabular-nums text-text-tertiary">{items.length}</span>
+      </div>
+      {items.length === 0 ? (
+        <p className="border-t border-border-light px-4 py-4 text-sm text-text-tertiary">{empty}</p>
+      ) : (
+        <ul className="divide-y divide-border-light border-t border-border-light">
+          {items.map((f) => (
+            <li key={f.ref} className="flex items-center gap-1 pr-2">
+              <button
+                type="button"
+                onClick={() => onOpen(f)}
+                className="flex min-w-0 flex-1 items-center gap-3 px-4 py-2.5 text-left transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
+              >
+                {render(f)}
+              </button>
+              <button
+                type="button"
+                onClick={() => void toggleFavorite(f.kind, f.ref, f.name)}
+                aria-label={tr ? `${f.name ?? f.ref} favorilerden çıkar` : `Remove ${f.name ?? f.ref} from favorites`}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm text-accent-blue transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 sm:w-8"
+              >
+                <Star size={16} strokeWidth={1.5} className="fill-current" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+function PickStatusCell({
+  status,
+  payout,
+  stake,
+  int,
+  tr,
+}: {
+  status: Status;
+  payout: number;
+  stake: number;
+  int: (n: number) => string;
+  tr: boolean;
+}) {
+  const label = { open: tr ? "Bekliyor" : "Open", settling: tr ? "Sonuç bekleniyor" : "Settling", won: tr ? "Kazandı" : "Won", lost: tr ? "Kaybetti" : "Lost" }[status];
+  const dot = { open: "bg-text-tertiary", settling: "bg-status-warning", won: "bg-status-success", lost: "bg-status-error" }[status];
+  const amount =
+    status === "won" ? `+${int(payout - stake)}` : status === "lost" ? `-${int(stake)}` : tr ? `en çok ${int(payout)}` : `up to ${int(payout)}`;
+  const tone = status === "won" ? "text-status-success-text" : status === "lost" ? "text-status-error-text" : "text-text-secondary";
+  return (
+    <div className="shrink-0 text-right">
+      <p className={`text-sm font-semibold tabular-nums ${tone}`}>
+        {amount}
+      </p>
+      <p className="flex items-center justify-end gap-1.5 text-xs text-text-tertiary">
+        <span className={`h-1.5 w-1.5 rounded-full ${dot}`} aria-hidden />
+        {label}
+      </p>
+    </div>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <div className="space-y-3 p-4">
+      {Array.from({ length: 4 }, (_, i) => (
+        <Skeleton key={i} className="h-10 w-full" />
+      ))}
+    </div>
+  );
+}
+
+function EmptyLine({ text, action, onAction }: { text: string; action: string; onAction: () => void }) {
+  return (
+    <div className="flex flex-col items-start gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <p className="text-sm text-text-secondary">{text}</p>
+      <Button variant="secondary" size="sm" className="shrink-0" onClick={onAction}>
+        {action}
+      </Button>
+    </div>
+  );
+}

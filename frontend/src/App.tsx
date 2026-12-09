@@ -5,7 +5,6 @@ import {
   RefreshCw,
   BarChart2,
   UserCircle,
-  ArrowLeftRight,
   ClipboardCheck,
   Stethoscope,
   Trophy,
@@ -32,6 +31,7 @@ const InjuriesTab = lazy(() => import("./components/InjuriesTab"));
 const MockLiveTab = lazy(() => import("./components/MockLiveTab"));
 const PickemTab = lazy(() => import("./components/PickemTab"));
 const DraftTab = lazy(() => import("./components/DraftTab"));
+const ProfileTab = lazy(() => import("./components/ProfileTab"));
 import { AccountButton } from "./components/pickem/AccountButton";
 const PlayerCompare = lazy(() =>
   import("./components/PlayerCompare").then((m) => ({ default: m.PlayerCompare }))
@@ -41,22 +41,27 @@ import { loadPrivateApi } from "./lib/dataCache";
 import { LOCAL_DEV } from "./api/liveGame";
 
 const MENU_ITEMS = [
-  { id: "game-results", labelKey: "gameResults", icon: <CalendarDays size={16} strokeWidth={1.5} />, sectionKey: "fixtureSection" },
-  { id: "player-profile", labelKey: "playerProfile", icon: <UserCircle size={16} strokeWidth={1.5} />, sectionKey: "playersSection" },
-  { id: "player-compare", labelKey: "playerCompare", icon: <ArrowLeftRight size={16} strokeWidth={1.5} />, sectionKey: null },
-  { id: "team-explorer", labelKey: "teamExplorer", icon: <Search size={16} strokeWidth={1.5} />, sectionKey: "analysisSection" },
-  { id: "multi-team", labelKey: "tradeDiscovery", icon: <RefreshCw size={16} strokeWidth={1.5} />, sectionKey: null },
+  { id: "game-results", labelKey: "gameResults", icon: <CalendarDays size={16} strokeWidth={1.5} />, sectionKey: "leagueSection" },
+  { id: "player-profile", labelKey: "playerProfile", icon: <UserCircle size={16} strokeWidth={1.5} />, sectionKey: null },
+  { id: "team-explorer", labelKey: "teamExplorer", icon: <Search size={16} strokeWidth={1.5} />, sectionKey: null },
+  { id: "stats", labelKey: "stats", icon: <Trophy size={16} strokeWidth={1.5} />, sectionKey: null },
+  { id: "injuries", labelKey: "injuries", icon: <Stethoscope size={16} strokeWidth={1.5} />, sectionKey: null },
   { id: "nba-prediction", labelKey: "predictions", icon: <BarChart2 size={16} strokeWidth={1.5} />, sectionKey: "modelsSection" },
   { id: "paper-trading", labelKey: "paperTrading", icon: <ClipboardCheck size={16} strokeWidth={1.5} />, sectionKey: null },
-  { id: "injuries", labelKey: "injuries", icon: <Stethoscope size={16} strokeWidth={1.5} />, sectionKey: null },
-  { id: "stats", labelKey: "stats", icon: <Trophy size={16} strokeWidth={1.5} />, sectionKey: null },
   { id: "pickem", labelKey: "pickem", icon: <Target size={16} strokeWidth={1.5} />, sectionKey: "gameSection" },
   { id: "draft", labelKey: "draft", icon: <Users size={16} strokeWidth={1.5} />, sectionKey: null },
 ] as const;
 
+// Pages opened from inside another page (a button on the player or team page); the sidebar marks the parent.
+const SUB_PAGES: Record<string, { parent: string; labelKey: "playerCompare" | "tradeDiscovery" }> = {
+  "player-compare": { parent: "player-profile", labelKey: "playerCompare" },
+  "multi-team": { parent: "team-explorer", labelKey: "tradeDiscovery" },
+};
+
 // Local test tools: shown only when the app runs on this machine, never on the public static site.
 const MOCK_LIVE_TAB = "mock-live";
-const TAB_IDS: string[] = [...MENU_ITEMS.map((item) => item.id), ...(LOCAL_DEV ? [MOCK_LIVE_TAB] : [])];
+// "profile" is reached from the account menu, not the sidebar.
+const TAB_IDS: string[] = [...MENU_ITEMS.map((item) => item.id), ...Object.keys(SUB_PAGES), "profile", ...(LOCAL_DEV ? [MOCK_LIVE_TAB] : [])];
 
 export default function App() {
   const { t, language } = useLanguage();
@@ -181,6 +186,8 @@ export default function App() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
+  const navTab = SUB_PAGES[activeTab]?.parent ?? activeTab;
+
   const handleTabChange = useCallback((tabId: string) => {
     setActiveTab(tabId);
     sessionStorage.setItem("nba-intel-active-tab", tabId);
@@ -189,9 +196,12 @@ export default function App() {
 
   useEffect(() => {
     sessionStorage.setItem("nba-intel-active-tab", activeTab);
-    const label = menu.find((item) => item.id === activeTab)?.label;
+    const sub = SUB_PAGES[activeTab];
+    const label = sub
+      ? t.menu[sub.labelKey]
+      : menu.find((item) => item.id === activeTab)?.label ?? (activeTab === "profile" ? (language === "tr" ? "Profil" : "Profile") : undefined);
     document.title = label ? `${label} | NBA Intelligence Lab` : "NBA Intelligence Lab";
-  }, [activeTab, menu]);
+  }, [activeTab, menu, language, t]);
 
   useEffect(() => {
     if (predictionTarget) {
@@ -283,13 +293,13 @@ export default function App() {
                   onClick={() => handleTabChange(item.id)}
                   title={sidebarCollapsed ? item.label : undefined}
                   aria-label={sidebarCollapsed ? item.label : undefined}
-                  aria-current={activeTab === item.id ? "page" : undefined}
-                  className={`flex w-full items-center gap-3 rounded px-3 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${activeTab === item.id
+                  aria-current={navTab === item.id ? "page" : undefined}
+                  className={`flex w-full items-center gap-3 rounded px-3 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${navTab === item.id
                       ? "bg-accent-blue-50 text-accent-blue-800"
                       : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
                     } ${sidebarCollapsed ? "justify-center px-0" : ""}`}
                 >
-                  <span className={activeTab === item.id ? "text-current" : "text-text-secondary"}>
+                  <span className={navTab === item.id ? "text-current" : "text-text-secondary"}>
                     {item.icon}
                   </span>
                   {!sidebarCollapsed && <span>{item.label}</span>}
@@ -330,7 +340,7 @@ export default function App() {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <AccountButton />
+              <AccountButton onNavigate={handleTabChange} />
               <LanguageToggle />
               <ThemeToggle />
             </div>
@@ -345,8 +355,8 @@ export default function App() {
               <button
                 key={item.id}
                 onClick={() => handleTabChange(item.id)}
-                aria-current={activeTab === item.id ? "page" : undefined}
-                className={`${activeTab === item.id ? "nav-btn-active nav-btn" : "nav-btn"
+                aria-current={navTab === item.id ? "page" : undefined}
+                className={`${navTab === item.id ? "nav-btn-active nav-btn" : "nav-btn"
                   } !w-auto shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus`}
               >
                 {item.icon}
@@ -377,21 +387,7 @@ export default function App() {
                   <ErrorBoundary resetKey={activeTab}>
                     {activeTab === "game-results" && (
                       <GameResults
-                        onNavigateToPrediction={(game) => {
-                          const target = {
-                            home: game.HOME_TEAM_ABBREVIATION,
-                            away: game.AWAY_TEAM_ABBREVIATION,
-                            date: game.GAME_DATE,
-                          };
-                          setPredictionTarget(target);
-                          setActiveTab("nba-prediction");
-                          updateUrlRoute({
-                            tab: "nba-prediction",
-                            predictHome: target.home,
-                            predictAway: target.away,
-                            predictDate: target.date,
-                          });
-                        }}
+                        onOpenDraft={() => handleTabChange("draft")}
                         onSelectTeam={(abbr) => {
                           setTargetTeam(abbr);
                           setActiveTab("team-explorer");
@@ -415,6 +411,12 @@ export default function App() {
                       {activeTab === "player-profile" && (
                         <PlayerPage
                           initialPlayerId={profileTargetPlayerId}
+                          onCompare={(playerId) => {
+                            setCompareP1(playerId);
+                            setCompareP2(null);
+                            setActiveTab("player-compare");
+                            updateUrlRoute({ tab: "player-compare", compareP1: playerId, compareP2: null });
+                          }}
                           onSelectGame={(gameId) => {
                             setActiveTab("game-results");
                             updateUrlRoute({ tab: "game-results", gameId });
@@ -431,8 +433,30 @@ export default function App() {
                         />
                       )}
                       {activeTab === "injuries" && <InjuriesTab />}
-                      {activeTab === "pickem" && <PickemTab />}
+                      {activeTab === "pickem" && (
+                        <PickemTab
+                          onOpenFixtures={() => {
+                            sessionStorage.setItem("nba-fixtures-active-view", "fixtures");
+                            handleTabChange("game-results");
+                          }}
+                        />
+                      )}
                       {activeTab === "draft" && <DraftTab />}
+                      {activeTab === "profile" && (
+                        <ProfileTab
+                          onOpenTab={handleTabChange}
+                          onOpenTeam={(abbr) => {
+                            setTargetTeam(abbr);
+                            setActiveTab("team-explorer");
+                            updateUrlRoute({ tab: "team-explorer", team: abbr });
+                          }}
+                          onOpenPlayer={(playerId) => {
+                            setProfileTargetPlayerId(playerId);
+                            setActiveTab("player-profile");
+                            updateUrlRoute({ tab: "player-profile", playerId });
+                          }}
+                        />
+                      )}
                       {activeTab === "stats" && (
                         <StatsTab
                           onSelectGame={(gameId) => {
@@ -465,6 +489,7 @@ export default function App() {
                         ) : (
                           <TeamExplorer
                             rosters={rosters}
+                            onOpenTrade={() => handleTabChange("multi-team")}
                             initialTeam={targetTeam ?? undefined}
                             onSelectGame={(gameId, season) => {
                               // the fixtures page opens on the season the game belongs to

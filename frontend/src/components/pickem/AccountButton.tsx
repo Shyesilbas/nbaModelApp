@@ -1,45 +1,128 @@
-import { useState } from "react";
-import { Coins, LogIn, UserCircle } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, Coins, LogIn, LogOut, Target, UserCircle, Users } from "lucide-react";
 import { Button, Input, Modal } from "../common";
 import { useLanguage } from "../../context/useLanguage";
 import { openSignIn, saveDisplayName, sendSignInLink, signOut, useAuth } from "../../lib/auth";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 
-/** Header control: "Sign in" (e-mail link), then the user's name with rename and sign-out. */
-export function AccountButton() {
+/**
+ * Header control: "Sign in" when signed out; signed in, the user's initials and coin balance open a
+ * menu with the profile, the two games and sign-out.
+ */
+export function AccountButton({ onNavigate }: { onNavigate?: (tab: string) => void }) {
   const { language } = useLanguage();
   const tr = language === "tr";
   const auth = useAuth();
   const [accountOpen, setAccountOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
   const signedIn = Boolean(auth.session);
   // A new user names themselves once; until then the name window stays up.
   const needsName = signedIn && auth.profileLoaded && !auth.profile;
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!wrapRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
+
   if (!auth.ready) return null;
+
+  const name = auth.profile?.display_name ?? (tr ? "Hesap" : "Account");
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
+  const balance = auth.balance != null ? auth.balance.toLocaleString(tr ? "tr-TR" : "en-US") : null;
+  const go = (tab: string) => {
+    setMenuOpen(false);
+    onNavigate?.(tab);
+  };
+  const items: { tab: string; label: string; icon: React.ReactNode }[] = [
+    { tab: "profile", label: tr ? "Profilim" : "My profile", icon: <UserCircle size={16} strokeWidth={1.5} /> },
+    { tab: "pickem", label: tr ? "Tahminler" : "Predictions", icon: <Target size={16} strokeWidth={1.5} /> },
+    { tab: "draft", label: tr ? "Günlük Draft" : "Daily Draft", icon: <Users size={16} strokeWidth={1.5} /> },
+  ];
 
   return (
     <>
       {signedIn ? (
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => setAccountOpen(true)}
-          aria-label={auth.profile?.display_name ?? (tr ? "Hesap" : "Account")}
-          leftIcon={
-            <UserCircle size={16} strokeWidth={1.5} aria-hidden="true" />
-          }
-          className="max-w-56"
-        >
-          <span className="hidden truncate sm:inline">
-            {auth.profile?.display_name ?? (tr ? "Hesap" : "Account")}
-          </span>
-          {auth.balance != null && (
-            <span className="inline-flex items-center gap-1 tabular-nums text-text-secondary">
-              <Coins size={14} strokeWidth={1.5} aria-hidden="true" />
-              {auth.balance.toLocaleString(tr ? "tr-TR" : "en-US")}
+        <div ref={wrapRef} className="relative">
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-label={tr ? `Hesap menüsü: ${name}` : `Account menu: ${name}`}
+            onClick={() => setMenuOpen((o) => !o)}
+            className="inline-flex h-8 items-center gap-2 rounded border border-border bg-background-primary pl-1 pr-2.5 text-xs font-medium text-text-primary transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+          >
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-text-inverse">
+              {initials || "?"}
             </span>
+            {balance != null && (
+              <span className="inline-flex items-center gap-1 tabular-nums">
+                <Coins size={14} strokeWidth={1.5} className="text-text-tertiary" aria-hidden="true" />
+                {balance}
+              </span>
+            )}
+            <ChevronDown size={14} strokeWidth={1.5} className={`text-text-tertiary transition-transform ${menuOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+          </button>
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-full z-dropdown mt-2 w-64 overflow-hidden rounded border border-border bg-background-primary shadow-md"
+            >
+              <div className="border-b border-border-light px-4 py-3">
+                <p className="truncate text-sm font-semibold text-text-primary">{name}</p>
+                {balance != null && (
+                  <p className="mt-0.5 text-xs tabular-nums text-text-secondary">
+                    {balance} coin · {tr ? "her gün +10" : "+10 every day"}
+                  </p>
+                )}
+              </div>
+              <div className="py-1">
+                {items.map((it) => (
+                  <button
+                    key={it.tab}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => go(it.tab)}
+                    className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-text-primary transition-colors hover:bg-background-tertiary focus-visible:bg-background-tertiary focus-visible:outline-none"
+                  >
+                    <span className="text-text-tertiary">{it.icon}</span>
+                    {it.label}
+                  </button>
+                ))}
+              </div>
+              <div className="border-t border-border-light py-1">
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    void signOut();
+                  }}
+                  className="flex w-full items-center gap-3 px-4 py-2 text-left text-sm text-text-secondary transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:bg-background-tertiary focus-visible:outline-none"
+                >
+                  <LogOut size={16} strokeWidth={1.5} className="text-text-tertiary" />
+                  {tr ? "Çıkış yap" : "Sign out"}
+                </button>
+              </div>
+            </div>
           )}
-        </Button>
+        </div>
       ) : (
         <Button
           variant="secondary"

@@ -28,9 +28,10 @@ import {
 import type { PbpData } from "./game-results/HighlightsTab";
 import { parseUrlRoute, updateUrlRoute } from "../lib/router";
 import type { ActiveView, DayGroup, DisplayMode } from "./fixtures/types";
-import { DatePicker, InlineError, PageHeader, Select, Skeleton, SegmentedControl, Tabs } from "./common";
+import { Button, DatePicker, InlineError, Select, Skeleton, SegmentedControl } from "./common";
 import { FixturesScheduleView } from "./fixtures/FixturesScheduleView";
 import { SeasonLeadersCard } from "./fixtures/SeasonLeadersCard";
+import { DraftShortcut } from "./fixtures/DraftShortcut";
 import { FixturesStandingsView } from "./fixtures/FixturesStandingsView";
 import { computeSeasonTeamRecords } from "../lib/teamRecords";
 import { useLanguage } from "../context/useLanguage";
@@ -38,19 +39,16 @@ import { useLanguage } from "../context/useLanguage";
 
 
 export interface FixturesTabProps {
-  onNavigateToPrediction?: (game: {
-    HOME_TEAM_ABBREVIATION: string;
-    AWAY_TEAM_ABBREVIATION: string;
-    GAME_DATE: string;
-  }) => void;
   onSelectTeam?: (abbr: string) => void;
   onSelectPlayer?: (playerId: number) => void;
+  /** Opens the daily draft page (button under the season leaders). */
+  onOpenDraft?: () => void;
 }
 
 export default function FixturesTab({
-  onNavigateToPrediction,
   onSelectTeam,
   onSelectPlayer,
+  onOpenDraft,
 }: FixturesTabProps) {
   const { t, language, formatDate } = useLanguage();
   const [seasonsList, setSeasonsList] = useState<string[]>([
@@ -642,15 +640,6 @@ export default function FixturesTab({
             homeRecord={teamRecords.get(selectedGame.HOME_TEAM_ABBREVIATION)}
             awayRecord={teamRecords.get(selectedGame.AWAY_TEAM_ABBREVIATION)}
             onSelectTeam={onSelectTeam}
-            onPredict={() => {
-              if (onNavigateToPrediction) {
-                onNavigateToPrediction({
-                  HOME_TEAM_ABBREVIATION: selectedGame.HOME_TEAM_ABBREVIATION,
-                  AWAY_TEAM_ABBREVIATION: selectedGame.AWAY_TEAM_ABBREVIATION,
-                  GAME_DATE: selectedGame.GAME_DATE,
-                });
-              }
-            }}
           />
         )}
       </div>
@@ -680,24 +669,20 @@ export default function FixturesTab({
 
   return (
     <div className="space-y-5">
-      <PageHeader title={t.menu.gameResults} />
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-          <Tabs
-            ariaLabel={language === "tr" ? "Fikstür görünümü" : "Schedule view"}
-            activeKey={activeView}
-            onChange={setActiveView}
-            className="min-w-0 flex-1"
-            items={[
-              { id: "fixtures", label: language === "tr" ? "Fikstür" : "Schedule" },
-              { id: "table", label: language === "tr" ? "Puan tablosu" : "Standings" },
-            ]}
-          />
-          {activeView === "table" && seasonSelect}
-        </div>
-
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h1 className="sr-only">{t.menu.gameResults}</h1>
+        <SegmentedControl
+          ariaLabel={language === "tr" ? "Fikstür görünümü" : "Schedule view"}
+          value={activeView}
+          onChange={setActiveView}
+          items={[
+            { id: "fixtures", label: language === "tr" ? "Fikstür" : "Schedule" },
+            { id: "table", label: language === "tr" ? "Puan tablosu" : "Standings" },
+          ]}
+        />
+        {activeView === "table" && <div className="ml-auto">{seasonSelect}</div>}
         {activeView === "fixtures" && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <>
             {uniqueDates.length > 0 && (
               <DatePicker
                 dates={uniqueDates}
@@ -711,14 +696,9 @@ export default function FixturesTab({
               />
             )}
             {selectedDate && selectedDate !== todayStr && uniqueDates.includes(todayStr) && (
-              <button
-                type="button"
-                onClick={() => setSelectedDate(todayStr)}
-                className="rounded border border-border-light bg-background-primary shadow-sm px-2.5 py-1.5 text-xs font-medium text-text-primary transition-colors hover:border-card-border-hover hover:bg-background-tertiary"
-                title={t.fixtures.goToToday}
-              >
+              <Button variant="secondary" size="sm" onClick={() => setSelectedDate(todayStr)} title={t.fixtures.goToToday}>
                 {t.common.today}
-              </button>
+              </Button>
             )}
 
             {syncRunning && !batchRunning && (
@@ -799,7 +779,7 @@ export default function FixturesTab({
             />
 
             {seasonSelect}
-          </div>
+          </>
         )}
       </div>
 
@@ -820,9 +800,9 @@ export default function FixturesTab({
         />
       ) : (
         <div
-          className={displayMode === "list" ? "lg:grid lg:grid-cols-12 lg:items-start lg:gap-6" : ""}
+          className={displayMode === "list" ? "xl:grid xl:grid-cols-12 xl:items-start xl:gap-6" : ""}
         >
-          <div className={displayMode === "list" ? "min-w-0 lg:col-span-8" : ""}>
+          <div className={displayMode === "list" ? "min-w-0 xl:col-span-8" : ""}>
             <FixturesScheduleView
               loading={loading}
               dayGroups={displayedDayGroups}
@@ -831,15 +811,6 @@ export default function FixturesTab({
               teamRecords={teamRecords}
               onOpenGame={(gameId) => handleOpenGame(gameId, "game")}
               onSelectTeam={onSelectTeam}
-              onPredict={(game) => {
-                if (onNavigateToPrediction) {
-                  onNavigateToPrediction({
-                    HOME_TEAM_ABBREVIATION: game.HOME_TEAM_ABBREVIATION,
-                    AWAY_TEAM_ABBREVIATION: game.AWAY_TEAM_ABBREVIATION,
-                    GAME_DATE: game.GAME_DATE,
-                  });
-                }
-              }}
               onRefresh={STATIC_DATA ? undefined : refreshGame}
               refreshingGameId={refreshingGameId}
               hasActiveSearch={Boolean(search.trim())}
@@ -848,7 +819,8 @@ export default function FixturesTab({
             />
           </div>
           {displayMode === "list" && (
-            <div className="mt-5 lg:sticky lg:top-4 lg:col-span-4 lg:mt-0">
+            <div className="mt-5 space-y-4 xl:sticky xl:top-20 xl:col-span-4 xl:mt-0">
+              {onOpenDraft && <DraftShortcut onOpen={onOpenDraft} />}
               <SeasonLeadersCard season={selectedSeason} onSelectPlayer={onSelectPlayer} />
             </div>
           )}

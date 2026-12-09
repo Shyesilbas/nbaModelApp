@@ -98,6 +98,7 @@ Site statik olduğu için kullanıcıya ait veriyi yazacak bir sunucusu yok. Sup
 | `0002_coins.sql` | Coin kuralları: tahmine `stake` ve `odds` eklenir, değiştirme ve silme kaldırılır, bakiye fonksiyonları (`coin_balance`, `my_balance`) ve tahmin tetikleyicisi. |
 | `0003_service_role_grants.sql` | Bulut senkronunun (secret key, `service_role`) `games` tablosunu okuyup yazabilmesi. |
 | `0004_daily_draft.sql` | Günlük draft: `draft_pool` (günün oyuncuları, ESPN fantezi ortalaması, çarpan), `draft_entries` (kullanıcı başına günde en fazla 5 oyuncu, çarpan eklenince sabitlenir, oyuncu kendi maçı başlayınca kilitlenir), `draft_scores` (maç ve oyuncu başına fantezi puanı), `draft_leaderboard` görünümü. GitHub entegrasyonuyla push'ta kendiliğinden uygulandı. |
+| `0005_favorites.sql` | Favoriler: `favorites` (kullanıcının oyuncu ve takımları; sadece sahibi okur, ekler, siler; tür başına en fazla 50). Profil sayfası ve oyuncu ve takım sayfalarındaki Favori düğmesi kullanır. |
 
 **Kurallar veritabanında, tarayıcıda değil.** Tarayıcıdan gelen her tahmin, kaydedilmeden önce `check_pick` tetikleyicisinden geçer:
 
@@ -150,7 +151,7 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 - **Veri katmanı:** [`frontend/src/api/pickem.ts`](../frontend/src/api/pickem.ts) oranları, kullanıcının tahminlerini, bakiyeyi ve puan tablosunu okur, tahmini kaydeder. Veritabanının ret mesajlarını kısa kodlara çevirir: `closed`, `no-odds`, `coins`, `exists`, `unknown`.
 - **Arayüz:** [`frontend/src/components/pickem/`](../frontend/src/components/pickem/):
   - `AccountButton`: üst çubukta giriş, isim ve bakiye.
-  - `PickControl` ve `usePicks`: fikstür satır ve kartlarında oran, coin girişi, onay ve sonuç. Oranlar ve sonuçlar 2 dakikada bir yenilenir.
+  - `GamePickTab` ve `usePicks`: oynanmamış bir maçın detayındaki "Tahmin" sekmesinde oran, coin girişi, onay ve sonuç. Oranlar ve sonuçlar 2 dakikada bir yenilenir. Fikstür listesi ve kartları oran göstermez.
 - **Puan tablosu:** [`frontend/src/components/PickemTab.tsx`](../frontend/src/components/PickemTab.tsx), "Modeli Yen" sayfasıdır. Haftalık ve sezonluk doğru tahmin tablosunu gösterir; model aynı maçlarda karşılaştırılır.
 - **Statik dışa aktarım:** Supabase çağrıları `/frontend-data-api` üzerinden geçmediği için dışa aktarıma bir şey eklemek gerekmez.
 
@@ -158,7 +159,7 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 
 | Belirti | Bakılacak yer |
 | :--- | :--- |
-| Kartlarda "Oranlar henüz açılmadı" | Supabase'de `games` tablosunda o maç ve `model_home_prob` var mı? Pages çalışmasının "Sync games to Supabase" adım çıktısı. |
+| Maç detayında "Oranlar maçtan iki gün önce açılır" | Supabase'de `games` tablosunda o maç ve `model_home_prob` var mı? Pages çalışmasının "Sync games to Supabase" adım çıktısı. |
 | Senkron 403 "permission denied" | `0003_service_role_grants.sql` uygulanmış mı? |
 | Commit'te "Supabase Preview" başarısız | Supabase, `migrations` klasöründeki bir dosyayı çalıştıramadı. Kontrolün çıktısında hangi satır olduğu yazar. Elle çalıştırılmış bir dosyaysa `schema_migrations` tablosuna işaretlenmeli. |
 | Google girişi "provider is not enabled" | Supabase'de Google sağlayıcısı açılıp kaydedilmemiş. |
@@ -175,6 +176,7 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 - **Kilit:** Her oyuncu kendi maçının başlama saatinde kilitlenir. Maçı başlamamış oyuncular çıkarılıp yerine başkası eklenebilir.
 - **Havuz:** `sync_supabase.py` her Pages çalışmasında bugün ve yarın için havuzu yazar. Giriş şartı: son 15 maçta en az 5 maç ve maç başına 10 dakika. Takım, oyuncunun son kutu skorundaki takımdır, yani takas sonrası yeni takımı.
 - **Puanlar:** `settle_supabase.py`, içinde draft edilmiş oyuncu olan ve son 12 saatte başlamış her maç için ESPN kutu skorunu okur; 10 dakikada bir canlı puan, maç bitince son puanı yazar. ESPN oyuncuları havuzdaki NBA kimliklerine takım ve isimle eşlenir.
+- **Canlı puan (sadece gösterim):** Draft sayfası, maçı süren ve içinde draft edilmiş oyuncu olan maçların ESPN kutu skorunu Cloudflare relay üzerinden 30 saniyede bir okur ve puanı tarayıcıda aynı kural ve aynı isim eşleştirmesiyle hesaplar ([`liveScores.ts`](../frontend/src/components/draft/liveScores.ts)). Kadro ve sıralama bu puanla canlı görünür. Tarayıcı veritabanına hiçbir zaman puan yazmaz; maç bitince kalıcı puanı `settle_supabase.py` yazar ve o andan sonra sayfa onu gösterir. Sekme arka plandayken okuma durur, böylece relay kotası (günde 100.000 istek) korunur.
 - **Ödül:** Henüz yok. Sonra katılımcı sayısına göre yüzdelik dilimlerle dağıtılacak.
 
 ## Bilinen Sınırlar

@@ -110,6 +110,11 @@ export interface BetHistoryRow extends Bet {
   winner: string | null;
 }
 
+export type PickStatus = "open" | "settling" | "won" | "lost";
+
+export const pickStatusOf = (r: BetHistoryRow, now: number): PickStatus =>
+  r.winner ? (r.pick === r.winner ? "won" : "lost") : Date.parse(r.start_utc) <= now ? "settling" : "open";
+
 /** The signed-in user's latest picks, newest game first. */
 export async function fetchMyHistory(userId: string, limit = 100): Promise<BetHistoryRow[]> {
   const { data, error } = await supabase

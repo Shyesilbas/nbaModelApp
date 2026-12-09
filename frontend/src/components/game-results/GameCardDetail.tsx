@@ -38,6 +38,8 @@ import { LiveShotChart } from "../live/LiveShotChart";
 import { LiveStatusLabel } from "../live/LiveStatusLabel";
 import { WinProbabilityChart } from "../live/WinProbabilityChart";
 import { buildFeed } from "../live/feed";
+import { GamePredictionPanel } from "../prediction/GamePredictionPanel";
+import { GamePickTab } from "../pickem/GamePickTab";
 import { buildLiveBox, nbaIdResolver } from "../live/liveBox";
 import { extractShotPoints } from "../live/livePlayerStats";
 import { currentRun } from "../live/liveStats";
@@ -58,7 +60,6 @@ export interface GameCardDetailProps {
   homePlayers?: PlayerBoxScore[];
   awayPlayers?: PlayerBoxScore[];
   initialTab?: "game" | "home" | "away" | "highlights" | "pbp" | string;
-  onPredict?: () => void;
   onRefresh?: () => void;
   canRefresh?: boolean;
   refreshState?: string;
@@ -74,7 +75,7 @@ export interface GameCardDetailProps {
   onSelectTeam?: (abbr: string) => void;
 }
 
-type DetailTab = "feed" | "game" | "home" | "away" | "highlights";
+type DetailTab = "feed" | "game" | "home" | "away" | "highlights" | "prediction" | "pick";
 
 export function GameCardDetail({
   game,
@@ -84,7 +85,6 @@ export function GameCardDetail({
   homePlayers: initialHomePlayers,
   awayPlayers: initialAwayPlayers,
   initialTab,
-  onPredict,
   onRefresh,
   canRefresh,
   refreshState,
@@ -111,10 +111,18 @@ export function GameCardDetail({
     if (initialTab === "home" || initialTab === "away") return initialTab;
     if (isLive) return "feed";
     if (initialTab === "highlights" || initialTab === "pbp") return "highlights";
-    return isCompleted ? "game" : "away";
+    if (initialTab === "pick") return "pick";
+    return isCompleted ? "game" : "prediction";
   });
+  const isUpcoming = !isCompleted && !isLive;
   // The feed tab exists only while the game is on; once the result is stored the recap takes over.
-  const activeTab: DetailTab = pickedTab === "feed" && !isLive ? (isCompleted ? "game" : "away") : pickedTab;
+  // Prediction and pick tabs exist only before tip-off.
+  const activeTab: DetailTab =
+    pickedTab === "feed" && !isLive
+      ? isCompleted ? "game" : "prediction"
+      : (pickedTab === "prediction" || pickedTab === "pick") && !isUpcoming
+        ? isLive ? "feed" : "game"
+        : pickedTab;
 
   // Rosters, positions and injuries (pre-game panels; live games also use the roster to match photos).
   const [teamRosters, setTeamRosters] = useState<TeamRosterEntry[]>([]);
@@ -453,7 +461,10 @@ export function GameCardDetail({
   ] : [
     ...(isCompleted
       ? [{ id: "game" as const, label: language === "tr" ? "Özet" : "Recap" }]
-      : []),
+      : [
+          { id: "prediction" as const, label: language === "tr" ? "Model" : "Model" },
+          { id: "pick" as const, label: language === "tr" ? "Tahmin" : "Prediction" },
+        ]),
     { id: "away" as const, label: nick(game.AWAY_TEAM_ABBREVIATION, game.AWAY_TEAM_NAME) },
     { id: "home" as const, label: nick(game.HOME_TEAM_ABBREVIATION, game.HOME_TEAM_NAME) },
     ...(isCompleted
@@ -593,11 +604,6 @@ export function GameCardDetail({
                   : refreshState === "failed"
                     ? (language === "tr" ? "Yeniden Dene" : "Retry")
                     : (language === "tr" ? "Kutu Puanı Çek" : "Fetch Box Score")}
-              </Button>
-            )}
-            {!isCompleted && !isLive && onPredict && (
-              <Button variant="primary" size="sm" onClick={onPredict} className="h-7 px-2.5 text-xs">
-                {language === "tr" ? "Model Tahmini" : "Model Prediction"}
               </Button>
             )}
           </div>
@@ -834,6 +840,22 @@ export function GameCardDetail({
               )}
             </>
           )}
+        </div>
+      )}
+
+      {activeTab === "prediction" && (
+        <div role="tabpanel">
+          <GamePredictionPanel
+            home={game.HOME_TEAM_ABBREVIATION}
+            away={game.AWAY_TEAM_ABBREVIATION}
+            date={String(game.GAME_DATE).slice(0, 10)}
+          />
+        </div>
+      )}
+
+      {activeTab === "pick" && (
+        <div role="tabpanel">
+          <GamePickTab game={game} />
         </div>
       )}
 
