@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Trophy } from "lucide-react";
+import { AlertTriangle, Trophy } from "lucide-react";
 import { Button, Card, EmptyState, InlineError, PageHeader, Skeleton, Tabs } from "./common";
 import { fetchLeaderboard, fetchModelRecord, fetchWeeklyLeaderboard, type LeaderRow, type ModelRecord } from "../api/pickem";
 import { CURRENT_SEASON } from "../lib/constants";
@@ -60,6 +60,19 @@ export default function PickemTab() {
 
   return (
     <div className="space-y-6">
+      <div
+        role="note"
+        className="flex items-start gap-3 rounded border border-status-warning-border bg-status-warning-bg p-4 text-status-warning-text"
+      >
+        <AlertTriangle size={16} strokeWidth={1.5} className="mt-0.5 shrink-0" aria-hidden="true" />
+        <p className="text-sm">
+          <span className="font-semibold">{tr ? "Uyarı:" : "Disclaimer:"}</span>{" "}
+          {tr
+            ? "Bu oranlar asla bahis oranı değildir, ürettiğim modelin verdiği çıktılardır. Asla ve asla gerçek para ile bahis yapılmaz ve yapılamaz; sadece hiçbir karşılığı olmayan sanal coin ile oynanan bir tahmin oyunudur."
+            : "These odds are never betting odds; they are purely outputs produced by my model. Real-money betting is never and cannot be done here; this is strictly a prediction game played with virtual coins that have no real-world value."}
+        </p>
+      </div>
+
       <PageHeader
         title={tr ? "Modeli Yen" : "Beat the Model"}
         subtitle={

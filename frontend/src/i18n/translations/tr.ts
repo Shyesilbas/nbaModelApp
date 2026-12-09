@@ -66,6 +66,7 @@ const tr = {
     stats: "İstatistikler",
     gameSection: "Oyun",
     pickem: "Modeli Yen",
+    draft: "Günlük Draft",
   },
   fixtures: {
     boxscoresLoading: "Kutu puanları yükleniyor...",

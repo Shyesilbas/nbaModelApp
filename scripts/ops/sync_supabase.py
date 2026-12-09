@@ -11,6 +11,11 @@ odds, come from the paper ledger's live pre-tip record when there is one, else f
 prediction file (``--site``, ``predict/game_full/<date>_<HOME>_<AWAY>.json``, written for the next two
 days on every Pages run). Picks are never touched. Schema: ``supabase/migrations/``.
 
+It also writes the daily draft pool for today and tomorrow (``public.draft_pool``): every player of a
+team playing that day with at least 5 games and 10 minutes a game over his last 15, with his ESPN
+fantasy average and multiplier (45 / average, from 1.0x to 3.0x, one decimal). The average uses the
+season store's box scores (``player_boxscores``), all from games before the pool's date.
+
 Needs SUPABASE_SECRET_KEY (a GitHub Actions secret); SUPABASE_URL defaults to the project's address.
 Without the key it prints why and exits 0, so a run without the secret is not a failure.
 
@@ -39,6 +44,11 @@ from src.frontend_store.store import season_db_path, season_token  # noqa: E402
 
 DEFAULT_URL = "https://ajxbgonnqdthlfuvaecq.supabase.co"
 BATCH = 500
+DRAFT_TARGET = 45.0     # an average this high or higher plays at 1.0x
+DRAFT_MAX_MULT = 3.0
+DRAFT_LAST_N = 15
+DRAFT_MIN_GAMES = 5
+DRAFT_MIN_MINUTES = 10.0
 DAYS_BACK = 1
 DAYS_AHEAD = 7
 
@@ -118,7 +128,56 @@ def season_games(season: str, site: Optional[Path], first: date, last: date) -> 
     return out
 
 
-def upsert(url: str, key: str, rows: List[Dict[str, Any]]) -> None:
+def espn_fantasy_points(r: Dict[str, Any]) -> float:
+    """ESPN standard points scoring."""
+    v = lambda k: float(r.get(k) or 0)  # noqa: E731
+    return (v("PTS") + v("FG3M") + 2 * v("FGM") - v("FGA") + v("FTM") - v("FTA") + v("REB")
+            + 2 * v("AST") + 4 * v("STL") + 4 * v("BLK") - 2 * v("TOV"))
+
+
+def draft_multiplier(avg_fp: float) -> float:
+    if avg_fp <= 0:
+        return DRAFT_MAX_MULT
+    return min(DRAFT_MAX_MULT, max(1.0, round(DRAFT_TARGET / avg_fp, 1)))
+
+
+def draft_pool(season: str, games: List[Dict[str, Any]], days: List[str]) -> List[Dict[str, Any]]:
+    """Pool rows for `days` from the season store's box scores (games played before each day)."""
+    with sqlite3.connect(season_db_path(season)) as con:
+        box = [json.loads(r[0]) for r in con.execute("SELECT data_json FROM player_boxscores")]
+    box = [b for b in box if b.get("SEASON_TYPE") != "Pre Season" and float(b.get("MIN") or 0) > 0]
+    box.sort(key=lambda b: (str(b.get("GAME_DATE")), str(b.get("GAME_ID"))))
+    out = []
+    for day in days:
+        team_game = {}
+        for g in games:
+            if g["game_date"] == day and not g["winner"]:
+                team_game[g["home"]] = g["game_id"]
+                team_game[g["away"]] = g["game_id"]
+        if not team_game:
+            continue
+        history: Dict[int, List[Dict[str, Any]]] = {}
+        for b in box:
+            if str(b.get("GAME_DATE"))[:10] < day and b.get("PLAYER_ID") is not None:
+                history.setdefault(int(b["PLAYER_ID"]), []).append(b)
+        for pid, rows in history.items():
+            team = rows[-1].get("TEAM_ABBREVIATION")  # latest team, so traded players follow the trade
+            last = rows[-DRAFT_LAST_N:]
+            if team not in team_game or len(last) < DRAFT_MIN_GAMES:
+                continue
+            minutes = sum(float(b.get("MIN") or 0) for b in last) / len(last)
+            if minutes < DRAFT_MIN_MINUTES:
+                continue
+            avg = sum(espn_fantasy_points(b) for b in last) / len(last)
+            out.append({
+                "game_date": day, "player_id": pid, "name": rows[-1].get("PLAYER_NAME") or str(pid),
+                "team": team, "game_id": team_game[team], "avg_fp": round(avg, 1), "games": len(last),
+                "multiplier": draft_multiplier(avg), "updated_at": datetime.now(timezone.utc).isoformat(),
+            })
+    return out
+
+
+def upsert(url: str, key: str, rows: List[Dict[str, Any]], table: str = "games", on_conflict: str = "game_id") -> None:
     headers = {
         "apikey": key,
         "Content-Type": "application/json",
@@ -126,7 +185,7 @@ def upsert(url: str, key: str, rows: List[Dict[str, Any]]) -> None:
     }
     for i in range(0, len(rows), BATCH):
         resp = requests.post(
-            f"{url}/rest/v1/games?on_conflict=game_id",
+            f"{url}/rest/v1/{table}?on_conflict={on_conflict}",
             headers=headers,
             data=json.dumps(rows[i:i + BATCH]),
             timeout=30,
@@ -149,16 +208,24 @@ def main() -> None:
     finals = sum(1 for r in rows if r["winner"])
     with_model = sum(1 for r in rows if r["model_pick"])
     print(f"{season} {first}..{last}: {len(rows)} games, {finals} final, {with_model} with model odds")
+    pool_days = [today.isoformat(), (today + timedelta(days=1)).isoformat()]
+    pool = draft_pool(season, rows, pool_days)
+    print(f"Draft pool {pool_days[0]}..{pool_days[1]}: {len(pool)} players")
     if args.dry_run:
         print(json.dumps(rows[:2], indent=2))
+        print(json.dumps(sorted(pool, key=lambda p: p["multiplier"])[:3], indent=2))
         return
 
     key = os.getenv("SUPABASE_SECRET_KEY", "").strip()
     if not key:
         print("SUPABASE_SECRET_KEY is not set; skipping the Supabase sync.")
         return
-    upsert(os.getenv("SUPABASE_URL", DEFAULT_URL).rstrip("/"), key, rows)
+    url = os.getenv("SUPABASE_URL", DEFAULT_URL).rstrip("/")
+    upsert(url, key, rows)
     print("Supabase games table updated.")
+    if pool:
+        upsert(url, key, pool, "draft_pool", "game_date,player_id")
+        print("Supabase draft pool updated.")
 
 
 if __name__ == "__main__":

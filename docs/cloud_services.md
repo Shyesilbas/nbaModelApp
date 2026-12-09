@@ -97,6 +97,7 @@ Site statik olduğu için kullanıcıya ait veriyi yazacak bir sunucusu yok. Sup
 | `0001_pickem.sql` | `games` (maç, başlama saati, skor, kazanan, modelin tahmini ve ev sahibi olasılığı), `profiles` (görünen isim), `picks` (kullanıcı başına maç başına bir tahmin), satır güvenliği (RLS), puan tablosu görünümleri (`leaderboard`, `leaderboard_weekly`, `model_record`). |
 | `0002_coins.sql` | Coin kuralları: tahmine `stake` ve `odds` eklenir, değiştirme ve silme kaldırılır, bakiye fonksiyonları (`coin_balance`, `my_balance`) ve tahmin tetikleyicisi. |
 | `0003_service_role_grants.sql` | Bulut senkronunun (secret key, `service_role`) `games` tablosunu okuyup yazabilmesi. |
+| `0004_daily_draft.sql` | Günlük draft: `draft_pool` (günün oyuncuları, ESPN fantezi ortalaması, çarpan), `draft_entries` (kullanıcı başına günde en fazla 5 oyuncu, çarpan eklenince sabitlenir, oyuncu kendi maçı başlayınca kilitlenir), `draft_scores` (maç ve oyuncu başına fantezi puanı), `draft_leaderboard` görünümü. GitHub entegrasyonuyla push'ta kendiliğinden uygulandı. |
 
 **Kurallar veritabanında, tarayıcıda değil.** Tarayıcıdan gelen her tahmin, kaydedilmeden önce `check_pick` tetikleyicisinden geçer:
 
@@ -165,9 +166,21 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 | E-posta bağlantısı gelmiyor | Supabase'in ücretsiz e-posta servisi saatte birkaç mesajla sınırlı. Kalabalıkta özel SMTP gerekir; Google girişi bu sınıra takılmaz. |
 | Bakiye kartla tutarsız | Kart "Sonuç işleniyor" diyorsa `settle` işi henüz kazananı yazmamıştır. Actions'ta "paper trading snapshot" çalışmalarının `settle` işi. |
 
+### Günlük draft
+
+- **Kurallar:** Günün maçlarından pozisyon fark etmeksizin 5 oyuncu seçilir.
+- **Puan:** ESPN standart fantezi puanı x çarpan.
+  - ESPN puanlaması: sayı +1, isabetli şut +2, atılan şut -1, üçlük +1, isabetli serbest atış +1, atılan serbest atış -1, ribaund +1, asist +2, top çalma +4, blok +4, top kaybı -2.
+  - Çarpan: `45 / son 15 maçın ESPN fantezi ortalaması`, 1,0x ile 3,0x arası, oyuncu eklendiği anda sabitlenir. Ortalaması 45'in üstündeki yıldızlar 1,0x oynar; orta ve alt seviyede beklenen puanlar eşitlenir, fark ortalamasının üstüne çıkacak oyuncuyu bulmaktan gelir.
+- **Kilit:** Her oyuncu kendi maçının başlama saatinde kilitlenir. Maçı başlamamış oyuncular çıkarılıp yerine başkası eklenebilir.
+- **Havuz:** `sync_supabase.py` her Pages çalışmasında bugün ve yarın için havuzu yazar. Giriş şartı: son 15 maçta en az 5 maç ve maç başına 10 dakika. Takım, oyuncunun son kutu skorundaki takımdır, yani takas sonrası yeni takımı.
+- **Puanlar:** `settle_supabase.py`, içinde draft edilmiş oyuncu olan ve son 12 saatte başlamış her maç için ESPN kutu skorunu okur; 10 dakikada bir canlı puan, maç bitince son puanı yazar. ESPN oyuncuları havuzdaki NBA kimliklerine takım ve isimle eşlenir.
+- **Ödül:** Henüz yok. Sonra katılımcı sayısına göre yüzdelik dilimlerle dağıtılacak.
+
 ## Bilinen Sınırlar
 
 - Ertelenen ya da iptal edilen maçta kazanan hiç yazılmaz. Bu maça yatırılan coin kilitli kalır; iade kuralı henüz yok.
 - Oranlar, site bir maç için tahmin ürettiğinde açılır. Site önümüzdeki 2 günün maçları için tahmin üretir.
+- Draft'ta ödül ve model kadrosu henüz yok; sakatlık raporunda "Out" görünen oyuncular havuzda işaretlenmiyor.
 - Coin'e göre sıralama ve oyuncu ya da sayı tahminleri henüz yok. Puan tablosu doğru tahmin sayısına göredir.
 - Coin sanaldır: satın alınamaz ve paraya ya da ödüle çevrilemez. Bu özelliğin bahis sayılmamasının şartı budur.

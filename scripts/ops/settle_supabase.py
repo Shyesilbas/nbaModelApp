@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
-"""Write final scores to Supabase within minutes of the final buzzer, so pick'em coins pay out at once.
+"""Write final scores to Supabase within minutes of the final buzzer, so pick'em coins pay out at once,
+and keep daily draft fantasy points current while games run.
 
 Asks Supabase for games that have started in the last three days but have no winner yet; when there
 are none it stops without calling ESPN. Otherwise it reads ESPN's scoreboard for those US dates and,
 for every game ESPN marks final, writes the score and winner to ``public.games``. Balances are
 computed from that table, so this is the whole payout. Postponed or unfinished games are left alone.
 The morning sync (``sync_supabase.py``) later writes the official result over the same row.
+
+Daily draft: for every game that has started in the last 12 hours, has a drafted player and is not yet
+scored as final, it reads ESPN's box score and writes each pool player's ESPN fantasy points to
+``public.draft_scores`` (``final`` once ESPN marks the game final). ESPN players are matched to the
+pool's NBA ids by team and name.
 
 Standard library only (runs in the snapshot workflow before any install). Needs SUPABASE_SECRET_KEY;
 without it, or when a service cannot be reached, it prints why and exits 0.
@@ -17,7 +23,9 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -26,14 +34,15 @@ from typing import Any, Dict, List, Optional
 
 DEFAULT_URL = "https://ajxbgonnqdthlfuvaecq.supabase.co"
 SCOREBOARD = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard"
+SUMMARY = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary"
 # ESPN abbreviations that differ from the NBA ones (same table as src/ingestion/espn_games_fetcher.py).
 ESPN_ABBR = {"NY": "NYK", "SA": "SAS", "GS": "GSW", "NO": "NOP", "UTAH": "UTA", "WSH": "WAS"}
 
 
-def _request(url: str, key: Optional[str] = None, method: str = "GET", body: Any = None) -> Any:
+def _request(url: str, key: Optional[str] = None, method: str = "GET", body: Any = None, prefer: str = "return=minimal") -> Any:
     headers = {"User-Agent": "Mozilla/5.0"}
     if key:
-        headers.update({"apikey": key, "Content-Type": "application/json", "Prefer": "return=minimal"})
+        headers.update({"apikey": key, "Content-Type": "application/json", "Prefer": prefer})
     data = json.dumps(body).encode() if body is not None else None
     with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers, method=method), timeout=20) as r:
         raw = r.read()
@@ -70,6 +79,96 @@ def espn_finals(day: str) -> Dict[tuple, Dict[str, Any]]:
     return out
 
 
+def _norm(name: str) -> str:
+    name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower()
+    name = re.sub(r"[^a-z ]", "", name.replace("-", " "))
+    return " ".join(w for w in name.split() if w not in {"jr", "sr", "ii", "iii", "iv"})
+
+
+def _split(value: str) -> tuple:
+    made, _, att = str(value).partition("-")
+    try:
+        return float(made or 0), float(att or 0)
+    except ValueError:
+        return 0.0, 0.0
+
+
+def fantasy_points(names: List[str], stats: List[str]) -> Optional[float]:
+    """ESPN standard points scoring from one ESPN box score line (None when the player did not play)."""
+    if not stats:
+        return None
+    s = dict(zip(names, stats))
+    num = lambda k: float(s.get(k) or 0) if str(s.get(k) or "0").lstrip("+-").replace(".", "").isdigit() else 0.0  # noqa: E731
+    fgm, fga = _split(s.get("FG", "0-0"))
+    fg3m, _ = _split(s.get("3PT", "0-0"))
+    ftm, fta = _split(s.get("FT", "0-0"))
+    return (num("PTS") + fg3m + 2 * fgm - fga + ftm - fta + num("REB") + 2 * num("AST")
+            + 4 * num("STL") + 4 * num("BLK") - 2 * num("TO"))
+
+
+def match_player(pool: List[Dict[str, Any]], team: str, name: str) -> Optional[int]:
+    """NBA id of the pool player on `team` called `name`: exact normalized name, else unique last name
+    with the same first initial."""
+    mine = [p for p in pool if p["team"] == team]
+    n = _norm(name)
+    for p in mine:
+        if _norm(p["name"]) == n:
+            return int(p["player_id"])
+    parts = n.split()
+    if len(parts) >= 2:
+        cands = [p for p in mine if _norm(p["name"]).split()[-1:] == parts[-1:] and _norm(p["name"])[:1] == n[:1]]
+        if len(cands) == 1:
+            return int(cands[0]["player_id"])
+    return None
+
+
+def draft_games(base: str, key: str) -> List[Dict[str, Any]]:
+    """Started games of the last 12 hours that have a drafted player and are not scored as final."""
+    now = datetime.now(timezone.utc)
+    q = urllib.parse.urlencode({"select": "game_id,game_date,home,away", "start_utc": f"lt.{now.isoformat()}"})
+    q += "&" + urllib.parse.urlencode({"start_utc": f"gt.{(now - timedelta(hours=12)).isoformat()}"})
+    games = _request(f"{base}/rest/v1/games?{q}", key) or []
+    if not games:
+        return []
+    ids = ",".join(g["game_id"] for g in games)
+    drafted = {r["game_id"] for r in _request(f"{base}/rest/v1/draft_entries?select=game_id&game_id=in.({ids})", key) or []}
+    final = {r["game_id"] for r in _request(f"{base}/rest/v1/draft_scores?select=game_id&final=is.true&game_id=in.({ids})", key) or []}
+    return [g for g in games if g["game_id"] in drafted and g["game_id"] not in final]
+
+
+def score_draft_game(base: str, key: str, g: Dict[str, Any], dry_run: bool) -> int:
+    board = _request(f"{SCOREBOARD}?dates={g['game_date'].replace('-', '')}")
+    event, completed = None, False
+    for ev in board.get("events", []):
+        comp = (ev.get("competitions") or [{}])[0]
+        sides = {t.get("homeAway"): ESPN_ABBR.get(t["team"]["abbreviation"], t["team"]["abbreviation"])
+                 for t in comp.get("competitors", [])}
+        if sides.get("home") == g["home"] and sides.get("away") == g["away"]:
+            event = ev["id"]
+            status = (comp.get("status") or ev.get("status") or {}).get("type", {})
+            completed = bool(status.get("completed")) and status.get("name") == "STATUS_FINAL"
+    if not event:
+        return 0
+    summary = _request(f"{SUMMARY}?event={event}")
+    pool = _request(f"{base}/rest/v1/draft_pool?select=player_id,name,team&game_id=eq.{urllib.parse.quote(g['game_id'])}", key) or []
+    rows, now = [], datetime.now(timezone.utc).isoformat()
+    for team_box in (summary.get("boxscore") or {}).get("players", []):
+        abbr = team_box.get("team", {}).get("abbreviation", "")
+        team = ESPN_ABBR.get(abbr, abbr)
+        for block in team_box.get("statistics", [])[:1]:
+            names = block.get("names") or block.get("labels") or []
+            for a in block.get("athletes", []):
+                pid = match_player(pool, team, a.get("athlete", {}).get("displayName", ""))
+                fp = fantasy_points(names, a.get("stats") or [])
+                if pid is not None and fp is not None:
+                    rows.append({"game_id": g["game_id"], "player_id": pid, "fp": round(fp, 1), "final": completed, "updated_at": now})
+    if rows and not dry_run:
+        _request(f"{base}/rest/v1/draft_scores?on_conflict=game_id,player_id", key, "POST", rows,
+                 prefer="resolution=merge-duplicates,return=minimal")
+    print(f"draft {g['game_id']} {g['away']} @ {g['home']}: {len(rows)} players{' (final)' if completed else ''}")
+    return len(rows)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--dry-run", action="store_true", help="print what would be written")
@@ -79,6 +178,11 @@ def main() -> None:
         print("SUPABASE_SECRET_KEY is not set; skipping.")
         return
     base = os.getenv("SUPABASE_URL", DEFAULT_URL).rstrip("/")
+    try:
+        for g in draft_games(base, key):
+            score_draft_game(base, key, g, args.dry_run)
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        print(f"Could not update draft points: {exc}")
     try:
         games = open_games(base, key)
         if not games:

@@ -66,6 +66,7 @@ const en = {
     stats: "Statistics",
     gameSection: "Game",
     pickem: "Beat the Model",
+    draft: "Daily Draft",
   },
   fixtures: {
     boxscoresLoading: "Loading box scores...",
