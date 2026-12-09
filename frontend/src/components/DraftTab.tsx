@@ -56,6 +56,8 @@ export default function DraftTab() {
   const auth = useAuth();
   const userId = auth.session?.user.id ?? null;
   const [dayKey, setDayKey] = useState<DayKey>("today");
+  // Until the user picks a day, a day without a pool (no games today) moves on to tomorrow.
+  const [dayChosen, setDayChosen] = useState(false);
   const day = usDate(dayKey === "today" ? 0 : 1);
   const [reloadKey, setReloadKey] = useState(0);
   const [tick, setTick] = useState(0);
@@ -76,13 +78,17 @@ export default function DraftTab() {
   useEffect(() => {
     let cancelled = false;
     fetchDraftDay(day).then(
-      (d) => !cancelled && setData({ key: dataKey, ...d, error: null }),
+      (d) => {
+        if (cancelled) return;
+        setData({ key: dataKey, ...d, error: null });
+        if (!dayChosen && dayKey === "today" && d.pool.length === 0) setDayKey("tomorrow");
+      },
       (err) => !cancelled && setData({ key: dataKey, pool: [], games: [], error: err instanceof Error ? err.message : String(err) }),
     );
     return () => {
       cancelled = true;
     };
-  }, [dataKey, day]);
+  }, [dataKey, day, dayChosen, dayKey]);
 
   useEffect(() => {
     if (!lineupKey || !userId) return;
@@ -224,6 +230,7 @@ export default function DraftTab() {
         activeKey={dayKey}
         onChange={(k) => {
           setDayKey(k);
+          setDayChosen(true);
           setShown(PAGE);
           setError(null);
         }}
@@ -372,12 +379,12 @@ export default function DraftTab() {
                 <thead>
                   <tr className="border-b border-border-light text-xs text-text-secondary">
                     <th className="px-4 py-2.5 text-left font-medium">{tr ? "Oyuncu" : "Player"}</th>
-                    <th className="px-2 py-2.5 text-right font-medium" title={tr ? "Son 15 maç ESPN fantezi ortalaması" : "ESPN fantasy average, last 15 games"}>
+                    <th className="hidden px-2 py-2.5 text-right font-medium sm:table-cell" title={tr ? "Son 15 maç ESPN fantezi ortalaması" : "ESPN fantasy average, last 15 games"}>
                       {tr ? "Ort." : "Avg"}
                     </th>
                     <th className="px-2 py-2.5 text-right font-medium">{tr ? "Çarpan" : "Mult."}</th>
-                    <th className="px-2 py-2.5 text-right font-medium">{tr ? "Beklenen" : "Expected"}</th>
-                    <th className="w-14 px-4 py-2.5" />
+                    <th className="hidden px-2 py-2.5 text-right font-medium sm:table-cell">{tr ? "Beklenen" : "Expected"}</th>
+                    <th className="w-14 py-2.5 pl-2 pr-4" />
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-light">
@@ -393,14 +400,15 @@ export default function DraftTab() {
                               <p className="font-medium text-text-primary">{p.name}</p>
                               <p className="text-xs tabular-nums text-text-secondary">
                                 {p.team} {opponent(p)} · {tipText(p.game_id)}
+                                <span className="sm:hidden"> · {tr ? "ort." : "avg"} {fmt(p.avg_fp, 1)}</span>
                               </p>
                             </div>
                           </div>
                         </td>
-                        <td className="px-2 py-2 text-right tabular-nums text-text-secondary">{fmt(p.avg_fp, 1)}</td>
+                        <td className="hidden px-2 py-2 text-right tabular-nums text-text-secondary sm:table-cell">{fmt(p.avg_fp, 1)}</td>
                         <td className="px-2 py-2 text-right font-medium tabular-nums text-text-primary">{fmt(p.multiplier, 1)}x</td>
-                        <td className="px-2 py-2 text-right tabular-nums text-text-secondary">{fmt(p.avg_fp * p.multiplier, 1)}</td>
-                        <td className="px-4 py-2 text-right">
+                        <td className="hidden px-2 py-2 text-right tabular-nums text-text-secondary sm:table-cell">{fmt(p.avg_fp * p.multiplier, 1)}</td>
+                        <td className="py-2 pl-2 pr-4 text-right">
                           {isStarted ? (
                             <Lock size={14} strokeWidth={1.5} className="ml-auto text-text-tertiary" aria-label={tr ? "Maç başladı" : "Game started"} />
                           ) : picked ? (
