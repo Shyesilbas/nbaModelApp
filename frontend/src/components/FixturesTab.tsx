@@ -611,6 +611,7 @@ export default function FixturesTab({
             onBack={handleBackToFixtures}
             homeRecord={teamRecords.get(selectedGame.HOME_TEAM_ABBREVIATION)}
             awayRecord={teamRecords.get(selectedGame.AWAY_TEAM_ABBREVIATION)}
+            onSelectTeam={onSelectTeam}
           />
         ) : isCompletedGame && detailLoading ? (
           <div className="space-y-4 rounded border border-border-light bg-background-primary shadow-sm p-5" aria-busy="true">
@@ -640,6 +641,7 @@ export default function FixturesTab({
             onBack={handleBackToFixtures}
             homeRecord={teamRecords.get(selectedGame.HOME_TEAM_ABBREVIATION)}
             awayRecord={teamRecords.get(selectedGame.AWAY_TEAM_ABBREVIATION)}
+            onSelectTeam={onSelectTeam}
             onPredict={() => {
               if (onNavigateToPrediction) {
                 onNavigateToPrediction({

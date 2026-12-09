@@ -70,6 +70,8 @@ export interface GameCardDetailProps {
   homeRecord?: string;
   awayRecord?: string;
   live?: LiveDetailState | null;
+  /** Opens the team page; makes the hero's logos and names clickable. */
+  onSelectTeam?: (abbr: string) => void;
 }
 
 type DetailTab = "feed" | "game" | "home" | "away" | "highlights";
@@ -94,6 +96,7 @@ export function GameCardDetail({
   homeRecord,
   awayRecord,
   live,
+  onSelectTeam,
 }: GameCardDetailProps) {
   const { language, formatDate } = useLanguage();
   const isCompleted =
@@ -616,11 +619,30 @@ export function GameCardDetail({
                   className={`flex flex-col items-center gap-2 text-center ${side === "home" ? "order-3" : "order-1"
                     } ${isCompleted && !won ? "opacity-70" : ""}`}
                 >
-                  <TeamLogo abbr={abbr} name={name} size={56} />
+                  {onSelectTeam ? (
+                    <button
+                      type="button"
+                      onClick={() => onSelectTeam(abbr)}
+                      className="group flex max-w-full flex-col items-center gap-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+                      aria-label={`${teamFull(abbr, name)}: ${language === "tr" ? "takım sayfasını aç" : "open team page"}`}
+                    >
+                      <TeamLogo abbr={abbr} name={name} size={56} />
+                      <span
+                        className="block max-w-full truncate text-sm font-semibold text-text-primary group-hover:underline sm:text-base"
+                        title={name ?? ""}
+                      >
+                        {teamFull(abbr, name)}
+                      </span>
+                    </button>
+                  ) : (
+                    <>
+                      <TeamLogo abbr={abbr} name={name} size={56} />
+                      <p className="max-w-full truncate text-sm font-semibold text-text-primary sm:text-base" title={name ?? ""}>
+                        {teamFull(abbr, name)}
+                      </p>
+                    </>
+                  )}
                   <div className="min-w-0 max-w-full">
-                    <p className="truncate text-sm font-semibold text-text-primary sm:text-base" title={name ?? ""}>
-                      {teamFull(abbr, name)}
-                    </p>
                     <p className="mt-0.5 text-xs text-text-muted">
                       {[record, sideLabel].filter(Boolean).join(" · ")}
                     </p>
