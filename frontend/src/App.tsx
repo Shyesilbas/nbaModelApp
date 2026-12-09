@@ -11,8 +11,7 @@ import {
   Trophy,
   PanelLeftClose,
   PanelLeft,
-  Radio,
-} from "lucide-react";
+  Radio, Target } from "lucide-react";
 import GameResults from "./components/GameResults";
 import { parseUrlRoute, updateUrlRoute } from "./lib/router";
 import { ThemeToggle } from "./components/common/ThemeToggle";
@@ -31,6 +30,8 @@ const PaperTrading = lazy(() => import("./components/PaperTrading"));
 const StatsTab = lazy(() => import("./components/StatsTab"));
 const InjuriesTab = lazy(() => import("./components/InjuriesTab"));
 const MockLiveTab = lazy(() => import("./components/MockLiveTab"));
+const PickemTab = lazy(() => import("./components/PickemTab"));
+import { AccountButton } from "./components/pickem/AccountButton";
 const PlayerCompare = lazy(() =>
   import("./components/PlayerCompare").then((m) => ({ default: m.PlayerCompare }))
 );
@@ -48,6 +49,7 @@ const MENU_ITEMS = [
   { id: "paper-trading", labelKey: "paperTrading", icon: <ClipboardCheck size={16} strokeWidth={1.5} />, sectionKey: null },
   { id: "injuries", labelKey: "injuries", icon: <Stethoscope size={16} strokeWidth={1.5} />, sectionKey: null },
   { id: "stats", labelKey: "stats", icon: <Trophy size={16} strokeWidth={1.5} />, sectionKey: null },
+  { id: "pickem", labelKey: "pickem", icon: <Target size={16} strokeWidth={1.5} />, sectionKey: "gameSection" },
 ] as const;
 
 // Local test tools: shown only when the app runs on this machine, never on the public static site.
@@ -326,6 +328,7 @@ export default function App() {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              <AccountButton />
               <LanguageToggle />
               <ThemeToggle />
             </div>
@@ -426,6 +429,7 @@ export default function App() {
                         />
                       )}
                       {activeTab === "injuries" && <InjuriesTab />}
+                      {activeTab === "pickem" && <PickemTab />}
                       {activeTab === "stats" && (
                         <StatsTab
                           onSelectGame={(gameId) => {

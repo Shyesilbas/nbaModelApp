@@ -64,6 +64,8 @@ const tr = {
     paperTrading: "Model Takibi",
     injuries: "Sakatlıklar",
     stats: "İstatistikler",
+    gameSection: "Oyun",
+    pickem: "Modeli Yen",
   },
   fixtures: {
     boxscoresLoading: "Kutu puanları yükleniyor...",

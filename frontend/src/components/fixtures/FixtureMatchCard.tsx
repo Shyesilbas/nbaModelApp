@@ -22,6 +22,8 @@ interface FixtureMatchCardProps {
   awayRecord?: string;
   /** ESPN live state for this matchup, if the day is being polled. */
   live?: LiveGame | null;
+  /** Pick'em control, shown above the footer. */
+  pick?: React.ReactNode;
 }
 
 export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
@@ -36,6 +38,7 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
   homeRecord,
   awayRecord,
   live,
+  pick,
 }) => {
   const { language } = useLanguage();
   const tr = language === "tr";
@@ -148,6 +151,8 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
         {team(awayAbbr, awayFullName, awayRecord, awayWon, awayScore, awayForm, (awayScore ?? 0) > (homeScore ?? 0))}
         {team(homeAbbr, homeFullName, homeRecord, homeWon, homeScore, homeForm, (homeScore ?? 0) > (awayScore ?? 0))}
       </div>
+
+      {pick}
 
       <div className="flex items-center justify-between gap-2 border-t border-border-light pt-3 text-xs text-text-secondary">
         <span className="min-w-0 truncate tabular-nums" title={game.ARENA ?? undefined}>

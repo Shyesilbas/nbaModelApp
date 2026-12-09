@@ -64,6 +64,8 @@ const en = {
     paperTrading: "Paper Trading",
     injuries: "Injuries",
     stats: "Statistics",
+    gameSection: "Game",
+    pickem: "Beat the Model",
   },
   fixtures: {
     boxscoresLoading: "Loading box scores...",

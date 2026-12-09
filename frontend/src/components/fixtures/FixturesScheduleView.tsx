@@ -7,6 +7,7 @@ import type { GameFeedRow } from "../../types/gameFeed";
 import { useLanguage } from "../../context/useLanguage";
 import { EmptyState, Skeleton } from "../common";
 import { matchupKey, type LiveGame } from "../../api/liveGame";
+import { PickControl, usePicks } from "../pickem";
 
 interface FixturesScheduleViewProps {
   loading: boolean;
@@ -41,6 +42,9 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
   liveGames,
 }) => {
   const { language } = useLanguage();
+  const picks = usePicks(
+    dayGroups.flatMap((d) => d.games.map((g) => g.GAME_ID)),
+  );
 
   if (loading) {
     return (
@@ -78,7 +82,10 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
         ) : (
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
             {Array.from({ length: 4 }).map((_, idx) => (
-              <div key={idx} className="space-y-3 rounded border border-border-light bg-background-primary shadow-sm p-4">
+              <div
+                key={idx}
+                className="space-y-3 rounded border border-border-light bg-background-primary shadow-sm p-4"
+              >
                 <Skeleton className="h-4 w-24 rounded-sm" />
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-3">
@@ -109,13 +116,23 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
     return (
       <EmptyState
         icon={<Calendar size={32} strokeWidth={1.5} />}
-        title={language === "tr" ? "Aramayla eşleşen maç bulunamadı" : "No games found matching your search"}
+        title={
+          language === "tr"
+            ? "Aramayla eşleşen maç bulunamadı"
+            : "No games found matching your search"
+        }
         description={
           language === "tr"
             ? "Filtreleri veya arama kriterini değiştirip tekrar deneyin."
             : "Try adjusting your date selection or search criteria."
         }
-        actionLabel={hasActiveSearch ? (language === "tr" ? "Aramayı temizle" : "Clear search") : undefined}
+        actionLabel={
+          hasActiveSearch
+            ? language === "tr"
+              ? "Aramayı temizle"
+              : "Clear search"
+            : undefined
+        }
         onAction={hasActiveSearch ? onClearSearch : undefined}
       />
     );
@@ -129,9 +146,16 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
         <div key={dayGroup.date} className="space-y-2.5">
           {showDayHeader && (
             <div className="flex items-baseline justify-between px-1">
-              <h3 className="text-sm font-semibold text-text-primary">{dayGroup.formattedDate}</h3>
+              <h3 className="text-sm font-semibold text-text-primary">
+                {dayGroup.formattedDate}
+              </h3>
               <span className="text-xs font-medium tabular-nums text-text-secondary">
-                {dayGroup.games.length} {language === "tr" ? "maç" : dayGroup.games.length === 1 ? "game" : "games"}
+                {dayGroup.games.length}{" "}
+                {language === "tr"
+                  ? "maç"
+                  : dayGroup.games.length === 1
+                    ? "game"
+                    : "games"}
               </span>
             </div>
           )}
@@ -143,20 +167,27 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
                 const awayAbbr = game.AWAY_TEAM_ABBREVIATION ?? "";
                 const homeAbbr = game.HOME_TEAM_ABBREVIATION ?? "";
                 return (
-                  <FixtureMatchRow
-                    key={game.GAME_ID}
-                    game={game}
-                    onOpen={() => onOpenGame(game.GAME_ID)}
-                    onSelectTeam={onSelectTeam}
-                    onPredict={onPredict ? () => onPredict(game) : undefined}
-                    onRefresh={onRefresh ? () => onRefresh(game) : undefined}
-                    isRefreshing={refreshingGameId === game.GAME_ID}
-                    awayForm={teamForms.get(awayAbbr) || []}
-                    homeForm={teamForms.get(homeAbbr) || []}
-                    awayRecord={teamRecords?.get(awayAbbr)}
-                    homeRecord={teamRecords?.get(homeAbbr)}
-                    live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
-                  />
+                  <div key={game.GAME_ID}>
+                    <FixtureMatchRow
+                      game={game}
+                      onOpen={() => onOpenGame(game.GAME_ID)}
+                      onSelectTeam={onSelectTeam}
+                      onPredict={onPredict ? () => onPredict(game) : undefined}
+                      onRefresh={onRefresh ? () => onRefresh(game) : undefined}
+                      isRefreshing={refreshingGameId === game.GAME_ID}
+                      awayForm={teamForms.get(awayAbbr) || []}
+                      homeForm={teamForms.get(homeAbbr) || []}
+                      awayRecord={teamRecords?.get(awayAbbr)}
+                      homeRecord={teamRecords?.get(homeAbbr)}
+                      live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
+                    />
+                    <PickControl
+                      game={game}
+                      live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
+                      picks={picks}
+                      className="px-4 pb-3"
+                    />
+                  </div>
                 );
               })}
             </div>
@@ -179,6 +210,13 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
                     awayRecord={teamRecords?.get(awayAbbr)}
                     homeRecord={teamRecords?.get(homeAbbr)}
                     live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
+                    pick={
+                      <PickControl
+                        game={game}
+                        live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
+                        picks={picks}
+                      />
+                    }
                   />
                 );
               })}
