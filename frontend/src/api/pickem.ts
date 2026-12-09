@@ -13,8 +13,13 @@ export interface Bet {
   odds: number;
 }
 export type BetMap = Record<string, Bet>;
-/** game_id -> the model's home win probability (null until the model has a number for the game). */
-export type OddsMap = Record<string, number | null>;
+/** What Supabase knows of a game: the model's home win probability (null until the model has one)
+ * and the winner (null until the result is written, which is when picks pay out). */
+export interface GameOdds {
+  homeProb: number | null;
+  winner: string | null;
+}
+export type OddsMap = Record<string, GameOdds>;
 
 export interface LeaderRow {
   user_id: string;
@@ -49,12 +54,17 @@ export async function fetchMyBets(userId: string, gameIds: string[]): Promise<Be
   );
 }
 
-/** The model's home win probability for `gameIds`, as the database will price a pick right now. */
+/** Odds and settled winner for `gameIds`, as the database will price and pay a pick right now. */
 export async function fetchOdds(gameIds: string[]): Promise<OddsMap> {
   if (gameIds.length === 0) return {};
-  const { data, error } = await supabase.from("games").select("game_id, model_home_prob").in("game_id", gameIds);
+  const { data, error } = await supabase.from("games").select("game_id, model_home_prob, winner").in("game_id", gameIds);
   fail(error);
-  return Object.fromEntries((data ?? []).map((r) => [r.game_id as string, r.model_home_prob == null ? null : Number(r.model_home_prob)]));
+  return Object.fromEntries(
+    (data ?? []).map((r) => [
+      r.game_id as string,
+      { homeProb: r.model_home_prob == null ? null : Number(r.model_home_prob), winner: (r.winner as string | null) ?? null },
+    ]),
+  );
 }
 
 /** Odds the database gives a team: 1 / the model's probability for it, three decimals. */

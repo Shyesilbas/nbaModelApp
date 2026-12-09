@@ -56,6 +56,21 @@ jobs:
           gh workflow run morning-sync.yml --ref main
           echo "Dispatched morning sync."
 
+  # Pick'em payouts: final scores to Supabase within minutes of the buzzer (no install, no commit).
+  settle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts/ops/settle_supabase.py
+          sparse-checkout-cone-mode: false
+      - name: Write final scores to Supabase
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: python3 scripts/ops/settle_supabase.py
+
   snapshot:
     runs-on: ubuntu-latest
     timeout-minutes: 10

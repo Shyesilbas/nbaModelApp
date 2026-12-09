@@ -43,13 +43,12 @@ export function PickControl({
   const start = game.GAME_START_UTC ? Date.parse(game.GAME_START_UTC) : NaN;
   const final = Boolean(game.WINNER_TEAM_ABBREVIATION) || live?.status.state === "post";
   const started = final || (live != null && live.status.state !== "pre") || (Number.isFinite(start) && now >= start);
-  const winner =
-    game.WINNER_TEAM_ABBREVIATION ??
-    (live?.status.state === "post" ? (live.home.score > live.away.score ? live.home.abbr : live.away.abbr) : null);
   const bet = picks.bets[game.GAME_ID];
   const pending = picks.pendingId === game.GAME_ID;
   const errorCode = picks.error?.gameId === game.GAME_ID ? picks.error.message : null;
-  const homeProb = picks.odds[game.GAME_ID];
+  const homeProb = picks.odds[game.GAME_ID]?.homeProb ?? null;
+  // Coins move only when Supabase has the winner; until then a finished game shows "paying out".
+  const settledWinner = picks.odds[game.GAME_ID]?.winner ?? null;
 
   if (!away || !home || !Number.isFinite(start)) return null;
 
@@ -59,7 +58,7 @@ export function PickControl({
 
   if (bet) {
     const payout = Math.floor(bet.stake * bet.odds);
-    const right = final && winner ? bet.pick === winner : null;
+    const right = settledWinner ? bet.pick === settledWinner : null;
     return (
       <div onClick={stop} className={`flex items-center justify-between gap-3 text-xs ${className}`}>
         <span className="min-w-0 text-text-secondary">
@@ -70,9 +69,13 @@ export function PickControl({
           </span>
         </span>
         {right == null ? (
-          <span className="shrink-0 tabular-nums text-text-secondary">
-            {tr ? "Kazanırsan" : "Pays"} <span className="font-medium text-text-primary">{fmtInt(payout)}</span>
-          </span>
+          final ? (
+            <span className="shrink-0 text-text-secondary">{tr ? "Sonuç işleniyor" : "Paying out"}</span>
+          ) : (
+            <span className="shrink-0 tabular-nums text-text-secondary">
+              {tr ? "Kazanırsan" : "Pays"} <span className="font-medium text-text-primary">{fmtInt(payout)}</span>
+            </span>
+          )
         ) : (
           <span className={`shrink-0 font-medium tabular-nums ${right ? "text-status-success-text" : "text-status-error-text"}`}>
             {right ? `+${fmtInt(payout - bet.stake)}` : `-${fmtInt(bet.stake)}`} coin
