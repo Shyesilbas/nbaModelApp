@@ -59,6 +59,24 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
     return allList;
   }, [games]);
 
+  const conferenceRankByAbbr = useMemo(() => {
+    const compareStandings = (a: TeamStanding, b: TeamStanding) => {
+      if (b.pct !== a.pct) return b.pct - a.pct;
+      if (b.w !== a.w) return b.w - a.w;
+      return b.diffNum - a.diffNum;
+    };
+    const ranks = new Map<string, number>();
+    for (const conf of ["East", "West"] as const) {
+      standings
+        .filter((team) => team.conference === conf)
+        .sort(compareStandings)
+        .forEach((team, idx) => {
+          ranks.set(team.abbr, idx + 1);
+        });
+    }
+    return ranks;
+  }, [standings]);
+
   const displayedStandings = useMemo(() => {
     let pool = [...standings];
     if (conferenceFilter === "east") pool = pool.filter((t) => t.conference === "East");
@@ -81,10 +99,11 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
       return {
         ...t,
         rank: index + 1,
+        conferenceRank: conferenceRankByAbbr.get(t.abbr) ?? index + 1,
         gb,
       };
     });
-  }, [standings, conferenceFilter]);
+  }, [standings, conferenceFilter, conferenceRankByAbbr]);
 
   return (
     <div className="space-y-4 rounded border border-border-light bg-background-primary shadow-sm p-4 sm:p-5 ">
@@ -167,9 +186,10 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
           </thead>
           <tbody className="divide-y divide-border">
             {displayedStandings.map((t) => {
-              const isDirectPlayoff = conferenceFilter !== "all" && t.rank <= 6;
-              const isPlayIn = conferenceFilter !== "all" && t.rank >= 7 && t.rank <= 10;
-              const isLottery = conferenceFilter !== "all" && t.rank > 10;
+              const seedRank = conferenceFilter === "all" ? t.conferenceRank : t.rank;
+              const isDirectPlayoff = seedRank <= 6;
+              const isPlayIn = seedRank >= 7 && seedRank <= 10;
+              const isLottery = seedRank > 10;
 
               return (
                 <tr
@@ -181,20 +201,23 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
                     <div className="flex items-center justify-center gap-1.5">
                       {isDirectPlayoff && (
                         <span
-                          className="h-1.5 w-1.5 rounded-full bg-status-success"
+                          className="h-2 w-2 shrink-0 rounded-full bg-status-success"
                           title={language === "tr" ? "Doğrudan Playoff (1-6)" : "Playoffs Seed (1-6)"}
                         />
                       )}
                       {isPlayIn && (
                         <span
-                          className="h-1.5 w-1.5 rounded-full bg-status-warning"
+                          className="h-2 w-2 shrink-0 rounded-full bg-status-warning"
                           title={language === "tr" ? "Play-In Turnuvası (7-10)" : "Play-In Tournament (7-10)"}
                         />
                       )}
                       {isLottery && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-border" />
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full bg-text-muted"
+                          title={language === "tr" ? "Piyango / Elenenler (11-15)" : "Lottery / Eliminated (11-15)"}
+                        />
                       )}
-                      <span>{t.rank}</span>
+                      <span className="min-w-4 text-right">{t.rank}</span>
                     </div>
                   </td>
 
@@ -278,7 +301,7 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
             <span>{language === "tr" ? "Play-In Turnuvası (7-10)" : "Play-In Tournament (7-10)"}</span>
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-border" />
+            <span className="h-2 w-2 rounded-full bg-text-muted" />
             <span>{language === "tr" ? "Piyango / Elenenler (11-15)" : "Lottery / Eliminated (11-15)"}</span>
           </div>
         </div>

@@ -5,37 +5,38 @@
 @tailwind utilities;
 
 :root {
-  /* Light theme. Hierarchy: page canvas < white surfaces < inner fills. One accent: NBA blue. */
-  --color-primary: #0f172a;
-  --color-primary-hover: #1e293b;
+  /* Light theme: clean soft white canvas, pure white cards, crisp monochrome contrast. */
+  color-scheme: light;
+  --color-primary: #0a0a0a;
+  --color-primary-hover: #27272a;
   --color-text-on-primary: #ffffff;
 
-  --color-bg-page: #f5f7fa;
+  --color-bg-page: #fcfcfc;
   --color-bg-primary: #ffffff;
-  --color-bg-secondary: #f8fafc;
-  --color-bg-tertiary: #f1f5f9;
-  --color-bg-media: #e2e8f0;
+  --color-bg-secondary: #f9f9fa;
+  --color-bg-tertiary: #f4f4f5;
+  --color-bg-media: #f4f4f5;
 
-  --color-text-primary: #0f172a;
-  --color-text-secondary: #475569;
-  --color-text-tertiary: #586578;
-  --color-text-muted: #586578;
-  --color-text-link: #17408b;
-  --color-text-link-hover: #0f2d66;
+  --color-text-primary: #0a0a0a;
+  --color-text-secondary: #52525b;
+  --color-text-tertiary: #71717a;
+  --color-text-muted: #71717a;
+  --color-text-link: #0a0a0a;
+  --color-text-link-hover: #3f3f46;
 
-  --color-border: #e2e8f0;
-  --color-border-light: #edf1f5;
-  --color-border-focus: #17408b;
-  --color-border-hover: #cbd5e1;
+  --color-border: #e8e8eb;
+  --color-border-light: #f1f1f4;
+  --color-border-focus: #0a0a0a;
+  --color-border-hover: #d4d4d8;
 
-  --color-accent-blue: #17408b;
-  --color-accent-blue-50: #eef3fb;
-  --color-accent-blue-800: #0f2d66;
+  --color-accent-blue: #0a0a0a;
+  --color-accent-blue-50: #f4f4f5;
+  --color-accent-blue-800: #0a0a0a;
 
-  --color-status-success: #047857;
-  --color-status-success-bg: #ecfdf5;
-  --color-status-success-text: #047857;
-  --color-status-success-border: #a7f3d0;
+  --color-status-success: #15803d;
+  --color-status-success-bg: #f0fdf4;
+  --color-status-success-text: #15803d;
+  --color-status-success-border: #bbf7d0;
   --color-status-error: #b91c1c;
   --color-status-error-bg: #fef2f2;
   --color-status-error-text: #b91c1c;
@@ -44,70 +45,90 @@
   --color-status-warning-bg: #fffbeb;
   --color-status-warning-text: #92400e;
   --color-status-warning-border: #fde68a;
-  --color-status-info: #1d4ed8;
-  --color-status-info-bg: #eff6ff;
-  --color-status-info-text: #1d4ed8;
-  --color-status-info-border: #bfdbfe;
+  --color-status-info: #18181b;
+  --color-status-info-bg: #f9f9fa;
+  --color-status-info-text: #18181b;
+  --color-status-info-border: #e4e4e7;
 
-  --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05), 0 1px 3px 0 rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 8px 20px -6px rgba(15, 23, 42, 0.12), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.04), 0 1px 3px 0 rgba(0, 0, 0, 0.03);
+  --shadow-md: 0 8px 20px -6px rgba(0, 0, 0, 0.09), 0 2px 6px -2px rgba(0, 0, 0, 0.04);
 
-  --scrollbar-track: #f5f7fa;
-  --scrollbar-thumb: #cbd5e1;
-  --scrollbar-thumb-hover: #94a3b8;
+  --scrollbar-track: #fcfcfc;
+  --scrollbar-thumb: #e4e4e7;
+  --scrollbar-thumb-hover: #a1a1aa;
+
+  /* Half-court shot chart hardwood palette */
+  --court-apron: #cda66d;
+  --court-wood: #e8cfa4;
+  --court-plank: #e0c492;
+  --court-paint: #d5b27a;
+  --court-line: #ffffff;
+  --court-rim: #ea580c;
+
+  accent-color: var(--color-primary);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 .dark {
-  /* Dark theme: the same three-tone stack on slate, blue accent lifted for contrast. */
-  --color-primary: #7ea6ee;
-  --color-primary-hover: #a3c0f4;
-  --color-text-on-primary: #0b1b3a;
+  /* Default dark theme: true black canvas, crisp white typography, monochrome accents. */
+  color-scheme: dark;
+  --color-primary: #ffffff;
+  --color-primary-hover: #e5e5e5;
+  --color-text-on-primary: #000000;
 
-  --color-bg-page: #090d16;
-  --color-bg-primary: #111827;
-  --color-bg-secondary: #161f30;
-  --color-bg-tertiary: #1e293b;
-  --color-bg-media: #1e293b;
+  --color-bg-page: #000000;
+  --color-bg-primary: #0a0a0a;
+  --color-bg-secondary: #121212;
+  --color-bg-tertiary: #1c1c1c;
+  --color-bg-media: #171717;
 
-  --color-text-primary: #f8fafc;
-  --color-text-secondary: #a3b1c6;
-  --color-text-tertiary: #8b9ab0;
-  --color-text-muted: #8b9ab0;
-  --color-text-link: #7ea6ee;
-  --color-text-link-hover: #a3c0f4;
+  --color-text-primary: #ffffff;
+  --color-text-secondary: #b3b3b3;
+  --color-text-tertiary: #8a8a8a;
+  --color-text-muted: #8a8a8a;
+  --color-text-link: #ffffff;
+  --color-text-link-hover: #d4d4d4;
 
-  --color-border: #263449;
-  --color-border-light: #1b2638;
-  --color-border-focus: #7ea6ee;
-  --color-border-hover: #3b4a63;
+  --color-border: #262626;
+  --color-border-light: #1a1a1a;
+  --color-border-focus: #ffffff;
+  --color-border-hover: #404040;
 
-  --color-accent-blue: #7ea6ee;
-  --color-accent-blue-50: #0f1f3d;
-  --color-accent-blue-800: #c3d6f8;
+  --color-accent-blue: #ffffff;
+  --color-accent-blue-50: #1f1f1f;
+  --color-accent-blue-800: #ffffff;
 
-  --color-status-success: #34d399;
-  --color-status-success-bg: #0f2a22;
-  --color-status-success-text: #34d399;
-  --color-status-success-border: #1f5142;
+  --color-status-success: #4ade80;
+  --color-status-success-bg: #0c1f14;
+  --color-status-success-text: #4ade80;
+  --color-status-success-border: #1e462d;
   --color-status-error: #f87171;
-  --color-status-error-bg: #2d1517;
+  --color-status-error-bg: #261012;
   --color-status-error-text: #fca5a5;
-  --color-status-error-border: #5c2427;
+  --color-status-error-border: #522023;
   --color-status-warning: #fbbf24;
-  --color-status-warning-bg: #2b2112;
+  --color-status-warning-bg: #241b0c;
   --color-status-warning-text: #fcd34d;
-  --color-status-warning-border: #5a4316;
-  --color-status-info: #60a5fa;
-  --color-status-info-bg: #142338;
-  --color-status-info-text: #93c5fd;
-  --color-status-info-border: #284a75;
+  --color-status-warning-border: #4d3914;
+  --color-status-info: #ffffff;
+  --color-status-info-bg: #171717;
+  --color-status-info-text: #e5e5e5;
+  --color-status-info-border: #333333;
 
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 8px 20px -6px rgba(0, 0, 0, 0.6), 0 2px 6px -2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.6);
+  --shadow-md: 0 8px 20px -6px rgba(0, 0, 0, 0.8), 0 2px 6px -2px rgba(0, 0, 0, 0.6);
 
-  --scrollbar-track: #090d16;
-  --scrollbar-thumb: #1e293b;
-  --scrollbar-thumb-hover: #334155;
+  --scrollbar-track: #000000;
+  --scrollbar-thumb: #262626;
+  --scrollbar-thumb-hover: #404040;
+
+  /* Half-court shot chart dark hardwood palette */
+  --court-apron: #1d1610;
+  --court-wood: #2b2117;
+  --court-plank: #241b13;
+  --court-paint: #382a1c;
+  --court-line: #c4a987;
+  --court-rim: #f97316;
 }
 
 @layer base {
@@ -160,6 +181,11 @@
     background: var(--color-bg-primary);
   }
 
+  .dark .team-logo-image {
+    background: var(--color-bg-media);
+    padding: 2px;
+  }
+
   .team-logo-fallback {
     @apply inline-flex items-center justify-center rounded-full border border-border bg-background-primary text-xs font-medium uppercase text-text-secondary;
   }
@@ -190,19 +216,21 @@
   }
 }
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: var(--scrollbar-track);
-}
-::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb);
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover);
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--scrollbar-thumb-hover);
+  }
 }
 
 /* Text on the primary fill follows the theme (white on navy, dark on light blue).
