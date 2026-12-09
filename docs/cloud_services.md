@@ -1,0 +1,173 @@
+# Bulut Servisleri: Cloudflare Worker ve Supabase
+
+Bu rapor, sunucusuz (GitHub Pages) siteye eklenen iki ücretsiz bulut servisini anlatır: canlı skor ve play-by-play için **Cloudflare Worker**, giriş ve coin'li tahmin oyunu ("Modeli Yen") için **Supabase**. Her bölüm üç soruyu cevaplar: panelde ne kuruldu, kod onu nasıl kullanıyor, bir şey bozulursa nereye bakılır.
+
+> [!NOTE]
+> Genel veri akışı [`pipeline_overview.md`](pipeline_overview.md) (madde 5 ve 6), frontend kuralları [`frontend/src/api/README.md`](../frontend/src/api/README.md) ve [`frontend/src/components/README.md`](../frontend/src/components/README.md), veritabanı şeması [`supabase/README.md`](../supabase/README.md) içindedir.
+
+## Genel Resim
+
+```text
+                 tarayıcı (GitHub Pages sitesi veya localhost)
+                 |                 |                    |
+   statik JSON   |      canlı skor |         giriş, oran, tahmin, bakiye
+   (site/api)    |                 v                    v
+                 |   Cloudflare Worker "nba-live"   Supabase (Postgres + Auth)
+                 |                 |                    ^            ^
+                 |                 v                    |            |
+                 |           ESPN JSON API      pages.yml senkronu   snapshot.yml settle işi
+                 |                              (maçlar, oranlar)    (sonuçlar, 10 dk)
+```
+
+- Site hâlâ sunucusuz: maç, oyuncu ve tahmin verisi statik JSON dosyalarından gelir.
+- Canlı skor ve play-by-play maç sırasında Worker üzerinden okunur. Repoya commit yapılmaz, site yeniden kurulmaz.
+- Kullanıcıya ait her şey Supabase'de durur: hesap, görünen isim, tahminler, bakiye. Tarayıcı Supabase'e doğrudan bağlanır.
+- İkisi de ücretsiz katmanda kalır. Ücretli tek seçenek (Supabase özel alan adı) kullanılmadı.
+
+## Cloudflare Worker (canlı skor)
+
+### Neden var
+
+ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen istekleri Akamai üzerinden "Access Denied" ile reddeder, sunuculardan gelenleri ise cevaplar. Worker, Cloudflare'in sunucusunda çalışan küçük bir aracıdır: isteği ESPN'e kendisi atar, cevaba CORS başlığı ekler ve tarayıcıya geri verir.
+
+### Panelde yapılanlar
+
+- Cloudflare hesabında `nba-live` adlı bir Worker var, adresi `https://nba-live.shyesilbas.workers.dev`.
+- Worker GitHub reposuna bağlı (Workers Builds). Kök klasörü `cloudflare/live-relay`. Main'e her push'ta Cloudflare Worker'ı kendisi yeniden kurar. Elle `wrangler deploy` gerekmez.
+- Ayar dosyası [`cloudflare/live-relay/wrangler.toml`](../cloudflare/live-relay/wrangler.toml): ad, giriş dosyası, `workers_dev = true`.
+- Ücretsiz katman günde 100.000 istek verir. Secret, ortam değişkeni ya da veritabanı yoktur.
+
+### Kod: [`cloudflare/live-relay/src/index.js`](../cloudflare/live-relay/src/index.js)
+
+- Yalnızca iki yol cevaplanır: `/espn/scoreboard` (bir günün maçları, `?dates=YYYYMMDD`) ve `/espn/summary` (tek maçın play-by-play, kutu skoru ve kazanma olasılığı, `?event=`). Başka her yol 404 döner, yani Worker genel amaçlı bir proxy olarak kullanılamaz.
+- **Önbellek:** Her cevap Cloudflare'in kenar sunucusunda 3 saniye tutulur (`CACHE_SECONDS`). Maçı kaç kişi izlerse izlesin, ESPN her adres için 3 saniyede en fazla bir istek görür.
+- **Kim kullanabilir:** Sadece `https://shyesilbas.github.io` ve localhost/127.0.0.1 kaynaklı tarayıcılar cevap alır. Başka bir siteden gelen istek, ESPN'e gidilmeden 403 alır; böylece başkası günlük kotayı harcayamaz. Origin başlığı olmayan istekler (curl, adresi doğrudan açmak) test için cevaplanır.
+- Cevaplara `X-Upstream-Status` başlığı eklenir; ESPN'in verdiği durum kodunu gösterir.
+
+### Frontend bağlantısı
+
+- [`frontend/src/api/liveGame.ts`](../frontend/src/api/liveGame.ts):
+  - `RELAY_BASE` Worker adresidir; derleme sırasında `VITE_LIVE_BASE_URL` ile değiştirilebilir.
+  - `fetchLiveScoreboard` ve `fetchLiveGame` ESPN cevabını uygulamanın tiplerine çevirir.
+  - `liveOverlay`, canlı skorun kayıtlı skorun yerine ne zaman geçeceğine karar verir.
+- [`frontend/src/components/live/`](../frontend/src/components/live/):
+  - Fikstür, bugünün ve dünün bitmemiş maçlarını 5 saniyede bir sorar. Bir maç detayı açıkken liste 30 saniyede bir sorulur; sekme gizliyse sorgu durur.
+  - Canlı maç detayı (`LiveGameCardDetail`), bitmiş maçla aynı sayfayı kullanır. Sekmeler: Akış, Maç, iki takım.
+- **Yerel test:** `scripts/start_all.sh`, ESPN'i taklit eden tekrar oynatıcıyı (`scripts/ops/mock_live_espn.py`, port 8010) da başlatır. Sadece localhost'ta görünen "Mock Live" sayfası (`MockLiveTab`) bunu kullanır; Pages sitesinde bu sayfa yoktur.
+
+### Sorun giderme
+
+| Belirti | Bakılacak yer |
+| :--- | :--- |
+| Canlı skor gelmiyor | Tarayıcıda Worker adresini `/espn/scoreboard` ile aç; 200 ve JSON dönmeli. `X-Upstream-Status` 403 ise ESPN Cloudflare'i de reddediyordur. |
+| Konsolda CORS hatası | Siteyi açan adres `ALLOWED_ORIGINS` listesinde mi? Yeni bir alan adı eklenirse oraya yazılıp push'lanmalı. |
+| Değişiklik yayına çıkmadı | Cloudflare panelinde Workers Builds geçmişi ve commit'in "Workers Builds: nba-live" kontrolü. |
+
+## Supabase (giriş ve "Modeli Yen")
+
+### Neden var
+
+Site statik olduğu için kullanıcıya ait veriyi yazacak bir sunucusu yok. Supabase, ücretsiz bir Postgres veritabanı ve giriş servisi verir. Tarayıcı ona doğrudan bağlanır; kuralları veritabanının kendisi uygular. Supabase'de yalnızca oyunun ihtiyacı olan küçük tablolar tutulur; maç detayları, kutu skorları ve play-by-play statik sitede kalır.
+
+### Panelde yapılanlar
+
+- **Proje:** `nbaModelApp`, Frankfurt bölgesi, ücretsiz plan. Adres `https://ajxbgonnqdthlfuvaecq.supabase.co`.
+- **Proje ayarları:** Data API açık, "Enable RLS automatically" açık, "Grant API access automatically" kapalı. Bu yüzden her tablo izni SQL'de açıkça verilir.
+- **Authentication → URL Configuration:**
+  - Site URL: `https://shyesilbas.github.io/nbaModelApp/`
+  - Redirect URLs: Pages adresi ve `http://localhost:5173/**`
+  - Giriş bağlantısı ve Google dönüşü bu adreslere izin verir.
+- **Authentication → Sign In / Providers:**
+  - E-posta açık.
+  - Google açık; Client ID ve Client Secret Google Cloud'daki OAuth istemcisinden girildi.
+  - "Skip nonce checks" ve "Allow users without an email" kapalı.
+- **Google Cloud Console:** OAuth consent screen'de uygulama adı tanımlandı. Web türünde bir OAuth istemcisi var:
+  - JavaScript origins: Pages adresi ve localhost.
+  - Redirect URI: Supabase'in `/auth/v1/callback` adresi.
+- **SQL:** `supabase/migrations` dosyaları sırayla SQL Editor'de çalıştırıldı. Elle çalıştırılan 0001-0003, `supabase_migrations.schema_migrations` tablosuna "uygulandı" diye işaretlendi.
+- **GitHub entegrasyonu:** Proje repoya bağlı. Main'e push edilen yeni bir migration dosyasını Supabase kendisi çalıştırır; sonucu commit'te "Supabase Preview" kontrolü olarak görünür.
+- **Anahtarlar:**
+  - Publishable key herkese açıktır ve frontend kodunda durur.
+  - Secret key yalnızca GitHub'da `SUPABASE_SECRET_KEY` repository secret'ı olarak durur. Bu anahtar bütün kuralları aşar; koda, siteye ya da sohbete yazılmaz.
+
+### Veritabanı: [`supabase/migrations/`](../supabase/migrations/)
+
+| Dosya | İçerik |
+| :--- | :--- |
+| `0001_pickem.sql` | `games` (maç, başlama saati, skor, kazanan, modelin tahmini ve ev sahibi olasılığı), `profiles` (görünen isim), `picks` (kullanıcı başına maç başına bir tahmin), satır güvenliği (RLS), puan tablosu görünümleri (`leaderboard`, `leaderboard_weekly`, `model_record`). |
+| `0002_coins.sql` | Coin kuralları: tahmine `stake` ve `odds` eklenir, değiştirme ve silme kaldırılır, bakiye fonksiyonları (`coin_balance`, `my_balance`) ve tahmin tetikleyicisi. |
+| `0003_service_role_grants.sql` | Bulut senkronunun (secret key, `service_role`) `games` tablosunu okuyup yazabilmesi. |
+
+**Kurallar veritabanında, tarayıcıda değil.** Tarayıcıdan gelen her tahmin, kaydedilmeden önce `check_pick` tetikleyicisinden geçer:
+
+- Seçilen takım maçtaki iki takımdan biri olmalı, maç başlamamış olmalı (`start_utc`).
+- Modelin olasılığı olmalı; yoksa o maça tahmin alınmaz.
+- Coin 1 ile 10.000 arasında olmalı ve bakiyeyi aşmamalı. Aynı kullanıcının iki eşzamanlı tahmini aynı coin'i harcayamaz (kullanıcı başına kilit).
+- Oran tarayıcıdan alınmaz; tetikleyici, o andaki model olasılığından 1 / olasılık olarak hesaplayıp tahminle birlikte sabitler.
+- Tahmin bir kez kaydedilince değiştirilemez ve silinemez. Bunun için güncelleme ve silme izni hiç verilmez.
+
+**Satır güvenliği (RLS):**
+
+- Herkes maçları, isimleri ve puan tablosunu okuyabilir.
+- Kullanıcı yalnızca kendi tahminini ekler.
+- Başkalarının tahminleri maç başlayana kadar görünmez, böylece kopyalanamaz.
+
+**Bakiye saklanmaz, her seferinde hesaplanır:**
+
+```text
+bakiye = 100
+       + 10 x (bugün - hesabın açıldığı gün)     İstanbul takvimiyle
+       + kazanan tahminlerde floor(coin x oran) - coin
+       - kaybeden tahminlerde coin
+       - sonucu belli olmayan tahminlerde coin   (kilitli)
+```
+
+Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıldığı anda o maça tahmin yapan herkesin bakiyesi kendiliğinden düzelir. Tarayıcı yalnızca kendi bakiyesini `my_balance()` ile sorabilir; başkasınınkini soramaz.
+
+### Supabase'e veri yazan iki bulut işi
+
+| İş | Nerede, ne sıklıkla | Ne yazar |
+| :--- | :--- | :--- |
+| [`scripts/ops/sync_supabase.py`](../scripts/ops/sync_supabase.py) | `pages.yml`, statik dışa aktarımdan hemen sonra (sabah senkronu, yeni tahmin ve yeni sakatlık raporu sonrası) | Dünden bir hafta sonrasına kadar olan maçlar: başlama saati, skor, kazanan. Model olasılığını önce ledger'ın maç öncesi kaydından, yoksa sitenin o çalışmada ürettiği tahmin dosyasından (`site/api/predict/game_full/...`) alır. |
+| [`scripts/ops/settle_supabase.py`](../scripts/ops/settle_supabase.py) | `snapshot.yml` içindeki `settle` işi, 10 dakikada bir | Başlamış ama kazananı yazılmamış maçları Supabase'e sorar. Varsa ESPN skor tablosundan biten maçların skorunu ve kazananını yazar; coin'ler bu anda ödenir. Bekleyen maç yoksa ESPN'e hiç istek atmaz. |
+
+- **Tasarruf:** Senkron sezonun tamamını değil, sadece kayan bir haftalık pencereyi yazar. Pencereden çıkan satırlar silinmez (tahminler onlara bağlı) ama bir daha güncellenmez.
+- **Boyut:** Bir maç satırı yaklaşık 200 bayt, bir sezon 300 KB'tan az. Yer kaplayacak olan kullanıcı tahminleridir.
+- **Secret yoksa:** İki betik de durumu yazıp hatasız çıkar. Pages adımı ve `settle` işi `continue-on-error` ile işaretli; Supabase'e ulaşılamaması siteyi bozmaz.
+
+### Frontend bağlantısı
+
+- **İstemci:** [`frontend/src/lib/supabase.ts`](../frontend/src/lib/supabase.ts), Supabase istemcisini publishable key ile kurar. Derlemede `VITE_SUPABASE_URL` ve `VITE_SUPABASE_PUBLISHABLE_KEY` ile değiştirilebilir.
+- **Giriş durumu:** [`frontend/src/lib/auth.ts`](../frontend/src/lib/auth.ts) giriş durumunu, profili ve bakiyeyi tek bir modül deposunda tutar (`useAuth`). Giriş yolları:
+  - Google: `signInWithGoogleIdToken` ve yedek olarak `signInWithGoogle`.
+  - E-posta bağlantısı: `sendSignInLink`.
+- **Google butonu:** [`frontend/src/components/pickem/GoogleSignInButton.tsx`](../frontend/src/components/pickem/GoogleSignInButton.tsx), Google'ın kendi butonunu (Google Identity Services) gösterir.
+  - Google penceresinde Supabase adresi değil, sitenin ve uygulamanın adı görünür.
+  - Google'ın verdiği kimlik kartı, nonce ile birlikte Supabase'e iletilir.
+  - Google betiği yüklenemezse sade bir butona dönülür; o buton Supabase üzerinden yönlendirmeli girişi kullanır.
+  - Client ID herkese açık bir değerdir; derlemede `VITE_GOOGLE_CLIENT_ID` ile değiştirilebilir.
+- **Veri katmanı:** [`frontend/src/api/pickem.ts`](../frontend/src/api/pickem.ts) oranları, kullanıcının tahminlerini, bakiyeyi ve puan tablosunu okur, tahmini kaydeder. Veritabanının ret mesajlarını kısa kodlara çevirir: `closed`, `no-odds`, `coins`, `exists`, `unknown`.
+- **Arayüz:** [`frontend/src/components/pickem/`](../frontend/src/components/pickem/):
+  - `AccountButton`: üst çubukta giriş, isim ve bakiye.
+  - `PickControl` ve `usePicks`: fikstür satır ve kartlarında oran, coin girişi, onay ve sonuç. Oranlar ve sonuçlar 2 dakikada bir yenilenir.
+- **Puan tablosu:** [`frontend/src/components/PickemTab.tsx`](../frontend/src/components/PickemTab.tsx), "Modeli Yen" sayfasıdır. Haftalık ve sezonluk doğru tahmin tablosunu gösterir; model aynı maçlarda karşılaştırılır.
+- **Statik dışa aktarım:** Supabase çağrıları `/frontend-data-api` üzerinden geçmediği için dışa aktarıma bir şey eklemek gerekmez.
+
+### Sorun giderme
+
+| Belirti | Bakılacak yer |
+| :--- | :--- |
+| Kartlarda "Oranlar henüz açılmadı" | Supabase'de `games` tablosunda o maç ve `model_home_prob` var mı? Pages çalışmasının "Sync games to Supabase" adım çıktısı. |
+| Senkron 403 "permission denied" | `0003_service_role_grants.sql` uygulanmış mı? |
+| Commit'te "Supabase Preview" başarısız | Supabase, `migrations` klasöründeki bir dosyayı çalıştıramadı. Kontrolün çıktısında hangi satır olduğu yazar. Elle çalıştırılmış bir dosyaysa `schema_migrations` tablosuna işaretlenmeli. |
+| Google girişi "provider is not enabled" | Supabase'de Google sağlayıcısı açılıp kaydedilmemiş. |
+| Google penceresi "origin not allowed" | Google Cloud'da OAuth istemcisinin JavaScript origins listesi. Localhost için hem `http://localhost` hem `http://localhost:5173` gerekebilir. |
+| E-posta bağlantısı gelmiyor | Supabase'in ücretsiz e-posta servisi saatte birkaç mesajla sınırlı. Kalabalıkta özel SMTP gerekir; Google girişi bu sınıra takılmaz. |
+| Bakiye kartla tutarsız | Kart "Sonuç işleniyor" diyorsa `settle` işi henüz kazananı yazmamıştır. Actions'ta "paper trading snapshot" çalışmalarının `settle` işi. |
+
+## Bilinen Sınırlar
+
+- Ertelenen ya da iptal edilen maçta kazanan hiç yazılmaz. Bu maça yatırılan coin kilitli kalır; iade kuralı henüz yok.
+- Oranlar, site bir maç için tahmin ürettiğinde açılır. Site önümüzdeki 2 günün maçları için tahmin üretir.
+- Coin'e göre sıralama ve oyuncu ya da sayı tahminleri henüz yok. Puan tablosu doğru tahmin sayısına göredir.
+- Coin sanaldır: satın alınamaz ve paraya ya da ödüle çevrilemez. Bu özelliğin bahis sayılmamasının şartı budur.

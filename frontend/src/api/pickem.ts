@@ -96,6 +96,52 @@ export async function placeBet(userId: string, gameId: string, team: string, sta
   return { pick: data.pick as string, stake: Number(data.stake), odds: Number(data.odds) };
 }
 
+/** One of the signed-in user's picks with its game, for the "my picks" list. */
+export interface BetHistoryRow extends Bet {
+  game_id: string;
+  created_at: string;
+  game_date: string;
+  start_utc: string;
+  home: string;
+  away: string;
+  home_score: number | null;
+  away_score: number | null;
+  /** null until the result is written; that is when the pick pays out. */
+  winner: string | null;
+}
+
+/** The signed-in user's latest picks, newest game first. */
+export async function fetchMyHistory(userId: string, limit = 100): Promise<BetHistoryRow[]> {
+  const { data, error } = await supabase
+    .from("picks")
+    .select("game_id, pick, stake, odds, created_at, games(game_date, start_utc, home, away, home_score, away_score, winner)")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  fail(error);
+  type Row = { game_id: string; pick: string; stake: number; odds: number; created_at: string; games: Record<string, unknown> | null };
+  return ((data ?? []) as unknown as Row[])
+    .filter((r) => r.games)
+    .map((r) => {
+      const g = r.games as Record<string, unknown>;
+      return {
+        game_id: r.game_id,
+        pick: r.pick,
+        stake: Number(r.stake),
+        odds: Number(r.odds),
+        created_at: r.created_at,
+        game_date: String(g.game_date),
+        start_utc: String(g.start_utc),
+        home: String(g.home),
+        away: String(g.away),
+        home_score: g.home_score == null ? null : Number(g.home_score),
+        away_score: g.away_score == null ? null : Number(g.away_score),
+        winner: (g.winner as string | null) ?? null,
+      };
+    })
+    .sort((a, b) => b.start_utc.localeCompare(a.start_utc));
+}
+
 export async function fetchBalance(): Promise<number> {
   const { data, error } = await supabase.rpc("my_balance");
   fail(error);

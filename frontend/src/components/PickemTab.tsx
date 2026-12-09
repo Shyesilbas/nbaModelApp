@@ -5,6 +5,7 @@ import { fetchLeaderboard, fetchModelRecord, fetchWeeklyLeaderboard, type Leader
 import { CURRENT_SEASON } from "../lib/constants";
 import { openSignIn, useAuth } from "../lib/auth";
 import { useLanguage } from "../context/useLanguage";
+import { MyPicks } from "./pickem/MyPicks";
 
 type Scope = "week" | "season";
 
@@ -75,6 +76,9 @@ export default function PickemTab() {
         }
       />
 
+      <MyPicks />
+
+      <h2 className="text-base font-semibold text-text-primary">{tr ? "Puan tablosu" : "Leaderboard"}</h2>
       <Tabs
         variant="segmented"
         ariaLabel={tr ? "Dönem" : "Period"}
