@@ -10,6 +10,8 @@ import {
 import type { GameDetail, GameFeedRow } from "../types/gameFeed";
 import { loadPrivateApi, loadPrivateApiFresh, postPrivateApi } from "../lib/dataCache";
 import { STATIC_DATA } from "../lib/staticData";
+import { fixtureMockOn, liveOverlay, matchupKey } from "../api/liveGame";
+import { LiveGameCardDetail, SCOREBOARD_BACKGROUND_MS, useLiveScoreboard } from "./live";
 import { useDataSync } from "../lib/dataSync";
 import {
   loadArchivedGameBoxscores,
@@ -357,6 +359,24 @@ export default function FixturesTab({
     );
   }, [results, allResults, selectedGameId]);
 
+  // Live scores from ESPN through the Cloudflare relay: the shown day is polled while it is today or
+  // yesterday (US evening games run past midnight here) and still has unfinished games. With a game
+  // detail open the list only needs to notice the end of the game, so it polls slower.
+  const liveDate = useMemo(() => {
+    const day = selectedGame?.GAME_DATE ?? (activeView === "fixtures" ? selectedDate : "");
+    if (!day) return null;
+    if (fixtureMockOn()) return day;
+    const y = new Date(`${todayStr}T12:00:00`);
+    y.setDate(y.getDate() - 1);
+    const yesterdayStr = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
+    if (day !== todayStr && day !== yesterdayStr) return null;
+    const unfinished = sortedResults.some(
+      (g) => g.GAME_DATE === day && g.GAME_STATUS !== "Final" && g.GAME_STATUS !== "FINAL" && !g.WINNER_TEAM_ABBREVIATION
+    );
+    return unfinished ? day : null;
+  }, [selectedGame, activeView, selectedDate, todayStr, sortedResults]);
+  const liveGames = useLiveScoreboard(liveDate, selectedGame ? SCOREBOARD_BACKGROUND_MS : undefined);
+
   const selectedDetail = selectedGameId
     ? gameDetailCache[normGid(selectedGameId)] ?? gameDetailCache[selectedGameId] ?? null
     : null;
@@ -575,9 +595,24 @@ export default function FixturesTab({
       updateUrlRoute({ gameId: null, detailTab: null });
     };
 
+    const liveSelected = liveOverlay(
+      isCompletedGame,
+      liveGames.get(matchupKey(selectedGame.AWAY_TEAM_ABBREVIATION, selectedGame.HOME_TEAM_ABBREVIATION))
+    );
     return (
       <div className="space-y-4">
-        {isCompletedGame && detailLoading ? (
+        {liveSelected ? (
+          <LiveGameCardDetail
+            key={liveSelected.id}
+            eventId={liveSelected.id}
+            game={selectedGame}
+            initialTab={initialDetailTab}
+            season={selectedSeason}
+            onBack={handleBackToFixtures}
+            homeRecord={teamRecords.get(selectedGame.HOME_TEAM_ABBREVIATION)}
+            awayRecord={teamRecords.get(selectedGame.AWAY_TEAM_ABBREVIATION)}
+          />
+        ) : isCompletedGame && detailLoading ? (
           <div className="space-y-4 rounded border border-border-light bg-background-primary shadow-sm p-5" aria-busy="true">
             <Skeleton className="h-6 w-48" />
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -807,6 +842,7 @@ export default function FixturesTab({
               refreshingGameId={refreshingGameId}
               hasActiveSearch={Boolean(search.trim())}
               onClearSearch={() => setSearch("")}
+              liveGames={liveGames}
             />
           </div>
           {displayMode === "list" && (

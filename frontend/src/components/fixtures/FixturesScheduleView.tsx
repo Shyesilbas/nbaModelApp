@@ -6,6 +6,7 @@ import { FixtureMatchCard } from "./FixtureMatchCard";
 import type { GameFeedRow } from "../../types/gameFeed";
 import { useLanguage } from "../../context/useLanguage";
 import { EmptyState, Skeleton } from "../common";
+import { matchupKey, type LiveGame } from "../../api/liveGame";
 
 interface FixturesScheduleViewProps {
   loading: boolean;
@@ -20,6 +21,8 @@ interface FixturesScheduleViewProps {
   refreshingGameId?: string | null;
   hasActiveSearch?: boolean;
   onClearSearch?: () => void;
+  /** ESPN games of the shown day keyed by `matchupKey`; empty when the day is not polled. */
+  liveGames?: Map<string, LiveGame>;
 }
 
 export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
@@ -35,6 +38,7 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
   refreshingGameId,
   hasActiveSearch,
   onClearSearch,
+  liveGames,
 }) => {
   const { language } = useLanguage();
 
@@ -151,6 +155,7 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
                     homeForm={teamForms.get(homeAbbr) || []}
                     awayRecord={teamRecords?.get(awayAbbr)}
                     homeRecord={teamRecords?.get(homeAbbr)}
+                    live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
                   />
                 );
               })}
@@ -173,6 +178,7 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
                     homeForm={teamForms.get(homeAbbr) || []}
                     awayRecord={teamRecords?.get(awayAbbr)}
                     homeRecord={teamRecords?.get(homeAbbr)}
+                    live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
                   />
                 );
               })}

@@ -6,6 +6,8 @@ import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../../lib/nbaTeams";
 import { fmtTipoffTR, isGameEligibleForRefresh } from "../game-results/utils";
 import { useLanguage } from "../../context/useLanguage";
 import { FormDots } from "./FormDots";
+import { liveOverlay, type LiveGame } from "../../api/liveGame";
+import { LiveStatusLabel } from "../live";
 
 interface FixtureMatchCardProps {
   game: GameFeedRow;
@@ -18,6 +20,8 @@ interface FixtureMatchCardProps {
   awayForm?: ("W" | "L")[];
   homeRecord?: string;
   awayRecord?: string;
+  /** ESPN live state for this matchup, if the day is being polled. */
+  live?: LiveGame | null;
 }
 
 export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
@@ -31,24 +35,32 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
   awayForm = [],
   homeRecord,
   awayRecord,
+  live,
 }) => {
   const { language } = useLanguage();
   const tr = language === "tr";
-  const isCompleted =
+  const storeCompleted =
     game.GAME_STATUS === "Final" ||
     game.GAME_STATUS === "FINAL" ||
     Boolean(game.WINNER_TEAM_ABBREVIATION) ||
     ((Number(game.HOME_SCORE) || 0) > 0 && (Number(game.AWAY_SCORE) || 0) > 0);
+  // While a game is on (or just ended and is not stored yet) ESPN's score replaces the stored row.
+  const lv = liveOverlay(storeCompleted, live);
+  const isLive = lv?.status.state === "in";
+  const isCompleted = lv ? lv.status.state === "post" : storeCompleted;
+  const showScores = isCompleted || isLive;
+  const awayScore = lv ? lv.away.score : game.AWAY_SCORE;
+  const homeScore = lv ? lv.home.score : game.HOME_SCORE;
 
-  const canRefresh = !isCompleted && isGameEligibleForRefresh(game) && Boolean(onRefresh);
+  const canRefresh = !lv && !isCompleted && isGameEligibleForRefresh(game) && Boolean(onRefresh);
 
   const awayAbbr = game.AWAY_TEAM_ABBREVIATION ?? "AWAY";
   const homeAbbr = game.HOME_TEAM_ABBREVIATION ?? "HOME";
   const awayFullName = (isKnownTeamAbbr(awayAbbr) ? TEAM_NAME_BY_ABBR[awayAbbr] : null) || game.AWAY_TEAM_NAME || awayAbbr;
   const homeFullName = (isKnownTeamAbbr(homeAbbr) ? TEAM_NAME_BY_ABBR[homeAbbr] : null) || game.HOME_TEAM_NAME || homeAbbr;
 
-  const awayWon = isCompleted && game.WINNER_TEAM_ABBREVIATION === awayAbbr;
-  const homeWon = isCompleted && game.WINNER_TEAM_ABBREVIATION === homeAbbr;
+  const awayWon = isCompleted && (lv ? lv.away.score > lv.home.score : game.WINNER_TEAM_ABBREVIATION === awayAbbr);
+  const homeWon = isCompleted && (lv ? lv.home.score > lv.away.score : game.WINNER_TEAM_ABBREVIATION === homeAbbr);
 
   const tipoff = fmtTipoffTR(game.GAME_START_UTC, language);
   const meta = [
@@ -64,9 +76,10 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
     record: string | undefined,
     won: boolean,
     score: number | null | undefined,
-    form: ("W" | "L")[]
+    form: ("W" | "L")[],
+    leading: boolean
   ) => {
-    const teamTextClass = !isCompleted
+    const teamTextClass = !isCompleted || isLive
       ? "font-medium text-text-primary"
       : won
         ? "font-semibold text-text-primary"
@@ -92,8 +105,18 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
             <FormDots form={form} />
           </p>
         </div>
-        {isCompleted && (
-          <span className={`text-xl tabular-nums ${won ? "font-semibold text-text-primary" : "font-medium text-text-secondary"}`}>
+        {showScores && (
+          <span
+            className={`text-xl tabular-nums ${
+              isLive
+                ? leading
+                  ? "font-semibold text-accent-blue"
+                  : "font-medium text-text-primary"
+                : won
+                  ? "font-semibold text-text-primary"
+                  : "font-medium text-text-secondary"
+            }`}
+          >
             {score ?? "-"}
           </span>
         )}
@@ -107,10 +130,14 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
       className="group flex w-full cursor-pointer flex-col gap-3 rounded border border-border-light bg-background-primary shadow-sm p-4 transition-colors hover:border-card-border-hover"
     >
       <div className="flex items-center justify-between gap-2 empty:hidden">
-        {!isCompleted && (
-          <span className="inline-flex items-center text-xs font-medium tabular-nums text-text-primary">
-            {meta[0]}
-          </span>
+        {lv ? (
+          <LiveStatusLabel status={lv.status} compact />
+        ) : (
+          !isCompleted && (
+            <span className="inline-flex items-center text-xs font-medium tabular-nums text-text-primary">
+              {meta[0]}
+            </span>
+          )
         )}
         {meta.length > 1 && (
           <span className="truncate text-xs font-medium text-text-secondary">{meta.slice(1).join(" · ")}</span>
@@ -118,8 +145,8 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
       </div>
 
       <div className="space-y-2.5">
-        {team(awayAbbr, awayFullName, awayRecord, awayWon, game.AWAY_SCORE, awayForm)}
-        {team(homeAbbr, homeFullName, homeRecord, homeWon, game.HOME_SCORE, homeForm)}
+        {team(awayAbbr, awayFullName, awayRecord, awayWon, awayScore, awayForm, (awayScore ?? 0) > (homeScore ?? 0))}
+        {team(homeAbbr, homeFullName, homeRecord, homeWon, homeScore, homeForm, (homeScore ?? 0) > (awayScore ?? 0))}
       </div>
 
       <div className="flex items-center justify-between gap-2 border-t border-border-light pt-3 text-xs text-text-secondary">
@@ -141,7 +168,7 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
               {isRefreshing ? "..." : tr ? "Yenile" : "Refresh"}
             </button>
           )}
-          {!isCompleted && onPredict && (
+          {!isCompleted && !isLive && onPredict && (
             <button
               type="button"
               onClick={(event) => {
@@ -155,7 +182,7 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
             </button>
           )}
           <span className="font-medium text-text-secondary transition-colors group-hover:text-text-primary">
-            {isCompleted ? (tr ? "Kutu puanı" : "Box score") : tr ? "Detay" : "Details"}
+            {isLive ? (tr ? "Canlı izle" : "Follow live") : isCompleted ? (tr ? "Kutu puanı" : "Box score") : tr ? "Detay" : "Details"}
           </span>
         </div>
       </div>

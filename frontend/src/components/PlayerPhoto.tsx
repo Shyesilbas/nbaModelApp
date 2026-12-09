@@ -4,16 +4,18 @@ import { getPlayerHeadshotUrl } from "../lib/nbaTeams";
 type Props = {
   playerId: number | string;
   name: string;
+  /** Image to use instead of the NBA headshot (e.g. ESPN's for players without a known NBA id). */
+  src?: string | null;
   size?: number;
   className?: string;
   style?: React.CSSProperties;
 };
 
-function PlayerPhotoComponent({ playerId, name, size = 44, className = "", style }: Props) {
+function PlayerPhotoComponent({ playerId, name, src: srcOverride, size = 44, className = "", style }: Props) {
 
   const [failedId, setFailedId] = React.useState<number | string | null>(null);
-  const src = getPlayerHeadshotUrl(playerId);
-  const failed = !playerId || failedId === playerId;
+  const src = srcOverride || getPlayerHeadshotUrl(playerId);
+  const failed = (!playerId && !srcOverride) || failedId === src;
   const initials = name
     .split(/\s+/)
     .filter(Boolean)
@@ -47,7 +49,7 @@ function PlayerPhotoComponent({ playerId, name, size = 44, className = "", style
       // Fixed box and transparent text so a slow or broken image never spills its alt text.
       className={`shrink-0 overflow-hidden rounded-full bg-background-media object-cover text-transparent ring-1 ring-border-light ${className}`}
 
-      onError={() => setFailedId(playerId)}
+      onError={() => setFailedId(src)}
     />
   );
 }

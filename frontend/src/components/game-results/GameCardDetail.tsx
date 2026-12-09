@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import {
   Clock,
   RefreshCw,
@@ -30,6 +30,25 @@ import { updateUrlRoute } from "../../lib/router";
 import PlayerPhoto from "../PlayerPhoto";
 import { useLanguage } from "../../context/useLanguage";
 import { formatInjuryReason, statusLabel } from "../../lib/injuryReason";
+import type { LiveAthlete, LiveGameDetail } from "../../api/liveGame";
+import { getTeamShortName } from "../../lib/nbaTeams";
+import { LiveFeed } from "../live/LiveFeed";
+import { LivePlayerGameView } from "../live/LivePlayerGameView";
+import { LiveShotChart } from "../live/LiveShotChart";
+import { LiveStatusLabel } from "../live/LiveStatusLabel";
+import { WinProbabilityChart } from "../live/WinProbabilityChart";
+import { buildFeed } from "../live/feed";
+import { buildLiveBox, nbaIdResolver } from "../live/liveBox";
+import { extractShotPoints } from "../live/livePlayerStats";
+import { currentRun } from "../live/liveStats";
+
+/** A game in progress: ESPN's feed replaces the stored row in the hero, tabs and tables. */
+export interface LiveDetailState {
+  game: LiveGameDetail;
+  freshIds: Set<string>;
+  /** Shown under the hero's top bar, e.g. how often it refreshes or that it is the test feed. */
+  note: string;
+}
 
 export interface GameCardDetailProps {
   game: GameFeedRow;
@@ -50,7 +69,10 @@ export interface GameCardDetailProps {
   onBack?: () => void;
   homeRecord?: string;
   awayRecord?: string;
+  live?: LiveDetailState | null;
 }
+
+type DetailTab = "feed" | "game" | "home" | "away" | "highlights";
 
 export function GameCardDetail({
   game,
@@ -71,6 +93,7 @@ export function GameCardDetail({
   onBack,
   homeRecord,
   awayRecord,
+  live,
 }: GameCardDetailProps) {
   const { language, formatDate } = useLanguage();
   const isCompleted =
@@ -79,14 +102,44 @@ export function GameCardDetail({
     Boolean(game.WINNER_TEAM_ABBREVIATION) ||
     ((Number(game.HOME_SCORE) || 0) > 0 && (Number(game.AWAY_SCORE) || 0) > 0);
 
-  const [activeTab, setActiveTab] = useState<"game" | "home" | "away" | "highlights">(() => {
+  const lv = live?.game ?? null;
+  const isLive = lv != null;
+  const [pickedTab, setActiveTab] = useState<DetailTab>(() => {
     if (initialTab === "home" || initialTab === "away") return initialTab;
+    if (isLive) return "feed";
     if (initialTab === "highlights" || initialTab === "pbp") return "highlights";
     return isCompleted ? "game" : "away";
   });
+  // The feed tab exists only while the game is on; once the result is stored the recap takes over.
+  const activeTab: DetailTab = pickedTab === "feed" && !isLive ? (isCompleted ? "game" : "away") : pickedTab;
 
-  const homeScore = game.HOME_SCORE ?? gameDetail?.home_team?.score ?? null;
-  const awayScore = game.AWAY_SCORE ?? gameDetail?.away_team?.score ?? null;
+  // Rosters, positions and injuries (pre-game panels; live games also use the roster to match photos).
+  const [teamRosters, setTeamRosters] = useState<TeamRosterEntry[]>([]);
+  const [playerPositions, setPlayerPositions] = useState<Record<number, string>>({});
+  const [rostersLoadedKey, setRostersLoadedKey] = useState<string | null>(null);
+  const [rosterError, setRosterError] = useState(false);
+  const [rosterRetry, setRosterRetry] = useState(0);
+  const [injuries, setInjuries] = useState<Record<string, { status: string; reason?: string }>>({});
+  // null when the report is known; otherwise why statuses cannot be shown (never display everyone as active)
+  const [injuryUnavailable, setInjuryUnavailable] = useState<string | null>(null);
+  const [notFiled, setNotFiled] = useState<Set<string>>(new Set());
+
+  const resolveNbaId = lv ? nbaIdResolver(lv, teamRosters) : null;
+  const liveBox = lv && resolveNbaId ? buildLiveBox(lv, resolveNbaId) : null;
+  const liveEntries = useMemo(() => (lv ? buildFeed(lv) : []), [lv]);
+  const [selectedLiveAthleteId, setSelectedLiveAthleteId] = useState<string | null>(null);
+  const activeLiveAthleteId = lv && selectedLiveAthleteId && lv.athletes[selectedLiveAthleteId] ? selectedLiveAthleteId : null;
+  const photoFor = (a: LiveAthlete | undefined) => {
+    const id = resolveNbaId?.(a) ?? null;
+    return { playerId: id ?? 0, src: id ? null : a?.headshot ?? null };
+  };
+  const liveTeamName = (id: string | null) => {
+    const t = lv && id ? (id === lv.home.id ? lv.home : id === lv.away.id ? lv.away : null) : null;
+    return t ? getTeamShortName(t.abbr, t.name) : "";
+  };
+
+  const homeScore = lv ? lv.home.score : game.HOME_SCORE ?? gameDetail?.home_team?.score ?? null;
+  const awayScore = lv ? lv.away.score : game.AWAY_SCORE ?? gameDetail?.away_team?.score ?? null;
   const margin =
     isCompleted && homeScore != null && awayScore != null
       ? Math.abs(Number(homeScore) - Number(awayScore))
@@ -99,6 +152,7 @@ export function GameCardDetail({
   const teamStatsList =
     (gameDetail?.team_stats as TeamStatRecord[] | undefined) ?? [];
   const homeBS =
+    liveBox?.homeTeam ??
     initialHomeBS ??
     ((teamStatsList.find(
       (t) =>
@@ -107,6 +161,7 @@ export function GameCardDetail({
     ) as TeamBoxScore | null) ??
       null);
   const awayBS =
+    liveBox?.awayTeam ??
     initialAwayBS ??
     ((teamStatsList.find(
       (t) =>
@@ -116,14 +171,14 @@ export function GameCardDetail({
       null);
 
   const topHome: PlayerBoxScore[] = sortPlayersByMinutes(
-    initialHomePlayers && initialHomePlayers.length > 0
+    liveBox ? liveBox.home : initialHomePlayers && initialHomePlayers.length > 0
       ? initialHomePlayers
       : ((gameDetail?.home_team?.players as unknown as
         | PlayerBoxScore[]
         | undefined) ?? [])
   );
   const topAway: PlayerBoxScore[] = sortPlayersByMinutes(
-    initialAwayPlayers && initialAwayPlayers.length > 0
+    liveBox ? liveBox.away : initialAwayPlayers && initialAwayPlayers.length > 0
       ? initialAwayPlayers
       : ((gameDetail?.away_team?.players as unknown as
         | PlayerBoxScore[]
@@ -136,16 +191,6 @@ export function GameCardDetail({
   );
 
   // For unplayed games or games without player stats, fetch team rosters, player profiles & injury report
-  const [teamRosters, setTeamRosters] = useState<TeamRosterEntry[]>([]);
-  const [playerPositions, setPlayerPositions] = useState<Record<number, string>>({});
-  const [rostersLoadedKey, setRostersLoadedKey] = useState<string | null>(null);
-  const [rosterError, setRosterError] = useState(false);
-  const [rosterRetry, setRosterRetry] = useState(0);
-  const [injuries, setInjuries] = useState<Record<string, { status: string; reason?: string }>>({});
-  // null when the report is known; otherwise why statuses cannot be shown (never display everyone as active)
-  const [injuryUnavailable, setInjuryUnavailable] = useState<string | null>(null);
-  const [notFiled, setNotFiled] = useState<Set<string>>(new Set());
-
   const shouldFetchRosters = !isCompleted || (topHome.length === 0 && topAway.length === 0);
   const activeSeason = season ?? game.SEASON ?? "2026-27";
   const gameDate = game.GAME_DATE ?? "";
@@ -372,8 +417,12 @@ export function GameCardDetail({
   const { data: quarterData } = useGameQuarters(isCompleted ? game.GAME_ID : null, quarterSeason);
   const fromPbp = (key: "home" | "away") =>
     quarterData?.quarter_scores?.length ? quarterData.quarter_scores.map((q) => q[key]) : undefined;
-  const homeQS = gameDetail?.home_team?.quarter_scores?.length ? gameDetail.home_team.quarter_scores : fromPbp("home");
-  const awayQS = gameDetail?.away_team?.quarter_scores?.length ? gameDetail.away_team.quarter_scores : fromPbp("away");
+  const homeQS = lv
+    ? lv.home.lines
+    : gameDetail?.home_team?.quarter_scores?.length ? gameDetail.home_team.quarter_scores : fromPbp("home");
+  const awayQS = lv
+    ? lv.away.lines
+    : gameDetail?.away_team?.quarter_scores?.length ? gameDetail.away_team.quarter_scores : fromPbp("away");
   const firstHalfScore =
     awayQS && homeQS && awayQS.length >= 2 && homeQS.length >= 2
       ? `${awayQS[0] + awayQS[1]} - ${homeQS[0] + homeQS[1]}`
@@ -389,7 +438,16 @@ export function GameCardDetail({
     return full.endsWith("Trail Blazers") ? "Trail Blazers" : full.split(" ").slice(-1)[0];
   };
 
-  const tabs: { id: "game" | "home" | "away" | "highlights"; label: string }[] = [
+  const hasBox = isCompleted || isLive;
+  const run = lv && lv.status.state === "in" ? currentRun(lv) : null;
+  const runTeam = run && lv ? (run.teamId === lv.home.id ? lv.home : lv.away) : null;
+
+  const tabs: { id: DetailTab; label: string }[] = isLive ? [
+    { id: "feed" as const, label: language === "tr" ? "Akış" : "Feed" },
+    { id: "game" as const, label: language === "tr" ? "Maç" : "Game" },
+    { id: "away" as const, label: nick(game.AWAY_TEAM_ABBREVIATION, game.AWAY_TEAM_NAME) },
+    { id: "home" as const, label: nick(game.HOME_TEAM_ABBREVIATION, game.HOME_TEAM_NAME) },
+  ] : [
     ...(isCompleted
       ? [{ id: "game" as const, label: language === "tr" ? "Özet" : "Recap" }]
       : []),
@@ -423,7 +481,7 @@ export function GameCardDetail({
               {detailName || teamFull(abbr, name)}
             </h3>
           </div>
-          {isCompleted && (
+          {hasBox && (
             <p className="flex items-center gap-4 text-xs text-text-muted">
               {stats.map((s) => (
                 <span key={s.k}>
@@ -443,8 +501,8 @@ export function GameCardDetail({
             />
           </div>
         )}
-        {isCompleted && players.length > 0 ? (
-          period !== "total" && quarterData ? (
+        {hasBox && players.length > 0 ? (
+          isCompleted && period !== "total" && quarterData ? (
             <QuarterPlayerTable
               data={quarterData}
               team={abbr}
@@ -453,7 +511,16 @@ export function GameCardDetail({
               onSelectPlayer={(playerId) => updateUrlRoute({ tab: "player-profile", playerId })}
             />
           ) : (
-            <PlayerBoxTable players={players} />
+            <PlayerBoxTable
+              players={players}
+              onSelectPlayer={
+                lv
+                  ? (p) => {
+                      if (p.ESPN_ATHLETE_ID) setSelectedLiveAthleteId(p.ESPN_ATHLETE_ID);
+                    }
+                  : undefined
+              }
+            />
           )
         ) : loadingRosters ? (
           <div className="grid grid-cols-2 gap-2 py-2 sm:grid-cols-3 md:grid-cols-4">
@@ -507,7 +574,8 @@ export function GameCardDetail({
             )}
           </div>
           <div className="flex items-center gap-2">
-            {canRefresh && (
+            {live && <span className="text-xs text-text-tertiary">{live.note}</span>}
+            {canRefresh && !isLive && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -524,7 +592,7 @@ export function GameCardDetail({
                     : (language === "tr" ? "Kutu Puanı Çek" : "Fetch Box Score")}
               </Button>
             )}
-            {!isCompleted && onPredict && (
+            {!isCompleted && !isLive && onPredict && (
               <Button variant="primary" size="sm" onClick={onPredict} className="h-7 px-2.5 text-xs">
                 {language === "tr" ? "Model Tahmini" : "Model Prediction"}
               </Button>
@@ -562,7 +630,23 @@ export function GameCardDetail({
             })}
 
             <div className="order-2 flex flex-col items-center text-center">
-              {isCompleted ? (
+              {lv ? (
+                <>
+                  <div className="flex items-baseline justify-center gap-2 text-4xl font-semibold tabular-nums sm:gap-3 sm:text-5xl">
+                    <span className={lv.away.score > lv.home.score ? "text-accent-blue" : "text-text-primary"}>{lv.away.score}</span>
+                    <span className="text-2xl font-normal text-text-muted sm:text-3xl">–</span>
+                    <span className={lv.home.score > lv.away.score ? "text-accent-blue" : "text-text-primary"}>{lv.home.score}</span>
+                  </div>
+                  <div className="mt-2">
+                    <LiveStatusLabel status={lv.status} />
+                  </div>
+                  {runTeam && run && (
+                    <p className="mt-1 text-xs tabular-nums text-text-tertiary">
+                      {language === "tr" ? `${runTeam.abbr} ${run.points}-0 seri` : `${runTeam.abbr} ${run.points}-0 run`}
+                    </p>
+                  )}
+                </>
+              ) : isCompleted ? (
                 <>
                   <div className="flex items-baseline justify-center gap-2 text-4xl font-semibold tabular-nums sm:gap-3 sm:text-5xl">
                     <span className={awayWon ? "text-text-primary" : "text-text-muted"}>{awayScore ?? "—"}</span>
@@ -621,8 +705,9 @@ export function GameCardDetail({
           ariaLabel={language === "tr" ? "Maç detay bölümleri" : "Game detail sections"}
           activeKey={activeTab}
           onChange={(id) => {
-            setActiveTab(id);
+            setActiveTab(id as DetailTab);
             setPeriod("total");
+            setSelectedLiveAthleteId(null);
           }}
           bordered={false}
           className="border-t border-border-light px-4 sm:px-5"
@@ -631,9 +716,31 @@ export function GameCardDetail({
       </Card>
 
       {/* ── TAB PANELS ── */}
+      {activeTab === "feed" && lv && live && (
+        <div role="tabpanel">
+          {activeLiveAthleteId ? (
+            <LivePlayerGameView
+              game={lv}
+              entries={liveEntries}
+              athleteId={activeLiveAthleteId}
+              photoFor={photoFor}
+              onBack={() => setSelectedLiveAthleteId(null)}
+              onSelectAthlete={setSelectedLiveAthleteId}
+            />
+          ) : (
+            <LiveFeed
+              game={lv}
+              freshIds={live.freshIds}
+              photoFor={photoFor}
+              onSelectAthlete={setSelectedLiveAthleteId}
+            />
+          )}
+        </div>
+      )}
+
       {activeTab === "game" && (
         <div role="tabpanel" className="space-y-4">
-          {isCompleted ? (
+          {hasBox ? (
             <>
               {/* Quarter Line Scores */}
               <QuarterScores
@@ -648,6 +755,8 @@ export function GameCardDetail({
                 winnerAbbr={winnerAbbr}
                 margin={margin}
               />
+
+              {lv && <WinProbabilityChart game={lv} teamName={liveTeamName} />}
 
               {/* Symmetrical Team Stats & Shooting Summary */}
               <div className="grid items-stretch gap-4 lg:grid-cols-2">
@@ -675,7 +784,35 @@ export function GameCardDetail({
 
       {/* ── TEAM TABS ── */}
       {(activeTab === "home" || activeTab === "away") && (
-        <div role="tabpanel">{renderTeamPanel(activeTab)}</div>
+        <div role="tabpanel" className="space-y-4">
+          {lv && activeLiveAthleteId ? (
+            <LivePlayerGameView
+              game={lv}
+              entries={liveEntries}
+              athleteId={activeLiveAthleteId}
+              photoFor={photoFor}
+              backLabel={language === "tr" ? "Takım tablosuna dön" : "Back to team box score"}
+              onBack={() => setSelectedLiveAthleteId(null)}
+              onSelectAthlete={setSelectedLiveAthleteId}
+            />
+          ) : (
+            <>
+              {renderTeamPanel(activeTab)}
+              {lv && (
+                <LiveShotChart
+                  title={
+                    language === "tr"
+                      ? `${liveTeamName(lv[activeTab].id)} şut haritası`
+                      : `${liveTeamName(lv[activeTab].id)} shot chart`
+                  }
+                  shots={extractShotPoints(lv, { teamId: lv[activeTab].id })}
+                  showShooter
+                  onSelectAthlete={setSelectedLiveAthleteId}
+                />
+              )}
+            </>
+          )}
+        </div>
       )}
 
       {/* ── HIGHLIGHTS TAB ── */}

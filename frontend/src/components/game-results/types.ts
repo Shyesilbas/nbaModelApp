@@ -26,6 +26,7 @@ export interface PlayerBoxScore {
   GAME_ID: string;
   TEAM_ABBREVIATION: string;
   PLAYER_ID: number;
+  ESPN_ATHLETE_ID?: string | null;
   PLAYER_NAME: string;
   IS_STARTER?: number | null;
   MIN: number | null;

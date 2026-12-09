@@ -56,9 +56,11 @@ const shotCell = (made?: number | null, att?: number | null, pct?: number | null
 
 export function PlayerBoxTable({
   players,
+  onSelectPlayer,
 }: {
   players: PlayerBoxScore[];
   accent?: string;
+  onSelectPlayer?: (player: PlayerBoxScore) => void;
 }) {
   const { language } = useLanguage();
   const tr = language === "tr";
@@ -108,7 +110,13 @@ export function PlayerBoxTable({
   const lead = (v: number | null | undefined, max: number) =>
     v != null && v === max && max > 0 ? "font-semibold text-text-primary" : "text-text-secondary";
 
-  const goToPlayer = (playerId: number) => updateUrlRoute({ tab: "player-profile", playerId });
+  const goToPlayer = (p: PlayerBoxScore) => {
+    if (onSelectPlayer) {
+      onSelectPlayer(p);
+      return;
+    }
+    updateUrlRoute({ tab: "player-profile", playerId: p.PLAYER_ID });
+  };
 
   const renderRow = (p: PlayerBoxScore) => {
     const pm = p.PLUS_MINUS ?? null;
@@ -118,7 +126,7 @@ export function PlayerBoxTable({
         <td className="sticky left-0 z-sticky bg-background-primary px-1.5 py-2 sm:px-2 transition-colors group-hover:bg-background-tertiary sm:px-3">
           <button
             type="button"
-            onClick={() => goToPlayer(p.PLAYER_ID)}
+            onClick={() => goToPlayer(p)}
             className="flex min-w-0 cursor-pointer items-center gap-2.5 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus"
             aria-label={`${p.PLAYER_NAME} ${tr ? "profilini aç" : "open profile"}`}
           >

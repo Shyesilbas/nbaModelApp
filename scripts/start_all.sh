@@ -8,6 +8,7 @@ REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO_ROOT"
 
 ML_PID=""
+MOCK_PID=""
 FE_PID=""
 CLEANED_UP=0
 
@@ -40,9 +41,11 @@ on_exit() {
   printf '\nShutting down services...\n'
   stop_service "frontend" "$FE_PID"
   stop_service "ML service" "$ML_PID"
+  stop_service "live mock" "$MOCK_PID"
   # last resort: anything still holding the dev ports
   lsof -ti :5173 -sTCP:LISTEN 2>/dev/null | xargs kill -9 2>/dev/null || true
   lsof -ti :8001 -sTCP:LISTEN 2>/dev/null | xargs kill -9 2>/dev/null || true
+  lsof -ti :8010 -sTCP:LISTEN 2>/dev/null | xargs kill -9 2>/dev/null || true
 }
 trap on_exit EXIT
 trap 'exit 130' INT
@@ -72,6 +75,12 @@ if command -v python3 >/dev/null 2>&1; then
     NBA_AUTO_CATCH_UP=1 .venv/bin/python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8001 &
     ML_PID=$!
     echo "ML service started (PID $ML_PID) on port 8001"
+
+    # Live replay mock for the local-only Mock Live page (replays a random finished game; needs ESPN)
+    lsof -ti :8010 | xargs kill -9 2>/dev/null || true
+    PYTHONPATH=. .venv/bin/python scripts/ops/mock_live_espn.py --port 8010 >logs/mock_live.log 2>&1 &
+    MOCK_PID=$!
+    echo "Live mock started (PID $MOCK_PID) on port 8010, log in logs/mock_live.log"
   else
     echo "requirements.txt not found — skipping ML service start"
   fi

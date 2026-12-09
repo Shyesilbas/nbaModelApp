@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense, useCallback } from "react";
+import { useState, useEffect, lazy, Suspense, useCallback, type ReactNode } from "react";
 import {
   Search,
   CalendarDays,
@@ -11,6 +11,7 @@ import {
   Trophy,
   PanelLeftClose,
   PanelLeft,
+  Radio,
 } from "lucide-react";
 import GameResults from "./components/GameResults";
 import { parseUrlRoute, updateUrlRoute } from "./lib/router";
@@ -29,11 +30,13 @@ const PlayerPage = lazy(() => import("./components/PlayerPage"));
 const PaperTrading = lazy(() => import("./components/PaperTrading"));
 const StatsTab = lazy(() => import("./components/StatsTab"));
 const InjuriesTab = lazy(() => import("./components/InjuriesTab"));
+const MockLiveTab = lazy(() => import("./components/MockLiveTab"));
 const PlayerCompare = lazy(() =>
   import("./components/PlayerCompare").then((m) => ({ default: m.PlayerCompare }))
 );
 
 import { loadPrivateApi } from "./lib/dataCache";
+import { LOCAL_DEV } from "./api/liveGame";
 
 const MENU_ITEMS = [
   { id: "game-results", labelKey: "gameResults", icon: <CalendarDays size={16} strokeWidth={1.5} />, sectionKey: "fixtureSection" },
@@ -47,21 +50,39 @@ const MENU_ITEMS = [
   { id: "stats", labelKey: "stats", icon: <Trophy size={16} strokeWidth={1.5} />, sectionKey: null },
 ] as const;
 
-export default function App() {
-  const { t } = useLanguage();
+// Local test tools: shown only when the app runs on this machine, never on the public static site.
+const MOCK_LIVE_TAB = "mock-live";
+const TAB_IDS: string[] = [...MENU_ITEMS.map((item) => item.id), ...(LOCAL_DEV ? [MOCK_LIVE_TAB] : [])];
 
-  const menu = MENU_ITEMS.map((item) => ({
-    id: item.id,
-    label: t.menu[item.labelKey as keyof typeof t.menu],
-    section: item.sectionKey ? t.menu[item.sectionKey as keyof typeof t.menu] : null,
-    icon: item.icon,
-  }));
+export default function App() {
+  const { t, language } = useLanguage();
+
+  type MenuEntry = { id: string; label: string; section: string | null; icon: ReactNode };
+  const menu = MENU_ITEMS.map(
+    (item): MenuEntry => ({
+      id: item.id,
+      label: t.menu[item.labelKey as keyof typeof t.menu],
+      section: item.sectionKey ? t.menu[item.sectionKey as keyof typeof t.menu] : null,
+      icon: item.icon,
+    })
+  ).concat(
+    LOCAL_DEV
+      ? [
+          {
+            id: MOCK_LIVE_TAB,
+            label: "Mock Live",
+            section: language === "tr" ? "Yerel test" : "Local testing",
+            icon: <Radio size={16} strokeWidth={1.5} />,
+          },
+        ]
+      : []
+  );
 
   const [activeTab, setActiveTab] = useState(() => {
     const urlRoute = parseUrlRoute();
-    if (MENU_ITEMS.some((item) => item.id === urlRoute.tab)) return urlRoute.tab;
+    if (TAB_IDS.includes(urlRoute.tab)) return urlRoute.tab;
     const savedTab = sessionStorage.getItem("nba-intel-active-tab");
-    return MENU_ITEMS.some((item) => item.id === savedTab) ? savedTab! : "game-results";
+    return savedTab && TAB_IDS.includes(savedTab) ? savedTab : "game-results";
   });
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
@@ -134,7 +155,7 @@ export default function App() {
   useEffect(() => {
     const handlePopState = () => {
       const route = parseUrlRoute();
-      if (MENU_ITEMS.some((item) => item.id === route.tab)) {
+      if (TAB_IDS.includes(route.tab)) {
         setActiveTab(route.tab);
       }
       setProfileTargetPlayerId(route.playerId ?? null);
@@ -396,6 +417,14 @@ export default function App() {
                         />
                       )}
                       {activeTab === "paper-trading" && <PaperTrading />}
+                      {activeTab === MOCK_LIVE_TAB && LOCAL_DEV && (
+                        <MockLiveTab
+                          onOpenFixtures={() => {
+                            sessionStorage.setItem("nba-fixtures-active-view", "fixtures");
+                            handleTabChange("game-results");
+                          }}
+                        />
+                      )}
                       {activeTab === "injuries" && <InjuriesTab />}
                       {activeTab === "stats" && (
                         <StatsTab

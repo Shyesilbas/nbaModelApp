@@ -5,6 +5,8 @@ import type { GameFeedRow } from "../../types/gameFeed";
 import { fmtTipoffTR, isGameEligibleForRefresh } from "../game-results/utils";
 import { TEAM_NAME_BY_ABBR, getTeamShortName, isKnownTeamAbbr } from "../../lib/nbaTeams";
 import { useLanguage } from "../../context/useLanguage";
+import { liveOverlay, type LiveGame } from "../../api/liveGame";
+import { LiveStatusLabel } from "../live";
 
 interface FixtureMatchRowProps {
   game: GameFeedRow;
@@ -17,6 +19,8 @@ interface FixtureMatchRowProps {
   awayForm?: ("W" | "L")[];
   homeRecord?: string;
   awayRecord?: string;
+  /** ESPN live state for this matchup, if the day is being polled. */
+  live?: LiveGame | null;
 }
 
 export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
@@ -28,24 +32,41 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
   isRefreshing = false,
   homeRecord,
   awayRecord,
+  live,
 }) => {
   const { language } = useLanguage();
   const tr = language === "tr";
-  const isCompleted =
+  const storeCompleted =
     game.GAME_STATUS === "Final" ||
     game.GAME_STATUS === "FINAL" ||
     Boolean(game.WINNER_TEAM_ABBREVIATION) ||
     ((Number(game.HOME_SCORE) || 0) > 0 && (Number(game.AWAY_SCORE) || 0) > 0);
+  // While a game is on (or just ended and is not stored yet) ESPN's score replaces the stored row.
+  const lv = liveOverlay(storeCompleted, live);
+  const isLive = lv?.status.state === "in";
+  const isCompleted = lv ? lv.status.state === "post" : storeCompleted;
+  const showScores = isCompleted || isLive;
+  const awayScore = lv ? lv.away.score : game.AWAY_SCORE;
+  const homeScore = lv ? lv.home.score : game.HOME_SCORE;
 
-  const canRefresh = !isCompleted && isGameEligibleForRefresh(game) && Boolean(onRefresh);
+  const canRefresh = !lv && !isCompleted && isGameEligibleForRefresh(game) && Boolean(onRefresh);
 
   const awayAbbr = game.AWAY_TEAM_ABBREVIATION ?? "AWAY";
   const homeAbbr = game.HOME_TEAM_ABBREVIATION ?? "HOME";
   const awayFullName = (isKnownTeamAbbr(awayAbbr) ? TEAM_NAME_BY_ABBR[awayAbbr] : null) || game.AWAY_TEAM_NAME || awayAbbr;
   const homeFullName = (isKnownTeamAbbr(homeAbbr) ? TEAM_NAME_BY_ABBR[homeAbbr] : null) || game.HOME_TEAM_NAME || homeAbbr;
 
-  const awayWon = isCompleted && game.WINNER_TEAM_ABBREVIATION === awayAbbr;
-  const homeWon = isCompleted && game.WINNER_TEAM_ABBREVIATION === homeAbbr;
+  const awayWon = isCompleted && (lv ? lv.away.score > lv.home.score : game.WINNER_TEAM_ABBREVIATION === awayAbbr);
+  const homeWon = isCompleted && (lv ? lv.home.score > lv.away.score : game.WINNER_TEAM_ABBREVIATION === homeAbbr);
+  // Live: the leading side's score in the accent; final: the winner's in bold.
+  const scoreClass = (won: boolean, leading: boolean) =>
+    isLive
+      ? leading
+        ? "font-semibold text-accent-blue"
+        : "font-medium text-text-primary"
+      : won
+        ? "font-semibold text-text-primary"
+        : "font-medium text-text-secondary";
 
   const side = (
     abbr: string,
@@ -54,7 +75,7 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
     won: boolean,
     align: "right" | "left"
   ) => {
-    const teamTextClass = !isCompleted
+    const teamTextClass = !isCompleted || isLive
       ? "font-medium text-text-primary"
       : won
         ? "font-semibold text-text-primary"
@@ -97,11 +118,13 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
     game.IS_ELIMINATION_GAME ? (tr ? "Eleme" : "Elimination") : null,
   ].filter(Boolean);
 
-  const statusText = isCompleted
-    ? tr
-      ? "Bitti"
-      : "Final"
-    : fmtTipoffTR(game.GAME_START_UTC, language) ?? (game.GAME_STATUS || "-");
+  const statusText: React.ReactNode = lv ? (
+    <LiveStatusLabel status={lv.status} compact />
+  ) : isCompleted ? (
+    tr ? "Bitti" : "Final"
+  ) : (
+    fmtTipoffTR(game.GAME_START_UTC, language) ?? (game.GAME_STATUS || "-")
+  );
 
   return (
     <div
@@ -110,8 +133,8 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
     >
       <div className="min-w-0 flex-1 space-y-2.5 sm:hidden">
         {[
-          { abbr: awayAbbr, name: awayFullName, record: awayRecord, won: awayWon, score: game.AWAY_SCORE },
-          { abbr: homeAbbr, name: homeFullName, record: homeRecord, won: homeWon, score: game.HOME_SCORE },
+          { abbr: awayAbbr, name: awayFullName, record: awayRecord, won: awayWon, score: awayScore, leading: (awayScore ?? 0) > (homeScore ?? 0) },
+          { abbr: homeAbbr, name: homeFullName, record: homeRecord, won: homeWon, score: homeScore, leading: (homeScore ?? 0) > (awayScore ?? 0) },
         ].map((t) => (
           <div key={t.abbr} className="flex items-center gap-3">
             <TeamLogo abbr={t.abbr} name={t.name} size={28} className="shrink-0" />
@@ -123,7 +146,7 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
                   onSelectTeam?.(t.abbr);
                 }}
                 className={`block max-w-full truncate text-sm transition-colors ${
-                  !isCompleted
+                  !isCompleted || isLive
                     ? "font-medium text-text-primary"
                     : t.won
                       ? "font-semibold text-text-primary"
@@ -135,12 +158,8 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
               </button>
               {t.record && <span className="block text-xs tabular-nums text-text-muted">{t.record}</span>}
             </div>
-            {isCompleted && (
-              <span
-                className={`text-base tabular-nums ${
-                  t.won ? "font-semibold text-text-primary" : "font-medium text-text-secondary"
-                }`}
-              >
+            {showScores && (
+              <span className={`text-base tabular-nums ${scoreClass(t.won, t.leading)}`}>
                 {t.score}
               </span>
             )}
@@ -148,7 +167,7 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
         ))}
       </div>
 
-      {!isCompleted && (
+      {(!isCompleted || lv) && (
         <span className="shrink-0 whitespace-nowrap text-xs font-medium tabular-nums text-text-secondary sm:hidden">
           {statusText}
         </span>
@@ -158,19 +177,18 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
         {side(awayAbbr, awayFullName, awayRecord, awayWon, "right")}
 
         <div className="flex w-20 shrink-0 items-center justify-center text-center tabular-nums sm:w-24">
-          {!isCompleted ? (
+          {!showScores ? (
             <span className="inline-flex items-center whitespace-nowrap text-xs font-medium tabular-nums text-text-secondary">
               {statusText}
             </span>
           ) : (
-            <div className="inline-flex items-center justify-center gap-1.5 text-base tabular-nums">
-              <span className={awayWon ? "font-semibold text-text-primary" : "font-medium text-text-secondary"}>
-                {game.AWAY_SCORE}
-              </span>
-              <span className="text-xs text-text-muted">-</span>
-              <span className={homeWon ? "font-semibold text-text-primary" : "font-medium text-text-secondary"}>
-                {game.HOME_SCORE}
-              </span>
+            <div className="flex flex-col items-center gap-0.5">
+              <div className="inline-flex items-center justify-center gap-1.5 text-base tabular-nums">
+                <span className={scoreClass(awayWon, (awayScore ?? 0) > (homeScore ?? 0))}>{awayScore}</span>
+                <span className="text-xs text-text-muted">-</span>
+                <span className={scoreClass(homeWon, (homeScore ?? 0) > (awayScore ?? 0))}>{homeScore}</span>
+              </div>
+              {lv && statusText}
             </div>
           )}
         </div>
@@ -199,7 +217,7 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
               {extra.join(" · ")}
             </p>
           )
-        ) : onPredict ? (
+        ) : onPredict && !isLive ? (
           <button
             type="button"
             aria-label={tr ? "Tahmin" : "Predict"}

@@ -3,7 +3,7 @@
 NBA game & player ML prediction platform: Python 3.12 analytical data pipeline, FastAPI inference/store service (`src/`), and React 19 / TypeScript / Tailwind frontend (`frontend/`). Single source of truth for all AI agents (`CLAUDE.md`, `GEMINI.md`, `CODEX.md` point here).
 
 ## Commands
-- **Start all:** `./scripts/start_all.sh` (FastAPI `127.0.0.1:8001`, built frontend via `vite preview` `localhost:5173`, no file watcher; API only: `.venv/bin/python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8001`).
+- **Start all:** `./scripts/start_all.sh` (FastAPI `127.0.0.1:8001`, built frontend via `vite preview` `localhost:5173`, live replay mock `127.0.0.1:8010`, no file watcher; API only: `.venv/bin/python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8001`).
 - **Daily update & store:** `PYTHONPATH=. python3 main.py --update-data` | `PYTHONPATH=. python3 scripts/build_frontend_store.py`.
 - **Paper trading & reports:** `PYTHONPATH=. python3 scripts/paper_trading_snapshot.py --season 2026-27` | `PYTHONPATH=. python3 scripts/paper_ledger_report.py --season 2026-27` | `PYTHONPATH=. python3 scripts/refresh_reports.py`.
 - **Walk-forward benchmark:** `PYTHONPATH=. python3 scripts/walk_forward_benchmark.py`.
