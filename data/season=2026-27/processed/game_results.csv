@@ -406,3 +406,5 @@ GAME_ID,GAME_DATE,HOME_TEAM_ABBREVIATION,HOME_TEAM_NAME,HOME_SCORE,AWAY_TEAM_ABB
 0022601213,2026-12-07,TOR,Raptors,117,CHA,Hornets,111,TOR,CHA,Regular Season,False,Final,7.0,,,0,0,False,False,Scotiabank Arena,"Toronto, ON"
 0022601214,2026-12-07,CHI,Bulls,91,BKN,Nets,118,BKN,CHI,Regular Season,False,Final,7.0,,,0,0,False,False,United Center,"Chicago, IL"
 0022601215,2026-12-07,NOP,Pelicans,119,GSW,Warriors,120,GSW,NOP,Regular Season,False,Final,7.0,,,0,0,False,False,Smoothie King Center,"New Orleans, LA"
+0022601229,2026-12-08,ATL,Hawks,97,BOS,Celtics,111,BOS,ATL,Regular Season,False,Final,7.0,Emirates NBA Cup,,0,0,False,False,,", "
+0022601230,2026-12-08,MEM,Grizzlies,91,SAS,Spurs,109,SAS,MEM,Regular Season,False,Final,7.0,Emirates NBA Cup,,0,0,False,False,,", "
