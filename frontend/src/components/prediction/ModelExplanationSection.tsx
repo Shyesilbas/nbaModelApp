@@ -3,7 +3,7 @@ import { Info } from "lucide-react";
 import TeamLogo from "../TeamLogo";
 import { Tabs } from "../common";
 import type { TeamInfo } from "./types";
-import { formatFeatureInsight, type ExplanationContext } from "./featureLabels";
+import { formatFeatureInsight, mergeStrength, withStrengthContext, type ExplanationContext } from "./featureLabels";
 import { useLanguage } from "../../context/useLanguage";
 import type { FeatureImpact, PredictionExplanation } from "../../types/prediction";
 
@@ -34,7 +34,8 @@ function ReasonRow({
     homeInfo,
     awayInfo,
     ctx,
-    language
+    language,
+    feature.source
   );
   const influence = formatted.neutralBadge ? "NEUTRAL" : feature.influence;
   const team = influence === "FAVORS_HOME" ? homeInfo : influence === "FAVORS_AWAY" ? awayInfo : null;
@@ -56,10 +57,10 @@ function ReasonRow({
             <span>{tr ? "Değişken" : "Feature"}: <strong>{feature.feature_name}</strong></span>
             <span>{tr ? "Ham değer" : "Raw value"}: <strong>{feature.value}</strong></span>
             <span>
-              SHAP:{" "}
+              {feature.source ? (tr ? "Katkı (sayı)" : "Contribution (pts)") : "SHAP"}:{" "}
               <strong className={feature.contribution >= 0 ? "text-status-success-text" : "text-status-error-text"}>
                 {feature.contribution >= 0 ? "+" : ""}
-                {feature.contribution.toFixed(4)}
+                {feature.contribution.toFixed(feature.source ? 2 : 4)}
               </strong>
             </span>
           </p>
@@ -88,6 +89,11 @@ function ReasonRow({
 
 type PredictionResult = {
   explanation?: PredictionExplanation | null;
+  score_prediction?: {
+    predicted_pace?: number | null;
+    predicted_home_off_rtg?: number | null;
+    predicted_away_off_rtg?: number | null;
+  };
   win_probability?: {
     predicted_winner?: string;
     home_win_probability?: number;
@@ -114,32 +120,41 @@ export function ModelExplanationSection({
   const isInactiveRestFlag = (f: FeatureImpact) =>
     (f.feature_name === "IS_B2B" || f.feature_name === "OPP_IS_B2B") && f.value === 0;
 
-  // Kazanma olasiligi modelinin one cikan en onemli 5 sebebi
+  // Kazanma olasiligi modelinin one cikan en onemli 5 sebebi; birbirine cok bagli guc olculeri tek sebep olur
+  const winFeatures = useMemo(() => mergeStrength(explanation?.win_probability?.features ?? []), [explanation]);
   const winTop5 = useMemo(() => {
-    const list: FeatureImpact[] = explanation?.win_probability?.features ?? [];
-    return [...list]
+    return [...winFeatures]
       .filter((f) => Math.abs(f.contribution) > 0.0001 && !isInactiveRestFlag(f))
       .sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution))
       .slice(0, 5);
-  }, [explanation]);
+  }, [winFeatures]);
 
-  // Skor modelinin one cikan en onemli 5 sebebi
+  // Skor modelinin one cikan en onemli 5 sebebi. Alt modellerin katkilari farkli birimlerde (skor farki sayi,
+  // hucum 100 pozisyon basina sayi, tempo pozisyon); hepsi tahmini sayiya cevrilir ki karsilastirilabilsin.
+  const scorePred = result?.score_prediction;
   const scoreTop5 = useMemo(() => {
     const score = explanation?.score_prediction;
     if (!score) return [];
+    const pace = scorePred?.predicted_pace ?? 100;
+    const rtgSum = (scorePred?.predicted_home_off_rtg ?? 112) + (scorePred?.predicted_away_off_rtg ?? 112);
+    const tag = (list: FeatureImpact[] | undefined, source: FeatureImpact["source"], toPoints: number) =>
+      (list ?? []).map((f) => ({ ...f, source, contribution: f.contribution * toPoints }));
     const combined: FeatureImpact[] = [
-      ...(score.margin_features ?? []),
-      ...(score.pace_features ?? []),
-      ...(score.home_rtg_features ?? []),
-      ...(score.away_rtg_features ?? []),
+      ...tag(mergeStrength(score.margin_features ?? []), "margin", 1),
+      ...tag(score.pace_features, "pace", rtgSum / 100),
+      ...tag(score.home_rtg_features, "home_rtg", pace / 100),
+      ...tag(score.away_rtg_features, "away_rtg", pace / 100),
     ];
     return [...combined]
       .filter((f) => Math.abs(f.contribution) > 0.0001 && !isInactiveRestFlag(f))
       .sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution))
       .slice(0, 5);
-  }, [explanation]);
+  }, [explanation, scorePred]);
 
-  const winContext = explanation?.win_probability?.context;
+  const winContext = useMemo<ExplanationContext | undefined>(
+    () => withStrengthContext(explanation?.win_probability?.context, explanation?.win_probability?.features),
+    [explanation]
+  );
   const activeFeatures = activeTab === "win" ? winTop5 : scoreTop5;
 
   const totalImpact = useMemo(() => {
@@ -179,7 +194,8 @@ export function ModelExplanationSection({
       homeInfo,
       awayInfo,
       winContext,
-      language
+      language,
+      activeFeatures[0].source
     )
     : null;
 
@@ -191,7 +207,8 @@ export function ModelExplanationSection({
       homeInfo,
       awayInfo,
       winContext,
-      language
+      language,
+      activeFeatures[1].source
     )
     : null;
 

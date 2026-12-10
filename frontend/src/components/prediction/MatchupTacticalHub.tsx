@@ -1,7 +1,7 @@
 import { Activity, Shield, TrendingUp } from "lucide-react";
 import type { TeamInfo } from "./types";
 import type { FeatureImpact, NormalizedPrediction } from "../../types/prediction";
-import { formatFeatureInsight } from "./featureLabels";
+import { formatFeatureInsight, mergeStrength, withStrengthContext } from "./featureLabels";
 import { useLanguage } from "../../context/useLanguage";
 
 interface MatchupTacticalHubProps {
@@ -40,8 +40,8 @@ export function MatchupTacticalHub({
   const homeOffRtg = score?.predicted_home_off_rtg != null ? score.predicted_home_off_rtg.toFixed(1) : "--";
   const awayOffRtg = score?.predicted_away_off_rtg != null ? score.predicted_away_off_rtg.toFixed(1) : "--";
 
-  const winContext = expl?.win_probability?.context;
-  const activeWinFeatures = (expl?.win_probability?.features ?? [])
+  const winContext = withStrengthContext(expl?.win_probability?.context, expl?.win_probability?.features);
+  const activeWinFeatures = mergeStrength(expl?.win_probability?.features ?? [])
     .filter((f) => Math.abs(f.contribution) > 0.0001 && !isInactiveRestFlag(f))
     .sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution));
 

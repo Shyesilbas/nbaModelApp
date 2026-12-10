@@ -1,0 +1,102 @@
+{
+  "drift_n": 150,
+  "drift_k": 0.5,
+  "games": 5020,
+  "per_season": [
+    {
+      "season": "2022-23",
+      "games": 1248,
+      "w": 0.348,
+      "bias_model": -0.43,
+      "mae_pred_total": 14.797,
+      "mae_base_total": 14.972,
+      "mae_shrink": 14.868,
+      "mae_drift": 14.794,
+      "mae_both": 14.863,
+      "mae_base_drift": 14.955
+    },
+    {
+      "season": "2023-24",
+      "games": 1259,
+      "w": 0.578,
+      "bias_model": 0.64,
+      "mae_pred_total": 14.687,
+      "mae_base_total": 14.779,
+      "mae_shrink": 14.664,
+      "mae_drift": 14.625,
+      "mae_both": 14.619,
+      "mae_base_drift": 14.731
+    },
+    {
+      "season": "2024-25",
+      "games": 1256,
+      "w": 0.613,
+      "bias_model": 0.78,
+      "mae_pred_total": 14.894,
+      "mae_base_total": 15.021,
+      "mae_shrink": 14.878,
+      "mae_drift": 14.906,
+      "mae_both": 14.91,
+      "mae_base_drift": 15.026
+    },
+    {
+      "season": "2025-26",
+      "games": 1257,
+      "w": 0.654,
+      "bias_model": 0.78,
+      "mae_pred_total": 15.291,
+      "mae_base_total": 15.378,
+      "mae_shrink": 15.287,
+      "mae_drift": 15.271,
+      "mae_both": 15.273,
+      "mae_base_drift": 15.379
+    }
+  ],
+  "pooled_mae": {
+    "pred_total": 14.917,
+    "base_total": 15.038,
+    "shrink": 14.924,
+    "drift": 14.899,
+    "both": 14.916,
+    "base_drift": 15.023
+  },
+  "vs_model": {
+    "SHRINK": {
+      "mean": 0.007,
+      "ci_low": -0.031,
+      "ci_high": 0.046
+    },
+    "DRIFT": {
+      "mean": -0.018,
+      "ci_low": -0.046,
+      "ci_high": 0.009
+    },
+    "BOTH": {
+      "mean": -0.001,
+      "ci_low": -0.051,
+      "ci_high": 0.049
+    }
+  },
+  "vs_last10": {
+    "PRED_TOTAL": {
+      "mean": -0.12,
+      "ci_low": -0.203,
+      "ci_high": -0.037
+    },
+    "SHRINK": {
+      "mean": -0.113,
+      "ci_low": -0.162,
+      "ci_high": -0.063
+    },
+    "DRIFT": {
+      "mean": -0.138,
+      "ci_low": -0.218,
+      "ci_high": -0.059
+    },
+    "BOTH": {
+      "mean": -0.121,
+      "ci_low": -0.173,
+      "ci_high": -0.07
+    }
+  }
+}

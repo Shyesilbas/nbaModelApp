@@ -11,6 +11,8 @@ export interface FeatureImpact {
   value: number;
   contribution: number;
   influence?: "FAVORS_HOME" | "FAVORS_AWAY" | "NEUTRAL" | string;
+  /** Score sub-model the impact comes from; set in the view, it decides which team a feature describes. */
+  source?: "margin" | "pace" | "home_rtg" | "away_rtg";
 }
 
 export interface PredictionExplanation {

@@ -1,4 +1,5 @@
 import type { TeamInfo } from "./types";
+import type { FeatureImpact } from "../../types/prediction";
 
 export interface ExplanationContext {
   home_games_played?: number;
@@ -8,7 +9,19 @@ export interface ExplanationContext {
   home_is_b2b?: boolean;
   away_is_b2b?: boolean;
   elo_blend_weight?: number;
+  /** Home-perspective values behind the combined team strength reason (set by the explanation view). */
+  strength_elo_diff?: number | null;
+  strength_net_rtg_diff?: number | null;
 }
+
+/**
+ * Win-model features that all measure how good a team is. They are strongly correlated, so the
+ * linear model gives one of them (last-10 record) a negative weight next to the others; shown one
+ * by one, that reads as "the better record counts against the better team". The explanation view
+ * sums their contributions into one reason with this key.
+ */
+export const TEAM_STRENGTH_KEY = "TEAM_STRENGTH";
+export const TEAM_STRENGTH_PARTS = ["ELO_DIFF", "CLEAN_NET_RTG_DIFF_LAST_10", "WINRATE_DIFF_LAST_10"];
 
 export interface FormattedFeatureInfo {
   neutralBadge?: boolean;
@@ -17,6 +30,30 @@ export interface FormattedFeatureInfo {
   insight: string;
   simpleValue?: string;
   categoryIcon?: "trophy" | "zap" | "clock" | "home" | "target" | "shield" | "scale" | "activity";
+}
+
+/**
+ * Sums the win-model strength features (Elo, clean net rating, last-10 record) into one reason.
+ * They carry nearly the same information, so the linear model offsets one with another; listed
+ * apart they contradict each other, together they are the honest strength signal.
+ */
+export function mergeStrength(list: FeatureImpact[]): FeatureImpact[] {
+  const parts = list.filter((f) => TEAM_STRENGTH_PARTS.includes(f.feature_name));
+  if (parts.length < 2) return list;
+  const contribution = parts.reduce((sum, f) => sum + f.contribution, 0);
+  const merged: FeatureImpact = {
+    feature_name: TEAM_STRENGTH_KEY,
+    value: Number(contribution.toFixed(4)),
+    contribution,
+    influence: contribution > 0.01 ? "FAVORS_HOME" : contribution < -0.01 ? "FAVORS_AWAY" : "NEUTRAL",
+  };
+  return [merged, ...list.filter((f) => !TEAM_STRENGTH_PARTS.includes(f.feature_name))];
+}
+
+/** Adds the raw Elo and net rating gaps that the combined strength reason prints. */
+export function withStrengthContext(ctx: ExplanationContext | undefined, features: FeatureImpact[] | undefined): ExplanationContext {
+  const valueOf = (name: string) => features?.find((f) => f.feature_name === name)?.value ?? null;
+  return { ...ctx, strength_elo_diff: valueOf("ELO_DIFF"), strength_net_rtg_diff: valueOf("CLEAN_NET_RTG_DIFF_LAST_10") };
 }
 
 const FORM_WINDOW = 10;
@@ -37,7 +74,8 @@ export function formatFeatureInsight(
   homeInfo: TeamInfo,
   awayInfo: TeamInfo,
   ctx?: ExplanationContext,
-  language: "tr" | "en" = "tr"
+  language: "tr" | "en" = "tr",
+  source?: FeatureImpact["source"]
 ): FormattedFeatureInfo {
   const tr = language === "tr";
   const key = featureKey.toUpperCase();
@@ -81,16 +119,25 @@ export function formatFeatureInsight(
   }
 
   if (key === "ABS_DELTA" || key === "OPP_ABS_DELTA") {
-    const subject = key.startsWith("OPP_") ? awayInfo : homeInfo;
+    // Each offense model sees its own team as ABS_DELTA and the opponent as OPP_ABS_DELTA.
+    const isOpp = key.startsWith("OPP_");
+    const own = source === "away_rtg" ? awayInfo : homeInfo;
+    const other = source === "away_rtg" ? homeInfo : awayInfo;
+    const subject = isOpp ? other : own;
     const pts = Math.abs(value).toFixed(1);
+    const missing = value < 0;
     return {
-      title: `${subject.abbr} ${tr ? "Kadro Hücum Etkisi" : "Availability Impact"}`,
+      title: `${subject.abbr} ${tr ? "Kadro Durumu" : "Availability"}`,
       category: tr ? "Kadro & Güç" : "Roster & Strength",
       categoryIcon: "activity",
-      simpleValue: `${value >= 0 ? "+" : ""}${value.toFixed(1)} (${pts})`,
-      insight: tr
-        ? `${subject.name} kadrosundaki eksik veya kısıtlı oyuncuların hücum verimliliği üzerindeki tahmini net etkisi.`
-        : `Estimated offensive efficiency adjustment from unavailable or restricted players for ${subject.name}.`,
+      simpleValue: `${value >= 0 ? "+" : ""}${value.toFixed(1)} ${tr ? "Kadro puanı" : "availability pts"}`,
+      insight: !isOpp || !source
+        ? tr
+          ? `${subject.name} kadrosu normal hâlinin ${pts} puan ${missing ? "altında" : "üstünde"}; bu, ${subject.name} hücumunun beklentisini ${missing ? "düşürüyor" : "yükseltiyor"}.`
+          : `${subject.name} is ${pts} points ${missing ? "below" : "above"} its usual availability, which ${missing ? "lowers" : "raises"} its expected offense.`
+        : tr
+          ? `${subject.name} kadrosu normal hâlinin ${pts} puan ${missing ? "altında" : "üstünde"}; bu, ${own.name} hücumunun beklentisini ${missing ? "yükseltiyor" : "düşürüyor"}.`
+          : `${subject.name} is ${pts} points ${missing ? "below" : "above"} its usual availability, which ${missing ? "raises" : "lowers"} the expected ${own.name} offense.`,
     };
   }
 
@@ -130,6 +177,28 @@ export function formatFeatureInsight(
       insight: tr
         ? `Sahaya çıkacak oyuncuların dakika ağırlıklı ilk beş başlangıç profili ${favoredTeam.name} lehine öne çıkıyor.`
         : `Minute-weighted starting experience among active players favors ${favoredTeam.name}.`,
+    };
+  }
+
+  // 3a. Combined team strength (Elo, clean net rating and last-10 record summed)
+  if (key === TEAM_STRENGTH_KEY) {
+    const elo = ctx?.strength_elo_diff;
+    const net = ctx?.strength_net_rtg_diff;
+    const side = (v: number) => (v > 0 ? homeInfo.abbr : awayInfo.abbr);
+    const parts: string[] = [];
+    if (elo != null && Math.round(Math.abs(elo)) > 0) parts.push(`Elo: ${side(elo)} +${Math.abs(elo).toFixed(0)}`);
+    if (net != null && Math.abs(net) >= 0.1) parts.push(`${tr ? "Net verimlilik" : "Net rating"}: ${side(net)} +${Math.abs(net).toFixed(1)}`);
+    const homeRec = formatRecord(ctx?.home_winrate_last_10, ctx?.home_games_played);
+    const awayRec = formatRecord(ctx?.away_winrate_last_10, ctx?.away_games_played);
+    if (homeRec && awayRec) parts.push(`${tr ? "Kayıt" : "Record"}: ${homeInfo.abbr} ${homeRec} · ${awayInfo.abbr} ${awayRec}`);
+    return {
+      title: tr ? "Takım Gücü" : "Team Strength",
+      category: tr ? "Kadro & Güç" : "Roster & Strength",
+      categoryIcon: "trophy",
+      simpleValue: parts.join(" · ") || undefined,
+      insight: tr
+        ? `Elo, son ${FORM_WINDOW} maçtaki net verimlilik ve galibiyet kaydı birlikte değerlendirildiğinde ${favoredTeam.name} daha güçlü görünüyor.`
+        : `Taking Elo, last-${FORM_WINDOW} net rating and record together, ${favoredTeam.name} looks stronger.`,
     };
   }
 
@@ -283,7 +352,7 @@ export function formatFeatureInsight(
   }
 
   if (key.includes("OFF_RTG_")) {
-    const isOpp = key.startsWith("OPP_");
+    const isOpp = key.startsWith("OPP_") !== (source === "away_rtg");
     const team = isOpp ? awayInfo : homeInfo;
     return {
       title: `${team.abbr} ${tr ? "Hücum Verimliliği" : "Offensive Rating"}`,
@@ -297,7 +366,7 @@ export function formatFeatureInsight(
   }
 
   if (key.includes("DEF_RTG_")) {
-    const isOpp = key.startsWith("OPP_");
+    const isOpp = key.startsWith("OPP_") !== (source === "away_rtg");
     const team = isOpp ? awayInfo : homeInfo;
     return {
       title: `${team.abbr} ${tr ? "Savunma Verimliliği" : "Defensive Rating"}`,
@@ -409,6 +478,8 @@ export function formatFeatureInsight(
     const isOpp = key.startsWith("OPP_");
     const subject = key.includes("DIFF") || key.includes("COLLISION") ? favoredTeam : isOpp ? awayInfo : homeInfo;
     return {
+      // Pace moves both scores, so it favors neither team
+      neutralBadge: source === "pace" || undefined,
       title: isOpp || !key.includes("DIFF")
         ? `${subject.abbr} ${tr ? "Maç Temposu" : "Game Pace"}`
         : tr
