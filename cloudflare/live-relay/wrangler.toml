@@ -5,6 +5,7 @@ workers_dev = true
 # Keep variables set in the dashboard across deploys (secrets are always kept).
 keep_vars = true
 
+# Every 5 minutes: GitHub workflow scheduler (src/dispatch.js, secret GITHUB_DISPATCH_TOKEN) and the
 # Supabase settle job (src/settle.js). Needs SUPABASE_SECRET_KEY, added with type Secret (Cloudflare
 # dashboard: Worker > Settings > Variables and Secrets); without it each run logs that and stops.
 [triggers]

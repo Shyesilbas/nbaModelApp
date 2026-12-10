@@ -12,8 +12,8 @@ name: pages demo
 # (fixtures, players, model tracking, injuries, today's and tomorrow's predictions), adds new games,
 # saves the export back to the release and deploys.
 #
-# Dispatched by morning-sync.yml after the daily data sync, and by snapshot.yml (every 10 minutes, all
-# day) after each ledger commit or when NBA has published an injury report whose statuses differ from the one the site uses;
+# Dispatched by morning-sync.yml after the daily data sync, and by snapshot.yml (started by the Worker
+# around tip-offs and hourly on game days) after each ledger commit or when NBA has published an injury report whose statuses differ from the one the site uses;
 # the hourly schedule is only a fallback, since GitHub drops most scheduled runs.
 # A push that changes the site's code or config rebuilds it too (bot data commits use GITHUB_TOKEN,
 # which does not trigger push events, so they keep going through the dispatches above).

@@ -7,6 +7,7 @@
 // Browsers on other websites are turned away (403 before any upstream fetch), so a page elsewhere
 // cannot spend this Worker's daily request allowance. Requests without an Origin header (curl, a
 // browser tab opened on the URL itself) are still answered, which keeps the Worker easy to test.
+import { dispatch, tokenStatus } from "./dispatch.js";
 import { keyStatus, settle } from "./settle.js";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
@@ -41,6 +42,10 @@ export default {
     if (url.pathname === "/settle/status") {
       return new Response(await keyStatus(env), { headers: { ...headers, "Cache-Control": "no-store" } });
     }
+    // Same for the GitHub token of the workflow scheduler.
+    if (url.pathname === "/dispatch/status") {
+      return new Response(await tokenStatus(env), { headers: { ...headers, "Cache-Control": "no-store" } });
+    }
     if (url.pathname !== "/espn/scoreboard" && url.pathname !== "/espn/summary") {
       return new Response("Not found", { status: 404, headers });
     }
@@ -57,7 +62,9 @@ export default {
   },
 
   // Cron trigger (wrangler.toml): pick'em payouts, draft and stat pick lines, prizes (settle.js).
-  async scheduled(_controller, env, ctx) {
+  // Also starts GitHub workflows around tip-offs (dispatch.js).
+  async scheduled(controller, env, ctx) {
     ctx.waitUntil(settle(env));
+    ctx.waitUntil(dispatch(env, console.log, new Date(controller.scheduledTime)));
   },
 };

@@ -1,19 +1,15 @@
 name: paper trading snapshot
 
 # Freezes each game's prediction shortly before tip-off with the newest official injury report.
-# GitHub cron cannot be scheduled per game and skips or delays runs (the first night only one of
-# about twelve fired), so it is set every 10 minutes during US game hours (UTC, covers daylight
-# and standard time) with a 30 minute window: the first run in the window freezes the game, so with
-# runs 10 minutes apart a game is frozen 20 to 30 minutes before tip-off (27 for a :00 or :30 tip with
-# the :03, :13, ... dispatches). The official injury report is republished at :00, :15, :30 and :45,
-# so the run sees the report from the last quarter hour; statuses rarely change after that. Runs with no game due exit before any
-# network call. Data inputs come from scripts/ops/publish_snapshot_data.py (run each morning).
-# The external cron dispatches it every 10 minutes around the clock (3,13,...,53 * * * *), not only in
-# game hours, because each run also rebuilds the Pages demo when a newer injury report changes a status.
+# Dispatched by the Cloudflare Worker "nba-live" (cloudflare/live-relay/src/dispatch.js), which knows each
+# game's tip-off from Supabase: 25 to 30 minutes before a tip-off (freezes the game), again 10 to 15
+# minutes before (a second chance; frozen games are skipped), and once an hour on game days from 15:00 UTC
+# so the Pages demo follows injury status changes (pages_stale.py). GitHub's own cron drops most runs and
+# an outside cron every 10 minutes spent Actions minutes on runs with nothing to do, so neither is used.
+# The official injury report is republished at :00, :15, :30 and :45, so the run sees the report from
+# the last quarter hour. Runs with no game due exit before any network call. Data inputs come from
+# scripts/ops/publish_snapshot_data.py (run each morning).
 on:
-  schedule:
-    - cron: "5,15,25,35,45,55 22-23,0-3 * * 1-5"
-    - cron: "5,15,25,35,45,55 15-23,0-3 * * 0,6"
   workflow_dispatch:
     inputs:
       pre_tip:
@@ -32,30 +28,6 @@ permissions:
   contents: write
 
 jobs:
-  # GitHub drops nearly all scheduled runs of morning-sync.yml, while this workflow is dispatched
-  # every 10 minutes by an external cron. The first dispatch of the UTC day therefore starts the
-  # morning sync if it has not succeeded yet (at most 3 failed attempts per day). The sync is a no-op
-  # when nothing is missing, and workflow_dispatch from GITHUB_TOKEN is allowed to start a new run.
-  ensure-morning-sync:
-    runs-on: ubuntu-latest
-    timeout-minutes: 2
-    permissions:
-      actions: write
-    steps:
-      - name: Dispatch morning sync if it has not run today
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          today=$(date -u +%F)
-          runs=$(gh run list --workflow morning-sync.yml --created ">=$today" --limit 50 --json status,conclusion)
-          ok=$(echo "$runs" | jq '[.[] | select(.status != "completed" or .conclusion == "success")] | length')
-          failed=$(echo "$runs" | jq '[.[] | select(.status == "completed" and .conclusion != "success")] | length')
-          if [ "$ok" -gt 0 ]; then echo "Morning sync already ran or is running today."; exit 0; fi
-          if [ "$failed" -ge 3 ]; then echo "Morning sync failed $failed times today, not retrying."; exit 0; fi
-          gh workflow run morning-sync.yml --ref main
-          echo "Dispatched morning sync."
-
   snapshot:
     runs-on: ubuntu-latest
     timeout-minutes: 10

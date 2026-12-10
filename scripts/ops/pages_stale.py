@@ -3,7 +3,7 @@
 
 The demo's predictions are computed when the site is built (scripts/ops/build_static_site.py, which
 records the report it saw in ``api/site.json``: publish time and content fingerprint). snapshot.yml runs
-this every 10 minutes and dispatches pages.yml on "stale". NBA republishes the report every 15 minutes,
+this (around tip-offs and hourly on game days) and dispatches pages.yml on "stale". NBA republishes the report every 15 minutes,
 mostly unchanged (one day's 40 overnight reports had one content), so a newer report counts as stale only
 when its fingerprint (listed games, teams not yet submitted, player statuses) differs from the site's.
 A site without a fingerprint, or a report that cannot be read, falls back to comparing times; a site
