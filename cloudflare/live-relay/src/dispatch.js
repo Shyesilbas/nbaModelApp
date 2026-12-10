@@ -45,9 +45,8 @@ export function plan(now, starts) {
   return [...out];
 }
 
-async function upcomingStarts(env) {
+async function upcomingStarts(env, now) {
   const base = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/$/, "");
-  const now = new Date();
   const until = new Date(now.getTime() + 14 * 3600_000);
   const res = await fetch(
     `${base}/rest/v1/games?select=start_utc&start_utc=gt.${now.toISOString()}&start_utc=lt.${until.toISOString()}`,
@@ -85,7 +84,7 @@ export async function dispatch(env, log = console.log, now = new Date()) {
   }
   let starts = [];
   try {
-    starts = await upcomingStarts(env);
+    starts = await upcomingStarts(env, now);
   } catch (err) {
     log(`could not read tip-off times: ${err instanceof Error ? err.message : String(err)}`);
   }
