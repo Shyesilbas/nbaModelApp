@@ -44,7 +44,7 @@ jobs:
     timeout-minutes: 30
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.first_deploy.outputs.page_url || steps.retry_deploy.outputs.page_url }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -120,5 +120,13 @@ jobs:
         with:
           path: frontend/dist
 
-      - id: deployment
+      # GitHub's artifact API sometimes does not list an artifact right after the upload ("No artifacts
+      # named github-pages"); the deploy is tried once more after a pause instead of failing the build.
+      - id: first_deploy
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.first_deploy.outcome == 'failure'
+        run: sleep 30
+      - id: retry_deploy
+        if: steps.first_deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
