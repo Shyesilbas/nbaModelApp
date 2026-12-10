@@ -235,26 +235,27 @@ export function PlayerMatchupModal({
         );
       }
 
-      if (Math.abs(diffPct) >= 5) {
-        if (tr) {
-          const dir = diffPct > 0 ? "artış" : "azalış";
-          parts.push(
-            `Model bu maç için ${ptsProj.toFixed(1)} sayı (${diffPct > 0 ? "+" : ""}${diffPct.toFixed(1)}% ${dir}) öngörmektedir. ` +
-              `Bu projeksiyon; takımın beklenen maç temposu (${teamInfo.abbr} - ${opponentInfo.abbr}) ve oyuncunun kullanım hacmi (USG) ile doğrudan ilişkilidir.`
-          );
-        } else {
-          const dir = diffPct > 0 ? "surge" : "dip";
-          parts.push(
-            `The model projects ${ptsProj.toFixed(1)} PTS (${diffPct > 0 ? "+" : ""}${diffPct.toFixed(1)}% ${dir}) for this matchup. ` +
-              `This projection directly incorporates matchup pace dynamics (${teamInfo.abbr} vs ${opponentInfo.abbr}) and implied offensive usage.`
-          );
-        }
-      } else {
-        parts.push(
-          tr
-            ? `Modelin ${ptsProj.toFixed(1)} sayı tahmini, oyuncunun temel sezon standartlarıyla dengeli bir uyum göstermektedir.`
-            : `The model's projection of ${ptsProj.toFixed(1)} PTS closely tracks the player's core season baseline.`
-        );
+      const uncertain = player.status === "QUESTIONABLE" || player.status === "DOUBTFUL";
+      const minProj = player.predicted_min;
+      const vsSeason = Math.abs(diffPct) >= 5
+        ? tr
+          ? `, sezon ortalamasının %${Math.abs(diffPct).toFixed(0)} ${diffPct > 0 ? "üstünde" : "altında"}`
+          : `, ${Math.abs(diffPct).toFixed(0)}% ${diffPct > 0 ? "above" : "below"} his season average`
+        : tr
+          ? ", sezon ortalamasına yakın"
+          : ", close to his season average";
+      parts.push(tr ? `Model bu maç için ${ptsProj.toFixed(1)} sayı öngörüyor${vsSeason}.` : `The model projects ${ptsProj.toFixed(1)} PTS${vsSeason}.`);
+      // Minutes are the main driver of a player's line; for an uncertain player they are an expected value, so not shown
+      if (!uncertain && minProj != null && minProj > 0) {
+        const dMin = minProj - stats5.min;
+        const minNote = Math.abs(dMin) >= 3
+          ? tr
+            ? `son ${stats5.count} maçtaki ${stats5.min.toFixed(1)} dakikadan ${dMin > 0 ? "fazla" : "az"}`
+            : `${dMin > 0 ? "more" : "fewer"} than his ${stats5.min.toFixed(1)} over the last ${stats5.count}`
+          : tr
+            ? "son maçlarıyla aynı düzeyde"
+            : "in line with his recent games";
+        parts.push(tr ? `Beklenen süre ${minProj.toFixed(1)} dakika, ${minNote}.` : `Expected playing time is ${minProj.toFixed(1)} minutes, ${minNote}.`);
       }
     } else if (!seasonAverages) {
       parts.push(
@@ -270,27 +271,24 @@ export function PlayerMatchupModal({
       );
     }
 
-    const pos = player.position_group || (tr ? "Oyuncu" : "Player");
-    parts.push(
-      tr
-        ? `${opponentInfo.name} (${opponentInfo.abbr}) savunmasına karşı ${pos} pozisyonunda ana hücum/rotasyon aktörü olarak sahada yer alması bekleniyor.`
-        : `Expected to feature as a primary rotation/offensive contributor at ${pos} against the ${opponentInfo.name} (${opponentInfo.abbr}) defense.`
-    );
-
-    if (player.scale_factor && player.raw_pts && Math.abs(player.scale_factor - 1) >= 0.005) {
-      const scalePercent = ((player.scale_factor - 1) * 100).toFixed(1);
-      const isPositive = player.scale_factor >= 1.0;
+    if (player.status === "QUESTIONABLE" || player.status === "DOUBTFUL") {
       parts.push(
         tr
-          ? `Skor modeli senkronizasyonu: Ham bireysel model tahmini ${player.raw_pts.toFixed(1)} PTS iken, ` +
-              `takımın hedeflenen maç skoru doğrultusunda ${player.scale_factor.toFixed(3)}x katsayısı (${isPositive ? "+" : ""}${scalePercent}%) uygulanarak ${player.predicted_pts.toFixed(1)} PTS olarak kalibre edilmiştir.`
-          : `Score model synchronization: Unconstrained individual projection was ${player.raw_pts.toFixed(1)} PTS, ` +
-              `calibrated by ${player.scale_factor.toFixed(3)}x (${isPositive ? "+" : ""}${scalePercent}%) to match projected team totals at ${player.predicted_pts.toFixed(1)} PTS.`
+          ? `Resmi raporda ${player.status === "DOUBTFUL" ? "şüpheli" : "belirsiz"}; değerler oynarsa beklenen çizgidir. Oynamazsa payı takım arkadaşlarına dağıtılmıştır.`
+          : `Listed ${player.status === "DOUBTFUL" ? "doubtful" : "questionable"}; the line assumes he plays. His share is spread to teammates in case he sits.`
+      );
+    }
+
+    if (player.scale_factor && player.raw_pts && player.scale_factor < 0.97) {
+      parts.push(
+        tr
+          ? `Oyuncu modelinin ham tahmini ${player.raw_pts.toFixed(1)} sayıydı; oyuncuların toplamı takımın beklenen skoruna uysun diye ${player.predicted_pts.toFixed(1)} sayıya indirildi.`
+          : `The player model alone said ${player.raw_pts.toFixed(1)} PTS; it was lowered to ${player.predicted_pts.toFixed(1)} so the roster adds up to the projected team score.`
       );
     }
 
     return parts;
-  }, [player, stats5, seasonAverages, teamInfo, opponentInfo, tr]);
+  }, [player, stats5, seasonAverages, tr]);
 
   if (!player) return null;
 

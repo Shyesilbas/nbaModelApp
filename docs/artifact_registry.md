@@ -65,5 +65,6 @@
 | **Rotasyon Ayrıştırma Deneyi**| [`reports/backtests/2026-10-25_win_rotation_continuity/README.md`](../reports/backtests/2026-10-25_win_rotation_continuity/README.md) | `v12` rotasyon devamlılığı ve eksik dakika deneyi |
 | **WIN Canlı Kadro Gölge Adayı** | [`reports/backtests/2026-11-16_win_live_roster_shadow/README.md`](../reports/backtests/2026-11-16_win_live_roster_shadow/README.md) | Canlı varsayımla eğitilmiş WIN adayı, walk-forward ölçümü ve önceden sabitlenmiş karar kuralı |
 | **Toplam Skor Düzeltme Deneyi** | [`reports/backtests/2026-12-10_total_shrink/README.md`](../reports/backtests/2026-12-10_total_shrink/README.md) | Toplamı son-10 ortalamasına çekme ve sezon içi sapma düzeltmesi; kazanç yok, uygulanmadı |
+| **Oyuncu Sayı Uzlaştırma Deneyi** | [`reports/backtests/2026-12-10_player_reconciliation/README.md`](../reports/backtests/2026-12-10_player_reconciliation/README.md) | Oyuncu sayılarını takım skoruna uydurma kuralları; mevcut kural korundu |
 | **Kadro Elo Düzeltme Deneyi** | [`reports/backtests/2026-10-24_roster_elo_adjustment/README.md`](../reports/backtests/2026-10-24_roster_elo_adjustment/README.md) | Açılış Elo kadro yetenek düzeltmesi analizi |
 | **Erken Sezon Geçiş Raporu** | [`docs/early_season_transitions.md`](early_season_transitions.md) | Sezon başı prior devir kuralları |

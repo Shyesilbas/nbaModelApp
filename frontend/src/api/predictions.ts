@@ -57,6 +57,8 @@ type RawPlayerProjection = {
   proj_ast?: number;
   proj_pra?: number;
   proj_min?: number;
+  raw_pts?: number;
+  scale_factor?: number;
   status?: string;
   assumed_out?: boolean;
   importance?: number;
@@ -96,6 +98,8 @@ const normalizePlayer = (p: RawPlayerProjection): PlayerMatchupData => ({
   predicted_ast: p.proj_ast ?? 0,
   predicted_pra: p.proj_pra ?? 0,
   predicted_min: p.proj_min,
+  raw_pts: p.raw_pts,
+  scale_factor: p.scale_factor,
   status: (p.status as PlayerMatchupData["status"]) || "ACTIVE",
 });
 

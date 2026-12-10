@@ -45,6 +45,7 @@ export function PlayerSpotlight({ players, homeInfo, awayInfo, gameDate, season 
         raw_pts: p.raw_pts,
         scale_factor: p.scale_factor,
         status: p.status,
+        predicted_min: p.predicted_min,
       },
       team: isHome ? homeInfo : awayInfo,
       opponent: isHome ? awayInfo : homeInfo,

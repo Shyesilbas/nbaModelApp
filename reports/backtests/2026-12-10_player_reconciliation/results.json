@@ -1,0 +1,71 @@
+{
+ "games": 125,
+ "rows": 2906,
+ "played": 1988,
+ "methods": {
+  "served (cut from uncertain players)": {
+   "mae_played": 4.975,
+   "bias_played": -1.513,
+   "top_scorer_mae": 6.673,
+   "top_scorer_bias": -1.243,
+   "top3_bias": -0.992,
+   "bench_bias": -1.875,
+   "team_sum_abs_err": 9.82
+  },
+  "no reconciliation": {
+   "mae_played": 5.12,
+   "bias_played": 0.554,
+   "top_scorer_mae": 6.689,
+   "top_scorer_bias": 2.009,
+   "top3_bias": 1.837,
+   "bench_bias": -0.268,
+   "team_sum_abs_err": 26.98
+  },
+  "uniform scale to team score": {
+   "mae_played": 4.998,
+   "bias_played": -1.55,
+   "top_scorer_mae": 6.822,
+   "top_scorer_bias": -1.913,
+   "top3_bias": -1.493,
+   "bench_bias": -1.621,
+   "team_sum_abs_err": 9.82,
+   "vs_served": {
+    "mean_diff": 0.02381,
+    "ci_low": 0.00691,
+    "ci_high": 0.04366,
+    "level": 0.95,
+    "n": 1988,
+    "blocks": 17,
+    "p_model_better": 0.0005
+   }
+  },
+  "half way served / uniform": {
+   "mae_played": 4.984,
+   "bias_played": -1.532,
+   "top_scorer_mae": 6.741,
+   "top_scorer_bias": -1.578,
+   "top3_bias": -1.242,
+   "bench_bias": -1.748,
+   "team_sum_abs_err": 9.82,
+   "vs_served": {
+    "mean_diff": 0.00919,
+    "ci_low": 0.00071,
+    "ci_high": 0.01909,
+    "level": 0.95,
+    "n": 1988,
+    "blocks": 17,
+    "p_model_better": 0.0165
+   }
+  }
+ },
+ "ema10_mae_played": 4.877,
+ "served_vs_ema10": {
+  "mean_diff": 0.1,
+  "ci_low": 0.0274,
+  "ci_high": 0.17576,
+  "level": 0.95,
+  "n": 1987,
+  "blocks": 17,
+  "p_model_better": 0.003
+ }
+}
