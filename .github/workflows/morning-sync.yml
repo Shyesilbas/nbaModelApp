@@ -3,14 +3,10 @@ name: morning data sync
 # Fetches newly completed NBA games via ESPN's public JSON API, rebuilds features/results/rosters,
 # refreshes the paper-trading ledger report, and pushes the snapshot inputs to the repo so
 # .github/workflows/snapshot.yml always predicts from up-to-date data even when the local machine is off.
-# Off-peak minutes (:17, :47) avoid top-of-hour (:00) GitHub Actions cron drops.
-# Four morning slots cover 09:17, 09:47, 10:17, and 10:47 TRT (06:17-07:47 UTC);
-# when nothing is missing the run exits without committing.
-# GitHub drops most of these scheduled runs, so the Cloudflare Worker "nba-live" also dispatches this
-# workflow at 06:45 and 07:45 UTC (cloudflare/live-relay/src/dispatch.js).
+# Dispatched by the Cloudflare Worker "nba-live" at 06:45 and 07:45 UTC (09:45 and 10:45 TRT,
+# cloudflare/live-relay/src/dispatch.js); GitHub's own cron dropped most runs, so it has none. When
+# nothing is missing the run exits without committing.
 on:
-  schedule:
-    - cron: "17,47 6-7 * * *"
   workflow_dispatch:
     inputs:
       season:
@@ -70,6 +66,7 @@ jobs:
           fi
           PYTHONPATH=. python3 scripts/ops/cloud_morning_sync.py "${args[@]}"
       - name: Publish updated snapshot inputs and reports
+        id: publish
         if: ${{ !inputs.dry_run }}
         env:
           INPUT_SEASON: ${{ inputs.season }}
@@ -89,6 +86,7 @@ jobs:
           git commit -m "data: morning sync $(date -u +%F)"
           git pull --rebase
           git push
+          echo "committed=true" >> "$GITHUB_OUTPUT"
       - name: Telegram notification for the new results
         if: ${{ !inputs.dry_run }}
         continue-on-error: true
@@ -100,13 +98,23 @@ jobs:
           season_args=()
           if [ -n "$INPUT_SEASON" ]; then season_args+=(--season "$INPUT_SEASON"); fi
           PYTHONPATH=. python3 scripts/ops/notify_telegram.py results --base "${{ steps.base.outputs.sha }}" "${season_args[@]}"
+      # Rebuild when this run published data, or when the site has not been built yet on this US
+      # (Eastern) day, since its today and tomorrow predictions move with the date. A second morning
+      # run with nothing new therefore starts no build.
       - name: Refresh the Pages demo
         if: ${{ !inputs.dry_run }}
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh workflow run pages.yml --ref main
+          COMMITTED: ${{ steps.publish.outputs.committed }}
+        run: |
+          if [ "$COMMITTED" != "true" ]; then
+            built=$(curl -fsS "https://nbamodel.app/api/site.json" | python3 -c "import json,sys; print(json.load(sys.stdin).get('built_at') or '')" || true)
+            fresh=$(BUILT="$built" python3 -c "import os; from datetime import datetime; from zoneinfo import ZoneInfo; et=ZoneInfo('America/New_York'); b=os.environ['BUILT']; print('yes' if b and datetime.fromisoformat(b).astimezone(et).date() == datetime.now(et).date() else 'no')")
+            if [ "$fresh" = "yes" ]; then echo "Nothing new and the site was built today; no rebuild."; exit 0; fi
+          fi
+          gh workflow run pages.yml --ref main
       - name: Telegram notification on failure
         if: failure()
         continue-on-error: true

@@ -13,8 +13,8 @@ name: pages demo
 # saves the export back to the release and deploys.
 #
 # Dispatched by morning-sync.yml after the daily data sync, and by snapshot.yml (started by the Worker
-# around tip-offs and hourly on game days) after each ledger commit or when NBA has published an injury report whose statuses differ from the one the site uses;
-# the hourly schedule is only a fallback, since GitHub drops most scheduled runs.
+# around tip-offs and hourly on game days) after each ledger commit or when NBA has published an injury report whose statuses differ from the one the site uses.
+# There is no schedule: the Worker's dispatches cover it, and GitHub's cron dropped most runs anyway.
 # A push that changes the site's code or config rebuilds it too (bot data commits use GITHUB_TOKEN,
 # which does not trigger push events, so they keep going through the dispatches above).
 on:
@@ -27,8 +27,6 @@ on:
       - "config/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
-  schedule:
-    - cron: "41 * * * *"
 
 permissions:
   contents: write
@@ -40,9 +38,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # One job builds and deploys: a separate deploy job was billed at least a minute more per build.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -118,13 +120,5 @@ jobs:
         with:
           path: frontend/dist
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
