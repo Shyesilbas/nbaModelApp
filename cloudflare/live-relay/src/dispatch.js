@@ -109,10 +109,14 @@ export async function dispatch(env, log = console.log, now = new Date()) {
     log(`could not read tip-off times: ${err instanceof Error ? err.message : String(err)}`);
   }
   for (const workflow of plan(now, games)) {
-    const res = await github(env, `actions/workflows/${workflow}/dispatches`, {
-      method: "POST",
-      body: JSON.stringify({ ref: "main" }),
-    });
+    const send = () =>
+      github(env, `actions/workflows/${workflow}/dispatches`, { method: "POST", body: JSON.stringify({ ref: "main" }) });
+    let res = await send();
+    // GitHub's API answers 5xx now and then; one retry after a short pause.
+    if (res.status >= 500) {
+      await new Promise((r) => setTimeout(r, 3000));
+      res = await send();
+    }
     log(`dispatch ${workflow}: ${res.status}`);
   }
 }
