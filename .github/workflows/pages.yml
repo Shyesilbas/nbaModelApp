@@ -130,3 +130,13 @@ jobs:
       - id: retry_deploy
         if: steps.first_deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
+
+      # A failed build repairs itself: the next snapshot run sees the site behind the ledger or the
+      # injury report (pages_stale.py) and dispatches a new build. This only tells the owner.
+      - name: Telegram notification on failure
+        if: failure()
+        continue-on-error: true
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 scripts/ops/notify_telegram.py failure

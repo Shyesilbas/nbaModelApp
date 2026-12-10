@@ -170,6 +170,13 @@ def newest_report(season: str, day: str) -> tuple[str | None, str | None]:
     return hit[0].isoformat(), fingerprint
 
 
+def ledger_games(season: str) -> int:
+    """Number of frozen predictions in the paper ledger this build saw."""
+    from src.api.services.paper_trading import read_ledger
+
+    return len(read_ledger(season))
+
+
 def _gid(value) -> str:
     return str(value).split(".")[0].zfill(10)
 
@@ -330,9 +337,10 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
         "built_at": built_at,
         "current_season": current,
         "prediction_days": prediction_days,
-        # scripts/ops/pages_stale.py compares these with the newest published report.
+        # scripts/ops/pages_stale.py compares these with the newest published report and the ledger.
         "injury_report_published": report_published,
         "injury_report_fingerprint": report_fingerprint,
+        "ledger_games": ledger_games(current),
     })
     ex.save_state()
     return ex

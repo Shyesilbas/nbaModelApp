@@ -113,3 +113,27 @@ def test_pages_stale_skips_republished_report_with_same_content(monkeypatch):
     site(None)
     current["report"] = report("Out")
     assert module.is_stale("https://example.test/demo/") is True
+
+
+def test_pages_stale_when_site_lags_the_ledger(monkeypatch):
+    spec = importlib.util.spec_from_file_location("pages_stale", ROOT / "scripts" / "ops" / "pages_stale.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    from src.api.services import paper_trading
+    from src.ingestion import nba_injury_report as nir
+
+    monkeypatch.setattr(nir, "latest_report_url", lambda season, day: None)
+    monkeypatch.setattr(paper_trading, "read_ledger", lambda season: [{}] * 5)
+
+    def site(games):
+        class Response:
+            def json(self):
+                return {"injury_report_published": None, "ledger_games": games}
+        monkeypatch.setattr(module.requests, "get", lambda *a, **k: Response())
+
+    site(4)
+    assert module.is_stale("https://example.test/demo/") is True
+    site(5)
+    assert module.is_stale("https://example.test/demo/") is False
+    site(None)
+    assert module.is_stale("https://example.test/demo/") is False

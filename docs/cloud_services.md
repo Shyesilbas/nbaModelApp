@@ -218,6 +218,16 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 | Morning sync Pages'i yalnızca veri yayınladığında ya da site o gün kurulmadıysa başlatır | Boş sabah çalışmaları kurulum başlatmaz |
 | Pages ve morning sync'in GitHub cron'ları kaldırıldı | Gecikmeli ve boş çalışmalar kalktı |
 
+Bir iş düşerse nasıl toparlanır:
+
+| Düşen | Toparlanma |
+| :--- | :--- |
+| Worker'ın GitHub'a başlatma isteği (GitHub 5xx) | 3 saniye sonra bir kez daha denenir; maç öncesi için 10–15 dakika kala ikinci pencere de vardır. |
+| Maç öncesi snapshot | İkinci pencerede yeniden çalışır; dondurulmuş maçlar atlanır. Hata Telegram'a bildirilir. |
+| Sonuçlandırma (Worker) | Her 5 dakikada yeniden çalışır; yazılmamış sonuçlar bir sonraki çalışmada yazılır. |
+| Pages yayını | Aynı işte 30 saniye sonra bir kez daha denenir. Kurulum yine de düşerse bir sonraki snapshot çalışması (en geç saat başı ya da bir sonraki maç öncesi) siteyi defterin ya da sakatlık raporunun gerisinde görür (`site.json` içindeki `ledger_games` ve rapor özeti) ve yeni kurulum başlatır. Hata Telegram'a bildirilir. |
+| Gece morning sync | 07:45 UTC'deki yedek çalışma; site o gün kurulmadıysa kurulumu da başlatır. Hata Telegram'a bildirilir. |
+
 Beklenen kullanım 13 maçlı bir günde ~45–65 dakikadır (ayda ~1.500–2.000). Bu bir tahmindir; kesin değer yeni düzenle bir günlük ölçümle doğrulanmalıdır. En büyük belirsizlik, sakatlık durumlarının gün içinde kaç kez değiştiğidir.
 
 ## Bilinen Sınırlar
