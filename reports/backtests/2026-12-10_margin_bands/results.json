@@ -1,0 +1,280 @@
+{
+  "pooled_bands": [
+    {
+      "band": "0-3",
+      "games": 2017,
+      "mean_predicted": 1.47,
+      "mean_actual": 0.98,
+      "favorite_won": 0.5335,
+      "line_held": 0.4958
+    },
+    {
+      "band": "3-6",
+      "games": 1632,
+      "mean_predicted": 4.45,
+      "mean_actual": 4.69,
+      "favorite_won": 0.6477,
+      "line_held": 0.4737
+    },
+    {
+      "band": "6-10",
+      "games": 1508,
+      "mean_predicted": 7.83,
+      "mean_actual": 7.63,
+      "favorite_won": 0.7275,
+      "line_held": 0.494
+    },
+    {
+      "band": "10+",
+      "games": 1119,
+      "mean_predicted": 13.57,
+      "mean_actual": 13.25,
+      "favorite_won": 0.8365,
+      "line_held": 0.5326
+    }
+  ],
+  "per_season": [
+    {
+      "season": "2021-22",
+      "games": 1256,
+      "bands": [
+        {
+          "band": "0-3",
+          "games": 405,
+          "mean_predicted": 1.48,
+          "mean_actual": 1.26,
+          "favorite_won": 0.5358,
+          "line_held": 0.4889
+        },
+        {
+          "band": "3-6",
+          "games": 357,
+          "mean_predicted": 4.47,
+          "mean_actual": 4.73,
+          "favorite_won": 0.6387,
+          "line_held": 0.4818
+        },
+        {
+          "band": "6-10",
+          "games": 283,
+          "mean_predicted": 7.8,
+          "mean_actual": 6.55,
+          "favorite_won": 0.6996,
+          "line_held": 0.53
+        },
+        {
+          "band": "10+",
+          "games": 211,
+          "mean_predicted": 13.12,
+          "mean_actual": 11.9,
+          "favorite_won": 0.8199,
+          "line_held": 0.564
+        }
+      ]
+    },
+    {
+      "season": "2022-23",
+      "games": 1248,
+      "bands": [
+        {
+          "band": "0-3",
+          "games": 457,
+          "mean_predicted": 1.44,
+          "mean_actual": 0.4,
+          "favorite_won": 0.5164,
+          "line_held": 0.5098
+        },
+        {
+          "band": "3-6",
+          "games": 321,
+          "mean_predicted": 4.4,
+          "mean_actual": 4.06,
+          "favorite_won": 0.6324,
+          "line_held": 0.4642
+        },
+        {
+          "band": "6-10",
+          "games": 305,
+          "mean_predicted": 7.72,
+          "mean_actual": 6.6,
+          "favorite_won": 0.7049,
+          "line_held": 0.5377
+        },
+        {
+          "band": "10+",
+          "games": 165,
+          "mean_predicted": 13.33,
+          "mean_actual": 10.55,
+          "favorite_won": 0.7758,
+          "line_held": 0.5939
+        }
+      ],
+      "b": 0.9,
+      "mae_model": 10.166,
+      "mae_slope": 10.153
+    },
+    {
+      "season": "2023-24",
+      "games": 1259,
+      "bands": [
+        {
+          "band": "0-3",
+          "games": 395,
+          "mean_predicted": 1.53,
+          "mean_actual": 0.52,
+          "favorite_won": 0.5063,
+          "line_held": 0.5165
+        },
+        {
+          "band": "3-6",
+          "games": 320,
+          "mean_predicted": 4.48,
+          "mean_actual": 4.0,
+          "favorite_won": 0.6375,
+          "line_held": 0.5062
+        },
+        {
+          "band": "6-10",
+          "games": 310,
+          "mean_predicted": 7.82,
+          "mean_actual": 8.34,
+          "favorite_won": 0.7484,
+          "line_held": 0.4613
+        },
+        {
+          "band": "10+",
+          "games": 234,
+          "mean_predicted": 13.74,
+          "mean_actual": 13.72,
+          "favorite_won": 0.8632,
+          "line_held": 0.5556
+        }
+      ],
+      "b": 0.866,
+      "mae_model": 10.959,
+      "mae_slope": 10.967
+    },
+    {
+      "season": "2024-25",
+      "games": 1256,
+      "bands": [
+        {
+          "band": "0-3",
+          "games": 379,
+          "mean_predicted": 1.43,
+          "mean_actual": 1.09,
+          "favorite_won": 0.5515,
+          "line_held": 0.4881
+        },
+        {
+          "band": "3-6",
+          "games": 327,
+          "mean_predicted": 4.48,
+          "mean_actual": 4.83,
+          "favorite_won": 0.6728,
+          "line_held": 0.4618
+        },
+        {
+          "band": "6-10",
+          "games": 313,
+          "mean_predicted": 7.95,
+          "mean_actual": 8.53,
+          "favorite_won": 0.7284,
+          "line_held": 0.4792
+        },
+        {
+          "band": "10+",
+          "games": 237,
+          "mean_predicted": 13.91,
+          "mean_actual": 14.65,
+          "favorite_won": 0.8608,
+          "line_held": 0.4895
+        }
+      ],
+      "b": 0.911,
+      "mae_model": 10.796,
+      "mae_slope": 10.824
+    },
+    {
+      "season": "2025-26",
+      "games": 1257,
+      "bands": [
+        {
+          "band": "0-3",
+          "games": 381,
+          "mean_predicted": 1.49,
+          "mean_actual": 1.76,
+          "favorite_won": 0.5617,
+          "line_held": 0.4724
+        },
+        {
+          "band": "3-6",
+          "games": 307,
+          "mean_predicted": 4.43,
+          "mean_actual": 5.87,
+          "favorite_won": 0.658,
+          "line_held": 0.4528
+        },
+        {
+          "band": "6-10",
+          "games": 297,
+          "mean_predicted": 7.84,
+          "mean_actual": 8.01,
+          "favorite_won": 0.7542,
+          "line_held": 0.4646
+        },
+        {
+          "band": "10+",
+          "games": 272,
+          "mean_predicted": 13.6,
+          "mean_actual": 14.32,
+          "favorite_won": 0.8419,
+          "line_held": 0.489
+        }
+      ],
+      "b": 0.951,
+      "mae_model": 11.21,
+      "mae_slope": 11.228
+    }
+  ],
+  "slope_games": 5020,
+  "slope_bands": [
+    {
+      "band": "0-3",
+      "games": 1762,
+      "mean_predicted": 1.46,
+      "mean_actual": 1.13,
+      "favorite_won": 0.5392,
+      "line_held": 0.4909
+    },
+    {
+      "band": "3-6",
+      "games": 1364,
+      "mean_predicted": 4.45,
+      "mean_actual": 5.27,
+      "favorite_won": 0.665,
+      "line_held": 0.4567
+    },
+    {
+      "band": "6-10",
+      "games": 1161,
+      "mean_predicted": 7.76,
+      "mean_actual": 8.37,
+      "favorite_won": 0.7519,
+      "line_held": 0.4677
+    },
+    {
+      "band": "10+",
+      "games": 733,
+      "mean_predicted": 13.13,
+      "mean_actual": 14.32,
+      "favorite_won": 0.8458,
+      "line_held": 0.4952
+    }
+  ],
+  "slope_vs_model_mae": {
+    "mean": 0.01,
+    "ci_low": -0.0106,
+    "ci_high": 0.0289
+  }
+}

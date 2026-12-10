@@ -70,6 +70,19 @@ const teamName = (abbr: string) => TEAM_NAME_BY_ABBR[abbr as keyof typeof TEAM_N
 const shortTeam = (abbr: string) => getTeamShortName(abbr, teamName(abbr));
 const pct = (v: number | null, digits = 1) => (v == null ? "-" : `${(v * 100).toFixed(digits)}%`);
 const signed = (v: number) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1));
+
+/**
+ * The model's own handicap: the side behind in the score projection gets the predicted margin's whole
+ * part + 0.5 (113-111 gives the underdog +2.5). It holds when the favourite wins by less or loses.
+ * Same rule as margin_tracking in src/evaluation/paper_ledger.py.
+ */
+function handicapOf(g: PaperGame): { dog: string; line: number; held: boolean | null } | null {
+  if (g.predicted_margin == null) return null;
+  const homeFav = g.predicted_margin >= 0;
+  const line = Math.floor(Math.abs(g.predicted_margin)) + 0.5;
+  const favMargin = g.actual_margin == null ? null : homeFav ? g.actual_margin : -g.actual_margin;
+  return { dog: homeFav ? g.away_team : g.home_team, line, held: favMargin == null ? null : favMargin < line };
+}
 const injuryTitle = (g: PaperGame) =>
   g.injury_report?.players.map((p) => `${p.team} ${p.player_name}: ${p.status} (${p.reason})`).join("\n") ?? "";
 
@@ -99,6 +112,23 @@ function KpiCard({
       <dd className={`mt-1 text-xl font-semibold tabular-nums sm:text-2xl ${valueColor}`}>{value}</dd>
       <p className="mt-1 text-xs tabular-nums text-text-muted sm:truncate">{hint}</p>
     </Card>
+  );
+}
+
+function HandicapLine({ game, tr }: { game: PaperGame; tr: boolean }) {
+  const h = handicapOf(game);
+  if (!h) return null;
+  const label = `${h.dog} +${h.line.toFixed(1)}`;
+  if (h.held == null || game.status !== "final") {
+    return <span className="text-xs text-text-muted">{label}</span>;
+  }
+  return (
+    <span className="text-xs">
+      <span className="text-text-muted">{label} </span>
+      <span className={h.held ? "text-status-success-text" : "text-status-error-text"}>
+        {h.held ? (tr ? "tuttu" : "held") : (tr ? "geçildi" : "beaten")}
+      </span>
+    </span>
   );
 }
 
@@ -480,6 +510,10 @@ export default function PaperTrading() {
                           {g.predicted_away_score.toFixed(0)}–{g.predicted_home_score.toFixed(0)}
                         </span>
                       </div>
+                      <div className="flex items-center gap-2 tabular-nums">
+                        <span className="w-14 shrink-0 text-xs text-text-muted">{tr ? "Handikap" : "Handicap"}</span>
+                        <HandicapLine game={g} tr={tr} />
+                      </div>
                       <div className="flex items-center gap-2 text-sm tabular-nums">
                         <span className="w-14 shrink-0 text-xs text-text-muted">{p.colFinal}</span>
                         {g.status === "final" ? (
@@ -489,7 +523,7 @@ export default function PaperTrading() {
                             </span>
                             {g.predicted_margin != null && g.actual_margin != null && (
                               <span className="text-xs text-text-muted">
-                                {tr ? "Fark" : "Err"} {signed(g.predicted_margin - g.actual_margin)}
+                                {tr ? "Sapma" : "Error"} {signed(g.predicted_margin - g.actual_margin)}
                               </span>
                             )}
                           </>
@@ -568,6 +602,10 @@ export default function PaperTrading() {
                             <p className="mt-1 text-xs text-text-muted">
                               {g.away_team} {g.predicted_away_score.toFixed(0)} – {g.home_team} {g.predicted_home_score.toFixed(0)}
                             </p>
+                            <p className="mt-0.5 tabular-nums">
+                              <span className="text-xs text-text-muted">{tr ? "Handikap " : "Handicap "}</span>
+                              <HandicapLine game={g} tr={tr} />
+                            </p>
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 tabular-nums">
                             {g.status === "final" ? (
@@ -577,7 +615,7 @@ export default function PaperTrading() {
                                 </p>
                                 {g.predicted_margin != null && g.actual_margin != null && (
                                   <p className="mt-1 text-xs text-text-muted">
-                                    {tr ? "Fark" : "Err"} {signed(g.predicted_margin - g.actual_margin)}
+                                    {tr ? "Sapma" : "Error"} {signed(g.predicted_margin - g.actual_margin)}
                                   </p>
                                 )}
                               </>
