@@ -368,9 +368,17 @@ export default function FixturesTab({
     );
   }, [results, allResults, selectedGameId]);
 
+  // Minute clock for the live gate below: polling starts on its own when the first tip-off nears.
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
   // Live scores from ESPN through the Cloudflare relay: the shown day is polled while it is today or
-  // yesterday (US evening games run past midnight here) and still has unfinished games. With a game
-  // detail open the list only needs to notice the end of the game, so it polls slower.
+  // yesterday (US evening games run past midnight here) and has an unfinished game whose scheduled
+  // tip-off time has passed. Before the first game nothing is polled. With a game detail
+  // open the list only needs to notice the end of the game, so it polls slower.
   const liveDate = useMemo(() => {
     const day = selectedGame?.GAME_DATE ?? (activeView === "fixtures" ? selectedDate : "");
     if (!day) return null;
@@ -379,11 +387,13 @@ export default function FixturesTab({
     y.setDate(y.getDate() - 1);
     const yesterdayStr = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
     if (day !== todayStr && day !== yesterdayStr) return null;
-    const unfinished = sortedResults.some(
-      (g) => g.GAME_DATE === day && g.GAME_STATUS !== "Final" && g.GAME_STATUS !== "FINAL" && !g.WINNER_TEAM_ABBREVIATION
-    );
-    return unfinished ? day : null;
-  }, [selectedGame, activeView, selectedDate, todayStr, sortedResults]);
+    const active = sortedResults.some((g) => {
+      if (g.GAME_DATE !== day || g.GAME_STATUS === "Final" || g.GAME_STATUS === "FINAL" || g.WINNER_TEAM_ABBREVIATION) return false;
+      const tip = g.GAME_START_UTC ? Date.parse(g.GAME_START_UTC) : NaN;
+      return Number.isNaN(tip) || tip <= nowMs;
+    });
+    return active ? day : null;
+  }, [selectedGame, activeView, selectedDate, todayStr, sortedResults, nowMs]);
   const liveGames = useLiveScoreboard(liveDate, selectedGame ? SCOREBOARD_BACKGROUND_MS : undefined);
 
   const selectedDetail = selectedGameId
