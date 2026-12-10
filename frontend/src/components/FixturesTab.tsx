@@ -399,9 +399,10 @@ export default function FixturesTab({
         setGameDetailCache((prev) => ({ ...prev, [gid]: detail, [selectedGameId]: detail }));
         setDetailStatus({ key: gid, done: true });
       })
-      .catch((e) => {
+      .catch(() => {
+        // No box score yet (scheduled game, or not in the demo): the detail view shows what it has,
+        // and the error must not leak into the fixture list as a season-load failure.
         if (!active) return;
-        setError(e.message);
         setDetailStatus({ key: gid, done: true });
       });
     return () => {
