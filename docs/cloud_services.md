@@ -41,7 +41,7 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 
 - Yalnızca iki yol cevaplanır: `/espn/scoreboard` (bir günün maçları, `?dates=YYYYMMDD`) ve `/espn/summary` (tek maçın play-by-play, kutu skoru ve kazanma olasılığı, `?event=`). Başka her yol 404 döner, yani Worker genel amaçlı bir proxy olarak kullanılamaz.
 - **Önbellek:** Her cevap Cloudflare'in kenar sunucusunda 3 saniye tutulur (`CACHE_SECONDS`). Maçı kaç kişi izlerse izlesin, ESPN her adres için 3 saniyede en fazla bir istek görür.
-- **Kim kullanabilir:** Sadece `https://shyesilbas.github.io` ve localhost/127.0.0.1 kaynaklı tarayıcılar cevap alır. Başka bir siteden gelen istek, ESPN'e gidilmeden 403 alır; böylece başkası günlük kotayı harcayamaz. Origin başlığı olmayan istekler (curl, adresi doğrudan açmak) test için cevaplanır.
+- **Kim kullanabilir:** Sadece `https://nbamodel.app`, `https://www.nbamodel.app`, `https://shyesilbas.github.io` ve localhost/127.0.0.1 kaynaklı tarayıcılar cevap alır. Başka bir siteden gelen istek, ESPN'e gidilmeden 403 alır; böylece başkası günlük kotayı harcayamaz. Origin başlığı olmayan istekler (curl, adresi doğrudan açmak) test için cevaplanır.
 - Cevaplara `X-Upstream-Status` başlığı eklenir; ESPN'in verdiği durum kodunu gösterir.
 
 ### Frontend bağlantısı
@@ -74,7 +74,7 @@ Site statik olduğu için kullanıcıya ait veriyi yazacak bir sunucusu yok. Sup
 - **Proje:** `nbaModelApp`, Frankfurt bölgesi, ücretsiz plan. Adres `https://ajxbgonnqdthlfuvaecq.supabase.co`.
 - **Proje ayarları:** Data API açık, "Enable RLS automatically" açık, "Grant API access automatically" kapalı. Bu yüzden her tablo izni SQL'de açıkça verilir.
 - **Authentication → URL Configuration:**
-  - Site URL: `https://shyesilbas.github.io/nbaModelApp/`
+  - Site URL: `https://nbamodel.app/`
   - Redirect URLs: Pages adresi ve `http://localhost:5173/**`
   - Giriş bağlantısı ve Google dönüşü bu adreslere izin verir.
 - **Authentication → Sign In / Providers:**

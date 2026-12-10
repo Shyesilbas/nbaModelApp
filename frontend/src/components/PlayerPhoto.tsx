@@ -14,6 +14,7 @@ type Props = {
 function PlayerPhotoComponent({ playerId, name, src: srcOverride, size = 44, className = "", style }: Props) {
 
   const [failedId, setFailedId] = React.useState<number | string | null>(null);
+  const [loadedSrc, setLoadedSrc] = React.useState<string | null>(null);
   const src = srcOverride || getPlayerHeadshotUrl(playerId);
   const failed = (!playerId && !srcOverride) || failedId === src;
   const initials = name
@@ -36,21 +37,32 @@ function PlayerPhotoComponent({ playerId, name, src: srcOverride, size = 44, cla
     );
   }
 
+  // Initials sit on the disc until the photo arrives, so a slow image never looks like a broken one.
+  const loaded = loadedSrc === src;
   return (
-    <img
-      src={src}
-      alt={name}
-      title={name}
-      width={size}
-      height={size}
-      loading="lazy"
-      decoding="async"
+    <span
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-background-media ring-1 ring-border-light ${className}`}
       style={{ width: size, height: size, ...style }}
-      // Fixed box and transparent text so a slow or broken image never spills its alt text.
-      className={`shrink-0 overflow-hidden rounded-full bg-background-media object-cover text-transparent ring-1 ring-border-light ${className}`}
-
-      onError={() => setFailedId(src)}
-    />
+      title={name}
+    >
+      {!loaded && size >= 24 && (
+        <span aria-hidden className="text-xs font-medium uppercase text-text-tertiary">
+          {initials}
+        </span>
+      )}
+      <img
+        src={src}
+        alt={name}
+        width={size}
+        height={size}
+        loading="lazy"
+        decoding="async"
+        // Transparent text so a broken image never spills its alt text.
+        className={`absolute inset-0 h-full w-full object-cover text-transparent transition-opacity ${loaded ? "opacity-100" : "opacity-0"}`}
+        onLoad={() => setLoadedSrc(src)}
+        onError={() => setFailedId(src)}
+      />
+    </span>
   );
 }
 

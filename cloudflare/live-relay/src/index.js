@@ -9,7 +9,11 @@
 // browser tab opened on the URL itself) are still answered, which keeps the Worker easy to test.
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const CACHE_SECONDS = 3;
-const ALLOWED_ORIGINS = ["https://shyesilbas.github.io"];
+const ALLOWED_ORIGINS = [
+  "https://nbamodel.app",
+  "https://www.nbamodel.app",
+  "https://shyesilbas.github.io",
+];
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
 const allowed = (origin) => !origin || ALLOWED_ORIGINS.includes(origin) || LOCAL_ORIGIN.test(origin);

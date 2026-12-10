@@ -318,7 +318,7 @@ const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
                   ) : (
                     <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-background-secondary">
                       {item.teamAbbr ? (
-                        <img src={getTeamLogoUrl(item.teamAbbr)} alt="" className="h-5 w-5 object-contain" />
+                        <img src={getTeamLogoUrl(item.teamAbbr, 20)} alt="" className="h-5 w-5 object-contain" />
                       ) : (
                         <Shield size={16} strokeWidth={1.5} className="text-text-muted" aria-hidden="true" />
                       )}

@@ -109,11 +109,15 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
   }, [data, openDef, toEntry]);
 
   const q = data?.qualifier;
-  const qualifierText = q
+  // One plain line instead of the full qualifier rules; the rules stay in the hover title.
+  const qualifierText = tr
+    ? "Mavi sayı ligdeki sırası; tam sıralama için dokun. Yeterli maçı olmayanda \"—\" görünür."
+    : "Blue number is the league rank; tap for the full table. \"—\" means not enough games yet."
+  const qualifierRules = q
     ? tr
-      ? `Yüzdeler sezon toplamı isabet / deneme. Maç başı sıralamalar en az ${q.min_games} maç ister; yüzdeler ayrıca en az ${q.min_made.FG_PCT} isabetli şut, ${q.min_made.FG3_PCT} üçlük, ${q.min_made.FT_PCT} serbest atış (NBA lider barajı, normal sezonun oynanan kısmına oranlanmış). Barajın altında kalan istatistikte sıra yerine "—" görünür.`
-      : `Percentages are season made / attempted. Per-game ranks need at least ${q.min_games} games; percentages also need ${q.min_made.FG_PCT} made field goals, ${q.min_made.FG3_PCT} threes, ${q.min_made.FT_PCT} free throws (NBA leader minimums, pro-rated to the regular season so far). Below the qualifier the rank shows "—".`
-    : "";
+      ? `Sıra için en az ${q.min_games} maç; yüzdelerde ayrıca en az ${q.min_made.FG_PCT} isabetli şut, ${q.min_made.FG3_PCT} üçlük, ${q.min_made.FT_PCT} serbest atış.`
+      : `Ranks need ${q.min_games} games; percentages also need ${q.min_made.FG_PCT} made field goals, ${q.min_made.FG3_PCT} threes, ${q.min_made.FT_PCT} free throws.`
+    : undefined;
 
 
   if (current?.error) {
@@ -156,7 +160,9 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
   return (
     <section aria-label={tr ? `${season} maç başı istatistikler ve lig sırası` : `${season} per-game stats and league rank`}>
       <StatRankGrid groups={groups} columns="grid-cols-4 sm:grid-cols-7" onSelect={(k) => setOpenStat(k as PlayerRankKey)} />
-      <p className="mt-3 border-t border-border-light pt-3 text-xs text-text-muted">{qualifierText}</p>
+      <p className="mt-3 border-t border-border-light pt-3 text-xs text-text-muted" title={qualifierRules}>
+        {qualifierText}
+      </p>
       <RankingModal
         isOpen={openDef != null}
         onClose={() => setOpenStat(null)}

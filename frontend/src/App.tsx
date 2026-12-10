@@ -39,6 +39,7 @@ const PlayerCompare = lazy(() =>
 
 import { loadPrivateApi } from "./lib/dataCache";
 import { LOCAL_DEV } from "./api/liveGame";
+import MobileTabBar from "./components/layout/MobileTabBar";
 
 const MENU_ITEMS = [
   { id: "game-results", labelKey: "gameResults", icon: <CalendarDays size={16} strokeWidth={1.5} />, sectionKey: "leagueSection" },
@@ -346,26 +347,9 @@ export default function App() {
             </div>
           </header>
 
-          {/* Mobile nav */}
-          <nav
-            className="scrollbar-none flex gap-1 overflow-x-auto border-b border-border-light bg-background-primary px-3 py-2 lg:hidden"
-            aria-label={t.common.mobileNav}
-          >
-            {menu.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => handleTabChange(item.id)}
-                aria-current={navTab === item.id ? "page" : undefined}
-                className={`${navTab === item.id ? "nav-btn-active nav-btn" : "nav-btn"
-                  } !w-auto shrink-0 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </button>
-            ))}
-          </nav>
 
-          <main className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+
+          <main className="mx-auto w-full max-w-7xl px-4 pb-24 pt-8 sm:px-6 lg:px-8 lg:pb-8">
             <div>
               {error ? (
                 <div className="mx-auto flex max-w-lg flex-col items-center justify-center gap-4 rounded border border-border-light bg-background-primary shadow-sm p-6 text-center">
@@ -438,6 +422,11 @@ export default function App() {
                           onOpenFixtures={() => {
                             sessionStorage.setItem("nba-fixtures-active-view", "fixtures");
                             handleTabChange("game-results");
+                          }}
+                          onOpenGame={(gameId) => {
+                            sessionStorage.setItem("nba-fixtures-active-view", "fixtures");
+                            setActiveTab("game-results");
+                            updateUrlRoute({ tab: "game-results", gameId, detailTab: "pick" });
                           }}
                         />
                       )}
@@ -539,6 +528,19 @@ export default function App() {
           </main>
         </div>
       </div>
+
+      <MobileTabBar
+        items={menu}
+        primary={[
+          { id: "game-results", short: language === "tr" ? "Maçlar" : "Games", icon: <CalendarDays size={20} strokeWidth={1.5} /> },
+          { id: "team-explorer", short: language === "tr" ? "Takımlar" : "Teams", icon: <Search size={20} strokeWidth={1.5} /> },
+          { id: "pickem", short: language === "tr" ? "Tahmin" : "Picks", icon: <Target size={20} strokeWidth={1.5} /> },
+          { id: "draft", short: "Draft", icon: <Users size={20} strokeWidth={1.5} /> },
+        ]}
+        active={navTab}
+        tr={language === "tr"}
+        onSelect={handleTabChange}
+      />
 
       {/* Global Command Palette (Cmd + K) */}
       <CommandPalette

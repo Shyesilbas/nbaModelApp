@@ -68,7 +68,6 @@ type GameStatusFilter = "all" | "correct" | "wrong" | "pending";
 const teamName = (abbr: string) => TEAM_NAME_BY_ABBR[abbr as keyof typeof TEAM_NAME_BY_ABBR] || abbr;
 const shortTeam = (abbr: string) => getTeamShortName(abbr, teamName(abbr));
 const pct = (v: number | null, digits = 1) => (v == null ? "-" : `${(v * 100).toFixed(digits)}%`);
-const num = (v: number | null | undefined, digits = 2) => (v == null ? "-" : v.toFixed(digits));
 const signed = (v: number) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1));
 const injuryTitle = (g: PaperGame) =>
   g.injury_report?.players.map((p) => `${p.team} ${p.player_name}: ${p.status} (${p.reason})`).join("\n") ?? "";
@@ -267,7 +266,12 @@ export default function PaperTrading() {
   }
 
   const edge = s.accuracy != null && s.home_baseline_accuracy != null ? s.accuracy - s.home_baseline_accuracy : null;
-  const liveGraded = Math.max(0, s.games_graded - s.backfilled_graded);
+  // Last ten game days with graded picks: how the model is doing lately, next to the season figure.
+  const gradedGames = games.filter((g) => g.status === "final" && g.valid && g.correct != null);
+  const recentDays = new Set(Array.from(new Set(gradedGames.map((g) => g.game_date))).sort().slice(-10));
+  const recent = gradedGames.filter((g) => recentDays.has(g.game_date));
+  const recentOk = recent.filter((g) => g.correct).length;
+  const recentAcc = recent.length ? recentOk / recent.length : null;
 
   const resultBadges = (g: PaperGame) => {
     if (!g.valid) {
@@ -308,8 +312,8 @@ export default function PaperTrading() {
 
   const sectionTabs: { id: SectionTab; label: string }[] = [
     { id: "games", label: tr ? "Günlük Tahminler" : "Daily Predictions" },
-    { id: "versions", label: tr ? "Sürüm ve Baseline" : "Versions & Baselines" },
-    { id: "calibration", label: tr ? "Kalibrasyon ve Trend" : "Calibration & Trends" },
+    { id: "versions", label: tr ? "Model sürümleri" : "Model versions" },
+    { id: "calibration", label: tr ? "Güven ve gidişat" : "Confidence & trend" },
     { id: "highlights", label: tr ? "Öne Çıkanlar" : "Highlights" },
   ];
 
@@ -374,39 +378,27 @@ export default function PaperTrading() {
           }
         />
         <KpiCard
-          label={p.edge}
-          value={edge == null ? "-" : `${edge >= 0 ? "+" : ""}${(edge * 100).toFixed(1)}%`}
+          label={tr ? "Son 10 gün" : "Last 10 days"}
+          value={pct(recentAcc)}
+          tone={recentAcc == null ? "default" : recentAcc >= 0.5 ? "positive" : "negative"}
+          hint={tr ? `${recentOk} / ${recent.length} doğru` : `${recentOk} / ${recent.length} correct`}
+        />
+        <KpiCard
+          label={tr ? "Ev sahibi seçmeye göre" : "Vs picking home"}
+          value={edge == null ? "-" : `${edge >= 0 ? "+" : ""}${(edge * 100).toFixed(1)}`}
           hint={
             s.home_baseline_accuracy != null
               ? tr
-                ? `Ev sahibi bazı ${pct(s.home_baseline_accuracy)}`
-                : `Home baseline ${pct(s.home_baseline_accuracy)}`
+                ? `puan; hep ev sahibi ${pct(s.home_baseline_accuracy)}`
+                : `pts; always home ${pct(s.home_baseline_accuracy)}`
               : p.edgeHint
           }
-          tooltip={p.edgeHint}
           tone={edge == null ? "default" : edge > 0 ? "positive" : edge < 0 ? "negative" : "default"}
         />
         <KpiCard
-          label={p.gamesLogged}
-          value={`${s.games_logged}`}
-          hint={
-            s.backfilled_graded > 0
-              ? tr
-                ? `${liveGraded} canlı · ${s.backfilled_graded} geriye dönük`
-                : `${liveGraded} live · ${s.backfilled_graded} backfill`
-              : fill(p.gamesLoggedHint, { graded: s.games_graded, pending: s.games_pending })
-          }
-          tooltip={
-            s.backfilled_graded > 0 || s.invalid_late > 0
-              ? fill(p.gamesGradedExtra, { backfill: s.backfilled_graded, late: s.invalid_late })
-              : undefined
-          }
-        />
-        <KpiCard
-          label={p.brier}
-          value={num(s.brier, 3)}
-          hint={s.log_loss != null ? `Log loss ${num(s.log_loss, 3)}` : p.brierHint}
-          tooltip={p.brierHint}
+          label={tr ? "Skor farkı tahmini" : "Margin estimate"}
+          value={s.mae_margin == null ? "-" : `±${s.mae_margin.toFixed(1)}`}
+          hint={tr ? "sayı sapma, maç başına" : "points off per game"}
         />
       </dl>
 

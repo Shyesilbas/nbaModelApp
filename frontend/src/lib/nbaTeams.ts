@@ -131,15 +131,23 @@ export const NBA_TEAMS = NBA_TEAM_ABBRS.map((abbr) => ({
   secondaryColor: TEAM_THEME_BY_ABBR[abbr].secondary,
 }));
 
-export const getTeamLogoUrl = (abbr: string) => {
+/**
+ * Team logo URL. With `px` (the displayed size), ESPN's resizer serves a small copy (about 5 KB
+ * instead of 45 KB); sizes are rounded up to 64, 128 or 256 pixels so the browser cache is shared.
+ */
+// Mostly black logos that vanish on the dark theme; ESPN's "500-dark" set has light versions.
+const DARK_THEME_LOGOS = new Set(["BKN", "SAS"]);
+
+export const getTeamLogoUrl = (abbr: string, px?: number, darkTheme = false) => {
   const upper = abbr.toUpperCase();
   if (upper === "UTA") {
     return "https://cdn.nba.com/logos/nba/1610612762/primary/L/logo.svg";
   }
-  if (upper === "NOP") {
-    return "https://a.espncdn.com/i/teamlogos/nba/500/no.png";
-  }
-  return `https://a.espncdn.com/i/teamlogos/nba/500/${abbr.toLowerCase()}.png`;
+  const set = darkTheme && DARK_THEME_LOGOS.has(upper) ? "500-dark" : "500";
+  const path = `/i/teamlogos/nba/${set}/${upper === "NOP" ? "no" : abbr.toLowerCase()}.png`;
+  if (!px) return `https://a.espncdn.com${path}`;
+  const edge = px * 2 <= 64 ? 64 : px * 2 <= 128 ? 128 : 256;
+  return `https://a.espncdn.com/combiner/i?img=${path}&w=${edge}&h=${edge}`;
 };
 export const getPlayerHeadshotUrl = (playerId: number | string) =>
   `https://ak-static.cms.nba.com/wp-content/uploads/headshots/nba/latest/260x190/${playerId}.png`;

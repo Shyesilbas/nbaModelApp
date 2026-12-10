@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, ArrowUpRight } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { Button, PageHeader, Tabs } from "./common";
 import {
   fetchLeaderboard,
@@ -15,6 +15,7 @@ import { openSignIn, useAuth } from "../lib/auth";
 import { useLanguage } from "../context/useLanguage";
 import { LeaderboardCard, type LeaderboardScope } from "./pickem/LeaderboardCard";
 import { MyPicks } from "./pickem/MyPicks";
+import { OpenGamesCard } from "./pickem/OpenGamesCard";
 
 type ViewTab = "picks" | "leaderboard";
 
@@ -42,7 +43,13 @@ interface HistoryLoaded {
 }
 
 /** "Modeli yen": two-tab view with the user's pick cards and the weekly/season leaderboard. */
-export default function PickemTab({ onOpenFixtures }: { onOpenFixtures?: () => void }) {
+export default function PickemTab({
+  onOpenFixtures,
+  onOpenGame,
+}: {
+  onOpenFixtures?: () => void;
+  onOpenGame?: (gameId: string) => void;
+}) {
   const { language } = useLanguage();
   const tr = language === "tr";
   const auth = useAuth();
@@ -123,12 +130,6 @@ export default function PickemTab({ onOpenFixtures }: { onOpenFixtures?: () => v
           }
           actions={
             <>
-              {onOpenFixtures && (
-                <Button variant={userId ? "primary" : "secondary"} size="sm" onClick={onOpenFixtures}>
-                  {tr ? "Fikstüre git" : "Open Fixtures"}
-                  <ArrowUpRight size={15} strokeWidth={1.5} aria-hidden="true" />
-                </Button>
-              )}
               {!auth.session && auth.ready && (
                 <Button variant="primary" size="sm" onClick={() => openSignIn()}>
                   {tr ? "Giriş yap ve katıl" : "Sign in to play"}
@@ -151,6 +152,8 @@ export default function PickemTab({ onOpenFixtures }: { onOpenFixtures?: () => v
           </p>
         </div>
       </div>
+
+      <OpenGamesCard tr={tr} onOpenGame={onOpenGame} />
 
       <Tabs
         variant="underline"

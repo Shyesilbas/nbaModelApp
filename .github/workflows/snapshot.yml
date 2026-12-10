@@ -125,7 +125,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          SITE_URL: https://nbamodel.app/
         run: |
           busy=$(gh run list --workflow pages.yml --limit 10 --json status -q '[.[] | select(.status != "completed")] | length')
           if [ "$busy" -gt 0 ]; then echo "A Pages build is already queued or running."; exit 0; fi

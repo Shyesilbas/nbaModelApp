@@ -21,6 +21,7 @@ import { loadPrivateApiFresh } from "../lib/dataCache";
 import { NBA_TEAMS, getTeamShortName } from "../lib/nbaTeams";
 import { CURRENT_SEASON, MIN_PREDICTION_DATE } from "../lib/constants";
 import { useLanguage } from "../context/useLanguage";
+import { fetchOdds, type OddsMap } from "../api/pickem";
 
 import {
   MatchupHeroCard,
@@ -219,6 +220,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
     setActiveResultTab("overview");
     setError(null);
     setSelectorOpen(true);
+    void submitGame(game.HOME_TEAM_ABBREVIATION, game.AWAY_TEAM_ABBREVIATION, game.GAME_DATE);
   };
 
   const submit = useCallback(() => {
@@ -237,6 +239,23 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
   const homeInfo = getTeamInfo(home);
   const awayInfo = getTeamInfo(away);
 
+  // The model's win chance on each card, from the same numbers the pick game prices with. Optional:
+  // games without a stored probability (or a failed request) simply show no percentage.
+  const oddsKey = dateGames.map((g) => g.GAME_ID).join(",");
+  const [cardOdds, setCardOdds] = useState<{ key: string; odds: OddsMap } | null>(null);
+  useEffect(() => {
+    if (!oddsKey) return;
+    let cancelled = false;
+    fetchOdds(oddsKey.split(",")).then(
+      (odds) => !cancelled && setCardOdds({ key: oddsKey, odds }),
+      () => !cancelled && setCardOdds({ key: oddsKey, odds: {} }),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [oddsKey]);
+  const oddsByGame = cardOdds?.key === oddsKey ? cardOdds.odds : {};
+
   const winnerAbbr = result?.win_probability?.predicted_winner || result?.predicted_winner;
   const winnerInfo = winnerAbbr ? getTeamInfo(winnerAbbr) : null;
 
@@ -245,8 +264,8 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
       <PageHeader
         title={t.menu.predictions}
         subtitle={tr
-          ? "Oynanmamış maçlar için kazanma olasılığı, skor farkı ve oyuncu projeksiyonları üretin."
-          : "Generate win probabilities, score projections, and player stat lines for upcoming games."}
+          ? "Bir maç seç; modelin kazanma olasılığını, skor tahminini ve oyuncu beklentilerini gör."
+          : "Pick a game to see the model's win chance, score estimate and player projections."}
       />
 
       {loadingData ? (
@@ -275,7 +294,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
               <div className="flex min-w-0 items-center gap-3">
                 <Calendar size={16} className="shrink-0 text-text-secondary" aria-hidden="true" />
                 <div className="min-w-0">
-                  <p className="text-xs text-text-muted">{tr ? "Karşılaşma seçimi" : "Select matchup"}</p>
+                  <p className="text-xs text-text-muted">{tr ? "Maç" : "Game"}</p>
                   {home && away && date ? (
                     <p className="mt-0.5 truncate text-sm font-semibold text-text-primary">
                       {awayInfo.name} @ {homeInfo.name} · <span className="tabular-nums">{formatDate(date)}</span>
@@ -359,9 +378,21 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
                               {getTeamShortName(a.abbr, a.name)} @ {getTeamShortName(h.abbr, h.name)}
                             </span>
                           </div>
-                          {g.SEASON_TYPE && g.SEASON_TYPE !== "Regular Season" && (
-                            <span className="shrink-0 text-xs text-text-muted">{g.SEASON_TYPE}</span>
-                          )}
+                          {(() => {
+                            const p = oddsByGame[g.GAME_ID]?.homeProb;
+                            if (p == null) {
+                              return g.SEASON_TYPE && g.SEASON_TYPE !== "Regular Season" ? (
+                                <span className="shrink-0 text-xs text-text-muted">{g.SEASON_TYPE}</span>
+                              ) : null;
+                            }
+                            const fav = p >= 0.5 ? h : a;
+                            return (
+                              <span className="shrink-0 text-xs tabular-nums text-text-secondary">
+                                {fav.abbr}{" "}
+                                <span className="font-semibold text-text-primary">%{Math.round(Math.max(p, 1 - p) * 100)}</span>
+                              </span>
+                            );
+                          })()}
                         </button>
                       );
                     })}

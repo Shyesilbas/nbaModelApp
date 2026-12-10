@@ -353,7 +353,7 @@ export default function InjuriesTab() {
                             {c.player_name}
                           </span>
                           <span className="block truncate text-xs tabular-nums text-text-tertiary">
-                            {c.team}{c.matchup ? ` · ${c.matchup}` : ""}
+                            {c.matchup ? c.matchup.replace("@", " @ ") : c.team}
                           </span>
                         </span>
                       </button>

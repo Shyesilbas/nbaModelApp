@@ -109,7 +109,7 @@ jobs:
         working-directory: frontend
         env:
           VITE_STATIC_DATA: "1"
-          VITE_BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_BASE_PATH: /
         run: |
           npm run build
           cp -R ../site/api dist/api

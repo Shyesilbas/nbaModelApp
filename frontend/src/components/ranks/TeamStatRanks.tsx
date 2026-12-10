@@ -95,7 +95,7 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
       <h2 className="text-sm font-semibold text-text-primary">{tr ? "Sezon istatistikleri" : "Season stats"}</h2>
       <p className="text-xs text-text-muted">
         <span className="tabular-nums">{season}</span>
-        {tr ? " · hazırlık maçları hariç, maç başı · dokunarak tüm sıralamayı açın" : " · all games but preseason, per game · tap for the full table"}
+        {tr ? " · maç başı · mavi sayı ligdeki sırası, tam sıralama için dokun" : " · per game · blue number is the league rank, tap for the full table"}
       </p>
     </div>
   );
