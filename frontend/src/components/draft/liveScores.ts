@@ -45,7 +45,7 @@ export function normName(name: string): string {
 }
 
 /** Pool player on `team` called `name`: exact normalized name, else a unique same last name and first initial. */
-export function matchPoolPlayer(pool: PoolPlayer[], team: string, name: string): PoolPlayer | null {
+export function matchPoolPlayer<T extends { team: string; name: string }>(pool: T[], team: string, name: string): T | null {
   const mine = pool.filter((p) => p.team === team);
   const n = normName(name);
   const exact = mine.find((p) => normName(p.name) === n);

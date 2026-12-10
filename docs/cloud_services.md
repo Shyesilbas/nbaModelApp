@@ -100,6 +100,7 @@ Site statik olduğu için kullanıcıya ait veriyi yazacak bir sunucusu yok. Sup
 | `0004_daily_draft.sql` | Günlük draft: `draft_pool` (günün oyuncuları, ESPN fantezi ortalaması, çarpan), `draft_entries` (kullanıcı başına günde en fazla 5 oyuncu, çarpan eklenince sabitlenir, oyuncu kendi maçı başlayınca kilitlenir), `draft_scores` (maç ve oyuncu başına fantezi puanı), `draft_leaderboard` görünümü. GitHub entegrasyonuyla push'ta kendiliğinden uygulandı. |
 | `0005_favorites.sql` | Favoriler: `favorites` (kullanıcının oyuncu ve takımları; sadece sahibi okur, ekler, siler; tür başına en fazla 50). Profil sayfası ve oyuncu ve takım sayfalarındaki Favori düğmesi kullanır. |
 | `0006_draft_prizes_and_postponed.sql` | Draft ödülleri ve ertelenen maçlar: `draft_prizes` tablosu, ödülü bakiyeye katan yeni `coin_balance`, ödülleri dağıtan `settle_draft_prizes()` ve `service_role`'e tahmin ve kadro satırı silme izni. |
+| `0007_stat_picks.sql` | İstatistik tahmini: `draft_pool`'a hedef başına son 15 maç ortalaması, `draft_scores`'a sayı, ribaund, asist ve üçlük sütunları; `stat_picks` (kullanıcı, gün ve hedef başına bir oyuncu), `stat_pick_results` (günün isabet sayısı ve coin'i), sonucu yazan `settle_stat_picks()` ve bu coin'i bakiyeye katan yeni `coin_balance`. |
 
 **Kurallar veritabanında, tarayıcıda değil.** Tarayıcıdan gelen her tahmin, kaydedilmeden önce `check_pick` tetikleyicisinden geçer:
 
@@ -181,10 +182,17 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 - **Sakatlık:** Havuzda ve kadroda, resmi sakatlık raporunda adı geçen oyuncunun yanında durum yazar (Oynamayacak, Zayıf ihtimal, Belirsiz, Muhtemel). Kaynak, Sakatlıklar sayfasının kullandığı günlük rapordur; eşleştirme takım ve isimle yapılır.
 - **Ödül:** Günün bütün maçları bitince `settle_supabase.py`, veritabanındaki `settle_draft_prizes()` fonksiyonunu çağırır. O günün kadroları puana göre sıralanır (eşit puan aynı sırayı alır) ve coin, kadro sayısına göre yüzdelik dilimlerle ödenir: ilk %1 100, ilk %5 50, ilk %10 30, ilk %20 20, ilk %50 10 coin; ilk yarının altına ödül yok. Bir dilim, sırası `tavan(kadro sayısı x pay)` ve altında olanları kapsar; bu yüzden günün birincisi her zaman 100 alır. Ödül `draft_prizes` tablosuna bir kez yazılır ve bakiyeye eklenir. Sıralama kartı şu anki sıraya göre ödülü, profil sayfası ödenen ödülü gösterir.
 
+### İstatistik tahmini
+
+- **Kurallar:** Her gün dört hedef var: 25+ sayı, 7+ ribaund, 7+ asist, 3+ üçlük. Her hedefe günün draft havuzundan bir oyuncu seçilir; aynı oyuncu iki hedefe konamaz. Katılım ücretsiz.
+- **Kilit:** Seçim, oyuncunun maçı başlayınca kilitlenir; o zamana kadar değiştirilebilir ya da çıkarılabilir. Maçta oynamayan oyuncunun hedefi tutmamış sayılır.
+- **Veri:** Havuz ve maçlar draft ile ortaktır. `sync_supabase.py` havuza oyuncunun son 15 maçtaki sayı, ribaund, asist ve üçlük ortalamasını da yazar; seçim listesi seçilen hedefe göre bu ortalamayla sıralanır. `settle_supabase.py`, içinde draft ya da istatistik seçimi olan maçların ESPN kutu skorundan fantezi puanıyla birlikte bu dört değeri de `draft_scores`'a yazar. Canlı değer, draft'taki gibi tarayıcıda ESPN'den okunur ([`liveStats.ts`](../frontend/src/components/statpick/liveStats.ts)).
+- **Ödül:** Seçilen maçların hepsi bitince `settle_supabase.py`, `settle_stat_picks()` fonksiyonunu çağırır. Her kullanıcının tutan hedefi sayılır ve bir kez yazılır: 4/4 30 coin, 3/4 10 coin, 2/4 ve altı ödülsüz. Sonuç `stat_pick_results` tablosuna yazılır ve bakiyeye eklenir.
+
 ## Bilinen Sınırlar
 
-- **Ertelenen ya da iptal edilen maç:** ESPN maçı ertelendi ya da iptal edildi diye işaretlerse `settle_supabase.py` o maçın tahminlerini ve draft kadro satırlarını siler. Yatırılan coin bakiyeye hemen döner; boşalan kadro yerine maçı başlamamış başka bir oyuncu eklenebilir. Maç yeni bir tarihe alınırsa yeniden tahmin yapılabilir.
+- **Ertelenen ya da iptal edilen maç:** ESPN maçı ertelendi ya da iptal edildi diye işaretlerse `settle_supabase.py` o maçın tahminlerini, draft kadro satırlarını ve istatistik seçimlerini siler. Yatırılan coin bakiyeye hemen döner; boşalan kadro yerine maçı başlamamış başka bir oyuncu eklenebilir. Maç yeni bir tarihe alınırsa yeniden tahmin yapılabilir.
 - Oranlar, site bir maç için tahmin ürettiğinde açılır. Site önümüzdeki 2 günün maçları için tahmin üretir.
 - Draft'ta modelin kadrosu henüz yok.
-- Coin'e göre sıralama ve oyuncu ya da sayı tahminleri henüz yok. Puan tablosu doğru tahmin sayısına göredir.
+- Coin'e göre sıralama ve maç skoru tahmini henüz yok. Puan tablosu doğru tahmin sayısına göredir.
 - Coin sanaldır: satın alınamaz ve paraya ya da ödüle çevrilemez. Bu özelliğin bahis sayılmamasının şartı budur.

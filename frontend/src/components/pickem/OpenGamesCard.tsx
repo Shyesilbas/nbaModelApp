@@ -125,28 +125,39 @@ function OpenGameRow({
       </button>
     );
   };
+  const hasPanel = Boolean(gp.bet || gp.chosen || gp.errorCode);
   return (
-    <li className="space-y-2 px-4 py-3">
-      <div className="flex items-center gap-3">
-        <span className="w-16 shrink-0 text-xs tabular-nums text-text-tertiary sm:w-20">{when}</span>
-        <div className="flex min-w-0 flex-1 flex-col gap-1 sm:max-w-xs" role="group" aria-label={tr ? "Kazananı seç" : "Pick the winner"}>
-          {team(gp.away)}
-          {team(gp.home)}
+    <li className="px-4 py-3">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
+        <div className="flex items-center gap-3 md:w-80 md:shrink-0">
+          <span className="w-16 shrink-0 text-xs tabular-nums text-text-tertiary sm:w-20">{when}</span>
+          <div className="flex min-w-0 flex-1 flex-col gap-1" role="group" aria-label={tr ? "Kazananı seç" : "Pick the winner"}>
+            {team(gp.away)}
+            {team(gp.home)}
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenGame?.(game.GAME_ID)}
+            aria-label={tr ? "Maç sayfasını aç" : "Open the game page"}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm text-text-muted transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus md:hidden"
+          >
+            <ChevronRight size={16} strokeWidth={1.5} />
+          </button>
         </div>
+        {hasPanel && (
+          <div className="min-w-0 flex-1 border-t border-border-light pt-3 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+            <PickPanel gp={gp} showSplit={false} inline />
+          </div>
+        )}
         <button
           type="button"
           onClick={() => onOpenGame?.(game.GAME_ID)}
           aria-label={tr ? "Maç sayfasını aç" : "Open the game page"}
-          className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-sm text-text-muted transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+          className="ml-auto hidden h-10 w-10 shrink-0 items-center justify-center rounded-sm text-text-muted transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus md:flex"
         >
           <ChevronRight size={16} strokeWidth={1.5} />
         </button>
       </div>
-      {(gp.bet || gp.chosen || gp.errorCode) && (
-        <div className="sm:pl-24">
-          <PickPanel gp={gp} showSplit={false} />
-        </div>
-      )}
     </li>
   );
 }

@@ -15,9 +15,8 @@ import {
   type ScoreMap,
 } from "../../api/draft";
 import { openSignIn, useAuth } from "../../lib/auth";
-import { fetchLiveFantasy, normName } from "./liveScores";
-import { loadPrivateApiFresh } from "../../lib/dataCache";
-import { CURRENT_SEASON } from "../../lib/constants";
+import { fetchLiveFantasy } from "./liveScores";
+import { useDayInjuries, type PlayerInjury } from "./useDayInjuries";
 
 export const LINEUP_SIZE = 5;
 const REFRESH_MS = 120_000;
@@ -28,7 +27,7 @@ export type DayKey = "today" | "tomorrow";
 export type GameState = "upcoming" | "live" | "final";
 
 /** US Eastern game date, `offset` days from today, as YYYY-MM-DD. */
-function usDate(offset: number): string {
+export function usDate(offset: number): string {
   const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
   d.setDate(d.getDate() + offset);
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -42,13 +41,7 @@ interface DayData {
   error: string | null;
 }
 
-/** One player's line in the official injury report of the draft day. */
-export interface PlayerInjury {
-  status: string;
-  reason: string;
-}
-
-type InjuryPayload = { players?: { team: string; player_name: string; player_id?: number | null; status: string; reason: string }[] };
+export type { PlayerInjury };
 
 export interface LineupSlot {
   entry: DraftEntry;
@@ -88,7 +81,6 @@ export function useDraft() {
   const [espnTick, setEspnTick] = useState(0);
   const [espn, setEspn] = useState<{ day: string; scores: ScoreMap; at: number } | null>(null);
   const [pendingId, setPendingId] = useState<number | null>(null);
-  const [injuryData, setInjuryData] = useState<{ key: string; players: NonNullable<InjuryPayload["players"]> } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const dataKey = `${day}|${reloadKey}`;
@@ -122,17 +114,7 @@ export function useDraft() {
     };
   }, [lineupKey, userId, day]);
 
-  const injuryKey = `${day}|${tick}`;
-  useEffect(() => {
-    let cancelled = false;
-    loadPrivateApiFresh<InjuryPayload>(`/frontend-data-api/injuries?season=${CURRENT_SEASON}&date=${day}`).then(
-      (d) => !cancelled && setInjuryData({ key: injuryKey, players: d?.players ?? [] }),
-      () => !cancelled && setInjuryData((prev) => prev ?? { key: injuryKey, players: [] }),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [injuryKey, day]);
+  const injuryOf = useDayInjuries(day, tick);
 
   const current = data?.key === dataKey ? data : null;
   const gameIds = (current?.games ?? []).map((g) => g.game_id).join(",");
@@ -222,17 +204,6 @@ export function useDraft() {
       projected: s?.final ? points : s ? Math.max(points, (player?.avg_fp ?? 0) * entry.multiplier) : (player?.avg_fp ?? 0) * entry.multiplier,
     };
   });
-
-  // Report lines by NBA id, else by team and name (the report carries no id for some players).
-  const injuryById = new Map<number, PlayerInjury>();
-  const injuryByName = new Map<string, PlayerInjury>();
-  for (const r of injuryData?.players ?? []) {
-    const v = { status: r.status, reason: r.reason };
-    if (r.player_id) injuryById.set(Number(r.player_id), v);
-    injuryByName.set(`${r.team}|${normName(r.player_name)}`, v);
-  }
-  const injuryOf = (p: PoolPlayer | undefined): PlayerInjury | undefined =>
-    p ? injuryById.get(p.player_id) ?? injuryByName.get(`${p.team}|${normName(p.name)}`) : undefined;
 
   const setDayKey = (k: DayKey) => {
     setDayKeyState(k);

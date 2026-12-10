@@ -43,7 +43,7 @@ function useFmt() {
  * Below the team rows: the model's win split before tip-off, the stake form after choosing a team,
  * and the placed pick with its payout or result.
  */
-export function PickPanel({ gp, showSplit = true }: { gp: GamePick; showSplit?: boolean }) {
+export function PickPanel({ gp, showSplit = true, inline = false }: { gp: GamePick; showSplit?: boolean; inline?: boolean }) {
   const f = useFmt();
   if (!gp.valid) return null;
   const { bet } = gp;
@@ -116,15 +116,15 @@ export function PickPanel({ gp, showSplit = true }: { gp: GamePick; showSplit?: 
 
       {gp.chosen && chosenOdds != null && gp.signedIn && (
         <form
-          className="space-y-2 border-t border-border-light pt-3"
+          className={`space-y-2 ${inline ? "" : "border-t border-border-light pt-3"}`}
           onSubmit={(e) => {
             e.preventDefault();
             void gp.submit();
           }}
         >
-          <div className="flex items-center gap-2">
-            <label className="shrink-0 text-xs text-text-secondary" htmlFor={`stake-${gp.gameId}`}>
-              {gp.chosen} {f.tr ? "için coin" : "coins"}
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="shrink-0 text-xs font-medium text-text-secondary" htmlFor={`stake-${gp.gameId}`}>
+              {gp.chosen}
             </label>
             <input
               id={`stake-${gp.gameId}`}
@@ -135,68 +135,83 @@ export function PickPanel({ gp, showSplit = true }: { gp: GamePick; showSplit?: 
               step={1}
               value={gp.stakeText}
               onChange={(e) => gp.setStakeText(e.target.value)}
-              className="h-10 min-w-0 flex-1 rounded-sm border border-border bg-background-primary px-2 text-right text-sm tabular-nums text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8"
+              aria-label={`${gp.chosen} ${f.tr ? "için coin" : "coins"}`}
+              className="h-10 w-20 shrink-0 rounded-sm border border-border bg-background-primary px-2 text-right text-sm tabular-nums text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8"
             />
-            <Button type="submit" variant="primary" size="sm" className="h-10 sm:h-8" disabled={!gp.stakeValid || gp.pending}>
-              {gp.pending ? "..." : f.tr ? "Onayla" : "Confirm"}
-            </Button>
-            <button
-              type="button"
-              onClick={gp.cancel}
-              aria-label={f.tr ? "Vazgeç" : "Cancel"}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm text-text-tertiary transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 sm:w-8"
-            >
-              <X size={16} strokeWidth={1.5} />
-            </button>
-          </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label={f.tr ? "Hazır miktarlar" : "Quick amounts"}>
-            {QUICK_STAKES.filter((v) => v <= gp.maxStake).map((v) => (
+            <div className="flex flex-wrap items-center gap-1" role="group" aria-label={f.tr ? "Hazır miktarlar" : "Quick amounts"}>
+              {QUICK_STAKES.filter((v) => v <= gp.maxStake).map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => gp.setStakeText(String(v))}
+                  aria-pressed={gp.stake === v}
+                  className={`h-10 rounded-sm border px-2.5 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 ${
+                    gp.stake === v
+                      ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
+                      : "border-border text-text-secondary hover:border-accent-blue hover:text-text-primary"
+                  }`}
+                >
+                  {f.int(v)}
+                </button>
+              ))}
+              {gp.balance != null && gp.balance > 0 && (
+                <button
+                  type="button"
+                  onClick={() => gp.setStakeText(String(gp.maxStake))}
+                  aria-pressed={gp.stake === gp.maxStake}
+                  className={`h-10 rounded-sm border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 ${
+                    gp.stake === gp.maxStake
+                      ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
+                      : "border-border text-text-secondary hover:border-accent-blue hover:text-text-primary"
+                  }`}
+                >
+                  {f.tr ? "Tümü" : "Max"}
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-1">
+              <Button type="submit" variant="primary" size="sm" className="h-10 sm:h-8" disabled={!gp.stakeValid || gp.pending}>
+                {gp.pending ? "..." : f.tr ? "Onayla" : "Confirm"}
+              </Button>
               <button
-                key={v}
                 type="button"
-                onClick={() => gp.setStakeText(String(v))}
-                aria-pressed={gp.stake === v}
-                className={`h-8 rounded-sm border px-3 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
-                  gp.stake === v
-                    ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
-                    : "border-border text-text-secondary hover:border-accent-blue hover:text-text-primary"
-                }`}
+                onClick={gp.cancel}
+                aria-label={f.tr ? "Vazgeç" : "Cancel"}
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-sm text-text-tertiary transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 sm:w-8"
               >
-                {f.int(v)}
+                <X size={16} strokeWidth={1.5} />
               </button>
-            ))}
-            {gp.balance != null && gp.balance > 0 && (
-              <button
-                type="button"
-                onClick={() => gp.setStakeText(String(gp.maxStake))}
-                aria-pressed={gp.stake === gp.maxStake}
-                className={`h-8 rounded-sm border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
-                  gp.stake === gp.maxStake
-                    ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
-                    : "border-border text-text-secondary hover:border-accent-blue hover:text-text-primary"
-                }`}
-              >
-                {f.tr ? "Tümü" : "Max"}
-              </button>
-            )}
+            </div>
           </div>
-          <p className="flex justify-between gap-3 text-xs tabular-nums text-text-tertiary">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums text-text-tertiary">
             <span>
-              {gp.stakeValid
-                ? f.tr
-                  ? `Kazanırsan ${f.int(Math.floor(gp.stake * chosenOdds))} coin`
-                  : `Pays ${f.int(Math.floor(gp.stake * chosenOdds))} coins`
-                : f.tr
-                  ? `1 ile ${f.int(gp.maxStake)} arası`
-                  : `From 1 to ${f.int(gp.maxStake)}`}
+              {gp.stakeValid ? (
+                f.tr ? (
+                  <>
+                    Kazanırsan <span className="font-medium text-text-primary">{f.int(Math.floor(gp.stake * chosenOdds))} coin</span>
+                  </>
+                ) : (
+                  <>
+                    Pays <span className="font-medium text-text-primary">{f.int(Math.floor(gp.stake * chosenOdds))} coins</span>
+                  </>
+                )
+              ) : f.tr ? (
+                `1 ile ${f.int(gp.maxStake)} arası`
+              ) : (
+                `From 1 to ${f.int(gp.maxStake)}`
+              )}
             </span>
             {gp.balance != null && (
               <span>
+                {"· "}
                 {f.tr ? "Bakiye" : "Balance"} {f.int(gp.balance)}
               </span>
             )}
+            <span>
+              {"· "}
+              {f.tr ? "Onaydan sonra değiştirilemez." : "Final once confirmed."}
+            </span>
           </p>
-          <p className="text-xs text-text-tertiary">{f.tr ? "Onaydan sonra değiştirilemez." : "Final once confirmed."}</p>
         </form>
       )}
 

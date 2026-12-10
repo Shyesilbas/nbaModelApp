@@ -25,7 +25,7 @@ import type { ActiveView, DayGroup, DisplayMode } from "./fixtures/types";
 import { Button, DatePicker, InlineError, Select, Skeleton, SegmentedControl } from "./common";
 import { FixturesScheduleView } from "./fixtures/FixturesScheduleView";
 import { SeasonLeadersCard } from "./fixtures/SeasonLeadersCard";
-import { DraftShortcut } from "./fixtures/DraftShortcut";
+import { DraftShortcut, StatPickShortcut } from "./fixtures/DraftShortcut";
 import { computeSeasonTeamRecords } from "../lib/teamRecords";
 import { useLanguage } from "../context/useLanguage";
 
@@ -46,12 +46,14 @@ export interface FixturesTabProps {
   onSelectPlayer?: (playerId: number) => void;
   /** Opens the daily draft page (button under the season leaders). */
   onOpenDraft?: () => void;
+  onOpenStatPick?: () => void;
 }
 
 export default function FixturesTab({
   onSelectTeam,
   onSelectPlayer,
   onOpenDraft,
+  onOpenStatPick,
 }: FixturesTabProps) {
   const { t, language, formatDate } = useLanguage();
   const [seasonsList, setSeasonsList] = useState<string[]>([
@@ -839,6 +841,7 @@ export default function FixturesTab({
           {displayMode === "list" && (
             <div className="mt-5 space-y-4 xl:sticky xl:top-20 xl:col-span-4 xl:mt-0">
               {onOpenDraft && <DraftShortcut onOpen={onOpenDraft} />}
+              {onOpenStatPick && <StatPickShortcut onOpen={onOpenStatPick} />}
               <SeasonLeadersCard season={selectedSeason} onSelectPlayer={onSelectPlayer} />
             </div>
           )}

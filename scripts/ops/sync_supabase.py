@@ -13,8 +13,9 @@ days on every Pages run). Picks are never touched. Schema: ``supabase/migrations
 
 It also writes the daily draft pool for today and tomorrow (``public.draft_pool``): every player of a
 team playing that day with at least 5 games and 10 minutes a game over his last 15, with his ESPN
-fantasy average and multiplier (45 / average, from 1.0x to 3.0x, one decimal). The average uses the
-season store's box scores (``player_boxscores``), all from games before the pool's date.
+fantasy average and multiplier (45 / average, from 1.0x to 3.0x, one decimal), plus his points,
+rebounds, assists and threes over the same games for the stat picks. The averages use the season
+store's box scores (``player_boxscores``), all from games before the pool's date.
 
 Needs SUPABASE_SECRET_KEY (a GitHub Actions secret); SUPABASE_URL defaults to the project's address.
 Without the key it prints why and exits 0, so a run without the secret is not a failure.
@@ -169,10 +170,12 @@ def draft_pool(season: str, games: List[Dict[str, Any]], days: List[str]) -> Lis
             if minutes < DRAFT_MIN_MINUTES:
                 continue
             avg = sum(espn_fantasy_points(b) for b in last) / len(last)
+            mean = lambda k: round(sum(float(b.get(k) or 0) for b in last) / len(last), 1)  # noqa: E731
             out.append({
                 "game_date": day, "player_id": pid, "name": rows[-1].get("PLAYER_NAME") or str(pid),
                 "team": team, "game_id": team_game[team], "avg_fp": round(avg, 1), "games": len(last),
-                "multiplier": draft_multiplier(avg), "updated_at": datetime.now(timezone.utc).isoformat(),
+                "multiplier": draft_multiplier(avg), "avg_pts": mean("PTS"), "avg_reb": mean("REB"),
+                "avg_ast": mean("AST"), "avg_fg3m": mean("FG3M"), "updated_at": datetime.now(timezone.utc).isoformat(),
             })
     return out
 

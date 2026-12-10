@@ -6,14 +6,16 @@ Asks Supabase for games that have started in the last three days but have no win
 are none it stops without calling ESPN. Otherwise it reads ESPN's scoreboard for those US dates and,
 for every game ESPN marks final, writes the score and winner to ``public.games``. Balances are
 computed from that table, so this is the whole payout. A game ESPN marks postponed or cancelled has
-its picks and draft lineup rows deleted, which returns the stakes and frees the slots.
+its picks, draft lineup rows and stat picks deleted, which returns the stakes and frees the slots.
 The morning sync (``sync_supabase.py``) later writes the official result over the same row.
 
-Daily draft: for every game that has started in the last 12 hours, has a drafted player and is not yet
-scored as final, it reads ESPN's box score and writes each pool player's ESPN fantasy points to
-``public.draft_scores`` (``final`` once ESPN marks the game final). ESPN players are matched to the
-pool's NBA ids by team and name. Last, ``settle_draft_prizes()`` pays the coin prizes of every draft
-day whose games are all over (percentile tiers, see ``supabase/migrations/0006``).
+Daily draft and stat picks: for every game that has started in the last 12 hours, has a drafted or
+stat-picked player and is not yet scored as final, it reads ESPN's box score and writes each pool
+player's ESPN fantasy points, points, rebounds, assists and threes to ``public.draft_scores``
+(``final`` once ESPN marks the game final). ESPN players are matched to the pool's NBA ids by team and
+name. Last, ``settle_draft_prizes()`` pays the coin prizes of every draft day whose games are all over
+(percentile tiers, see ``supabase/migrations/0006``) and ``settle_stat_picks()`` the stat pick prizes
+(3 of 4 targets 10 coins, 4 of 4 30, see ``supabase/migrations/0007``).
 
 Standard library only (runs in the snapshot workflow before any install). Needs SUPABASE_SECRET_KEY;
 without it, or when a service cannot be reached, it prints why and exits 0.
@@ -108,6 +110,21 @@ def fantasy_points(names: List[str], stats: List[str]) -> Optional[float]:
             + 4 * num("STL") + 4 * num("BLK") - 2 * num("TO"))
 
 
+def stat_line(names: List[str], stats: List[str]) -> Optional[Dict[str, int]]:
+    """Points, rebounds, assists and threes made from one ESPN box score line (None when he did not play)."""
+    if not stats:
+        return None
+    s = dict(zip(names, stats))
+
+    def whole(k: str) -> int:
+        try:
+            return int(float(s.get(k) or 0))
+        except ValueError:
+            return 0
+
+    return {"pts": whole("PTS"), "reb": whole("REB"), "ast": whole("AST"), "fg3m": int(_split(s.get("3PT", "0-0"))[0])}
+
+
 def match_player(pool: List[Dict[str, Any]], team: str, name: str) -> Optional[int]:
     """NBA id of the pool player on `team` called `name`: exact normalized name, else unique last name
     with the same first initial."""
@@ -144,20 +161,24 @@ def espn_void(day: str) -> set:
 
 
 def void_game(base: str, key: str, g: Dict[str, Any], dry_run: bool) -> None:
-    """Postponed or cancelled: delete its picks (the stakes come back) and draft lineup rows."""
+    """Postponed or cancelled: delete its picks (the stakes come back), draft lineup rows and stat picks."""
     gid = urllib.parse.quote(g["game_id"])
     picks = _request(f"{base}/rest/v1/picks?select=user_id&game_id=eq.{gid}", key) or []
     entries = _request(f"{base}/rest/v1/draft_entries?select=user_id&game_id=eq.{gid}", key) or []
-    print(f"{g['game_id']} {g['away']} @ {g['home']}: postponed, refund {len(picks)} picks, free {len(entries)} lineup slots")
+    stat = _request(f"{base}/rest/v1/stat_picks?select=user_id&game_id=eq.{gid}", key) or []
+    print(f"{g['game_id']} {g['away']} @ {g['home']}: postponed, refund {len(picks)} picks, "
+          f"free {len(entries)} lineup slots and {len(stat)} stat picks")
     if not dry_run:
         if picks:
             _request(f"{base}/rest/v1/picks?game_id=eq.{gid}", key, "DELETE")
         if entries:
             _request(f"{base}/rest/v1/draft_entries?game_id=eq.{gid}", key, "DELETE")
+        if stat:
+            _request(f"{base}/rest/v1/stat_picks?game_id=eq.{gid}", key, "DELETE")
 
 
 def draft_games(base: str, key: str) -> List[Dict[str, Any]]:
-    """Started games of the last 12 hours that have a drafted player and are not scored as final."""
+    """Started games of the last 12 hours that have a drafted or stat-picked player and are not scored as final."""
     now = datetime.now(timezone.utc)
     q = urllib.parse.urlencode({"select": "game_id,game_date,home,away", "start_utc": f"lt.{now.isoformat()}"})
     q += "&" + urllib.parse.urlencode({"start_utc": f"gt.{(now - timedelta(hours=12)).isoformat()}"})
@@ -166,6 +187,7 @@ def draft_games(base: str, key: str) -> List[Dict[str, Any]]:
         return []
     ids = ",".join(g["game_id"] for g in games)
     drafted = {r["game_id"] for r in _request(f"{base}/rest/v1/draft_entries?select=game_id&game_id=in.({ids})", key) or []}
+    drafted |= {r["game_id"] for r in _request(f"{base}/rest/v1/stat_picks?select=game_id&game_id=in.({ids})", key) or []}
     final = {r["game_id"] for r in _request(f"{base}/rest/v1/draft_scores?select=game_id&final=is.true&game_id=in.({ids})", key) or []}
     return [g for g in games if g["game_id"] in drafted and g["game_id"] not in final]
 
@@ -194,8 +216,10 @@ def score_draft_game(base: str, key: str, g: Dict[str, Any], dry_run: bool) -> i
             for a in block.get("athletes", []):
                 pid = match_player(pool, team, a.get("athlete", {}).get("displayName", ""))
                 fp = fantasy_points(names, a.get("stats") or [])
-                if pid is not None and fp is not None:
-                    rows.append({"game_id": g["game_id"], "player_id": pid, "fp": round(fp, 1), "final": completed, "updated_at": now})
+                line = stat_line(names, a.get("stats") or [])
+                if pid is not None and fp is not None and line is not None:
+                    rows.append({"game_id": g["game_id"], "player_id": pid, "fp": round(fp, 1), **line,
+                                 "final": completed, "updated_at": now})
     if rows and not dry_run:
         _request(f"{base}/rest/v1/draft_scores?on_conflict=game_id,player_id", key, "POST", rows,
                  prefer="resolution=merge-duplicates,return=minimal")
@@ -224,15 +248,16 @@ def main() -> None:
 
 
 def pay_draft_prizes(base: str, key: str, dry_run: bool) -> None:
-    """Prizes of draft days whose games are all over (ranked and paid by the database)."""
+    """Prizes of draft and stat pick days whose games are all over (counted and paid by the database)."""
     if dry_run:
-        print("Draft prizes: skipped in dry run.")
+        print("Draft and stat pick prizes: skipped in dry run.")
         return
-    try:
-        n = _request(f"{base}/rest/v1/rpc/settle_draft_prizes", key, "POST", {}, prefer="return=representation")
-        print(f"Draft prizes: {n or 0} paid.")
-    except (urllib.error.URLError, OSError, ValueError) as exc:
-        print(f"Could not pay draft prizes: {exc}")
+    for fn, label in (("settle_draft_prizes", "Draft prizes"), ("settle_stat_picks", "Stat pick results")):
+        try:
+            n = _request(f"{base}/rest/v1/rpc/{fn}", key, "POST", {}, prefer="return=representation")
+            print(f"{label}: {n or 0} written.")
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            print(f"Could not settle {label.lower()}: {exc}")
 
 
 def settle_results(base: str, key: str, dry_run: bool) -> None:
