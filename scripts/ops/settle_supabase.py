@@ -165,16 +165,19 @@ def espn_void(day: str) -> set:
 
 
 def void_game(base: str, key: str, g: Dict[str, Any], dry_run: bool) -> None:
-    """Postponed or cancelled: delete its picks (the stakes come back), draft lineup rows and stat picks."""
+    """Postponed or cancelled: delete its picks and handicap picks (the stakes come back), draft lineup rows and stat picks."""
     gid = urllib.parse.quote(g["game_id"])
     picks = _request(f"{base}/rest/v1/picks?select=user_id&game_id=eq.{gid}", key) or []
+    spread = _request(f"{base}/rest/v1/spread_picks?select=user_id&game_id=eq.{gid}", key) or []
     entries = _request(f"{base}/rest/v1/draft_entries?select=user_id&game_id=eq.{gid}", key) or []
     stat = _request(f"{base}/rest/v1/stat_picks?select=user_id&game_id=eq.{gid}", key) or []
-    print(f"{g['game_id']} {g['away']} @ {g['home']}: postponed, refund {len(picks)} picks, "
+    print(f"{g['game_id']} {g['away']} @ {g['home']}: postponed, refund {len(picks)} picks and {len(spread)} handicap picks, "
           f"free {len(entries)} lineup slots and {len(stat)} stat picks")
     if not dry_run:
         if picks:
             _request(f"{base}/rest/v1/picks?game_id=eq.{gid}", key, "DELETE")
+        if spread:
+            _request(f"{base}/rest/v1/spread_picks?game_id=eq.{gid}", key, "DELETE")
         if entries:
             _request(f"{base}/rest/v1/draft_entries?game_id=eq.{gid}", key, "DELETE")
         if stat:

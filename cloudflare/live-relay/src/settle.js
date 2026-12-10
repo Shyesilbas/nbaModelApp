@@ -6,7 +6,7 @@
 //    points, rebounds, assists and threes in `draft_scores` (`final` once ESPN marks the game final).
 // 2. Results: games started in the last 3 days without a winner get ESPN's final score and winner in
 //    `games` (balances are computed from it, so this is the payout). A game ESPN marks postponed or
-//    cancelled has its picks, draft lineup rows and stat picks deleted (stakes come back).
+//    cancelled has its picks, handicap picks, draft lineup rows and stat picks deleted (stakes come back).
 // 3. Prizes: `settle_draft_prizes()` and `settle_stat_picks()` pay finished days.
 //
 // The free plan allows about 10 ms of CPU per run. A game summary is about 460 KB, so only its
@@ -203,13 +203,15 @@ async function scoreLines(db, board, log) {
 
 async function voidGame(db, g, log) {
   const gid = encodeURIComponent(g.game_id);
-  const [picks, entries, stat] = await Promise.all([
+  const [picks, spread, entries, stat] = await Promise.all([
     db(`picks?select=user_id&game_id=eq.${gid}`),
+    db(`spread_picks?select=user_id&game_id=eq.${gid}`),
     db(`draft_entries?select=user_id&game_id=eq.${gid}`),
     db(`stat_picks?select=user_id&game_id=eq.${gid}`),
   ]);
-  log(`${g.game_id} ${g.away} @ ${g.home}: postponed, refund ${picks.length} picks, free ${entries.length} lineup slots and ${stat.length} stat picks`);
+  log(`${g.game_id} ${g.away} @ ${g.home}: postponed, refund ${picks.length} picks and ${spread.length} handicap picks, free ${entries.length} lineup slots and ${stat.length} stat picks`);
   if (picks.length) await db(`picks?game_id=eq.${gid}`, { method: "DELETE" });
+  if (spread.length) await db(`spread_picks?game_id=eq.${gid}`, { method: "DELETE" });
   if (entries.length) await db(`draft_entries?game_id=eq.${gid}`, { method: "DELETE" });
   if (stat.length) await db(`stat_picks?game_id=eq.${gid}`, { method: "DELETE" });
 }

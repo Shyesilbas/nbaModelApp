@@ -11,6 +11,10 @@ odds, come from the paper ledger's live pre-tip record when there is one, else f
 prediction file (``--site``, ``predict/game_full/<date>_<HOME>_<AWAY>.json``, written for the next two
 days on every Pages run). Picks are never touched. Schema: ``supabase/migrations/``.
 
+The handicap line comes from the same record's score margin (``spread_line``): the side behind gets the
+margin's whole part + 0.5. Its probability assumes a normal margin error with the spread the walk-forward
+backtest measured (margin MAE x sqrt(pi / 2)). Nothing comes from a betting market.
+
 It also writes the daily draft pool for today and tomorrow (``public.draft_pool``): every player of a
 team playing that day with at least 5 games and 10 minutes a game over his last 15, with his ESPN
 fantasy average and multiplier (45 / average, from 1.0x to 3.0x, one decimal), plus his points,
@@ -26,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import sqlite3
 import sys
@@ -52,6 +57,34 @@ DRAFT_MIN_GAMES = 5
 DRAFT_MIN_MINUTES = 10.0
 DAYS_BACK = 1
 DAYS_AHEAD = 7
+WALK_FORWARD_JSON = ROOT / "reports" / "evaluation" / "multi_season_walk_forward_backtest.json"
+DEFAULT_MARGIN_SIGMA = 13.6
+SPREAD_FIELDS = ("spread_home_line", "spread_home_prob")
+
+
+def margin_sigma() -> float:
+    """Spread of the score margin error: walk-forward margin MAE x sqrt(pi / 2), as for normal errors."""
+    try:
+        mae = json.loads(WALK_FORWARD_JSON.read_text())["aggregate_score"]["model_margin_mae"]
+        return float(mae) * math.sqrt(math.pi / 2.0)
+    except (OSError, ValueError, KeyError, TypeError):
+        return DEFAULT_MARGIN_SIGMA
+
+
+def spread_line(margin: Optional[float], sigma: float) -> Dict[str, Optional[float]]:
+    """Home handicap line and the model's chance that home covers it, from the predicted home margin.
+
+    Model 113-111 (home +2) gives home -2.5 and away +2.5; home covers when it wins by 3 or more.
+    Same rule as the paper ledger's margin tracking (src/evaluation/paper_ledger.py)."""
+    if margin is None or margin != margin:
+        return {"spread_home_line": None, "spread_home_prob": None}
+    m = round(float(margin), 1)
+    line = math.floor(abs(m)) + 0.5
+    home_line = -line if m >= 0 else line
+    # Home covers when actual margin > -home_line; actual ~ Normal(m, sigma).
+    z = (-home_line - m) / sigma
+    prob = 1.0 - 0.5 * (1.0 + math.erf(z / math.sqrt(2.0)))
+    return {"spread_home_line": home_line, "spread_home_prob": round(min(max(prob, 0.01), 0.99), 4)}
 
 
 def _int(value: Any) -> Optional[int]:
@@ -77,7 +110,9 @@ def ledger_picks(season: str) -> Dict[str, Dict[str, Any]]:
         # Rank: live records first, then the latest one.
         rank = (rec.get("origin") == "live", str(rec.get("created_utc") or ""))
         if gid not in best or rank >= best[gid][0]:
-            best[gid] = (rank, {"pick": winner, "home_prob": rec.get("home_win_probability")})
+            hs, as_ = rec.get("predicted_home_score"), rec.get("predicted_away_score")
+            margin = float(hs) - float(as_) if isinstance(hs, (int, float)) and isinstance(as_, (int, float)) else None
+            best[gid] = (rank, {"pick": winner, "home_prob": rec.get("home_win_probability"), "margin": margin})
     return {gid: value for gid, (_, value) in best.items()}
 
 
@@ -86,12 +121,15 @@ def site_prediction(site: Optional[Path], game_date: str, home: str, away: str) 
         return None
     path = site / "predict" / "game_full" / f"{game_date}_{home.upper()}_{away.upper()}.json"
     try:
-        prob = json.loads(path.read_text())["win_probability"]["home_win_prob"]
+        data = json.loads(path.read_text())
+        prob = data["win_probability"]["home_win_prob"]
     except (OSError, ValueError, KeyError, TypeError):
         return None
     if not isinstance(prob, (int, float)) or not 0 < prob < 1:
         return None
-    return {"pick": home if prob >= 0.5 else away, "home_prob": round(float(prob), 4)}
+    margin = (data.get("score_prediction") or {}).get("margin")
+    return {"pick": home if prob >= 0.5 else away, "home_prob": round(float(prob), 4),
+            "margin": float(margin) if isinstance(margin, (int, float)) else None}
 
 
 def season_games(season: str, site: Optional[Path], first: date, last: date) -> List[Dict[str, Any]]:
@@ -101,6 +139,7 @@ def season_games(season: str, site: Optional[Path], first: date, last: date) -> 
     with sqlite3.connect(path) as con:
         rows = [json.loads(r[0]) for r in con.execute("SELECT data_json FROM games")]
     picks = ledger_picks(season)
+    sigma = margin_sigma()
     out = []
     for g in rows:
         gid, start, day = g.get("GAME_ID"), g.get("GAME_START_UTC"), str(g.get("GAME_DATE") or "")[:10]
@@ -124,6 +163,7 @@ def season_games(season: str, site: Optional[Path], first: date, last: date) -> 
             "status": g.get("GAME_STATUS"),
             "model_pick": model.get("pick"),
             "model_home_prob": model.get("home_prob"),
+            **spread_line(model.get("margin"), sigma),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         })
     return out
@@ -193,6 +233,10 @@ def upsert(url: str, key: str, rows: List[Dict[str, Any]], table: str = "games",
             data=json.dumps(rows[i:i + BATCH]),
             timeout=30,
         )
+        if resp.status_code >= 300 and table == "games" and "spread_home" in resp.text:
+            # Handicap columns not there yet (migration 0010 not applied): keep the winner odds flowing.
+            print("Supabase has no handicap columns yet; writing games without them.")
+            return upsert(url, key, [{k: v for k, v in r.items() if k not in SPREAD_FIELDS} for r in rows], table, on_conflict)
         if resp.status_code >= 300:
             raise SystemExit(f"Supabase answered {resp.status_code}: {resp.text[:300]}")
 
@@ -210,7 +254,8 @@ def main() -> None:
     rows = season_games(season, args.site, first, last)
     finals = sum(1 for r in rows if r["winner"])
     with_model = sum(1 for r in rows if r["model_pick"])
-    print(f"{season} {first}..{last}: {len(rows)} games, {finals} final, {with_model} with model odds")
+    with_spread = sum(1 for r in rows if r["spread_home_line"] is not None)
+    print(f"{season} {first}..{last}: {len(rows)} games, {finals} final, {with_model} with model odds, {with_spread} with a handicap line")
     pool_days = [today.isoformat(), (today + timedelta(days=1)).isoformat()]
     pool = draft_pool(season, rows, pool_days)
     print(f"Draft pool {pool_days[0]}..{pool_days[1]}: {len(pool)} players")

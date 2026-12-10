@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronUp, ListChecks } from "lucide-react";
 import { Button, Card, EmptyState, InlineError, SegmentedControl, Skeleton } from "../common";
 import TeamLogo from "../TeamLogo";
-import { pickStatusOf, type BetHistoryRow, type PickStatus } from "../../api/pickem";
+import { fmtLine, historyKey, pickStatusOf, type BetHistoryRow, type PickStatus } from "../../api/pickem";
 import { getTeamShortName, TEAM_NAME_BY_ABBR } from "../../lib/nbaTeams";
 import { useLanguage } from "../../context/useLanguage";
 
@@ -209,7 +209,7 @@ export function MyPicks({
           const pickedHome = r.pick === r.home;
 
           return (
-            <Card key={r.game_id} padding="none" className="overflow-hidden">
+            <Card key={historyKey(r)} padding="none" className="overflow-hidden">
               <div className={`h-0.5 w-full ${TOP_BAR[st]}`} aria-hidden="true" />
 
               <div className="flex items-center justify-between gap-2 border-b border-border-light px-3.5 py-2 text-xs">
@@ -274,6 +274,14 @@ export function MyPicks({
 
               <div className="flex items-center justify-between gap-2 border-t border-border-light px-3.5 py-2 text-xs tabular-nums">
                 <span className="text-text-secondary">
+                  {r.market === "spread" && r.line != null && (
+                    <>
+                      <span>
+                        {tr ? "Handikap" : "Handicap"} {r.pick} {fmtLine(r.line)}
+                      </span>
+                      <span className="mx-1.5 text-text-tertiary">·</span>
+                    </>
+                  )}
                   <span className="font-medium text-text-primary">{fmtInt(r.stake)} coin</span>
                   <span className="mx-1.5 text-text-tertiary">·</span>
                   <span>{fmtOdds(r.odds)}</span>

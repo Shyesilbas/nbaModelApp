@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { Button } from "../common";
 import { useLanguage } from "../../context/useLanguage";
+import { fmtLine } from "../../api/pickem";
 import type { GamePick } from "./useGamePick";
 
 const ERRORS: Record<string, [string, string]> = {
@@ -47,16 +48,19 @@ export function PickPanel({ gp, showSplit = true, inline = false }: { gp: GamePi
   const f = useFmt();
   if (!gp.valid) return null;
   const { bet } = gp;
+  // "GSW +2.5" for a handicap, the team alone for a winner pick.
+  const label = (team: string, line: number | null | undefined) => (line == null ? team : `${team} ${fmtLine(line)}`);
 
   if (bet) {
     const payout = Math.floor(bet.stake * bet.odds);
-    const right = gp.settledWinner ? bet.pick === gp.settledWinner : null;
+    const right = gp.betWon;
     const pickedAt = f.pickedAt(bet.created_at);
     return (
       <div onClick={stop} className="space-y-1 text-xs">
         <div className="flex items-center justify-between gap-3">
           <span className="min-w-0 text-text-secondary">
-            {f.tr ? "Tahminin" : "Your pick"} <span className="font-medium text-text-primary">{bet.pick}</span>
+            {gp.market === "spread" ? (f.tr ? "Handikap" : "Handicap") : f.tr ? "Tahminin" : "Your pick"}{" "}
+            <span className="font-medium text-text-primary">{label(bet.pick, bet.line)}</span>
             <span className="tabular-nums">
               {" · "}
               {f.int(bet.stake)} coin · {f.odds(bet.odds)}
@@ -87,16 +91,16 @@ export function PickPanel({ gp, showSplit = true, inline = false }: { gp: GamePi
 
   if (gp.started) return null;
 
-  if (gp.homeProb == null) {
+  if (!gp.priced) {
     return <p className="text-xs text-text-tertiary">{f.tr ? "Oranlar henüz açılmadı" : "Odds not open yet"}</p>;
   }
 
-  const awayProb = 1 - gp.homeProb;
+  const awayProb = 1 - (gp.homeProb ?? 0.5);
   const chosenOdds = gp.chosen ? gp.oddsOf(gp.chosen) : null;
 
   return (
     <div onClick={stop} className="space-y-3">
-      {showSplit && (
+      {showSplit && gp.market === "ml" && gp.homeProb != null && (
         <div className="space-y-1.5">
           <div className="flex items-center justify-between text-xs tabular-nums text-text-tertiary">
             <span>
@@ -104,7 +108,7 @@ export function PickPanel({ gp, showSplit = true, inline = false }: { gp: GamePi
             </span>
             <span>{f.tr ? "Model" : "Model"}</span>
             <span>
-              {f.pct(gp.homeProb)} {gp.home}
+              {f.pct(gp.homeProb ?? 0)} {gp.home}
             </span>
           </div>
           <div className="flex h-1 gap-0.5 overflow-hidden rounded-full" aria-hidden>
@@ -123,11 +127,11 @@ export function PickPanel({ gp, showSplit = true, inline = false }: { gp: GamePi
           }}
         >
           <div className="flex flex-wrap items-center gap-2">
-            <label className="shrink-0 text-xs font-medium text-text-secondary" htmlFor={`stake-${gp.gameId}`}>
-              {gp.chosen}
+            <label className="shrink-0 text-xs font-medium text-text-secondary" htmlFor={`stake-${gp.market}-${gp.gameId}`}>
+              {label(gp.chosen, gp.lineOf(gp.chosen))}
             </label>
             <input
-              id={`stake-${gp.gameId}`}
+              id={`stake-${gp.market}-${gp.gameId}`}
               type="number"
               inputMode="numeric"
               min={1}
@@ -135,7 +139,7 @@ export function PickPanel({ gp, showSplit = true, inline = false }: { gp: GamePi
               step={1}
               value={gp.stakeText}
               onChange={(e) => gp.setStakeText(e.target.value)}
-              aria-label={`${gp.chosen} ${f.tr ? "için coin" : "coins"}`}
+              aria-label={`${label(gp.chosen, gp.lineOf(gp.chosen))} ${f.tr ? "için coin" : "coins"}`}
               className="h-10 w-20 shrink-0 rounded-sm border border-border bg-background-primary px-2 text-right text-sm tabular-nums text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8"
             />
             <div className="flex flex-wrap items-center gap-1" role="group" aria-label={f.tr ? "Hazır miktarlar" : "Quick amounts"}>

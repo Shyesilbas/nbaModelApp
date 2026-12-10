@@ -6,12 +6,18 @@ import { supabase } from "../lib/supabase";
  * the model, no changes) are enforced by the database, so a refused write comes back as an error.
  */
 
-/** A coin pick: the team, the coins put on it, the odds frozen when it was placed, and when it was placed. */
+/** Winner pick (`picks`) or handicap pick (`spread_picks`, supabase/migrations/0010). */
+export type Market = "ml" | "spread";
+
+/** A coin pick: the team, the coins put on it, the odds (and for a handicap the line) frozen when it
+ * was placed, and when it was placed. */
 export interface Bet {
   pick: string;
   stake: number;
   odds: number;
   created_at: string;
+  /** Handicap of the picked team (+2.5 / -2.5); absent on winner picks. */
+  line?: number;
 }
 export type BetMap = Record<string, Bet>;
 /** What Supabase knows of a game: the model's home win probability (null until the model has one)
@@ -19,6 +25,12 @@ export type BetMap = Record<string, Bet>;
 export interface GameOdds {
   homeProb: number | null;
   winner: string | null;
+  /** Home handicap from the model's score margin (-2.5 when home is ahead by 2) and the model's chance
+   * that home covers it; null until the model has a score. */
+  spreadHomeLine: number | null;
+  spreadHomeProb: number | null;
+  homeScore: number | null;
+  awayScore: number | null;
 }
 export type OddsMap = Record<string, GameOdds>;
 
@@ -37,34 +49,69 @@ const fail = (error: { message: string } | null) => {
   if (error) throw new Error(error.message);
 };
 
-/** The signed-in user's picks among `gameIds`. */
-export async function fetchMyBets(userId: string, gameIds: string[]): Promise<BetMap> {
+const TABLE: Record<Market, string> = { ml: "picks", spread: "spread_picks" };
+const COLUMNS: Record<Market, string> = { ml: "pick, stake, odds, created_at", spread: "pick, line, stake, odds, created_at" };
+
+const toBet = (r: Record<string, unknown>): Bet => ({
+  pick: String(r.pick),
+  stake: Number(r.stake),
+  odds: Number(r.odds),
+  created_at: String(r.created_at),
+  ...(r.line == null ? {} : { line: Number(r.line) }),
+});
+
+/** The signed-in user's picks of one market among `gameIds`. */
+export async function fetchMyBets(userId: string, gameIds: string[], market: Market = "ml"): Promise<BetMap> {
   if (gameIds.length === 0) return {};
   const { data, error } = await supabase
-    .from("picks")
-    .select("game_id, pick, stake, odds, created_at")
+    .from(TABLE[market])
+    .select(`game_id, ${COLUMNS[market]}`)
     .eq("user_id", userId)
     .in("game_id", gameIds);
   fail(error);
-  return Object.fromEntries(
-    (data ?? []).map((r) => [
-      r.game_id as string,
-      { pick: r.pick as string, stake: Number(r.stake), odds: Number(r.odds), created_at: String(r.created_at) },
-    ]),
-  );
+  return Object.fromEntries(((data ?? []) as unknown as Record<string, unknown>[]).map((r) => [String(r.game_id), toBet(r)]));
 }
 
 /** Odds and settled winner for `gameIds`, as the database will price and pay a pick right now. */
 export async function fetchOdds(gameIds: string[]): Promise<OddsMap> {
   if (gameIds.length === 0) return {};
-  const { data, error } = await supabase.from("games").select("game_id, model_home_prob, winner").in("game_id", gameIds);
+  const full = "game_id, model_home_prob, winner, spread_home_line, spread_home_prob, home_score, away_score";
+  let res = await supabase.from("games").select(full).in("game_id", gameIds);
+  if (res.error && /spread_home/.test(res.error.message)) {
+    // Handicap columns not there yet (migration 0010 not applied): winner odds still work.
+    res = (await supabase.from("games").select("game_id, model_home_prob, winner, home_score, away_score").in("game_id", gameIds)) as typeof res;
+  }
+  const { data, error } = res;
   fail(error);
+  const num = (v: unknown) => (v == null ? null : Number(v));
   return Object.fromEntries(
     (data ?? []).map((r) => [
       r.game_id as string,
-      { homeProb: r.model_home_prob == null ? null : Number(r.model_home_prob), winner: (r.winner as string | null) ?? null },
+      {
+        homeProb: num(r.model_home_prob),
+        winner: (r.winner as string | null) ?? null,
+        spreadHomeLine: num(r.spread_home_line),
+        spreadHomeProb: num(r.spread_home_prob),
+        homeScore: num(r.home_score),
+        awayScore: num(r.away_score),
+      },
     ]),
   );
+}
+
+/** Handicap of a team from the home line: the away side gets the opposite sign. */
+export function lineFor(homeLine: number | null | undefined, isHome: boolean): number | null {
+  if (homeLine == null) return null;
+  return isHome ? homeLine : -homeLine;
+}
+
+/** "+2.5" / "-2.5". */
+export const fmtLine = (line: number) => `${line > 0 ? "+" : ""}${line.toFixed(1)}`;
+
+/** Did a handicap pick win: the picked side's score plus its line beats the other side (null before the score). */
+export function spreadWon(pick: string, line: number, home: string, homeScore: number | null, awayScore: number | null): boolean | null {
+  if (homeScore == null || awayScore == null) return null;
+  return pick === home ? homeScore + line > awayScore : awayScore + line > homeScore;
 }
 
 /** Odds the database gives a team: 1 / the model's probability for it, three decimals. */
@@ -82,22 +129,20 @@ const BET_ERRORS: [RegExp, string][] = [
   [/duplicate key/i, "exists"],
 ];
 
-/** Places a final bet; the database sets the odds and returns the stored row. */
-export async function placeBet(userId: string, gameId: string, team: string, stake: number): Promise<Bet> {
-  const { data, error } = await supabase
-    .from("picks")
-    .insert({ user_id: userId, game_id: gameId, pick: team, stake, odds: 1 })
-    .select("pick, stake, odds, created_at")
-    .single();
+/** Places a final bet; the database sets the odds (and the handicap line) and returns the stored row. */
+export async function placeBet(userId: string, gameId: string, team: string, stake: number, market: Market = "ml"): Promise<Bet> {
+  const row = { user_id: userId, game_id: gameId, pick: team, stake, odds: 1, ...(market === "spread" ? { line: 0 } : {}) };
+  const { data, error } = await supabase.from(TABLE[market]).insert(row).select(COLUMNS[market]).single();
   if (error) {
     const known = BET_ERRORS.find(([re]) => re.test(error.message));
     throw new Error(known ? known[1] : error.message);
   }
-  return { pick: data.pick as string, stake: Number(data.stake), odds: Number(data.odds), created_at: String(data.created_at) };
+  return toBet(data as unknown as Record<string, unknown>);
 }
 
 /** One of the signed-in user's picks with its game, for the "my picks" list. */
 export interface BetHistoryRow extends Bet {
+  market: Market;
   game_id: string;
   game_date: string;
   start_utc: string;
@@ -111,29 +156,39 @@ export interface BetHistoryRow extends Bet {
 
 export type PickStatus = "open" | "settling" | "won" | "lost";
 
-export const pickStatusOf = (r: BetHistoryRow, now: number): PickStatus =>
-  r.winner ? (r.pick === r.winner ? "won" : "lost") : Date.parse(r.start_utc) <= now ? "settling" : "open";
+/** Won or lost once the result is written (winner pick: the winner; handicap: score plus line). */
+export function pickWon(r: BetHistoryRow): boolean | null {
+  if (!r.winner) return null;
+  if (r.market === "spread" && r.line != null) return spreadWon(r.pick, r.line, r.home, r.home_score, r.away_score);
+  return r.pick === r.winner;
+}
 
-/** The signed-in user's latest picks, newest game first. */
-export async function fetchMyHistory(userId: string, limit = 100): Promise<BetHistoryRow[]> {
+export const pickStatusOf = (r: BetHistoryRow, now: number): PickStatus => {
+  const won = pickWon(r);
+  if (won != null) return won ? "won" : "lost";
+  return Date.parse(r.start_utc) <= now ? "settling" : "open";
+};
+
+/** Stable key of a history row: a game can hold one winner pick and one handicap pick. */
+export const historyKey = (r: BetHistoryRow) => `${r.market}:${r.game_id}`;
+
+async function fetchHistory(userId: string, market: Market, limit: number): Promise<BetHistoryRow[]> {
   const { data, error } = await supabase
-    .from("picks")
-    .select("game_id, pick, stake, odds, created_at, games(game_date, start_utc, home, away, home_score, away_score, winner)")
+    .from(TABLE[market])
+    .select(`game_id, ${COLUMNS[market]}, games(game_date, start_utc, home, away, home_score, away_score, winner)`)
     .eq("user_id", userId)
     .order("created_at", { ascending: false })
     .limit(limit);
   fail(error);
-  type Row = { game_id: string; pick: string; stake: number; odds: number; created_at: string; games: Record<string, unknown> | null };
+  type Row = Record<string, unknown> & { games: Record<string, unknown> | null };
   return ((data ?? []) as unknown as Row[])
     .filter((r) => r.games)
     .map((r) => {
       const g = r.games as Record<string, unknown>;
       return {
-        game_id: r.game_id,
-        pick: r.pick,
-        stake: Number(r.stake),
-        odds: Number(r.odds),
-        created_at: r.created_at,
+        ...toBet(r),
+        market,
+        game_id: String(r.game_id),
         game_date: String(g.game_date),
         start_utc: String(g.start_utc),
         home: String(g.home),
@@ -142,8 +197,15 @@ export async function fetchMyHistory(userId: string, limit = 100): Promise<BetHi
         away_score: g.away_score == null ? null : Number(g.away_score),
         winner: (g.winner as string | null) ?? null,
       };
-    })
-    .sort((a, b) => b.start_utc.localeCompare(a.start_utc));
+    });
+}
+
+/** The signed-in user's latest winner and handicap picks, newest game first. */
+export async function fetchMyHistory(userId: string, limit = 100): Promise<BetHistoryRow[]> {
+  const [ml, spread] = await Promise.all([fetchHistory(userId, "ml", limit), fetchHistory(userId, "spread", limit)]);
+  return [...ml, ...spread]
+    .sort((a, b) => b.start_utc.localeCompare(a.start_utc) || a.market.localeCompare(b.market))
+    .slice(0, limit);
 }
 
 export async function fetchBalance(): Promise<number> {

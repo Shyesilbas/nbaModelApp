@@ -65,8 +65,8 @@ export default function PickemTab({
           title={tr ? "Tahmin Oyunu" : "Prediction Game"}
           subtitle={
             tr
-              ? "Maç başlamadan kazananı seç, coin koy. Oranlar modelin kazanma ihtimalinden gelir; kazandığın coin Sıralama sayfasında sayılır."
-              : "Pick the winner before tip-off and stake coins. Odds come from the model's win chance; the coins you win count on the Leaderboard page."
+              ? "Maç başlamadan kazananı ya da handikapı seç, coin koy. Oranlar ve handikap çizgisi modelin tahmininden gelir; kazandığın coin Sıralama sayfasında sayılır."
+              : "Before tip-off, pick the winner or the handicap and stake coins. Odds and handicap lines come from the model's forecast; the coins you win count on the Leaderboard page."
           }
           actions={
             <>

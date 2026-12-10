@@ -9,6 +9,7 @@ import type { GameFeedRow } from "../../types/gameFeed";
 import { usePicks, type PicksState } from "./usePicks";
 import { useGamePick } from "./useGamePick";
 import { PickPanel } from "./GamePickParts";
+import { fmtLine } from "../../api/pickem";
 
 /** YYYY-MM-DD of a US (Eastern) day, `offset` days from today: game dates are US dates. */
 function usDay(offset: number): string {
@@ -67,7 +68,9 @@ export function OpenGamesCard({ tr, onOpenGame }: { tr: boolean; onOpenGame?: (g
       <div className="border-b border-border-light px-4 py-3">
         <h2 className="text-sm font-semibold text-text-primary">{tr ? "Açık maçlar" : "Open games"}</h2>
         <p className="mt-0.5 text-xs text-text-tertiary">
-          {tr ? "Oran, modelin o takıma verdiği şanstan gelir. Takıma dokun, coin seç, onayla." : "Odds come from the model's chance for each team. Tap a team, pick coins, confirm."}
+          {tr
+            ? "Soldaki oran kazanana, sağdaki handikapa: çizgi modelin skor farkından gelir, seçtiğin takımın skoruna eklenir. Oranlar modelin şansından gelir. Dokun, coin seç, onayla."
+            : "The left odds are for the winner, the right ones for the handicap: the line comes from the model's score margin and is added to your team's score. Odds come from the model's chances. Tap, pick coins, confirm."}
         </p>
       </div>
       {!games ? (
@@ -104,17 +107,43 @@ function OpenGameRow({
   onOpenGame?: (gameId: string) => void;
 }) {
   const gp = useGamePick(game, null, picks);
+  const sp = useGamePick(game, null, picks, "spread");
+  const spreadButton = (abbr: string) => {
+    const active = sp.chosen === abbr;
+    const mine = sp.bet?.pick === abbr;
+    const line = mine && sp.bet?.line != null ? sp.bet.line : sp.lineOf(abbr);
+    const odds = mine ? (sp.bet?.odds ?? null) : sp.oddsOf(abbr);
+    return (
+      <button
+        type="button"
+        disabled={!sp.open || odds == null || sp.pending}
+        aria-pressed={active}
+        aria-label={`${tr ? "Handikap" : "Handicap"} ${abbr} ${line == null ? "" : fmtLine(line)}`}
+        onClick={() => sp.choose(abbr)}
+        className={`flex w-24 shrink-0 items-center justify-between gap-1.5 sm:w-28 sm:gap-2 rounded-sm border px-2 py-1.5 text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-default ${
+          active || mine ? "border-accent-blue bg-accent-blue-50" : sp.open && odds != null ? "border-border-light hover:border-border" : "border-transparent"
+        }`}
+      >
+        <span className="text-text-secondary">{line == null ? "-" : fmtLine(line)}</span>
+        <span className="flex items-center gap-1 font-semibold text-text-primary">
+          {mine && <Check size={14} strokeWidth={1.5} className="text-status-success-text" aria-label={tr ? "Tahminin" : "Your pick"} />}
+          {fmtOdds(odds)}
+        </span>
+      </button>
+    );
+  };
   const team = (abbr: string) => {
     const active = gp.chosen === abbr;
     const mine = gp.bet?.pick === abbr;
     const odds = gp.oddsOf(abbr);
     return (
+      <div className="flex min-w-0 items-center gap-1.5">
       <button
         type="button"
         disabled={!gp.open || odds == null || gp.pending}
         aria-pressed={active}
         onClick={() => gp.choose(abbr)}
-        className={`flex min-w-0 items-center gap-2 rounded-sm border px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-default ${
+        className={`flex min-w-0 flex-1 items-center gap-2 rounded-sm border px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-default ${
           active || mine ? "border-accent-blue bg-accent-blue-50" : gp.open && odds != null ? "border-transparent hover:border-border" : "border-transparent"
         }`}
       >
@@ -123,15 +152,19 @@ function OpenGameRow({
         {mine && <Check size={14} strokeWidth={1.5} className="shrink-0 text-status-success-text" aria-label={tr ? "Tahminin" : "Your pick"} />}
         <span className="ml-auto shrink-0 pl-2 text-sm font-semibold tabular-nums text-text-primary">{fmtOdds(odds)}</span>
       </button>
+      {spreadButton(abbr)}
+      </div>
     );
   };
   const hasPanel = Boolean(gp.bet || gp.chosen || gp.errorCode);
+  const hasSpreadPanel = Boolean(sp.bet || sp.chosen || sp.errorCode);
   return (
     <li className="px-4 py-3">
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
-        <div className="flex items-center gap-3 md:w-80 md:shrink-0">
-          <span className="w-16 shrink-0 text-xs tabular-nums text-text-tertiary sm:w-20">{when}</span>
+        <div className="flex items-center gap-3 md:w-96 md:shrink-0">
+          <span className="hidden w-20 shrink-0 text-xs tabular-nums text-text-tertiary sm:block">{when}</span>
           <div className="flex min-w-0 flex-1 flex-col gap-1" role="group" aria-label={tr ? "Kazananı seç" : "Pick the winner"}>
+            <span className="text-xs tabular-nums text-text-tertiary sm:hidden">{when}</span>
             {team(gp.away)}
             {team(gp.home)}
           </div>
@@ -144,9 +177,10 @@ function OpenGameRow({
             <ChevronRight size={16} strokeWidth={1.5} />
           </button>
         </div>
-        {hasPanel && (
-          <div className="min-w-0 flex-1 border-t border-border-light pt-3 md:border-l md:border-t-0 md:pl-4 md:pt-0">
-            <PickPanel gp={gp} showSplit={false} inline />
+        {(hasPanel || hasSpreadPanel) && (
+          <div className="min-w-0 flex-1 space-y-3 border-t border-border-light pt-3 md:border-l md:border-t-0 md:pl-4 md:pt-0">
+            {hasPanel && <PickPanel gp={gp} showSplit={false} inline />}
+            {hasSpreadPanel && <PickPanel gp={sp} showSplit={false} inline />}
           </div>
         )}
         <button

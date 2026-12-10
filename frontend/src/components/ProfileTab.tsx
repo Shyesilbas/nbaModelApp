@@ -6,7 +6,7 @@ import TeamLogo from "./TeamLogo";
 import { useLanguage } from "../context/useLanguage";
 import { openSignIn, saveDisplayName, signOut, useAuth } from "../lib/auth";
 import { toggleFavorite, useFavorites, type Favorite } from "../lib/favorites";
-import { fetchMyHistory, type BetHistoryRow } from "../api/pickem";
+import { fetchMyHistory, fmtLine, historyKey, pickStatusOf, type BetHistoryRow, type PickStatus } from "../api/pickem";
 import { fetchMyDraftHistory, type DraftDayResult } from "../api/draft";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../lib/nbaTeams";
 import { useNextGames } from "./profile/useNextGames";
@@ -18,9 +18,8 @@ interface Props {
   onOpenTab: (tab: string) => void;
 }
 
-type Status = "open" | "settling" | "won" | "lost";
-const statusOf = (r: BetHistoryRow, now: number): Status =>
-  r.winner ? (r.pick === r.winner ? "won" : "lost") : Date.parse(r.start_utc) <= now ? "settling" : "open";
+type Status = PickStatus;
+const statusOf = pickStatusOf;
 
 const RECENT = 8;
 
@@ -219,11 +218,13 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
                   const payout = Math.floor(r.stake * r.odds);
                   const opp = r.pick === r.home ? r.away : r.home;
                   return (
-                    <li key={r.game_id} className="flex items-center gap-3 px-4 py-3">
+                    <li key={historyKey(r)} className="flex items-center gap-3 px-4 py-3">
                       <TeamLogo abbr={r.pick} size={28} className="shrink-0" />
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-medium text-text-primary">
-                          {r.pick} <span className="font-normal text-text-tertiary">{r.pick === r.home ? "vs" : "@"} {opp}</span>
+                          {r.pick}
+                          {r.market === "spread" && r.line != null && <span className="ml-1 tabular-nums">{fmtLine(r.line)}</span>}{" "}
+                          <span className="font-normal text-text-tertiary">{r.pick === r.home ? "vs" : "@"} {opp}</span>
                         </p>
                         <p className="text-xs tabular-nums text-text-tertiary">
                           {dateFmt.format(new Date(`${r.game_date}T12:00:00Z`))} · {int(r.stake)} coin ·{" "}
