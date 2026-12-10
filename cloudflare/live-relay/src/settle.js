@@ -29,7 +29,8 @@ function supabase(env) {
   return async (path, { method = "GET", body, prefer = "return=minimal" } = {}) => {
     const res = await fetch(`${base}/rest/v1/${path}`, {
       method,
-      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: prefer },
+      // Only `apikey`, like settle_supabase.py: sb_secret_ keys are not JWTs, so no Bearer header.
+      headers: { apikey: key, "Content-Type": "application/json", Prefer: prefer },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`Supabase ${method} ${path.split("?")[0]}: ${res.status} ${(await res.text()).slice(0, 200)}`);
@@ -241,6 +242,19 @@ async function settleResults(db, board, log) {
     }
   }
   log(`${settled} of ${games.length} waiting games settled`);
+}
+
+/** Whether the secret is set and Supabase accepts it ("ok", "missing" or "rejected <status>"); never shows the key. */
+export async function keyStatus(env) {
+  if (!env.SUPABASE_SECRET_KEY) return "missing";
+  const base = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/$/, "");
+  // coin_balance() is closed to visitors and signed-in users (401), so only the secret key gets a 200.
+  const res = await fetch(`${base}/rest/v1/rpc/coin_balance`, {
+    method: "POST",
+    headers: { apikey: env.SUPABASE_SECRET_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({ uid: "00000000-0000-0000-0000-000000000000" }),
+  });
+  return res.ok ? "ok" : `rejected ${res.status}`;
 }
 
 /** One settle run. Each step's failure is logged and does not stop the next one. */

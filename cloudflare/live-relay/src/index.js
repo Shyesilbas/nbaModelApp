@@ -7,7 +7,7 @@
 // Browsers on other websites are turned away (403 before any upstream fetch), so a page elsewhere
 // cannot spend this Worker's daily request allowance. Requests without an Origin header (curl, a
 // browser tab opened on the URL itself) are still answered, which keeps the Worker easy to test.
-import { settle } from "./settle.js";
+import { keyStatus, settle } from "./settle.js";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const CACHE_SECONDS = 3;
@@ -29,7 +29,7 @@ function cors(origin) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const origin = request.headers.get("Origin");
     if (!allowed(origin)) return new Response("Origin not allowed", { status: 403 });
     const headers = cors(origin);
@@ -37,6 +37,10 @@ export default {
     if (request.method !== "GET") return new Response("Method not allowed", { status: 405, headers });
 
     const url = new URL(request.url);
+    // Health check for the settle job's secret: "ok", "missing" or "rejected <status>".
+    if (url.pathname === "/settle/status") {
+      return new Response(await keyStatus(env), { headers: { ...headers, "Cache-Control": "no-store" } });
+    }
     if (url.pathname !== "/espn/scoreboard" && url.pathname !== "/espn/summary") {
       return new Response("Not found", { status: 404, headers });
     }
