@@ -39,7 +39,7 @@ else:
 
 LOCAL_TZ = ZoneInfo("Europe/Istanbul")
 MAX_MESSAGE = 3900  # Telegram allows 4096 characters per message
-SITE_URL = "https://shyesilbas.github.io/nbaModelApp/"
+SITE_URL = "https://nbamodel.app/"
 
 
 def send(text: str) -> bool:

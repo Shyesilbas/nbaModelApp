@@ -50,7 +50,7 @@ Against simple pregame baselines over 5 walk-forward seasons the WIN Brier gain 
 - **Interactive Visualizations**: Dynamic win probability gauges, expected score margins, head-to-head signal breakdown cards, roster depth charts, and detailed player projection cards.
 
 ### 4. Serverless Cloud Layer (free tiers)
-- **Public static demo**: [shyesilbas.github.io/nbaModelApp](https://shyesilbas.github.io/nbaModelApp/) on GitHub Pages, rebuilt by GitHub Actions (`pages.yml`); every API answer is exported as JSON, so no server runs.
+- **Public static demo**: [nbamodel.app](https://nbamodel.app/) on GitHub Pages (custom domain), rebuilt by GitHub Actions (`pages.yml`); every API answer is exported as JSON, so no server runs.
 - **Live scores (Cloudflare Worker)**: `cloudflare/live-relay/` relays ESPN's scoreboard and play-by-play to the browser with a 3-second edge cache and an origin allowlist; the fixture list and live game page poll it every 5 seconds without a commit or rebuild.
 - **Sign-in and pick'em (Supabase)**: Google or e-mail link sign-in and the "Beat the Model" coin game (picks on the winner at the model's odds, 100 coins plus 10 a day). Rules, odds and balances live in Postgres (`supabase/migrations/`); Actions jobs sync games and odds and pay out results within 10 minutes.
 - Setup, code wiring and troubleshooting: [docs/cloud_services.md](docs/cloud_services.md).

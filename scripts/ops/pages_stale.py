@@ -7,7 +7,7 @@ hours and dispatches pages.yml on "stale", so the site follows each new report w
 A site without a report time counts as stale only when a newer report exists; any failure prints "fresh".
 
 Usage:
-    PYTHONPATH=. python3 scripts/ops/pages_stale.py --site-url https://<owner>.github.io/<repo>/
+    PYTHONPATH=. python3 scripts/ops/pages_stale.py --site-url https://nbamodel.app/
 """
 from __future__ import annotations
 

@@ -8,7 +8,7 @@ Bu rapor, sunucusuz (GitHub Pages) siteye eklenen iki ücretsiz bulut servisini 
 ## Genel Resim
 
 ```text
-                 tarayıcı (GitHub Pages sitesi veya localhost)
+                 tarayıcı (nbamodel.app veya localhost)
                  |                 |                    |
    statik JSON   |      canlı skor |         giriş, oran, tahmin, bakiye
    (site/api)    |                 v                    v
@@ -75,14 +75,14 @@ Site statik olduğu için kullanıcıya ait veriyi yazacak bir sunucusu yok. Sup
 - **Proje ayarları:** Data API açık, "Enable RLS automatically" açık, "Grant API access automatically" kapalı. Bu yüzden her tablo izni SQL'de açıkça verilir.
 - **Authentication → URL Configuration:**
   - Site URL: `https://nbamodel.app/`
-  - Redirect URLs: Pages adresi ve `http://localhost:5173/**`
+  - Redirect URLs: `https://nbamodel.app/**` ve `http://localhost:5173/**`
   - Giriş bağlantısı ve Google dönüşü bu adreslere izin verir.
 - **Authentication → Sign In / Providers:**
   - E-posta açık.
   - Google açık; Client ID ve Client Secret Google Cloud'daki OAuth istemcisinden girildi.
   - "Skip nonce checks" ve "Allow users without an email" kapalı.
 - **Google Cloud Console:** OAuth consent screen'de uygulama adı tanımlandı. Web türünde bir OAuth istemcisi var:
-  - JavaScript origins: Pages adresi ve localhost.
+  - JavaScript origins: `https://nbamodel.app` ve localhost.
   - Redirect URI: Supabase'in `/auth/v1/callback` adresi.
 - **SQL:** `supabase/migrations` dosyaları sırayla SQL Editor'de çalıştırıldı. Elle çalıştırılan 0001-0003, `supabase_migrations.schema_migrations` tablosuna "uygulandı" diye işaretlendi.
 - **GitHub entegrasyonu:** Proje repoya bağlı. Main'e push edilen yeni bir migration dosyasını Supabase kendisi çalıştırır; sonucu commit'te "Supabase Preview" kontrolü olarak görünür.

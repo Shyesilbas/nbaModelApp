@@ -5,9 +5,10 @@ import TeamLogo from "../TeamLogo";
 import { loadArchivedGameIndex } from "../../lib/archiveData";
 import { CURRENT_SEASON } from "../../lib/constants";
 import { getTeamShortName } from "../../lib/nbaTeams";
-import { oddsFor } from "../../api/pickem";
 import type { GameFeedRow } from "../../types/gameFeed";
-import { usePicks } from "./usePicks";
+import { usePicks, type PicksState } from "./usePicks";
+import { useGamePick } from "./useGamePick";
+import { PickPanel } from "./GamePickParts";
 
 /** YYYY-MM-DD of a US (Eastern) day, `offset` days from today: game dates are US dates. */
 function usDay(offset: number): string {
@@ -66,7 +67,7 @@ export function OpenGamesCard({ tr, onOpenGame }: { tr: boolean; onOpenGame?: (g
       <div className="border-b border-border-light px-4 py-3">
         <h2 className="text-sm font-semibold text-text-primary">{tr ? "Açık maçlar" : "Open games"}</h2>
         <p className="mt-0.5 text-xs text-text-tertiary">
-          {tr ? "Oran, modelin o takıma verdiği şanstan gelir. Tahmin için maça dokun." : "Odds come from the model's chance for each team. Tap a game to pick."}
+          {tr ? "Oran, modelin o takıma verdiği şanstan gelir. Takıma dokun, coin seç, onayla." : "Odds come from the model's chance for each team. Tap a team, pick coins, confirm."}
         </p>
       </div>
       {!games ? (
@@ -77,38 +78,75 @@ export function OpenGamesCard({ tr, onOpenGame }: { tr: boolean; onOpenGame?: (g
         </div>
       ) : (
         <ul className="divide-y divide-border-light">
-          {open.map((g) => {
-            const home = g.HOME_TEAM_ABBREVIATION || "";
-            const away = g.AWAY_TEAM_ABBREVIATION || "";
-            const prob = picks.odds[g.GAME_ID]?.homeProb ?? null;
-            const mine = picks.bets[g.GAME_ID]?.pick;
-            const team = (abbr: string, isHome: boolean) => (
-              <span className="flex min-w-0 items-center gap-2">
-                <TeamLogo abbr={abbr} name={abbr} size={22} className="shrink-0" />
-                <span className="truncate text-sm font-medium text-text-primary">{getTeamShortName(abbr, abbr)}</span>
-                {mine === abbr && <Check size={14} strokeWidth={1.5} className="shrink-0 text-status-success-text" aria-label={tr ? "Tahminin" : "Your pick"} />}
-                <span className="ml-auto shrink-0 pl-2 text-sm font-semibold tabular-nums text-text-primary">{fmtOdds(oddsFor(prob, isHome))}</span>
-              </span>
-            );
-            return (
-              <li key={g.GAME_ID}>
-                <button
-                  type="button"
-                  onClick={() => onOpenGame?.(g.GAME_ID)}
-                  className="flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
-                >
-                  <span className="w-20 shrink-0 text-xs tabular-nums text-text-tertiary">{when(g.GAME_START_UTC)}</span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-1.5">
-                    {team(away, false)}
-                    {team(home, true)}
-                  </span>
-                  <ChevronRight size={16} strokeWidth={1.5} className="shrink-0 text-text-muted" aria-hidden />
-                </button>
-              </li>
-            );
-          })}
+          {open.map((g) => (
+            <OpenGameRow key={g.GAME_ID} game={g} picks={picks} tr={tr} when={when(g.GAME_START_UTC)} fmtOdds={fmtOdds} onOpenGame={onOpenGame} />
+          ))}
         </ul>
       )}
     </Card>
+  );
+}
+
+/** One open game: tap a team to open the stake form right here; the arrow opens the game page. */
+function OpenGameRow({
+  game,
+  picks,
+  tr,
+  when,
+  fmtOdds,
+  onOpenGame,
+}: {
+  game: GameFeedRow;
+  picks: PicksState;
+  tr: boolean;
+  when: string;
+  fmtOdds: (o: number | null) => string;
+  onOpenGame?: (gameId: string) => void;
+}) {
+  const gp = useGamePick(game, null, picks);
+  const team = (abbr: string) => {
+    const active = gp.chosen === abbr;
+    const mine = gp.bet?.pick === abbr;
+    const odds = gp.oddsOf(abbr);
+    return (
+      <button
+        type="button"
+        disabled={!gp.open || odds == null || gp.pending}
+        aria-pressed={active}
+        onClick={() => gp.choose(abbr)}
+        className={`flex min-w-0 items-center gap-2 rounded-sm border px-2 py-1.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-default ${
+          active || mine ? "border-accent-blue bg-accent-blue-50" : gp.open && odds != null ? "border-transparent hover:border-border" : "border-transparent"
+        }`}
+      >
+        <TeamLogo abbr={abbr} name={abbr} size={22} className="shrink-0" />
+        <span className="truncate text-sm font-medium text-text-primary">{getTeamShortName(abbr, abbr)}</span>
+        {mine && <Check size={14} strokeWidth={1.5} className="shrink-0 text-status-success-text" aria-label={tr ? "Tahminin" : "Your pick"} />}
+        <span className="ml-auto shrink-0 pl-2 text-sm font-semibold tabular-nums text-text-primary">{fmtOdds(odds)}</span>
+      </button>
+    );
+  };
+  return (
+    <li className="space-y-2 px-4 py-3">
+      <div className="flex items-center gap-3">
+        <span className="w-16 shrink-0 text-xs tabular-nums text-text-tertiary sm:w-20">{when}</span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1 sm:max-w-xs" role="group" aria-label={tr ? "Kazananı seç" : "Pick the winner"}>
+          {team(gp.away)}
+          {team(gp.home)}
+        </div>
+        <button
+          type="button"
+          onClick={() => onOpenGame?.(game.GAME_ID)}
+          aria-label={tr ? "Maç sayfasını aç" : "Open the game page"}
+          className="ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-sm text-text-muted transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+        >
+          <ChevronRight size={16} strokeWidth={1.5} />
+        </button>
+      </div>
+      {(gp.bet || gp.chosen || gp.errorCode) && (
+        <div className="sm:pl-24">
+          <PickPanel gp={gp} showSplit={false} />
+        </div>
+      )}
+    </li>
   );
 }

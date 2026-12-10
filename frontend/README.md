@@ -31,6 +31,6 @@ npm run lint:design && npm run lint && npm run build
 | **Types** | Shared TypeScript interfaces for game feeds & box scores | [`src/types/README.md`](src/types/README.md) |
 
 ## Architecture & Invariants
-- **Zero Static Data:** Every view fetches from FastAPI (`/frontend-data-api/*` backed by `data/frontend_store/` SQLite files, and `/predict/*` for live inference). `VITE_API_BASE_URL` defaults to `http://localhost:8001`. The GitHub Pages demo build (`VITE_STATIC_DATA=1`, `VITE_BASE_PATH=/nbaModelApp/`) reads exported JSON files instead (`src/lib/staticData.ts`, `docs/pipeline_overview.md` section 6).
+- **Zero Static Data:** Every view fetches from FastAPI (`/frontend-data-api/*` backed by `data/frontend_store/` SQLite files, and `/predict/*` for live inference). `VITE_API_BASE_URL` defaults to `http://localhost:8001`. The public site build for https://nbamodel.app (`VITE_STATIC_DATA=1`, `VITE_BASE_PATH=/`) reads exported JSON files instead (`src/lib/staticData.ts`, `docs/pipeline_overview.md` section 6).
 - **URL-Synced Tab Routing (`App.tsx`):** `parseUrlRoute` and `updateUrlRoute` scope deep links per tab (`game-results`, `player-profile`, `player-compare`, `team-explorer`, `multi-team`, `nba-prediction`, `paper-trading`, `injuries`).
 - **Restrained Design Standard:** Semantic CSS variables in `src/index.css`, three-tone surfaces (page canvas, white cards with `shadow-sm`, inner fills), one NBA-blue accent, max radius `rounded-md`, `lucide-react` icons, zero emojis, and four data states (loading `Skeleton`, `EmptyState`, `InlineError`, pending).

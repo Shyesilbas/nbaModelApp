@@ -12,6 +12,7 @@ const ERRORS: Record<string, [string, string]> = {
 };
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
+const QUICK_STAKES = [10, 50, 100, 500];
 
 function useFmt() {
   const { language } = useLanguage();
@@ -147,6 +148,37 @@ export function PickPanel({ gp, showSplit = true }: { gp: GamePick; showSplit?: 
             >
               <X size={16} strokeWidth={1.5} />
             </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label={f.tr ? "Hazır miktarlar" : "Quick amounts"}>
+            {QUICK_STAKES.filter((v) => v <= gp.maxStake).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => gp.setStakeText(String(v))}
+                aria-pressed={gp.stake === v}
+                className={`h-8 rounded-sm border px-3 text-xs font-medium tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                  gp.stake === v
+                    ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
+                    : "border-border text-text-secondary hover:border-accent-blue hover:text-text-primary"
+                }`}
+              >
+                {f.int(v)}
+              </button>
+            ))}
+            {gp.balance != null && gp.balance > 0 && (
+              <button
+                type="button"
+                onClick={() => gp.setStakeText(String(gp.maxStake))}
+                aria-pressed={gp.stake === gp.maxStake}
+                className={`h-8 rounded-sm border px-3 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                  gp.stake === gp.maxStake
+                    ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
+                    : "border-border text-text-secondary hover:border-accent-blue hover:text-text-primary"
+                }`}
+              >
+                {f.tr ? "Tümü" : "Max"}
+              </button>
+            )}
           </div>
           <p className="flex justify-between gap-3 text-xs tabular-nums text-text-tertiary">
             <span>

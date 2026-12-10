@@ -1,6 +1,5 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { Card, SegmentedControl } from "../common";
-import { fill } from "../../lib/fill";
+import { useMemo } from "react";
+import { Card } from "../common";
 import { useLanguage } from "../../context/useLanguage";
 
 export interface BootstrapCi {
@@ -33,465 +32,258 @@ export interface Evaluation {
   by_version: (GroupSummary & { version: string; origin: "live" | "backfill" })[];
 }
 
-const pct = (v: number | undefined) => (v == null ? "-" : `${(v * 100).toFixed(1)}%`);
-const num = (v: number | undefined, digits: number) => (v == null ? "-" : v.toFixed(digits));
-const signed = (v: number, digits: number) => `${v > 0 ? "+" : ""}${v.toFixed(digits)}`;
-
-type Verdict = "better" | "worse" | "unclear" | "insufficient";
-
-// Loss differences (model minus baseline): an interval entirely below zero means the model is better.
-const verdictOf = (ci: BootstrapCi | null | undefined): Verdict => {
-  if (!ci) return "insufficient";
-  if (ci.ci_high < 0) return "better";
-  if (ci.ci_low > 0) return "worse";
-  return "unclear";
-};
-
-const VERDICT_BADGE: Record<Verdict, string> = {
-  better: "bg-status-success-bg text-status-success-text",
-  worse: "bg-status-error-bg text-status-error-text",
-  unclear: "bg-background-tertiary text-text-secondary",
-  insufficient: "bg-background-tertiary text-text-secondary",
-};
-
-interface Row {
-  label: string;
-  model: string;
-  baseline: string;
-  diff: string;
-  betterWhenNegative: boolean;
-  rawDiff?: number;
-  ci?: BootstrapCi | null;
-  digits: number;
-}
+type Verdict = "better" | "worse" | "unclear";
 
 const versionSortNum = (v: string): number => {
   const m = v.match(/(\d+)/);
   return m ? parseInt(m[1], 10) : 0;
 };
 
-export function BaselineComparison({ evaluation }: { evaluation: Evaluation }) {
-  const { t, language } = useLanguage();
-  const tr = language === "tr";
-  const p = t.paper;
-  const s = evaluation.current_live;
-  const verdictLabel: Record<Verdict, string> = {
-    better: p.verdictBetter,
-    worse: p.verdictWorse,
-    unclear: p.verdictUnclear,
-    insufficient: p.verdictInsufficient,
-  };
+/**
+ * Error differences are model minus baseline, so an interval entirely below zero means the model is
+ * better. Without an interval, a gap smaller than `noise` counts as no clear difference.
+ */
+function verdictOf(diff: number | undefined, ci: BootstrapCi | null | undefined, lowerIsBetter: boolean, noise: number): Verdict {
+  if (ci) {
+    if (ci.ci_high < 0) return lowerIsBetter ? "better" : "worse";
+    if (ci.ci_low > 0) return lowerIsBetter ? "worse" : "better";
+    return "unclear";
+  }
+  if (diff == null || Math.abs(diff) < noise) return "unclear";
+  return (diff < 0) === lowerIsBetter ? "better" : "worse";
+}
 
-  const diff = (a?: number, b?: number, digits = 2) => (a == null || b == null ? "-" : signed(a - b, digits));
-  const rows: Row[] = [
+const VERDICT_TONE: Record<Verdict, string> = {
+  better: "text-status-success-text",
+  worse: "text-status-error-text",
+  unclear: "text-text-secondary",
+};
+
+interface Question {
+  key: string;
+  question: string;
+  explain: string;
+  model: string;
+  baseline: string;
+  baselineName: string;
+  verdict: Verdict | null;
+  interval?: string;
+}
+
+/** "Does the model beat simple rules?": each comparison as a plain question with a one-line answer. */
+export function BaselineComparison({ evaluation }: { evaluation: Evaluation }) {
+  const { language } = useLanguage();
+  const tr = language === "tr";
+  const locale = tr ? "tr-TR" : "en-US";
+  const s = evaluation.current_live;
+  const n = (v: number | undefined, digits: number) =>
+    v == null ? "-" : v.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const pct = (v: number | undefined) => (v == null ? "-" : tr ? `%${n(v * 100, 1)}` : `${n(v * 100, 1)}%`);
+  const sub = (a?: number, b?: number) => (a == null || b == null ? undefined : a - b);
+  const range = (ci: BootstrapCi | null | undefined, digits: number) =>
+    ci ? `${tr ? "Fark aralığı" : "Range of the gap"}: ${n(ci.ci_low, digits)} / ${n(ci.ci_high, digits)}` : undefined;
+
+  const elo = tr ? "Basit güç sıralaması (Elo)" : "Simple strength rating (Elo)";
+  const last10 = tr ? "Son 10 maç ortalaması" : "Last-10-games average";
+  const questions: Question[] = [
     {
-      label: p.metricBrier,
-      model: num(s.brier, 4),
-      baseline: num(s.elo_brier, 4),
-      diff: diff(s.brier, s.elo_brier, 4),
-      rawDiff: s.brier != null && s.elo_brier != null ? s.brier - s.elo_brier : undefined,
-      betterWhenNegative: true,
-      ci: s.brier_vs_elo,
-      digits: 4,
-    },
-    {
-      label: p.metricAccuracy,
+      key: "acc",
+      question: tr ? "Kazananı kim daha sık biliyor?" : "Who picks the winner more often?",
+      explain: tr ? "Doğru bilinen maçların oranı; yüksek olan daha iyi." : "Share of games picked right; higher is better.",
       model: pct(s.accuracy),
       baseline: pct(s.elo_accuracy),
-      diff: s.accuracy == null || s.elo_accuracy == null ? "-" : `${signed((s.accuracy - s.elo_accuracy) * 100, 1)} pp`,
-      rawDiff: s.accuracy != null && s.elo_accuracy != null ? s.accuracy - s.elo_accuracy : undefined,
-      betterWhenNegative: false,
-      digits: 1,
+      baselineName: elo,
+      verdict: s.accuracy == null ? null : verdictOf(sub(s.accuracy, s.elo_accuracy), undefined, false, 0.02),
     },
     {
-      label: p.metricTotal,
-      model: num(s.mae_total, 2),
-      baseline: num(s.base_mae_total, 2),
-      diff: diff(s.mae_total, s.base_mae_total),
-      rawDiff: s.mae_total != null && s.base_mae_total != null ? s.mae_total - s.base_mae_total : undefined,
-      betterWhenNegative: true,
-      ci: s.total_vs_last10,
-      digits: 2,
+      key: "brier",
+      question: tr ? "Kazanma yüzdeleri ne kadar isabetli?" : "How accurate are the win percentages?",
+      explain: tr
+        ? "Model %70 dediğinde takım gerçekten 10 maçın 7'sini kazanıyor mu? Hata puanı; düşük olan daha iyi."
+        : "When the model says 70%, does the team really win 7 of 10? Error score; lower is better.",
+      model: n(s.brier, 3),
+      baseline: n(s.elo_brier, 3),
+      baselineName: elo,
+      verdict: s.brier == null ? null : verdictOf(sub(s.brier, s.elo_brier), s.brier_vs_elo, true, 0.005),
+      interval: range(s.brier_vs_elo, 3),
     },
     {
-      label: p.metricMargin,
-      model: num(s.mae_margin, 2),
-      baseline: num(s.base_mae_margin, 2),
-      diff: diff(s.mae_margin, s.base_mae_margin),
-      rawDiff: s.mae_margin != null && s.base_mae_margin != null ? s.mae_margin - s.base_mae_margin : undefined,
-      betterWhenNegative: true,
-      ci: s.margin_vs_last10,
-      digits: 2,
+      key: "total",
+      question: tr ? "Toplam sayıyı kim daha yakın tahmin ediyor?" : "Who gets closer on total points?",
+      explain: tr ? "Tahmin ile gerçek toplam skor arasındaki ortalama fark, sayı olarak." : "Average miss on the combined score, in points.",
+      model: s.mae_total == null ? "-" : `±${n(s.mae_total, 1)}`,
+      baseline: s.base_mae_total == null ? "-" : `±${n(s.base_mae_total, 1)}`,
+      baselineName: last10,
+      verdict: s.mae_total == null ? null : verdictOf(sub(s.mae_total, s.base_mae_total), s.total_vs_last10, true, 0.5),
+      interval: range(s.total_vs_last10, 2),
+    },
+    {
+      key: "margin",
+      question: tr ? "Skor farkını kim daha yakın tahmin ediyor?" : "Who gets closer on the margin?",
+      explain: tr ? "Tahmin edilen ve gerçek fark arasındaki ortalama sapma, sayı olarak." : "Average miss on the winning margin, in points.",
+      model: s.mae_margin == null ? "-" : `±${n(s.mae_margin, 1)}`,
+      baseline: s.base_mae_margin == null ? "-" : `±${n(s.base_mae_margin, 1)}`,
+      baselineName: last10,
+      verdict: s.mae_margin == null ? null : verdictOf(sub(s.mae_margin, s.base_mae_margin), s.margin_vs_last10, true, 0.5),
+      interval: range(s.margin_vs_last10, 2),
     },
   ];
 
+  const verdicts = questions.map((q) => q.verdict).filter((v): v is Verdict => v != null);
+  const better = verdicts.filter((v) => v === "better").length;
+  const worse = verdicts.filter((v) => v === "worse").length;
+  const summary =
+    better === 0 && worse === 0
+      ? tr
+        ? "Şu ana kadar model, basit yöntemlerden belirgin şekilde ne iyi ne kötü. Fark ancak daha çok maçla netleşir."
+        : "So far the model is neither clearly better nor clearly worse than the simple rules. More games will tell."
+      : tr
+        ? `Model ${better} soruda belirgin şekilde daha iyi, ${worse} soruda daha kötü; kalanlarda fark şans eseri olabilir.`
+        : `The model is clearly better on ${better} and worse on ${worse}; elsewhere the gap may be luck.`;
+  const verdictText: Record<Verdict, string> = tr
+    ? { better: "Model daha iyi", worse: "Basit yöntem daha iyi", unclear: "Belirgin fark yok" }
+    : { better: "Model is better", worse: "Simple rule is better", unclear: "No clear difference" };
+
   return (
     <Card padding="none" className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-        <div>
-          <h2 id="paper-baselines" className="text-sm font-semibold text-text-primary">
-            {fill(p.baselineTitle, { version: evaluation.production_release })}
-          </h2>
-          <p className="mt-0.5 max-w-2xl text-xs text-text-secondary">{p.baselineHint}</p>
-        </div>
-        {s.games > 0 && (
-          <span
-            title={fill(p.baselineSample, { games: s.games, baseGames: s.baseline_games ?? 0 })}
-            className="shrink-0 text-xs font-medium tabular-nums text-text-secondary"
-          >
-            {s.games} {tr ? "canlı" : "live"} · {s.baseline_games ?? 0} baseline
-          </span>
-        )}
+      <div className="border-b border-border-light px-4 py-3">
+        <h2 id="paper-baselines" className="text-sm font-semibold text-text-primary">
+          {tr ? "Model basit yöntemleri geçiyor mu?" : "Does the model beat simple rules?"}
+        </h2>
+        <p className="mt-0.5 max-w-2xl text-xs text-text-secondary">
+          {tr
+            ? `Güncel sürümün (${evaluation.production_release}) maç başlamadan kaydettiği ${s.games} tahmin, herkesin yapabileceği iki basit hesapla karşılaştırıldı. İkisi de yalnızca maçtan önceki sonuçları kullanır.`
+            : `The current release (${evaluation.production_release}) made ${s.games} calls before tip-off; they are compared with two rules anyone could use. Both only use results from before the game.`}
+        </p>
       </div>
 
       {s.games === 0 ? (
-        <div className="p-4">
-          <p className="text-sm text-text-secondary">{p.baselineNone}</p>
-        </div>
+        <p className="p-4 text-sm text-text-secondary">
+          {tr ? "Bu sürümün henüz sonuçlanmış tahmini yok." : "No graded calls for this release yet."}
+        </p>
       ) : (
         <>
-        <ul className="divide-y divide-border-light sm:hidden">
-          {rows.map((r) => {
-            const v = r.ci === undefined ? null : verdictOf(r.ci);
-            const isGoodDiff =
-              r.rawDiff != null && r.rawDiff !== 0
-                ? r.betterWhenNegative
-                  ? r.rawDiff < 0
-                  : r.rawDiff > 0
-                : null;
-            return (
-              <li key={r.label} className="space-y-2 px-4 py-3">
-                <p className="text-sm font-medium text-text-primary">{r.label}</p>
-                <div className="grid grid-cols-3 gap-2 tabular-nums">
+          <p className="border-b border-border-light px-4 py-3 text-sm text-text-primary">{summary}</p>
+          <ul className="divide-y divide-border-light">
+            {questions.map((q) => (
+              <li key={q.key} className="grid gap-2 px-4 py-3 sm:grid-cols-5 sm:items-center sm:gap-4">
+                <div className="sm:col-span-2">
+                  <p className="text-sm font-medium text-text-primary">{q.question}</p>
+                  <p className="mt-0.5 text-xs text-text-tertiary">{q.explain}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-3 tabular-nums sm:col-span-2">
                   <div>
-                    <p className="text-xs text-text-muted">{p.colModel}</p>
-                    <p className="text-sm font-semibold text-text-primary">{r.model}</p>
+                    <p className="text-xs text-text-muted">Model</p>
+                    <p className="text-base font-semibold text-text-primary">{q.model}</p>
                   </div>
-                  <div>
-                    <p className="text-xs text-text-muted">{p.colBaseline}</p>
-                    <p className="text-sm text-text-secondary">{r.baseline}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs text-text-muted">{p.colDiff}</p>
-                    <p
-                      className={`text-sm font-semibold ${isGoodDiff === true
-                          ? "text-status-success-text"
-                          : isGoodDiff === false
-                            ? "text-status-error-text"
-                            : "text-text-secondary"
-                        }`}
-                    >
-                      {r.diff}
+                  <div className="min-w-0">
+                    <p className="truncate text-xs text-text-muted" title={q.baselineName}>
+                      {q.baselineName}
                     </p>
+                    <p className="text-base text-text-secondary">{q.baseline}</p>
                   </div>
                 </div>
-                {v != null && (
-                  <div className="flex flex-wrap items-center gap-2 tabular-nums">
-                    <span className={`inline-flex rounded-sm px-2 py-0.5 text-xs font-semibold ${VERDICT_BADGE[v]}`}>
-                      {verdictLabel[v]}
-                    </span>
-                    {r.ci && (
-                      <span className="text-xs text-text-secondary">
-                        [{signed(r.ci.ci_low, r.digits)}, {signed(r.ci.ci_high, r.digits)}]
-                      </span>
-                    )}
-                  </div>
+                {q.verdict && (
+                  <p className={`text-sm font-medium ${VERDICT_TONE[q.verdict]}`} title={q.interval}>
+                    {verdictText[q.verdict]}
+                  </p>
                 )}
               </li>
-            );
-          })}
-        </ul>
-        <div className="hidden overflow-x-auto sm:block">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">
-              <tr>
-                <th scope="col" className="px-4 py-2.5">{p.colMetric}</th>
-                <th scope="col" className="px-4 py-2.5 text-right">{p.colModel}</th>
-                <th scope="col" className="px-4 py-2.5 text-right">{p.colBaseline}</th>
-                <th scope="col" className="px-4 py-2.5 text-right">{p.colDiff}</th>
-                <th scope="col" className="px-4 py-2.5">{p.colVerdict}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border-light">
-              {rows.map((r) => {
-                const v = r.ci === undefined ? null : verdictOf(r.ci);
-                const isGoodDiff =
-                  r.rawDiff != null && r.rawDiff !== 0
-                    ? r.betterWhenNegative
-                      ? r.rawDiff < 0
-                      : r.rawDiff > 0
-                    : null;
-                return (
-                  <tr key={r.label} className="transition-colors hover:bg-background-tertiary">
-                    <td className="whitespace-nowrap px-4 py-2.5 font-medium text-text-primary">{r.label}</td>
-                    <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-text-primary">{r.model}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">{r.baseline}</td>
-                    <td
-                      className={`px-4 py-2.5 text-right font-semibold tabular-nums ${isGoodDiff === true
-                          ? "text-status-success-text"
-                          : isGoodDiff === false
-                            ? "text-status-error-text"
-                            : "text-text-secondary"
-                        }`}
-                    >
-                      {r.diff}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">
-                      {v == null ? (
-                        <span className="text-xs text-text-secondary">—</span>
-                      ) : (
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className={`inline-flex rounded-sm px-2 py-0.5 text-xs font-semibold ${VERDICT_BADGE[v]}`}>
-                            {verdictLabel[v]}
-                          </span>
-                          {r.ci && (
-                            <span className="text-xs text-text-secondary">
-                              [{signed(r.ci.ci_low, r.digits)}, {signed(r.ci.ci_high, r.digits)}]
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+            ))}
+          </ul>
         </>
       )}
     </Card>
   );
 }
 
-interface MergedVersionRow {
-  key: string;
+interface VersionRow {
   version: string;
-  liveGames: number;
-  backfillGames: number;
   games: number;
   accuracy?: number;
-  brier?: number;
-  elo_brier?: number;
   mae_total?: number;
   mae_margin?: number;
 }
 
+/** One row per model release: how its own calls did while it was live. */
 export function VersionTable({ evaluation }: { evaluation: Evaluation }) {
-  const { t, language } = useLanguage();
+  const { language } = useLanguage();
   const tr = language === "tr";
-  const p = t.paper;
-  const [splitByOrigin, setSplitByOrigin] = useState(false);
+  const locale = tr ? "tr-TR" : "en-US";
+  const n = (v: number | undefined, digits: number) =>
+    v == null ? "-" : v.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
-  const hasDuplicateVersions = useMemo(() => {
-    const seen = new Set<string>();
-    for (const row of evaluation.by_version) {
-      if (seen.has(row.version)) return true;
-      seen.add(row.version);
-    }
-    return false;
-  }, [evaluation.by_version]);
-
-  const rows = useMemo<MergedVersionRow[]>(() => {
-    if (splitByOrigin) {
-      return [...evaluation.by_version]
-        .sort((a, b) => {
-          const d = versionSortNum(b.version) - versionSortNum(a.version);
-          if (d !== 0) return d;
-          return a.origin === "live" ? -1 : 1;
-        })
-        .map((g) => ({
-          key: `${g.version}/${g.origin}`,
-          version: g.version,
-          liveGames: g.origin === "live" ? g.games : 0,
-          backfillGames: g.origin === "backfill" ? g.games : 0,
-          games: g.games,
-          accuracy: g.accuracy,
-          brier: g.brier,
-          elo_brier: g.elo_brier,
-          mae_total: g.mae_total,
-          mae_margin: g.mae_margin,
-        }));
-    }
-
-    const byVer = new Map<string, (GroupSummary & { version: string; origin: "live" | "backfill" })[]>();
-    for (const item of evaluation.by_version) {
-      const list = byVer.get(item.version) ?? [];
-      list.push(item);
-      byVer.set(item.version, list);
-    }
-
-    const weighted = (
-      items: (GroupSummary & { version: string; origin: "live" | "backfill" })[],
-      getter: (x: GroupSummary) => number | undefined,
-      weightGetter: (x: GroupSummary) => number = (x) => x.games
-    ): number | undefined => {
+  const rows = useMemo<VersionRow[]>(() => {
+    const byVer = new Map<string, GroupSummary[]>();
+    for (const item of evaluation.by_version) byVer.set(item.version, [...(byVer.get(item.version) ?? []), item]);
+    const weighted = (items: GroupSummary[], get: (x: GroupSummary) => number | undefined) => {
       let sum = 0;
-      let wSum = 0;
+      let w = 0;
       for (const it of items) {
-        const val = getter(it);
-        const w = weightGetter(it);
-        if (val != null && w > 0) {
-          sum += val * w;
-          wSum += w;
+        const v = get(it);
+        if (v != null && it.games > 0) {
+          sum += v * it.games;
+          w += it.games;
         }
       }
-      return wSum > 0 ? sum / wSum : undefined;
+      return w > 0 ? sum / w : undefined;
     };
-
     return Array.from(byVer.entries())
-      .sort(([vA], [vB]) => versionSortNum(vB) - versionSortNum(vA))
-      .map(([version, items]) => {
-        const liveGames = items.filter((i) => i.origin === "live").reduce((acc, i) => acc + i.games, 0);
-        const backfillGames = items.filter((i) => i.origin === "backfill").reduce((acc, i) => acc + i.games, 0);
-        const games = liveGames + backfillGames;
-        return {
-          key: version,
-          version,
-          liveGames,
-          backfillGames,
-          games,
-          accuracy: weighted(items, (x) => x.accuracy),
-          brier: weighted(items, (x) => x.brier),
-          elo_brier: weighted(
-            items,
-            (x) => x.elo_brier,
-            (x) => x.elo_games ?? x.games
-          ),
-          mae_total: weighted(items, (x) => x.mae_total),
-          mae_margin: weighted(items, (x) => x.mae_margin),
-        };
-      });
-  }, [evaluation.by_version, splitByOrigin]);
+      .sort(([a], [b]) => versionSortNum(b) - versionSortNum(a))
+      .map(([version, items]) => ({
+        version,
+        games: items.reduce((acc, i) => acc + i.games, 0),
+        accuracy: weighted(items, (x) => x.accuracy),
+        mae_total: weighted(items, (x) => x.mae_total),
+        mae_margin: weighted(items, (x) => x.mae_margin),
+      }));
+  }, [evaluation.by_version]);
 
-  if (evaluation.by_version.length === 0) return null;
+  if (rows.length === 0) return null;
+  const head = tr
+    ? ["Sürüm", "Maç", "Kazananı bilme", "Toplam sayı sapması", "Skor farkı sapması"]
+    : ["Release", "Games", "Winner picked", "Total points miss", "Margin miss"];
 
   return (
     <Card padding="none" className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-        <div>
-          <h2 className="text-sm font-semibold text-text-primary">{p.versionsTitle}</h2>
-          <p className="mt-0.5 max-w-2xl text-xs text-text-secondary">{p.versionsHint}</p>
-        </div>
-        {hasDuplicateVersions && (
-          <SegmentedControl
-            ariaLabel={tr ? "Sürüm gruplama" : "Version grouping"}
-            value={splitByOrigin ? "split" : "merged"}
-            onChange={(k) => setSplitByOrigin(k === "split")}
-            items={[
-              { id: "merged", label: tr ? "Sürüme göre birleşik" : "Merged by version" },
-              { id: "split", label: tr ? "Kayıt türüne göre ayrı" : "Split by origin" },
-            ]}
-          />
-        )}
+      <div className="border-b border-border-light px-4 py-3">
+        <h2 className="text-sm font-semibold text-text-primary">{tr ? "Sürümlere göre sonuçlar" : "Results by release"}</h2>
+        <p className="mt-0.5 max-w-2xl text-xs text-text-secondary">
+          {tr
+            ? "Model zaman zaman güncellenir. Her satır, o sürümün kullanıldığı dönemde yaptığı tahminlerin sonucudur; az maçlı sürümlerin sonucu şansa daha açıktır."
+            : "The model is updated now and then. Each row is how that release did while it was in use; releases with few games are more down to luck."}
+        </p>
       </div>
-
-      <ul className="divide-y divide-border-light sm:hidden">
-        {rows.map((g) => {
-          const current = g.version === evaluation.production_release && g.liveGames > 0;
-          const beatsElo = g.brier != null && g.elo_brier != null && g.brier < g.elo_brier;
-          const cell = (label: string, value: ReactNode, strong = false, good = false) => (
-            <div>
-              <p className="text-xs text-text-muted">{label}</p>
-              <p className={`text-sm ${good ? "font-semibold text-status-success-text" : strong ? "font-semibold text-text-primary" : "text-text-secondary"}`}>
-                {value}
-              </p>
-            </div>
-          );
-          return (
-            <li key={g.key} className="space-y-2 px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2 tabular-nums">
-                <span className={current ? "font-semibold text-text-primary" : "font-medium text-text-secondary"}>
-                  {g.version}
-                </span>
-                {current && (
-                  <span className="rounded-sm bg-accent-blue-50 px-1.5 py-0.5 text-xs font-semibold text-accent-blue-800">
-                    {p.currentBadge}
-                  </span>
-                )}
-                <span className="text-xs text-text-secondary">
-                  {g.liveGames > 0 && g.backfillGames > 0
-                    ? `${p.originLive}: ${g.liveGames} · ${p.originBackfill}: ${g.backfillGames}`
-                    : g.liveGames > 0
-                      ? p.originLive
-                      : p.originBackfill}
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-x-2 gap-y-2 tabular-nums">
-                {cell(p.colGames, g.games, true)}
-                {cell(p.colAccuracy, pct(g.accuracy), true)}
-                {cell(p.colBrier, num(g.brier, 4), true, beatsElo)}
-                {cell(p.colEloBrier, num(g.elo_brier, 4))}
-                {cell(p.colTotalMae, num(g.mae_total, 2))}
-                {cell(p.colMarginMae, num(g.mae_margin, 2))}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="hidden overflow-x-auto sm:block">
+      <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-border bg-background-secondary text-xs font-semibold text-text-secondary">
+          <thead className="border-b border-border-light text-xs font-medium text-text-tertiary">
             <tr>
-              <th scope="col" className="px-4 py-2.5">{p.colVersion}</th>
-              <th scope="col" className="px-4 py-2.5">{p.colOrigin}</th>
-              <th scope="col" className="px-4 py-2.5 text-right">{p.colGames}</th>
-              <th scope="col" className="px-4 py-2.5 text-right">{p.colAccuracy}</th>
-              <th scope="col" className="px-4 py-2.5 text-right">{p.colBrier}</th>
-              <th scope="col" className="px-4 py-2.5 text-right">{p.colEloBrier}</th>
-              <th scope="col" className="px-4 py-2.5 text-right">{p.colTotalMae}</th>
-              <th scope="col" className="px-4 py-2.5 text-right">{p.colMarginMae}</th>
+              {head.map((h, i) => (
+                <th key={h} scope="col" className={`whitespace-nowrap px-4 py-2.5 ${i > 0 ? "text-right" : ""}`}>
+                  {h}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-border-light">
             {rows.map((g) => {
-              const current = g.version === evaluation.production_release && g.liveGames > 0;
-              const beatsElo = g.brier != null && g.elo_brier != null && g.brier < g.elo_brier;
+              const current = g.version === evaluation.production_release;
               return (
-                <tr key={g.key} className="transition-colors hover:bg-background-tertiary">
-                  <td className="whitespace-nowrap px-4 py-2.5 tabular-nums">
-                    <div className="flex items-center gap-2">
-                      <span className={current ? "font-semibold text-text-primary" : "font-medium text-text-secondary"}>
-                        {g.version}
-                      </span>
-                      {current && (
-                        <span className="rounded-sm bg-accent-blue-50 px-1.5 py-0.5 text-xs font-semibold text-accent-blue-800">
-                          {p.currentBadge}
-                        </span>
-                      )}
-                    </div>
+                <tr key={g.version}>
+                  <td className="whitespace-nowrap px-4 py-2.5">
+                    <span className={current ? "font-semibold text-text-primary" : "text-text-secondary"}>{g.version}</span>
+                    {current && <span className="ml-2 text-xs font-medium text-accent-blue">{tr ? "güncel" : "current"}</span>}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-xs">
-                    {g.liveGames > 0 && g.backfillGames > 0 ? (
-                      <div className="flex items-center gap-1.5 tabular-nums">
-                        <span className="rounded-sm bg-status-success-bg px-1.5 py-0.5 font-medium text-status-success-text">
-                          {p.originLive}: {g.liveGames}
-                        </span>
-                        <span className="font-medium text-text-secondary">
-                          {p.originBackfill}: {g.backfillGames}
-                        </span>
-                      </div>
-                    ) : g.liveGames > 0 ? (
-                      <span className="rounded-sm bg-status-success-bg px-2 py-0.5 font-medium text-status-success-text">
-                        {p.originLive}
-                      </span>
-                    ) : (
-                      <span className="font-medium text-text-secondary">
-                        {p.originBackfill}
-                      </span>
-                    )}
+                  <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">{g.games}</td>
+                  <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-text-primary">
+                    {g.accuracy == null ? "-" : tr ? `%${n(g.accuracy * 100, 1)}` : `${n(g.accuracy * 100, 1)}%`}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-medium tabular-nums text-text-primary">{g.games}</td>
-                  <td className="px-4 py-2.5 text-right font-semibold tabular-nums text-text-primary">{pct(g.accuracy)}</td>
-                  <td
-                    className={`px-4 py-2.5 text-right font-semibold tabular-nums ${beatsElo ? "text-status-success-text" : "text-text-primary"
-                      }`}
-                  >
-                    {num(g.brier, 4)}
+                  <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">
+                    {g.mae_total == null ? "-" : `±${n(g.mae_total, 1)}`}
                   </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">{num(g.elo_brier, 4)}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">{num(g.mae_total, 2)}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">{num(g.mae_margin, 2)}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-text-secondary">
+                    {g.mae_margin == null ? "-" : `±${n(g.mae_margin, 1)}`}
+                  </td>
                 </tr>
               );
             })}
