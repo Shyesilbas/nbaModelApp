@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -202,6 +200,18 @@
 
   .animate-fade-in {
     animation: fade-in 180ms ease-out both;
+  }
+
+  /* Below-the-fold list groups: skip off-screen layout/paint while reserving height. */
+  .offscreen-group {
+    content-visibility: auto;
+    contain-intrinsic-size: auto none auto 280px;
+  }
+}
+
+@supports not (content-visibility: auto) {
+  .offscreen-group {
+    contain: layout style paint;
   }
 }
 

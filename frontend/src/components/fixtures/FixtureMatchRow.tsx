@@ -7,7 +7,7 @@ import { FavoriteMark } from "./FavoriteMark";
 import { TEAM_NAME_BY_ABBR, getTeamShortName, isKnownTeamAbbr } from "../../lib/nbaTeams";
 import { useLanguage } from "../../context/useLanguage";
 import { liveOverlay, type LiveGame } from "../../api/liveGame";
-import { LiveStatusLabel } from "../live";
+import { LiveStatusLabel } from "../live/LiveStatusLabel";
 
 interface FixtureMatchRowProps {
   game: GameFeedRow;

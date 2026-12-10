@@ -1,8 +1,7 @@
-import { useState, useEffect, lazy, Suspense, useCallback, type ReactNode } from "react";
+import { useState, useEffect, lazy, Suspense, startTransition, type ReactNode } from "react";
 import {
   Search,
   CalendarDays,
-  RefreshCw,
   BarChart2,
   UserCircle,
   ClipboardCheck,
@@ -15,11 +14,13 @@ import GameResults from "./components/GameResults";
 import { parseUrlRoute, updateUrlRoute } from "./lib/router";
 import { ThemeToggle } from "./components/common/ThemeToggle";
 import { LanguageToggle } from "./components/common/LanguageToggle";
-import { CommandPalette } from "./components/common/CommandPalette";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { Skeleton } from "./components/common/Skeleton";
 import { useLanguage } from "./context/useLanguage";
-import type { TeamRosterEntry } from "./types/gameFeed";
+
+const CommandPalette = lazy(() =>
+  import("./components/common/CommandPalette").then((m) => ({ default: m.CommandPalette }))
+);
 
 const TeamExplorer = lazy(() => import("./components/TeamExplorer"));
 const TradeBoard = lazy(() => import("./components/TradeBoard"));
@@ -37,7 +38,6 @@ const PlayerCompare = lazy(() =>
   import("./components/PlayerCompare").then((m) => ({ default: m.PlayerCompare }))
 );
 
-import { loadPrivateApi } from "./lib/dataCache";
 import { LOCAL_DEV } from "./api/liveGame";
 import MobileTabBar from "./components/layout/MobileTabBar";
 
@@ -157,30 +157,28 @@ export default function App() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const [rosters, setRosters] = useState<TeamRosterEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   // Sync state changes from popstate (browser back/forward buttons)
   useEffect(() => {
     const handlePopState = () => {
       const route = parseUrlRoute();
-      if (TAB_IDS.includes(route.tab)) {
-        setActiveTab(route.tab);
-      }
-      setProfileTargetPlayerId(route.playerId ?? null);
-      setTargetTeam(route.team ?? null);
-      setCompareP1(route.compareP1 ?? null);
-      setCompareP2(route.compareP2 ?? null);
-      if (route.predictHome && route.predictAway && route.predictDate) {
-        setPredictionTarget({
-          home: route.predictHome,
-          away: route.predictAway,
-          date: route.predictDate,
-        });
-      } else {
-        setPredictionTarget(null);
-      }
+      startTransition(() => {
+        if (TAB_IDS.includes(route.tab)) {
+          setActiveTab(route.tab);
+        }
+        setProfileTargetPlayerId(route.playerId ?? null);
+        setTargetTeam(route.team ?? null);
+        setCompareP1(route.compareP1 ?? null);
+        setCompareP2(route.compareP2 ?? null);
+        if (route.predictHome && route.predictAway && route.predictDate) {
+          setPredictionTarget({
+            home: route.predictHome,
+            away: route.predictAway,
+            date: route.predictDate,
+          });
+        } else {
+          setPredictionTarget(null);
+        }
+      });
     };
 
     window.addEventListener("popstate", handlePopState);
@@ -189,20 +187,29 @@ export default function App() {
 
   const navTab = SUB_PAGES[activeTab]?.parent ?? activeTab;
 
-  const handleTabChange = useCallback((tabId: string) => {
-    setActiveTab(tabId);
+  const handleTabChange = (tabId: string) => {
+    startTransition(() => {
+      setActiveTab(tabId);
+    });
     sessionStorage.setItem("nba-intel-active-tab", tabId);
     updateUrlRoute({ tab: tabId });
-  }, []);
+  };
 
   useEffect(() => {
     sessionStorage.setItem("nba-intel-active-tab", activeTab);
     const sub = SUB_PAGES[activeTab];
+    const navItem = MENU_ITEMS.find((item) => item.id === activeTab);
     const label = sub
       ? t.menu[sub.labelKey]
-      : menu.find((item) => item.id === activeTab)?.label ?? (activeTab === "profile" ? (language === "tr" ? "Profil" : "Profile") : undefined);
+      : navItem
+        ? t.menu[navItem.labelKey as keyof typeof t.menu]
+        : activeTab === "profile"
+          ? (language === "tr" ? "Profil" : "Profile")
+          : activeTab === MOCK_LIVE_TAB
+            ? "Mock Live"
+            : undefined;
     document.title = label ? `${label} | NBA Intelligence Lab` : "NBA Intelligence Lab";
-  }, [activeTab, menu, language, t]);
+  }, [activeTab, language, t]);
 
   useEffect(() => {
     if (predictionTarget) {
@@ -229,29 +236,26 @@ export default function App() {
   }, [targetTeam]);
 
   useEffect(() => {
-    const saveScroll = () => sessionStorage.setItem("nba-intel-scroll-y", String(window.scrollY));
+    let timer: number | undefined;
+    const flush = () => sessionStorage.setItem("nba-intel-scroll-y", String(window.scrollY));
+    const saveScroll = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(flush, 200);
+    };
     window.addEventListener("scroll", saveScroll, { passive: true });
-    return () => window.removeEventListener("scroll", saveScroll);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", saveScroll);
+      window.removeEventListener("pagehide", flush);
+    };
   }, []);
 
   useEffect(() => {
-    if (loading) return;
     const savedScroll = Number(sessionStorage.getItem("nba-intel-scroll-y") ?? 0);
+    if (!savedScroll) return;
     const frame = requestAnimationFrame(() => window.scrollTo(0, savedScroll));
     return () => cancelAnimationFrame(frame);
-  }, [loading]);
-
-  useEffect(() => {
-    const fetchAll = async () => {
-      try {
-        setRosters(await loadPrivateApi<TeamRosterEntry[]>("/frontend-data-api/team-rosters"));
-        setLoading(false);
-      } catch (e: unknown) {
-        setError(e instanceof Error ? e.message : String(e));
-        setLoading(false);
-      }
-    };
-    fetchAll();
   }, []);
 
   return (
@@ -350,36 +354,23 @@ export default function App() {
 
 
           <main className="mx-auto w-full max-w-7xl px-4 pb-24 pt-8 sm:px-6 lg:px-8 lg:pb-8">
-            <div>
-              {error ? (
-                <div className="mx-auto flex max-w-lg flex-col items-center justify-center gap-4 rounded border border-border-light bg-background-primary shadow-sm p-6 text-center">
-                  <div className="text-status-error-text">
-                    <RefreshCw size={24} strokeWidth={1.5} />
-                  </div>
-                  <div>
-                    <h2 className="text-base font-semibold text-text-primary">
-                      {t.common.loadFailed}
-                    </h2>
-                    <p className="mt-1 text-sm text-text-secondary">{error}</p>
-                  </div>
-                  <code className="block rounded border border-border bg-background-tertiary px-3 py-2 font-mono text-xs text-text-secondary">
-                    PYTHONPATH=. python3 scripts/build_frontend_store.py
-                  </code>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <ErrorBoundary resetKey={activeTab}>
+            <div className="space-y-4">
+              <ErrorBoundary resetKey={activeTab}>
                     {activeTab === "game-results" && (
                       <GameResults
                         onOpenDraft={() => handleTabChange("draft")}
                         onSelectTeam={(abbr) => {
-                          setTargetTeam(abbr);
-                          setActiveTab("team-explorer");
+                          startTransition(() => {
+                            setTargetTeam(abbr);
+                            setActiveTab("team-explorer");
+                          });
                           updateUrlRoute({ tab: "team-explorer", team: abbr });
                         }}
                         onSelectPlayer={(playerId) => {
-                          setProfileTargetPlayerId(playerId);
-                          setActiveTab("player-profile");
+                          startTransition(() => {
+                            setProfileTargetPlayerId(playerId);
+                            setActiveTab("player-profile");
+                          });
                           updateUrlRoute({ tab: "player-profile", playerId });
                         }}
                       />
@@ -470,29 +461,25 @@ export default function App() {
                           }}
                         />
                       )}
-                      {activeTab === "team-explorer" &&
-                        (loading ? (
-                          <div className="flex h-72 flex-col items-center justify-center gap-3">
-                            <p className="text-sm text-text-secondary">{t.team.loadingRosters}</p>
-                          </div>
-                        ) : (
-                          <TeamExplorer
-                            rosters={rosters}
-                            onOpenTrade={() => handleTabChange("multi-team")}
-                            initialTeam={targetTeam ?? undefined}
-                            onSelectGame={(gameId, season) => {
-                              // the fixtures page opens on the season the game belongs to
-                              sessionStorage.setItem("nba-results-season", season);
-                              setActiveTab("game-results");
-                              updateUrlRoute({ tab: "game-results", gameId });
-                            }}
-                            onSelectPlayer={(playerId) => {
+                      {activeTab === "team-explorer" && (
+                        <TeamExplorer
+                          onOpenTrade={() => handleTabChange("multi-team")}
+                          initialTeam={targetTeam ?? undefined}
+                          onSelectGame={(gameId, season) => {
+                            // the fixtures page opens on the season the game belongs to
+                            sessionStorage.setItem("nba-results-season", season);
+                            startTransition(() => setActiveTab("game-results"));
+                            updateUrlRoute({ tab: "game-results", gameId });
+                          }}
+                          onSelectPlayer={(playerId) => {
+                            startTransition(() => {
                               setProfileTargetPlayerId(playerId);
                               setActiveTab("player-profile");
-                              updateUrlRoute({ tab: "player-profile", playerId });
-                            }}
-                          />
-                        ))}
+                            });
+                            updateUrlRoute({ tab: "player-profile", playerId });
+                          }}
+                        />
+                      )}
                       {activeTab === "multi-team" && (
                         <TradeBoard
                           onSelectTeam={(abbr) => {
@@ -522,8 +509,6 @@ export default function App() {
                       )}
                     </Suspense>
                   </ErrorBoundary>
-                </div>
-              )}
             </div>
           </main>
         </div>
@@ -543,20 +528,28 @@ export default function App() {
       />
 
       {/* Global Command Palette (Cmd + K) */}
-      <CommandPalette
-        isOpen={commandPaletteOpen}
-        onClose={() => setCommandPaletteOpen(false)}
-        onSelectPlayer={(playerId) => {
-          setProfileTargetPlayerId(playerId);
-          setActiveTab("player-profile");
-          updateUrlRoute({ tab: "player-profile", playerId });
-        }}
-        onSelectTeam={(abbr) => {
-          setTargetTeam(abbr);
-          setActiveTab("team-explorer");
-          updateUrlRoute({ tab: "team-explorer", team: abbr });
-        }}
-      />
+      {commandPaletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            isOpen={commandPaletteOpen}
+            onClose={() => setCommandPaletteOpen(false)}
+            onSelectPlayer={(playerId) => {
+              startTransition(() => {
+                setProfileTargetPlayerId(playerId);
+                setActiveTab("player-profile");
+              });
+              updateUrlRoute({ tab: "player-profile", playerId });
+            }}
+            onSelectTeam={(abbr) => {
+              startTransition(() => {
+                setTargetTeam(abbr);
+                setActiveTab("team-explorer");
+              });
+              updateUrlRoute({ tab: "team-explorer", team: abbr });
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

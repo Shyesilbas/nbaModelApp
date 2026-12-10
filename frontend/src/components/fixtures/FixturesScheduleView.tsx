@@ -144,8 +144,11 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {dayGroups.map((dayGroup) => (
-        <div key={dayGroup.date} className="space-y-2.5">
+      {dayGroups.map((dayGroup, groupIdx) => (
+        <div
+          key={dayGroup.date}
+          className={`space-y-2.5${dayGroups.length > 1 && groupIdx > 0 ? " offscreen-group" : ""}`}
+        >
           {showDayHeader && (
             <div className="flex items-baseline justify-between px-1">
               <h3 className="text-sm font-semibold text-text-primary">

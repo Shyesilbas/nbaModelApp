@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
 import { Search, Shield, CornerDownLeft, X } from "lucide-react";
 import { loadPrivateApi } from "../../lib/dataCache";
 import { NBA_TEAMS, getTeamLogoUrl } from "../../lib/nbaTeams";
@@ -84,6 +84,7 @@ const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
   const { t, language } = useLanguage();
   const tr = language === "tr";
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -139,8 +140,29 @@ const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
     setSelectedIndex(0);
   };
 
+  const indexedTeams = useMemo(
+    () =>
+      NBA_TEAMS.map((team) => ({
+        team,
+        abbrLow: team.abbr.toLowerCase(),
+        nameFold: foldText(team.name),
+        shortFold: foldText(team.shortName),
+      })),
+    []
+  );
+
+  const indexedPlayers = useMemo(
+    () =>
+      players.map((p) => ({
+        player: p,
+        nameFold: foldText(p.PLAYER_NAME),
+        teamLow: p.CURRENT_TEAM_ABBREVIATION?.toLowerCase() ?? "",
+      })),
+    [players]
+  );
+
   const results = useMemo(() => {
-    const q = foldText(query);
+    const q = foldText(deferredQuery);
     const teamTag = tr ? "NBA Takımı" : "NBA Team";
 
     if (!q) {
@@ -162,32 +184,27 @@ const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
       return [...topTeams, ...samplePlayers];
     }
 
-    const matchedTeams = NBA_TEAMS.filter(
-      (team) =>
-        team.abbr.toLowerCase().includes(q) ||
-        foldText(team.name).includes(q) ||
-        foldText(team.shortName).includes(q)
-    ).map((team) => ({
-      type: "team" as const,
-      id: team.abbr,
-      title: team.name,
-      subtitle: `${team.abbr} · ${teamTag}`,
-      teamAbbr: team.abbr,
-    }));
+    const matchedTeams = indexedTeams
+      .filter(({ abbrLow, nameFold, shortFold }) => abbrLow.includes(q) || nameFold.includes(q) || shortFold.includes(q))
+      .map(({ team }) => ({
+        type: "team" as const,
+        id: team.abbr,
+        title: team.name,
+        subtitle: `${team.abbr} · ${teamTag}`,
+        teamAbbr: team.abbr,
+      }));
 
-    const matchingPlayers = players.filter(
-      (p) =>
-        foldText(p.PLAYER_NAME).includes(q) ||
-        (p.CURRENT_TEAM_ABBREVIATION && p.CURRENT_TEAM_ABBREVIATION.toLowerCase() === q)
+    const matchingPlayers = indexedPlayers.filter(
+      ({ nameFold, teamLow }) => nameFold.includes(q) || teamLow === q
     );
     matchingPlayers.sort((a, b) => {
-      const aPrefix = foldText(a.PLAYER_NAME).startsWith(q) ? 0 : 1;
-      const bPrefix = foldText(b.PLAYER_NAME).startsWith(q) ? 0 : 1;
+      const aPrefix = a.nameFold.startsWith(q) ? 0 : 1;
+      const bPrefix = b.nameFold.startsWith(q) ? 0 : 1;
       if (aPrefix !== bPrefix) return aPrefix - bPrefix;
-      return a.PLAYER_NAME.localeCompare(b.PLAYER_NAME);
+      return a.player.PLAYER_NAME.localeCompare(b.player.PLAYER_NAME);
     });
 
-    const matchedPlayers = matchingPlayers.slice(0, 15).map((p) => ({
+    const matchedPlayers = matchingPlayers.slice(0, 15).map(({ player: p }) => ({
       type: "player" as const,
       id: String(p.PLAYER_ID),
       playerId: p.PLAYER_ID,
@@ -197,7 +214,7 @@ const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
     }));
 
     return [...matchedTeams, ...matchedPlayers];
-  }, [query, players, tr, t.common.player]);
+  }, [deferredQuery, indexedTeams, indexedPlayers, players, tr, t.common.player]);
 
   const handleSelect = (item: (typeof results)[number]) => {
     if (item.type === "player" && item.playerId) {

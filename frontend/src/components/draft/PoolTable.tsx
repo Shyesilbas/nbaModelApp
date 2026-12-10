@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { startTransition, useDeferredValue, useMemo, useState } from "react";
 import { ArrowDown, Check, Lock, Plus, Search } from "lucide-react";
 import { Button, Card, Input, SegmentedControl } from "../common";
 import InjuryTag from "./InjuryTag";
@@ -30,31 +30,49 @@ interface Props {
 export default function PoolTable({ draft, gameFilter, tr }: Props) {
   const { pool, gameById, gameState, inLineup, full, userId, pendingId, add } = draft;
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [band, setBand] = useState<Band>("all");
   const [sort, setSort] = useState<SortKey>("projected");
   const [shown, setShown] = useState(PAGE);
 
-  const q = query
-    .trim()
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "");
-  const value = (p: PoolPlayer) => (sort === "avg" ? p.avg_fp : sort === "multiplier" ? p.multiplier : p.avg_fp * p.multiplier);
-  const rows = pool
-    .filter(
-      (p) =>
-        (!gameFilter || p.game_id === gameFilter) &&
-        BANDS[band](p.multiplier) &&
-        (!q || p.name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").includes(q) || p.team.toLowerCase() === q),
-    )
-    .sort((a, b) => value(b) - value(a) || b.avg_fp - a.avg_fp);
-  const maxProjected = Math.max(1, ...pool.map((p) => p.avg_fp * p.multiplier));
+  const indexedPool = useMemo(
+    () =>
+      pool.map((p) => ({
+        p,
+        nameFold: p.name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""),
+        teamLow: p.team.toLowerCase(),
+      })),
+    [pool],
+  );
+
+  const rows = useMemo(() => {
+    const q = deferredQuery
+      .trim()
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "");
+    const value = (p: PoolPlayer) => (sort === "avg" ? p.avg_fp : sort === "multiplier" ? p.multiplier : p.avg_fp * p.multiplier);
+    return indexedPool
+      .filter(
+        ({ p, nameFold, teamLow }) =>
+          (!gameFilter || p.game_id === gameFilter) &&
+          BANDS[band](p.multiplier) &&
+          (!q || nameFold.includes(q) || teamLow === q),
+      )
+      .map(({ p }) => p)
+      .sort((a, b) => value(b) - value(a) || b.avg_fp - a.avg_fp);
+  }, [indexedPool, gameFilter, band, deferredQuery, sort]);
+
+  const maxProjected = useMemo(
+    () => Math.max(1, ...pool.map((p) => p.avg_fp * p.multiplier)),
+    [pool],
+  );
 
   const header = (key: SortKey, label: string, className = "") => (
     <th className={`px-2 py-2.5 text-right font-medium ${className}`} aria-sort={sort === key ? "descending" : "none"}>
       <button
         type="button"
-        onClick={() => setSort(key)}
+        onClick={() => startTransition(() => setSort(key))}
         className={`inline-flex items-center gap-1 rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
           sort === key ? "text-text-primary" : "hover:text-text-primary"
         }`}
@@ -75,8 +93,10 @@ export default function PoolTable({ draft, gameFilter, tr }: Props) {
           ariaLabel={tr ? "Çarpan aralığı" : "Multiplier range"}
           value={band}
           onChange={(b) => {
-            setBand(b);
-            setShown(PAGE);
+            startTransition(() => {
+              setBand(b);
+              setShown(PAGE);
+            });
           }}
           items={[
             { id: "all", label: tr ? "Tümü" : "All" },

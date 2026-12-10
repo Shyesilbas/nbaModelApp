@@ -8,7 +8,7 @@ import { fmtTipoffTR, isGameEligibleForRefresh } from "../game-results/utils";
 import { useLanguage } from "../../context/useLanguage";
 import { FormDots } from "./FormDots";
 import { liveOverlay, type LiveGame } from "../../api/liveGame";
-import { LiveStatusLabel } from "../live";
+import { LiveStatusLabel } from "../live/LiveStatusLabel";
 
 interface FixtureMatchCardProps {
   game: GameFeedRow;

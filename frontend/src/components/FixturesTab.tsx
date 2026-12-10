@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isGameEligibleForRefresh } from "./game-results/utils";
+import { lazy, startTransition, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { isGameEligibleForRefresh, normGid, playerTeamFilter } from "./game-results/utils";
 import {
   LayoutGrid,
   List,
@@ -11,20 +11,14 @@ import type { GameDetail, GameFeedRow } from "../types/gameFeed";
 import { loadPrivateApi, loadPrivateApiFresh, postPrivateApi } from "../lib/dataCache";
 import { STATIC_DATA } from "../lib/staticData";
 import { fixtureMockOn, liveOverlay, matchupKey } from "../api/liveGame";
-import { LiveGameCardDetail, SCOREBOARD_BACKGROUND_MS, useLiveScoreboard } from "./live";
+import { SCOREBOARD_BACKGROUND_MS, useLiveScoreboard } from "./live/useLive";
 import { useDataSync } from "../lib/dataSync";
 import {
   loadArchivedGameBoxscores,
   loadArchivedGameIndex,
   invalidateGameIndexCache,
 } from "../lib/archiveData";
-import {
-  GameCardDetail,
-  normGid,
-  playerTeamFilter,
-  type PlayerBoxScore,
-  type TeamBoxScore,
-} from "./game-results";
+import type { PlayerBoxScore, TeamBoxScore } from "./game-results/types";
 import type { PbpData } from "./game-results/HighlightsTab";
 import { parseUrlRoute, updateUrlRoute } from "../lib/router";
 import type { ActiveView, DayGroup, DisplayMode } from "./fixtures/types";
@@ -32,9 +26,18 @@ import { Button, DatePicker, InlineError, Select, Skeleton, SegmentedControl } f
 import { FixturesScheduleView } from "./fixtures/FixturesScheduleView";
 import { SeasonLeadersCard } from "./fixtures/SeasonLeadersCard";
 import { DraftShortcut } from "./fixtures/DraftShortcut";
-import { FixturesStandingsView } from "./fixtures/FixturesStandingsView";
 import { computeSeasonTeamRecords } from "../lib/teamRecords";
 import { useLanguage } from "../context/useLanguage";
+
+const GameCardDetail = lazy(() =>
+  import("./game-results/GameCardDetail").then((m) => ({ default: m.GameCardDetail }))
+);
+const LiveGameCardDetail = lazy(() =>
+  import("./live/LiveGameCardDetail").then((m) => ({ default: m.LiveGameCardDetail }))
+);
+const FixturesStandingsView = lazy(() =>
+  import("./fixtures/FixturesStandingsView").then((m) => ({ default: m.FixturesStandingsView }))
+);
 
 
 
@@ -81,7 +84,7 @@ export default function FixturesTab({
   });
 
   const handleDisplayModeChange = (mode: DisplayMode) => {
-    setDisplayMode(mode);
+    startTransition(() => setDisplayMode(mode));
     try {
       localStorage.setItem("fixtures_display_mode", mode);
     } catch {
@@ -90,6 +93,7 @@ export default function FixturesTab({
   };
 
   const [search, setSearch] = useState<string>(() => sessionStorage.getItem("nba-results-search") ?? "");
+  const deferredSearch = useDeferredValue(search);
   const [pickedDate, setSelectedDate] = useState<string>(
     () => sessionStorage.getItem("nba-results-date") ?? ""
   );
@@ -140,8 +144,11 @@ export default function FixturesTab({
 
 
   useEffect(() => {
+    sessionStorage.setItem("nba-results-search", deferredSearch);
+  }, [deferredSearch]);
+
+  useEffect(() => {
     sessionStorage.setItem("nba-fixtures-active-view", activeView);
-    sessionStorage.setItem("nba-results-search", search);
     sessionStorage.setItem("nba-results-date", pickedDate);
     sessionStorage.setItem("nba-results-season", selectedSeason);
     if (selectedGameId) sessionStorage.setItem("nba-results-game", selectedGameId);
@@ -158,7 +165,7 @@ export default function FixturesTab({
         true
       );
     }
-  }, [activeView, search, pickedDate, selectedSeason, selectedGameId, initialDetailTab]);
+  }, [activeView, pickedDate, selectedSeason, selectedGameId, initialDetailTab]);
 
   // Load available seasons
   useEffect(() => {
@@ -226,7 +233,7 @@ export default function FixturesTab({
   }, [allResults, selectedSeason]);
 
   const sortedResults = useMemo(() => {
-    const q = search.trim().toUpperCase();
+    const q = deferredSearch.trim().toUpperCase();
     return [...seasonPool]
       .filter(
         (x) =>
@@ -239,7 +246,7 @@ export default function FixturesTab({
           x.GAME_ID.includes(q)
       )
       .sort((a, b) => (a.GAME_DATE ?? "").localeCompare(b.GAME_DATE ?? ""));
-  }, [seasonPool, search]);
+  }, [seasonPool, deferredSearch]);
 
   const uniqueDates = useMemo(
     () => Array.from(new Set(sortedResults.map((g) => g.GAME_DATE ?? "").filter(Boolean))).sort((a, b) => a.localeCompare(b)),
@@ -336,14 +343,16 @@ export default function FixturesTab({
 
 
   const handleOpenGame = (gameId: string, startTab: "game" | "home" | "away" | "pbp" = "game") => {
-    if (gameId !== selectedGameId) {
-      setRefreshState("idle");
-      setRefreshError(null);
-      setRefreshDone(false);
-      setFreshPlayByPlay(null);
-    }
-    setInitialDetailTab(startTab);
-    setSelectedGameId(gameId);
+    startTransition(() => {
+      if (gameId !== selectedGameId) {
+        setRefreshState("idle");
+        setRefreshError(null);
+        setRefreshDone(false);
+        setFreshPlayByPlay(null);
+      }
+      setInitialDetailTab(startTab);
+      setSelectedGameId(gameId);
+    });
     updateUrlRoute({ gameId, detailTab: startTab !== "game" ? startTab : null });
   };
 
@@ -598,51 +607,57 @@ export default function FixturesTab({
       isCompletedGame,
       liveGames.get(matchupKey(selectedGame.AWAY_TEAM_ABBREVIATION, selectedGame.HOME_TEAM_ABBREVIATION))
     );
+    const detailFallback = (
+      <div className="space-y-4 rounded border border-border-light bg-background-primary shadow-sm p-5" aria-busy="true">
+        <Skeleton className="h-6 w-48" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+
     return (
       <div className="space-y-4">
-        {liveSelected ? (
-          <LiveGameCardDetail
-            key={liveSelected.id}
-            eventId={liveSelected.id}
-            game={selectedGame}
-            initialTab={initialDetailTab}
-            season={selectedSeason}
-            onBack={handleBackToFixtures}
-            homeRecord={teamRecords.get(selectedGame.HOME_TEAM_ABBREVIATION)}
-            awayRecord={teamRecords.get(selectedGame.AWAY_TEAM_ABBREVIATION)}
-            onSelectTeam={onSelectTeam}
-          />
-        ) : isCompletedGame && detailLoading ? (
-          <div className="space-y-4 rounded border border-border-light bg-background-primary shadow-sm p-5" aria-busy="true">
-            <Skeleton className="h-6 w-48" />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Skeleton className="h-24 w-full" />
-              <Skeleton className="h-24 w-full" />
-            </div>
-            <Skeleton className="h-64 w-full" />
-          </div>
-        ) : (
-          <GameCardDetail
-            key={selectedGame.GAME_ID}
-            game={selectedGame}
-            gameDetail={selectedDetail?.game_detail ?? null}
-            homeBS={homeBS}
-            awayBS={awayBS}
-            homePlayers={playerTeamFilter(gamePlayers, selectedGame.HOME_TEAM_ABBREVIATION)}
-            awayPlayers={playerTeamFilter(gamePlayers, selectedGame.AWAY_TEAM_ABBREVIATION)}
-            initialTab={initialDetailTab}
-            season={selectedSeason}
-            refreshState={refreshState}
-            refreshError={refreshError}
-            refreshDone={refreshDone}
-            freshPlayByPlay={freshPlayByPlay}
-            onRefresh={() => refreshGame(selectedGame)}
-            onBack={handleBackToFixtures}
-            homeRecord={teamRecords.get(selectedGame.HOME_TEAM_ABBREVIATION)}
-            awayRecord={teamRecords.get(selectedGame.AWAY_TEAM_ABBREVIATION)}
-            onSelectTeam={onSelectTeam}
-          />
-        )}
+        <Suspense fallback={detailFallback}>
+          {liveSelected ? (
+            <LiveGameCardDetail
+              key={liveSelected.id}
+              eventId={liveSelected.id}
+              game={selectedGame}
+              initialTab={initialDetailTab}
+              season={selectedSeason}
+              onBack={handleBackToFixtures}
+              homeRecord={teamRecords.get(selectedGame.HOME_TEAM_ABBREVIATION)}
+              awayRecord={teamRecords.get(selectedGame.AWAY_TEAM_ABBREVIATION)}
+              onSelectTeam={onSelectTeam}
+            />
+          ) : isCompletedGame && detailLoading ? (
+            detailFallback
+          ) : (
+            <GameCardDetail
+              key={selectedGame.GAME_ID}
+              game={selectedGame}
+              gameDetail={selectedDetail?.game_detail ?? null}
+              homeBS={homeBS}
+              awayBS={awayBS}
+              homePlayers={playerTeamFilter(gamePlayers, selectedGame.HOME_TEAM_ABBREVIATION)}
+              awayPlayers={playerTeamFilter(gamePlayers, selectedGame.AWAY_TEAM_ABBREVIATION)}
+              initialTab={initialDetailTab}
+              season={selectedSeason}
+              refreshState={refreshState}
+              refreshError={refreshError}
+              refreshDone={refreshDone}
+              freshPlayByPlay={freshPlayByPlay}
+              onRefresh={() => refreshGame(selectedGame)}
+              onBack={handleBackToFixtures}
+              homeRecord={teamRecords.get(selectedGame.HOME_TEAM_ABBREVIATION)}
+              awayRecord={teamRecords.get(selectedGame.AWAY_TEAM_ABBREVIATION)}
+              onSelectTeam={onSelectTeam}
+            />
+          )}
+        </Suspense>
       </div>
     );
   }
@@ -675,7 +690,7 @@ export default function FixturesTab({
         <SegmentedControl
           ariaLabel={language === "tr" ? "Fikstür görünümü" : "Schedule view"}
           value={activeView}
-          onChange={setActiveView}
+          onChange={(v) => startTransition(() => setActiveView(v))}
           items={[
             { id: "fixtures", label: language === "tr" ? "Fikstür" : "Schedule" },
             { id: "table", label: language === "tr" ? "Puan tablosu" : "Standings" },
@@ -688,7 +703,7 @@ export default function FixturesTab({
               <DatePicker
                 dates={uniqueDates}
                 value={selectedDate}
-                onChange={setSelectedDate}
+                onChange={(d) => startTransition(() => setSelectedDate(d))}
                 todayStr={todayStr}
                 counts={dateCounts}
                 formatDate={formatDate}
@@ -697,7 +712,7 @@ export default function FixturesTab({
               />
             )}
             {selectedDate && selectedDate !== todayStr && uniqueDates.includes(todayStr) && (
-              <Button variant="secondary" size="sm" onClick={() => setSelectedDate(todayStr)} title={t.fixtures.goToToday}>
+              <Button variant="secondary" size="sm" onClick={() => startTransition(() => setSelectedDate(todayStr))} title={t.fixtures.goToToday}>
                 {t.common.today}
               </Button>
             )}
@@ -794,11 +809,13 @@ export default function FixturesTab({
 
       {/* Main Content Area: Standings vs Fixtures Schedule */}
       {activeView === "table" ? (
-        <FixturesStandingsView
-          games={allResults.filter((g) => g.SEASON === selectedSeason && g.SEASON_TYPE === "Regular Season")}
-          season={selectedSeason}
-          onSelectTeam={onSelectTeam}
-        />
+        <Suspense fallback={<Skeleton className="h-96 w-full rounded" />}>
+          <FixturesStandingsView
+            games={allResults.filter((g) => g.SEASON === selectedSeason && g.SEASON_TYPE === "Regular Season")}
+            season={selectedSeason}
+            onSelectTeam={onSelectTeam}
+          />
+        </Suspense>
       ) : (
         <div
           className={displayMode === "list" ? "xl:grid xl:grid-cols-12 xl:items-start xl:gap-6" : ""}
