@@ -80,3 +80,36 @@ def test_pages_stale_compares_report_times(monkeypatch):
     assert module.is_stale("https://example.test/demo/") is True
     site(None)
     assert module.is_stale("https://example.test/demo/") is True
+
+
+def test_pages_stale_skips_republished_report_with_same_content(monkeypatch):
+    spec = importlib.util.spec_from_file_location("pages_stale", ROOT / "scripts" / "ops" / "pages_stale.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    from src.ingestion import nba_injury_report as nir
+
+    def report(status):
+        r = nir.InjuryReport(published_et="")
+        r.games.add(("12/03/2026", "BOS@NYK"))
+        r.entries.append({"game_date": "12/03/2026", "matchup": "BOS@NYK", "team": "BOS",
+                          "player_name": "Jayson Tatum", "status": status, "reason": "Injury/Illness"})
+        return r
+
+    newest = datetime(2026, 12, 3, 13, 30, tzinfo=nir.ET)
+    monkeypatch.setattr(nir, "latest_report_url", lambda season, day: (newest, "url"))
+    current = {"report": report("Out")}
+    monkeypatch.setattr(nir, "fetch_report_from_url", lambda url: current["report"])
+
+    def site(fingerprint):
+        class Response:
+            def json(self):
+                return {"injury_report_published": "2026-12-03T12:30:00-05:00", "injury_report_fingerprint": fingerprint}
+        monkeypatch.setattr(module.requests, "get", lambda *a, **k: Response())
+
+    site(nir.report_fingerprint(report("Out")))
+    assert module.is_stale("https://example.test/demo/") is False
+    current["report"] = report("Questionable")
+    assert module.is_stale("https://example.test/demo/") is True
+    site(None)
+    current["report"] = report("Out")
+    assert module.is_stale("https://example.test/demo/") is True

@@ -6,6 +6,8 @@ show "NOT YET SUBMITTED"; those games get no overrides, so the model keeps its d
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from functools import lru_cache
 import unicodedata
@@ -194,6 +196,18 @@ def fetch_report_from_url(url: str) -> InjuryReport:
     resp.raise_for_status()
     with fitz.open(stream=resp.content, filetype="pdf") as doc:
         return parse_report("\n".join(page.get_text() for page in doc))
+
+
+def report_fingerprint(report: InjuryReport) -> str:
+    """Short hash of what predictions read from a report: listed games, teams not yet submitted, and each
+    player's status. Reasons and the publish time are left out, so reports republished without a status
+    change (most of the 96 a day) share a fingerprint."""
+    content = {
+        "games": sorted(map(list, report.games)),
+        "pending": sorted(map(list, report.pending)),
+        "statuses": sorted([e["game_date"], e["matchup"], e["team"], e["player_name"], e["status"]] for e in report.entries),
+    }
+    return hashlib.sha1(json.dumps(content, sort_keys=True).encode()).hexdigest()[:16]
 
 
 def fetch_report(season: str, day: str, as_of: Optional[datetime] = None) -> Optional[InjuryReport]:

@@ -152,15 +152,22 @@ class Exporter:
         self._write(prediction_file(date, home, away), response.json())
 
 
-def newest_report_published(season: str, day: str) -> str | None:
-    """Eastern publish time (ISO) of the newest official injury report of ``day``, None if none or offline."""
-    from src.ingestion.nba_injury_report import latest_report_url
+def newest_report(season: str, day: str) -> tuple[str | None, str | None]:
+    """Eastern publish time (ISO) and content fingerprint of the newest official injury report of ``day``;
+    None for what could not be read (no report yet, offline)."""
+    from src.ingestion.nba_injury_report import fetch_report_from_url, latest_report_url, report_fingerprint
 
     try:
         hit = latest_report_url(season, day)
     except Exception:
-        return None
-    return hit[0].isoformat() if hit else None
+        return None, None
+    if not hit:
+        return None, None
+    try:
+        fingerprint = report_fingerprint(fetch_report_from_url(hit[1]))
+    except Exception:
+        fingerprint = None
+    return hit[0].isoformat(), fingerprint
 
 
 def _gid(value) -> str:
@@ -304,7 +311,7 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
     # before predicting, so a report published during the export only makes the site look older.
     from src.api.services.slate_warmup import slate
 
-    report_published = newest_report_published(current, today.isoformat())
+    report_published, report_fingerprint = newest_report(current, today.isoformat())
 
     for offset in range(prediction_days):
         day = (today + timedelta(days=offset)).isoformat()
@@ -323,8 +330,9 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
         "built_at": built_at,
         "current_season": current,
         "prediction_days": prediction_days,
-        # scripts/ops/pages_stale.py compares this with the newest published report.
+        # scripts/ops/pages_stale.py compares these with the newest published report.
         "injury_report_published": report_published,
+        "injury_report_fingerprint": report_fingerprint,
     })
     ex.save_state()
     return ex
