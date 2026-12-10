@@ -17,11 +17,24 @@ function useFmt() {
   const { language } = useLanguage();
   const tr = language === "tr";
   const locale = tr ? "tr-TR" : "en-US";
+  const dateTimeFmt = new Intl.DateTimeFormat(locale, {
+    timeZone: "Europe/Istanbul",
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
   return {
     tr,
     odds: (o: number) => `${o.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`,
     int: (n: number) => n.toLocaleString(locale),
     pct: (p: number) => `%${Math.round(p * 100)}`,
+    pickedAt: (iso?: string | null) => {
+      if (!iso) return null;
+      const ms = Date.parse(iso);
+      return Number.isFinite(ms) ? dateTimeFmt.format(new Date(ms)) : null;
+    },
   };
 }
 
@@ -37,27 +50,35 @@ export function PickPanel({ gp, showSplit = true }: { gp: GamePick; showSplit?: 
   if (bet) {
     const payout = Math.floor(bet.stake * bet.odds);
     const right = gp.settledWinner ? bet.pick === gp.settledWinner : null;
+    const pickedAt = f.pickedAt(bet.created_at);
     return (
-      <div onClick={stop} className="flex items-center justify-between gap-3 text-xs">
-        <span className="min-w-0 text-text-secondary">
-          {f.tr ? "Tahminin" : "Your pick"} <span className="font-medium text-text-primary">{bet.pick}</span>
-          <span className="tabular-nums">
-            {" · "}
-            {f.int(bet.stake)} coin · {f.odds(bet.odds)}
-          </span>
-        </span>
-        {right == null ? (
-          gp.final ? (
-            <span className="shrink-0 text-text-tertiary">{f.tr ? "Sonuç işleniyor" : "Paying out"}</span>
-          ) : (
-            <span className="shrink-0 tabular-nums text-text-secondary">
-              {f.tr ? "Kazanırsan" : "Pays"} <span className="font-semibold text-text-primary">{f.int(payout)}</span>
+      <div onClick={stop} className="space-y-1 text-xs">
+        <div className="flex items-center justify-between gap-3">
+          <span className="min-w-0 text-text-secondary">
+            {f.tr ? "Tahminin" : "Your pick"} <span className="font-medium text-text-primary">{bet.pick}</span>
+            <span className="tabular-nums">
+              {" · "}
+              {f.int(bet.stake)} coin · {f.odds(bet.odds)}
             </span>
-          )
-        ) : (
-          <span className={`shrink-0 font-semibold tabular-nums ${right ? "text-status-success-text" : "text-status-error-text"}`}>
-            {right ? `+${f.int(payout - bet.stake)}` : `-${f.int(bet.stake)}`} coin
           </span>
+          {right == null ? (
+            gp.final ? (
+              <span className="shrink-0 text-text-tertiary">{f.tr ? "Sonuç işleniyor" : "Paying out"}</span>
+            ) : (
+              <span className="shrink-0 tabular-nums text-text-secondary">
+                {f.tr ? "Kazanırsan" : "Pays"} <span className="font-semibold text-text-primary">{f.int(payout)}</span>
+              </span>
+            )
+          ) : (
+            <span className={`shrink-0 font-semibold tabular-nums ${right ? "text-status-success-text" : "text-status-error-text"}`}>
+              {right ? `+${f.int(payout - bet.stake)}` : `-${f.int(bet.stake)}`} coin
+            </span>
+          )}
+        </div>
+        {pickedAt && (
+          <p className="tabular-nums text-text-tertiary">
+            {f.tr ? `Tahmin zamanı: ${pickedAt}` : `You picked at ${pickedAt}`}
+          </p>
         )}
       </div>
     );

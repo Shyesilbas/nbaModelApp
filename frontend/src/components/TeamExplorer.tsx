@@ -1,10 +1,11 @@
 import React, { useState, useMemo, useEffect, useCallback } from "react";
-import { ArrowDown, ArrowUp, Calendar, RefreshCw, Users } from "lucide-react";
+import { ArrowDown, ArrowUp, RefreshCw, Users } from "lucide-react";
 import HeaderAction from "./common/HeaderAction";
 import TeamLogo from "./TeamLogo";
+import TeamGamesCard from "./team/TeamGamesCard";
 import FavoriteButton from "./profile/FavoriteButton";
 import PlayerPhoto from "./PlayerPhoto";
-import { NBA_TEAM_ABBRS, TEAM_NAME_BY_ABBR, getTeamShortName } from "../lib/nbaTeams";
+import { NBA_TEAM_ABBRS, TEAM_NAME_BY_ABBR } from "../lib/nbaTeams";
 import { loadPrivateApi } from "../lib/dataCache";
 import { CURRENT_SEASON } from "../lib/constants";
 import { loadArchivedGameIndex } from "../lib/archiveData";
@@ -101,7 +102,7 @@ const hasCurrentSeasonStats = (entry: TeamRosterEntry, season: string): boolean 
 };
 
 const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGame, initialTeam, onOpenTrade }) => {
-  const { t, language, formatDate } = useLanguage();
+  const { t, language } = useLanguage();
   const tr = language === "tr";
   const [selectedSeason, setSelectedSeason] = useState<string>(CURRENT_SEASON);
   const [activeRosters, setActiveRosters] = useState<TeamRosterEntry[]>([]);
@@ -291,9 +292,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
     return seasonGames
       .filter((g) => (g.HOME_TEAM_ABBREVIATION === activeTeam || g.AWAY_TEAM_ABBREVIATION === activeTeam) && !isGameCompleted(g))
       .sort((a, b) => (a.GAME_DATE ?? "").localeCompare(b.GAME_DATE ?? ""))
-      .slice(0, 5)
-      // Farthest first, so the nearest game sits right above the newest result.
-      .reverse();
+      .slice(0, 5);
   }, [seasonGames, activeTeam]);
 
   const posLabel = (k: "all" | "guard" | "forward" | "center") =>
@@ -339,12 +338,11 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
   const renderRosterTable = (players: TeamRosterItem[]) => (
     <Card padding="none" className="overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-xs">
+        <table className="w-full border-collapse text-xs sm:table-fixed">
           <thead>
             <tr className="border-b border-border bg-background-secondary text-text-secondary">
-              <th scope="col" className="w-8 px-2 py-2.5 text-right font-medium sm:px-3">#</th>
-              <th scope="col" className="px-2.5 py-2.5 text-left font-medium">{tr ? "Oyuncu" : "Player"}</th>
-              <th scope="col" className="hidden px-2.5 py-2.5 text-left font-medium md:table-cell">{tr ? "Poz" : "Pos"}</th>
+              <th scope="col" className="w-8 px-2 py-2.5 text-right font-medium sm:w-10 sm:px-3">#</th>
+              <th scope="col" className="px-2.5 py-2.5 text-left font-medium sm:w-48 md:w-56 lg:w-64">{tr ? "Oyuncu" : "Player"}</th>
               {sortHeader("GP", tr ? "Maç" : "GP", tr ? "Oynanan maç" : "Games played", "hidden sm:table-cell")}
               {sortHeader("AVG_MIN", tr ? "Dk" : "MIN", tr ? "Ortalama dakika" : "Minutes per game", "hidden sm:table-cell")}
               {sortHeader("AVG_PTS", tr ? "Sayı" : "PTS", tr ? "Maç başı sayı" : "Points per game")}
@@ -376,9 +374,6 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
                         {p.PLAYER_NAME}
                       </span>
                     </div>
-                  </td>
-                  <td className="hidden px-2.5 py-2.5 text-text-secondary md:table-cell">
-                    {posLabel(playerPositions[p.PLAYER_ID] || "forward")}
                   </td>
                   <td className="hidden px-2.5 py-2.5 text-right text-text-muted sm:table-cell">
                     {played ? p.GP : "—"}
@@ -426,7 +421,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
           </div>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {onOpenTrade && (
             <HeaderAction icon={<RefreshCw size={16} strokeWidth={1.5} aria-hidden />} onClick={onOpenTrade}>
               {tr ? "Takas analizi" : "Trade analysis"}
@@ -531,120 +526,13 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
           {/* Team fixture */}
           {view === "fixture" && (
           <aside className="min-w-0">
-            <Card padding="none" className="overflow-hidden">
-              <div className="flex items-center justify-between border-b border-border-light px-4 py-3">
-                <h2 className="text-sm font-semibold text-text-primary">
-                  {tr ? "Maçlar" : "Games"}
-                  <span className="ml-2 text-xs font-normal tabular-nums text-text-muted">
-                    ({teamRecentGames.length})
-                  </span>
-                </h2>
-                {activeRecord?.form && activeRecord.form.length > 0 && (
-                  <div className="flex items-center gap-1" title={tr ? "Son 5 maç formu" : "Last 5 form"}>
-                    {activeRecord.form.map((res, idx) => (
-                      <span
-                        key={idx}
-                        className={`inline-flex h-5 w-5 items-center justify-center rounded-sm text-xs font-semibold ${
-                          res === "W"
-                            ? "bg-status-success-bg text-status-success-text"
-                            : "bg-status-error-bg text-status-error-text"
-                        }`}
-                      >
-                        {tr ? (res === "W" ? "G" : "M") : res}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {teamUpcomingGames.length > 0 && (
-                <ul className="divide-y divide-border-light border-b border-border-light">
-                  {teamUpcomingGames.map((g) => {
-                    const isHome = g.HOME_TEAM_ABBREVIATION === activeTeam;
-                    const oppAbbr = (isHome ? g.AWAY_TEAM_ABBREVIATION : g.HOME_TEAM_ABBREVIATION) || "";
-                    return (
-                      <li key={g.GAME_ID}>
-                        <button
-                          type="button"
-                          onClick={() => onSelectGame?.(g.GAME_ID, selectedSeason)}
-                          className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <span className="w-5 shrink-0 text-center text-text-muted">{isHome ? "vs" : "@"}</span>
-                            <TeamLogo abbr={oppAbbr} name={oppAbbr} size={24} className="shrink-0" />
-                            <p className="truncate font-medium text-text-primary">
-                              {getTeamShortName(oppAbbr, TEAM_NAME_BY_ABBR[oppAbbr as keyof typeof TEAM_NAME_BY_ABBR] || oppAbbr)}
-                            </p>
-                          </div>
-                          <span className="shrink-0 text-xs tabular-nums text-text-secondary">
-                            {formatDate(g.GAME_DATE)}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-
-              {teamRecentGames.length === 0 ? (
-                <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-                  <Calendar size={24} strokeWidth={1.5} className="text-text-muted" />
-                  <p className="text-xs text-text-secondary">
-                    {tr ? "Henüz tamamlanmış maç yok." : "No completed games yet."}
-                  </p>
-                </div>
-              ) : (
-                <ul className="divide-y divide-border-light">
-                  {teamRecentGames.map((g) => {
-                    const isHome = g.HOME_TEAM_ABBREVIATION === activeTeam;
-                    const oppAbbr = (isHome ? g.AWAY_TEAM_ABBREVIATION : g.HOME_TEAM_ABBREVIATION) || "";
-                    const teamScore = Number(isHome ? g.HOME_SCORE : g.AWAY_SCORE) || 0;
-                    const oppScore = Number(isHome ? g.AWAY_SCORE : g.HOME_SCORE) || 0;
-                    const won = g.WINNER_TEAM_ABBREVIATION
-                      ? g.WINNER_TEAM_ABBREVIATION === activeTeam
-                      : teamScore > oppScore;
-
-                    return (
-                      <li key={g.GAME_ID}>
-                      <button
-                        type="button"
-                        onClick={() => onSelectGame?.(g.GAME_ID, selectedSeason)}
-                        className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
-                        title={tr ? "Maç ekranını aç" : "Open game"}
-                      >
-                        <div className="flex min-w-0 items-center gap-2.5">
-                          <span
-                            className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-sm text-xs font-semibold ${
-                              won
-                                ? "bg-status-success-bg text-status-success-text"
-                                : "bg-status-error-bg text-status-error-text"
-                            }`}
-                          >
-                            {tr ? (won ? "G" : "M") : (won ? "W" : "L")}
-                          </span>
-                          <span className="w-4 shrink-0 text-center text-text-muted">
-                            {isHome ? "vs" : "@"}
-                          </span>
-                          <TeamLogo abbr={oppAbbr} name={oppAbbr} size={24} className="shrink-0" />
-                          <div className="min-w-0">
-                            <p className="truncate font-medium text-text-primary">
-                              {getTeamShortName(oppAbbr, TEAM_NAME_BY_ABBR[oppAbbr as keyof typeof TEAM_NAME_BY_ABBR] || oppAbbr)}
-                            </p>
-                            <p className="truncate text-xs tabular-nums text-text-muted">
-                              {formatDate(g.GAME_DATE)}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="shrink-0 font-semibold tabular-nums text-text-primary">
-                          {teamScore} – {oppScore}
-                        </span>
-                      </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </Card>
+            <TeamGamesCard
+              team={activeTeam}
+              upcoming={teamUpcomingGames}
+              results={teamRecentGames}
+              tr={tr}
+              onSelectGame={(gid) => onSelectGame?.(gid, selectedSeason)}
+            />
           </aside>
           )}
         </div>

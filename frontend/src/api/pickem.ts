@@ -6,11 +6,12 @@ import { supabase } from "../lib/supabase";
  * the model, no changes) are enforced by the database, so a refused write comes back as an error.
  */
 
-/** A coin pick: the team, the coins put on it and the odds frozen when it was placed. */
+/** A coin pick: the team, the coins put on it, the odds frozen when it was placed, and when it was placed. */
 export interface Bet {
   pick: string;
   stake: number;
   odds: number;
+  created_at: string;
 }
 export type BetMap = Record<string, Bet>;
 /** What Supabase knows of a game: the model's home win probability (null until the model has one)
@@ -45,12 +46,15 @@ export async function fetchMyBets(userId: string, gameIds: string[]): Promise<Be
   if (gameIds.length === 0) return {};
   const { data, error } = await supabase
     .from("picks")
-    .select("game_id, pick, stake, odds")
+    .select("game_id, pick, stake, odds, created_at")
     .eq("user_id", userId)
     .in("game_id", gameIds);
   fail(error);
   return Object.fromEntries(
-    (data ?? []).map((r) => [r.game_id as string, { pick: r.pick as string, stake: Number(r.stake), odds: Number(r.odds) }]),
+    (data ?? []).map((r) => [
+      r.game_id as string,
+      { pick: r.pick as string, stake: Number(r.stake), odds: Number(r.odds), created_at: String(r.created_at) },
+    ]),
   );
 }
 
@@ -87,19 +91,18 @@ export async function placeBet(userId: string, gameId: string, team: string, sta
   const { data, error } = await supabase
     .from("picks")
     .insert({ user_id: userId, game_id: gameId, pick: team, stake, odds: 1 })
-    .select("pick, stake, odds")
+    .select("pick, stake, odds, created_at")
     .single();
   if (error) {
     const known = BET_ERRORS.find(([re]) => re.test(error.message));
     throw new Error(known ? known[1] : error.message);
   }
-  return { pick: data.pick as string, stake: Number(data.stake), odds: Number(data.odds) };
+  return { pick: data.pick as string, stake: Number(data.stake), odds: Number(data.odds), created_at: String(data.created_at) };
 }
 
 /** One of the signed-in user's picks with its game, for the "my picks" list. */
 export interface BetHistoryRow extends Bet {
   game_id: string;
-  created_at: string;
   game_date: string;
   start_utc: string;
   home: string;
