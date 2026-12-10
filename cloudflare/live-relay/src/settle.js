@@ -248,11 +248,11 @@ async function settleResults(db, board, log) {
 export async function keyStatus(env) {
   if (!env.SUPABASE_SECRET_KEY) return "missing";
   const base = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/$/, "");
-  // coin_balance() is closed to visitors and signed-in users (401), so only the secret key gets a 200.
-  const res = await fetch(`${base}/rest/v1/rpc/coin_balance`, {
-    method: "POST",
-    headers: { apikey: env.SUPABASE_SECRET_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify({ uid: "00000000-0000-0000-0000-000000000000" }),
+  // Only the secret key may update games (others get 401); the filter matches no row, so nothing changes.
+  const res = await fetch(`${base}/rest/v1/games?game_id=eq.status-check`, {
+    method: "PATCH",
+    headers: { apikey: env.SUPABASE_SECRET_KEY, "Content-Type": "application/json", Prefer: "return=minimal" },
+    body: JSON.stringify({ status: "Final" }),
   });
   return res.ok ? "ok" : `rejected ${res.status}`;
 }
