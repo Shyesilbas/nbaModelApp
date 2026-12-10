@@ -69,6 +69,7 @@ const tr = {
     pickem: "Tahmin Oyunu",
     draft: "Günlük Draft",
     statPick: "İstatistik Tahmini",
+    leaderboard: "Sıralama",
   },
   fixtures: {
     boxscoresLoading: "Kutu puanları yükleniyor...",

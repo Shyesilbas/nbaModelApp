@@ -172,16 +172,10 @@
     color: var(--color-accent-blue-800);
   }
 
+  /* No disc behind the logo: the dark theme loads the logo set drawn for dark backgrounds. */
   .team-logo-image {
     display: block;
     object-fit: contain;
-    border-radius: 9999px;
-    background: var(--color-bg-primary);
-  }
-
-  .dark .team-logo-image {
-    background: var(--color-bg-media);
-    padding: 2px;
   }
 
   .team-logo-fallback {

@@ -17,7 +17,7 @@ function TeamLogoComponent({ abbr, name, size = 36, className = "", fallbackClas
   const label = name || abbr;
   const src = isKnownTeamAbbr(abbr) ? getTeamLogoUrl(abbr, size, theme === "dark") : "";
   const failed = !src || failedSrc === src;
-  // Small logos have no room for the letters; they show a plain disc until the image arrives.
+  // Small logos have no room for the letters; they stay empty until the image arrives.
   const showText = size >= 28;
 
   if (failed) {
@@ -36,7 +36,7 @@ function TeamLogoComponent({ abbr, name, size = 36, className = "", fallbackClas
   const loaded = loadedSrc === src;
   return (
     <span
-      className={`relative inline-flex items-center justify-center overflow-hidden rounded-full ${loaded ? "" : "bg-background-tertiary"} ${className}`}
+      className={`relative inline-flex items-center justify-center ${className}`}
       style={{ width: size, height: size }}
       title={label}
     >

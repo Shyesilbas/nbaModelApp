@@ -101,6 +101,7 @@ Site statik olduğu için kullanıcıya ait veriyi yazacak bir sunucusu yok. Sup
 | `0005_favorites.sql` | Favoriler: `favorites` (kullanıcının oyuncu ve takımları; sadece sahibi okur, ekler, siler; tür başına en fazla 50). Profil sayfası ve oyuncu ve takım sayfalarındaki Favori düğmesi kullanır. |
 | `0006_draft_prizes_and_postponed.sql` | Draft ödülleri ve ertelenen maçlar: `draft_prizes` tablosu, ödülü bakiyeye katan yeni `coin_balance`, ödülleri dağıtan `settle_draft_prizes()` ve `service_role`'e tahmin ve kadro satırı silme izni. |
 | `0007_stat_picks.sql` | İstatistik tahmini: `draft_pool`'a hedef başına son 15 maç ortalaması, `draft_scores`'a sayı, ribaund, asist ve üçlük sütunları; `stat_picks` (kullanıcı, gün ve hedef başına bir oyuncu), `stat_pick_results` (günün isabet sayısı ve coin'i), sonucu yazan `settle_stat_picks()` ve bu coin'i bakiyeye katan yeni `coin_balance`. |
+| `0008_coin_leaderboard.sql` | Coin sıralaması: `coin_leaderboard_weekly` görünümü, kullanıcı ve hafta başına tahmin net kazancı, draft ödülü, istatistik ödülü ve toplam. |
 
 **Kurallar veritabanında, tarayıcıda değil.** Tarayıcıdan gelen her tahmin, kaydedilmeden önce `check_pick` tetikleyicisinden geçer:
 
@@ -154,7 +155,8 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 - **Arayüz:** [`frontend/src/components/pickem/`](../frontend/src/components/pickem/):
   - `AccountButton`: üst çubukta giriş, isim ve bakiye.
   - `GamePickTab` ve `usePicks`: oynanmamış bir maçın detayındaki "Tahmin" sekmesinde oran, coin girişi, onay ve sonuç. Oranlar ve sonuçlar 2 dakikada bir yenilenir. Fikstür listesi ve kartları oran göstermez.
-- **Puan tablosu:** [`frontend/src/components/PickemTab.tsx`](../frontend/src/components/PickemTab.tsx), "Modeli Yen" sayfasıdır. Haftalık ve sezonluk doğru tahmin tablosunu gösterir; model aynı maçlarda karşılaştırılır.
+- **Tahmin Oyunu sayfası:** [`frontend/src/components/PickemTab.tsx`](../frontend/src/components/PickemTab.tsx) iki sekmedir: "Tahmin yapılabilir" (açık maçlar, satırdan hızlı tahmin) ve "Tahminlerim".
+- **Sıralama:** [`frontend/src/components/LeaderboardTab.tsx`](../frontend/src/components/LeaderboardTab.tsx), kenar çubuğunda ayrı sayfadır. Bu hafta ya da sezon boyunca kazanılan coin'i gösterir: sonuçlanan tahminlerin net kazancı, draft ödülleri ve istatistik tahmini ödülleri (`coin_leaderboard_weekly` görünümü, `0008`). Başlangıç ve günlük hediye coin sayılmaz.
 - **Statik dışa aktarım:** Supabase çağrıları `/frontend-data-api` üzerinden geçmediği için dışa aktarıma bir şey eklemek gerekmez.
 
 ### Sorun giderme
@@ -194,5 +196,5 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 - **Ertelenen ya da iptal edilen maç:** ESPN maçı ertelendi ya da iptal edildi diye işaretlerse `settle_supabase.py` o maçın tahminlerini, draft kadro satırlarını ve istatistik seçimlerini siler. Yatırılan coin bakiyeye hemen döner; boşalan kadro yerine maçı başlamamış başka bir oyuncu eklenebilir. Maç yeni bir tarihe alınırsa yeniden tahmin yapılabilir.
 - Oranlar, site bir maç için tahmin ürettiğinde açılır. Site önümüzdeki 2 günün maçları için tahmin üretir.
 - Draft'ta modelin kadrosu henüz yok.
-- Coin'e göre sıralama ve maç skoru tahmini henüz yok. Puan tablosu doğru tahmin sayısına göredir.
+- Maç skoru tahmini henüz yok.
 - Coin sanaldır: satın alınamaz ve paraya ya da ödüle çevrilemez. Bu özelliğin bahis sayılmamasının şartı budur.

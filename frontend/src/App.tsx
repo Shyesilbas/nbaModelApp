@@ -9,7 +9,7 @@ import {
   Trophy,
   PanelLeftClose,
   PanelLeft,
-  ListChecks, Radio, Target, Users } from "lucide-react";
+  ListChecks, Medal, Radio, Target, Users } from "lucide-react";
 import GameResults from "./components/GameResults";
 import { parseUrlRoute, updateUrlRoute } from "./lib/router";
 import { ThemeToggle } from "./components/common/ThemeToggle";
@@ -33,6 +33,7 @@ const MockLiveTab = lazy(() => import("./components/MockLiveTab"));
 const PickemTab = lazy(() => import("./components/PickemTab"));
 const DraftTab = lazy(() => import("./components/DraftTab"));
 const StatPickTab = lazy(() => import("./components/StatPickTab"));
+const LeaderboardTab = lazy(() => import("./components/LeaderboardTab"));
 const ProfileTab = lazy(() => import("./components/ProfileTab"));
 import { AccountButton } from "./components/pickem/AccountButton";
 const PlayerCompare = lazy(() =>
@@ -53,6 +54,7 @@ const MENU_ITEMS = [
   { id: "pickem", labelKey: "pickem", icon: <Target size={16} strokeWidth={1.5} />, sectionKey: "gameSection" },
   { id: "draft", labelKey: "draft", icon: <Users size={16} strokeWidth={1.5} />, sectionKey: null },
   { id: "stat-pick", labelKey: "statPick", icon: <ListChecks size={16} strokeWidth={1.5} />, sectionKey: null },
+  { id: "leaderboard", labelKey: "leaderboard", icon: <Medal size={16} strokeWidth={1.5} />, sectionKey: null },
 ] as const;
 
 // Pages opened from inside another page (a button on the player or team page); the sidebar marks the parent.
@@ -426,6 +428,7 @@ export default function App() {
                       )}
                       {activeTab === "draft" && <DraftTab />}
                       {activeTab === "stat-pick" && <StatPickTab />}
+                      {activeTab === "leaderboard" && <LeaderboardTab />}
                       {activeTab === "profile" && (
                         <ProfileTab
                           onOpenTab={handleTabChange}

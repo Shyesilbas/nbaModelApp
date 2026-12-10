@@ -69,6 +69,7 @@ const en = {
     pickem: "Prediction Game",
     draft: "Daily Draft",
     statPick: "Stat Picks",
+    leaderboard: "Leaderboard",
   },
   fixtures: {
     boxscoresLoading: "Loading box scores...",

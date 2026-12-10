@@ -135,15 +135,13 @@ export const NBA_TEAMS = NBA_TEAM_ABBRS.map((abbr) => ({
  * Team logo URL. With `px` (the displayed size), ESPN's resizer serves a small copy (about 5 KB
  * instead of 45 KB); sizes are rounded up to 64, 128 or 256 pixels so the browser cache is shared.
  */
-// Mostly black logos that vanish on the dark theme; ESPN's "500-dark" set has light versions.
-const DARK_THEME_LOGOS = new Set(["BKN", "SAS"]);
-
 export const getTeamLogoUrl = (abbr: string, px?: number, darkTheme = false) => {
   const upper = abbr.toUpperCase();
   if (upper === "UTA") {
     return "https://cdn.nba.com/logos/nba/1610612762/primary/L/logo.svg";
   }
-  const set = darkTheme && DARK_THEME_LOGOS.has(upper) ? "500-dark" : "500";
+  // The dark theme uses ESPN's "500-dark" set, drawn for dark backgrounds (Utah, above, has none).
+  const set = darkTheme ? "500-dark" : "500";
   const path = `/i/teamlogos/nba/${set}/${upper === "NOP" ? "no" : abbr.toLowerCase()}.png`;
   if (!px) return `https://a.espncdn.com${path}`;
   const edge = px * 2 <= 64 ? 64 : px * 2 <= 128 ? 128 : 256;

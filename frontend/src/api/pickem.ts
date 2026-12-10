@@ -22,19 +22,15 @@ export interface GameOdds {
 }
 export type OddsMap = Record<string, GameOdds>;
 
-export interface LeaderRow {
+/** Coins won by one user over a period: settled picks (net), draft prizes and stat pick prizes. */
+export interface CoinRow {
   user_id: string;
   display_name: string;
-  graded: number;
-  correct: number;
-  /** The model on the same games this user picked. */
-  model_correct: number;
-  model_graded: number;
-}
-
-export interface ModelRecord {
-  graded: number;
-  correct: number;
+  picks: number;
+  draft: number;
+  stat: number;
+  total: number;
+  settled_picks: number;
 }
 
 const fail = (error: { message: string } | null) => {
@@ -156,27 +152,25 @@ export async function fetchBalance(): Promise<number> {
   return Number(data);
 }
 
-export async function fetchLeaderboard(season: string): Promise<LeaderRow[]> {
+/**
+ * Coin leaderboard from `coin_leaderboard_weekly` (supabase/migrations/0008), summed over the weeks
+ * starting on or after `fromWeek` (a Monday, YYYY-MM-DD). Start and daily coins are not counted.
+ */
+export async function fetchCoinLeaderboard(fromWeek: string): Promise<CoinRow[]> {
   const { data, error } = await supabase
-    .from("leaderboard")
-    .select("user_id, display_name, graded, correct, model_correct, model_graded")
-    .eq("season", season);
+    .from("coin_leaderboard_weekly")
+    .select("user_id, display_name, picks, draft, stat, total, settled_picks")
+    .gte("week_start", fromWeek);
   fail(error);
-  return (data ?? []) as LeaderRow[];
-}
-
-export async function fetchWeeklyLeaderboard(season: string, weekStart: string): Promise<LeaderRow[]> {
-  const { data, error } = await supabase
-    .from("leaderboard_weekly")
-    .select("user_id, display_name, graded, correct, model_correct, model_graded")
-    .eq("season", season)
-    .eq("week_start", weekStart);
-  fail(error);
-  return (data ?? []) as LeaderRow[];
-}
-
-export async function fetchModelRecord(season: string): Promise<ModelRecord | null> {
-  const { data, error } = await supabase.from("model_record").select("graded, correct").eq("season", season).maybeSingle();
-  fail(error);
-  return (data as ModelRecord | null) ?? null;
+  const byUser = new Map<string, CoinRow>();
+  for (const r of data ?? []) {
+    const row = byUser.get(r.user_id) ?? { user_id: r.user_id, display_name: r.display_name, picks: 0, draft: 0, stat: 0, total: 0, settled_picks: 0 };
+    row.picks += Number(r.picks);
+    row.draft += Number(r.draft);
+    row.stat += Number(r.stat);
+    row.total += Number(r.total);
+    row.settled_picks += Number(r.settled_picks);
+    byUser.set(r.user_id, row);
+  }
+  return [...byUser.values()].sort((a, b) => b.total - a.total || a.display_name.localeCompare(b.display_name));
 }

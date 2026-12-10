@@ -2,7 +2,7 @@ import type { GameFeedRow } from "../../types/gameFeed";
 
 export type DisplayMode = "list" | "cards";
 export type ActiveView = "fixtures" | "table";
-export type ConferenceFilter = "all" | "east" | "west";
+export type ConferenceFilter = "all" | "east" | "west" | "cup";
 
 export interface TeamStanding {
   rank: number;

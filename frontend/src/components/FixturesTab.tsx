@@ -814,8 +814,10 @@ export default function FixturesTab({
         <Suspense fallback={<Skeleton className="h-96 w-full rounded" />}>
           <FixturesStandingsView
             games={allResults.filter((g) => g.SEASON === selectedSeason && g.SEASON_TYPE === "Regular Season")}
+            allSeasonGames={seasonPool}
             season={selectedSeason}
             onSelectTeam={onSelectTeam}
+            onOpenGame={(gameId) => handleOpenGame(gameId, "game")}
           />
         </Suspense>
       ) : (

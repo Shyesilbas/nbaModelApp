@@ -5,20 +5,29 @@ import type { ConferenceFilter, TeamStanding } from "./types";
 import type { GameFeedRow } from "../../types/gameFeed";
 import { computeSeasonTeamRecords } from "../../lib/teamRecords";
 import { useLanguage } from "../../context/useLanguage";
+import { NbaCupBracket } from "./NbaCupBracket";
+
+const NBA_CUP_FIRST_SEASON = "2026-27";
 
 interface FixturesStandingsViewProps {
   games: GameFeedRow[];
+  allSeasonGames?: GameFeedRow[];
   season: string;
   onSelectTeam?: (abbr: string) => void;
+  onOpenGame?: (gameId: string) => void;
 }
 
 export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
   games,
+  allSeasonGames,
   season,
   onSelectTeam,
+  onOpenGame,
 }) => {
   const { t, language } = useLanguage();
   const [conferenceFilter, setConferenceFilter] = useState<ConferenceFilter>("all");
+  const showCupTab = season >= NBA_CUP_FIRST_SEASON;
+  const activeFilter: ConferenceFilter = conferenceFilter === "cup" && !showCupTab ? "all" : conferenceFilter;
 
   const standings = useMemo(() => {
     const recordsMap = computeSeasonTeamRecords(games);
@@ -78,8 +87,8 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
 
   const displayedStandings = useMemo(() => {
     let pool = [...standings];
-    if (conferenceFilter === "east") pool = pool.filter((t) => t.conference === "East");
-    else if (conferenceFilter === "west") pool = pool.filter((t) => t.conference === "West");
+    if (activeFilter === "east") pool = pool.filter((t) => t.conference === "East");
+    else if (activeFilter === "west") pool = pool.filter((t) => t.conference === "West");
 
     // Sort by Win percentage descending, then total wins, then net point diff
     pool.sort((a, b) => {
@@ -102,22 +111,34 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
         gb,
       };
     });
-  }, [standings, conferenceFilter, conferenceRankByAbbr]);
+  }, [standings, activeFilter, conferenceRankByAbbr]);
+
+  const filterItems: { id: ConferenceFilter; label: string }[] = [
+    { id: "all", label: t.common.all },
+    { id: "east", label: t.fixtures.easternConference },
+    { id: "west", label: t.fixtures.westernConference },
+    ...(showCupTab ? [{ id: "cup" as const, label: "NBA Cup" }] : []),
+  ];
 
   return (
     <div className="space-y-3">
       <SegmentedControl
         ariaLabel={language === "tr" ? "Konferans filtresi" : "Conference filter"}
-        value={conferenceFilter}
+        value={activeFilter}
         onChange={setConferenceFilter}
-        items={[
-          { id: "all", label: t.common.all },
-          { id: "east", label: t.fixtures.easternConference },
-          { id: "west", label: t.fixtures.westernConference },
-        ]}
+        items={filterItems}
       />
 
-      {/* Standings Table */}
+      {activeFilter === "cup" ? (
+        <NbaCupBracket
+          games={allSeasonGames ?? games}
+          season={season}
+          onOpenGame={onOpenGame}
+          onSelectTeam={onSelectTeam}
+        />
+      ) : (
+        <>
+          {/* Standings Table */}
       <div className="overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm">
         <h2 className="sr-only">{t.fixtures.standingsSubtitle.replace("{season}", season)}</h2>
         <table className="w-full border-collapse text-left text-xs">
@@ -168,7 +189,7 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
           </thead>
           <tbody className="divide-y divide-border">
             {displayedStandings.map((t) => {
-              const seedRank = conferenceFilter === "all" ? t.conferenceRank : t.rank;
+              const seedRank = activeFilter === "all" ? t.conferenceRank : t.rank;
               const isDirectPlayoff = seedRank <= 6;
               const isPlayIn = seedRank >= 7 && seedRank <= 10;
               const isLottery = seedRank > 10;
@@ -294,6 +315,8 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
             : "GP: games played • W: wins • L: losses • PCT: win pct • GB: games behind • DIFF: point diff"}
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 };
