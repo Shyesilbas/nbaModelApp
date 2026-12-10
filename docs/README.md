@@ -20,7 +20,7 @@ Bu dizin, modül README'lerinin ötesine geçen, birden fazla modülü kesen mim
 | **[early_season_transitions.md](early_season_transitions.md)** | Sezon başındaki ilk 3-6 maçta WIN, SCORE ve PLAYER modellerinin prior handover ve Elo blend mekanizması. |
 | **[season_onboarding_guide.md](season_onboarding_guide.md)** | Yeni bir NBA sezonunu sıfırdan ingest etme, kadro/stint çıkarımı, dataset derleme ve store hazırlama runbook'u. |
 | **[nba_prediction_integration.md](nba_prediction_integration.md)** | FastAPI ML servisi (`/predict/*`, `/frontend-data-api/*`), servis başlatma, rate limiting ve CORS yapılandırması. |
-| **[cloud_services.md](cloud_services.md)** | Cloudflare Worker (canlı skor relay'i) ve Supabase (Google/e-posta girişi, coin'li "Modeli Yen" oyunu): panel kurulumu, kodla bağlantı, senkron ve ödeme işleri, sorun giderme. |
+| **[cloud_services.md](cloud_services.md)** | Cloudflare Worker (canlı skor relay'i, oyun sonuçlarının işlenmesi, GitHub iş akışı zamanlayıcısı) ve Supabase (Google/e-posta girişi, coin'li "Modeli Yen" oyunu): panel kurulumu, kodla bağlantı, senkron ve ödeme işleri, GitHub Actions kullanımı, sorun giderme. |
 | **[ai_compact_game_payload.md](ai_compact_game_payload.md)** | LLM context bütçesini koruyan kompakt maç ve boxscore JSON payload formatı. |
 
 ### Üretim Model Mimari Raporları

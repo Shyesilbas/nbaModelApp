@@ -1,6 +1,6 @@
 # Bulut Servisleri: Cloudflare Worker ve Supabase
 
-Bu rapor, sunucusuz (GitHub Pages) siteye eklenen iki ücretsiz bulut servisini anlatır: canlı skor ve play-by-play için **Cloudflare Worker**, giriş ve coin'li tahmin oyunu ("Modeli Yen") için **Supabase**. Her bölüm üç soruyu cevaplar: panelde ne kuruldu, kod onu nasıl kullanıyor, bir şey bozulursa nereye bakılır.
+Bu rapor, sunucusuz (GitHub Pages) siteye eklenen iki ücretsiz bulut servisini anlatır: canlı skor ve play-by-play, oyun sonuçlarının işlenmesi ve GitHub iş akışlarının zamanlaması için **Cloudflare Worker**, giriş ve coin'li tahmin oyunu ("Modeli Yen") için **Supabase**. Her bölüm üç soruyu cevaplar: panelde ne kuruldu, kod onu nasıl kullanıyor, bir şey bozulursa nereye bakılır.
 
 > [!NOTE]
 > Genel veri akışı [`pipeline_overview.md`](pipeline_overview.md) (madde 5 ve 6), frontend kuralları [`frontend/src/api/README.md`](../frontend/src/api/README.md) ve [`frontend/src/components/README.md`](../frontend/src/components/README.md), veritabanı şeması [`supabase/README.md`](../supabase/README.md) içindedir.
@@ -13,18 +13,23 @@ Bu rapor, sunucusuz (GitHub Pages) siteye eklenen iki ücretsiz bulut servisini 
    statik JSON   |      canlı skor |         giriş, oran, tahmin, bakiye
    (site/api)    |                 v                    v
                  |   Cloudflare Worker "nba-live"   Supabase (Postgres + Auth)
-                 |                 |                    ^            ^
-                 |                 v                    |            |
-                 |           ESPN JSON API      pages.yml senkronu   Worker cron settle işi
-                 |                              (maçlar, oranlar)    (sonuçlar, 5 dk)
+                 |        |        |                    ^            ^
+                 |        |        v                    |            |
+                 |        |  ESPN JSON API      pages.yml senkronu   Worker cron settle işi
+                 |        |                     (maçlar, oranlar)    (sonuçlar, 5 dk)
+                 |        v
+                 |   GitHub Actions: snapshot.yml, morning-sync.yml (Worker cron başlatır)
+                 |        |
+                 +--------+-- pages.yml (statik siteyi kurar)
 ```
 
 - Site hâlâ sunucusuz: maç, oyuncu ve tahmin verisi statik JSON dosyalarından gelir.
 - Canlı skor ve play-by-play maç sırasında Worker üzerinden okunur. Repoya commit yapılmaz, site yeniden kurulmaz.
+- Worker'ın 5 dakikalık cron'u iki iş yapar: oyun sonuçlarını Supabase'e yazar (coin ödemesi) ve GitHub iş akışlarını maç saatlerine göre başlatır. Dışarıda başka bir cron servisi kullanılmaz.
 - Kullanıcıya ait her şey Supabase'de durur: hesap, görünen isim, tahminler, bakiye. Tarayıcı Supabase'e doğrudan bağlanır.
 - İkisi de ücretsiz katmanda kalır. Ücretli tek seçenek (Supabase özel alan adı) kullanılmadı.
 
-## Cloudflare Worker (canlı skor)
+## Cloudflare Worker (canlı skor, sonuçlar, zamanlayıcı)
 
 ### Neden var
 
@@ -36,13 +41,15 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 - Worker GitHub reposuna bağlı (Workers Builds). Kök klasörü `cloudflare/live-relay`. Main'e her push'ta Cloudflare Worker'ı kendisi yeniden kurar. Elle `wrangler deploy` gerekmez.
 - Ayar dosyası [`cloudflare/live-relay/wrangler.toml`](../cloudflare/live-relay/wrangler.toml): ad, giriş dosyası, `workers_dev = true`.
 - Ücretsiz katman günde 100.000 istek verir.
+- **Secret'lar:** `SUPABASE_SECRET_KEY` ve `GITHUB_DISPATCH_TOKEN`. İkisi de Worker > Settings > **Variables and secrets** bölümüne türü **Secret** seçilerek eklenir. Settings > **Build** altındaki aynı adlı bölüm yalnızca derleme sırasında kullanılır; oraya eklenen değeri çalışan Worker görmez (`/settle/status` bu durumda `missing` der).
 - **Zamanlanmış iş (cron):** `wrangler.toml` içindeki `[triggers]` Worker'ı 5 dakikada bir çalıştırır ve Supabase sonuçlandırma işini yapar ([`settle.js`](../cloudflare/live-relay/src/settle.js)). Bunun için Worker'da `SUPABASE_SECRET_KEY` gerekir; Cloudflare panelinde Worker > Settings > Variables and Secrets bölümünde türü **Secret** seçilerek eklenir. Düz "Text" değişken olarak eklenirse de çalışır (`keep_vars = true` deploy'da silinmesini önler), ama değer panelde açık görünür. Secret yoksa her çalışma bunu loglayıp durur. Worker adresinde `/settle/status` anahtarı göstermeden durumunu söyler: `ok`, `missing` ya da `rejected <kod>`. Loglar `[observability]` ile Cloudflare panelindeki Logs sekmesinde görünür.
 - **GitHub zamanlayıcısı:** Aynı cron, GitHub iş akışlarını maç saatlerine göre başlatır ([`dispatch.js`](../cloudflare/live-relay/src/dispatch.js)). Maç saatlerini Supabase'deki `games.start_utc`'den okur. `snapshot.yml` bir maçın başlamasına 25–30 dakika kala (maçı dondurur), 10–15 dakika kala (ikinci şans) ve maç günlerinde 15:00 UTC'den son maça kadar saatte bir (Pages sakatlık güncellemesi) başlatılır; `morning-sync.yml` gecenin son maçı final olduktan 30–35 dakika sonra başlatılır (son 16 saatte başlamış her maçın kazananı yazılmış ve önümüzdeki 8 saatte maç yok); böylece sonuçlar ve Paper Trading notları sabahı beklemez. 07:45 UTC'deki çalışma yedektir (ertelenen maç, kaçan çalışma, maçsız gün). 13 maçlı bir gün yaklaşık 23 snapshot çalışması demektir (eskiden dış cron ile günde 143). Worker'da `GITHUB_DISPATCH_TOKEN` secret'ı gerekir: yalnızca bu repo için, "Actions: Read and write" izinli fine-grained token. Durumu `/dispatch/status` adresi söyler (`ok`, `missing`, `rejected <kod>`).
 - **İşlemci sınırı:** Ücretsiz planda bir çalışma yaklaşık 10 ms işlemci süresi kullanabilir. Bir maçın ESPN özeti yaklaşık 460 KB olduğu için sadece baştaki kutu skoru parçası (yaklaşık 26 KB, 0,4 ms) ayrıştırılır ve bir çalışmada en fazla 6 maç okunur; daha çok maç varsa ardışık çalışmalar sırayla alır.
 
 ### Kod: [`cloudflare/live-relay/src/index.js`](../cloudflare/live-relay/src/index.js)
 
-- Yalnızca iki yol cevaplanır: `/espn/scoreboard` (bir günün maçları, `?dates=YYYYMMDD`) ve `/espn/summary` (tek maçın play-by-play, kutu skoru ve kazanma olasılığı, `?event=`). Başka her yol 404 döner, yani Worker genel amaçlı bir proxy olarak kullanılamaz.
+- Tarayıcıya iki yol cevaplanır: `/espn/scoreboard` (bir günün maçları, `?dates=YYYYMMDD`) ve `/espn/summary` (tek maçın play-by-play, kutu skoru ve kazanma olasılığı, `?event=`). Ayrıca iki durum yolu vardır: `/settle/status` ve `/dispatch/status` (secret'ları göstermeden `ok`, `missing` ya da `rejected <kod>`). Başka her yol 404 döner, yani Worker genel amaçlı bir proxy olarak kullanılamaz.
+- `scheduled` işleyicisi cron'da [`settle.js`](../cloudflare/live-relay/src/settle.js) ve [`dispatch.js`](../cloudflare/live-relay/src/dispatch.js) çalıştırır. GitHub API 5xx dönerse başlatma 3 saniye sonra bir kez daha denenir.
 - **Önbellek:** Her cevap Cloudflare'in kenar sunucusunda 3 saniye tutulur (`CACHE_SECONDS`). Maçı kaç kişi izlerse izlesin, ESPN her adres için 3 saniyede en fazla bir istek görür.
 - **Kim kullanabilir:** Sadece `https://nbamodel.app`, `https://www.nbamodel.app`, `https://shyesilbas.github.io` ve localhost/127.0.0.1 kaynaklı tarayıcılar cevap alır. Başka bir siteden gelen istek, ESPN'e gidilmeden 403 alır; böylece başkası günlük kotayı harcayamaz. Origin başlığı olmayan istekler (curl, adresi doğrudan açmak) test için cevaplanır.
 - Cevaplara `X-Upstream-Status` başlığı eklenir; ESPN'in verdiği durum kodunu gösterir.
@@ -65,6 +72,8 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 | Canlı skor gelmiyor | Tarayıcıda Worker adresini `/espn/scoreboard` ile aç; 200 ve JSON dönmeli. `X-Upstream-Status` 403 ise ESPN Cloudflare'i de reddediyordur. |
 | Konsolda CORS hatası | Siteyi açan adres `ALLOWED_ORIGINS` listesinde mi? Yeni bir alan adı eklenirse oraya yazılıp push'lanmalı. |
 | Değişiklik yayına çıkmadı | Cloudflare panelinde Workers Builds geçmişi ve commit'in "Workers Builds: nba-live" kontrolü. |
+| Coin ödenmiyor, draft puanı gelmiyor | `/settle/status` `ok` mu? Değilse secret'ın Build değil Variables and secrets bölümünde Secret olarak durduğuna bak. Sonra Observability > Logs'ta cron çalışmaları. Acil durumda `scripts/ops/settle_supabase.py` elle çalıştırılır. |
+| Maç öncesi tahmin donmadı, morning sync gelmedi | `/dispatch/status` `ok` mu? Token süresi dolmuş olabilir (fine-grained token'ların bitiş tarihi vardır); yenisi aynı adla Secret olarak girilir. Actions'ta ilgili iş akışı elle de başlatılabilir (Run workflow). |
 
 ## Supabase (giriş ve "Modeli Yen")
 
@@ -193,6 +202,23 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 - **Kilit:** Seçim, oyuncunun maçı başlayınca kilitlenir; o zamana kadar değiştirilebilir ya da çıkarılabilir. Maçta oynamayan oyuncunun hedefi tutmamış sayılır.
 - **Veri:** Havuz ve maçlar draft ile ortaktır. `sync_supabase.py` havuza oyuncunun son 15 maçtaki sayı, ribaund, asist ve üçlük ortalamasını da yazar; seçim listesi seçilen hedefe göre bu ortalamayla sıralanır. Sonuçlandırma işi, içinde draft ya da istatistik seçimi olan maçların ESPN kutu skorundan fantezi puanıyla birlikte bu dört değeri de `draft_scores`'a yazar. Canlı değer, draft'taki gibi tarayıcıda ESPN'den okunur ([`liveStats.ts`](../frontend/src/components/statpick/liveStats.ts)).
 - **Ödül:** Seçilen maçların hepsi bitince sonuçlandırma işi, `settle_stat_picks()` fonksiyonunu çağırır. Her kullanıcının tutan hedefi sayılır ve bir kez yazılır: 4/4 30 coin, 3/4 10 coin, 2/4 ve altı ödülsüz. Sonuç `stat_pick_results` tablosuna yazılır ve bakiyeye eklenir.
+
+## GitHub Actions Kullanımı
+
+Ölçüm (2026-12-09/10, 24 saat), değişikliklerden önce: 236 çalışma, 684 faturalanan dakika. Kalemler: Pages (88 kurulum, ayrı yayın işiyle 270 dk), snapshot içindeki `settle` (113 dk), `ensure-morning-sync` (143 dk), snapshot (153 dk). Repo açıkken bu dakikalar ücretsizdir, gizli repoda kota ayda 2.000 (Pro'da 3.000) dakikadır.
+
+2026-12-10 değişiklikleri:
+
+| Değişiklik | Etki |
+| :--- | :--- |
+| Sonuçlandırma Worker'a taşındı (`settle.js`) | Actions'tan `settle` işi kalktı |
+| Dış cron yerine Worker zamanlayıcısı (`dispatch.js`) | Snapshot günde 143 yerine ~23 çalışma; `ensure-morning-sync` kalktı |
+| Pages yalnızca sakatlık raporu içeriği değişince kurulur (`pages_stale.py`, `site.json` içindeki özet) | Aynı içerikle yeniden yayınlanan raporlar kurulum başlatmaz |
+| Pages kurulum ve yayını tek işte | Kurulum başına en az 1 dk daha az |
+| Morning sync Pages'i yalnızca veri yayınladığında ya da site o gün kurulmadıysa başlatır | Boş sabah çalışmaları kurulum başlatmaz |
+| Pages ve morning sync'in GitHub cron'ları kaldırıldı | Gecikmeli ve boş çalışmalar kalktı |
+
+Beklenen kullanım 13 maçlı bir günde ~45–65 dakikadır (ayda ~1.500–2.000). Bu bir tahmindir; kesin değer yeni düzenle bir günlük ölçümle doğrulanmalıdır. En büyük belirsizlik, sakatlık durumlarının gün içinde kaç kez değiştiğidir.
 
 ## Bilinen Sınırlar
 

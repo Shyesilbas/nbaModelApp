@@ -160,8 +160,9 @@ BR_TOTAL = BR_UNC + BR_RES + BR_REL
 
 # --- Defter ve is akisi sabitleri -----------------------------------------------------------
 _wf = (ROOT / ".github/workflows/snapshot.yml").read_text()
-_crons = re.findall(r'cron:\s*"([^"]+)"', _wf)
-CRON_STEP = 60 // len(_crons[0].split()[0].split(","))
+_dispatch = (ROOT / "cloudflare/live-relay/src/dispatch.js").read_text()
+_windows = re.search(r"PRE_TIP_WINDOWS = \[(.*?)\];", _dispatch, re.S).group(1)
+TIP_WINDOWS = [(int(lo), int(hi)) for lo, hi in re.findall(r"\[(\d+), (\d+)\]", _windows)]
 PRE_TIP = re.search(r"--pre-tip \"\$\{\{ inputs.pre_tip \|\| '(\d+)' \}\}\"", _wf).group(1)
 SHIFT_COUNT = sum(p.read_text().count("shift(1)") for p in (ROOT / "src").rglob("*.py"))
 _doc = (ROOT / "docs/reports/models/score_model.md").read_text()
@@ -1041,7 +1042,9 @@ def ledger():
         ["Özellik", "Nasıl yapılıyor"],
         ["Ne zaman", f"Maç başlamadan yaklaşık {PRE_TIP} dakika önce"],
         ["Kim yazıyor", "GitHub Actions. Bilgisayar kapalıyken de çalışır, maliyet sıfır"],
-        ["Sıklık", f"Maç saatlerinde her {CRON_STEP} dakikada bir"],
+        ["Kim başlatıyor", "Cloudflare Worker. Maç saatlerini Supabase'den okur ve her maçtan "
+                           f"{TIP_WINDOWS[0][0]}-{TIP_WINDOWS[0][1]} dakika önce GitHub Actions'ı başlatır; "
+                           f"{TIP_WINDOWS[1][0]}-{TIP_WINDOWS[1][1]} dakika kala ikinci bir deneme yapılır"],
         ["Güncel bilgi", "Resmi NBA sakatlık raporu otomatik uygulanır"],
         ["Değişmezlik", "Deftere yazılmış maç bir daha yazılmaz, başlamış maç atlanır"],
         ["Geç kayıt", "Maç başladıktan sonra yazılan kayıt ölçüme girmez"],
