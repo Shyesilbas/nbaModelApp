@@ -19,6 +19,18 @@ const ALLOWED_ORIGINS = [
 ];
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 
+const STATUS_SECONDS = 300;
+
+async function cachedStatus(path, check) {
+  const cache = typeof caches === "undefined" ? null : caches.default;
+  const key = new Request(`https://status.nba-live.internal${path}`);
+  const hit = cache && (await cache.match(key));
+  if (hit) return hit.text();
+  const text = await check();
+  if (cache) await cache.put(key, new Response(text, { headers: { "Cache-Control": `max-age=${STATUS_SECONDS}` } }));
+  return text;
+}
+
 const allowed = (origin) => !origin || ALLOWED_ORIGINS.includes(origin) || LOCAL_ORIGIN.test(origin);
 
 function cors(origin) {
@@ -38,13 +50,15 @@ export default {
     if (request.method !== "GET") return new Response("Method not allowed", { status: 405, headers });
 
     const url = new URL(request.url);
-    // Health check for the settle job's secret: "ok", "missing" or "rejected <status>".
-    if (url.pathname === "/settle/status") {
-      return new Response(await keyStatus(env), { headers: { ...headers, "Cache-Control": "no-store" } });
-    }
-    // Same for the GitHub token of the workflow scheduler.
-    if (url.pathname === "/dispatch/status") {
-      return new Response(await tokenStatus(env), { headers: { ...headers, "Cache-Control": "no-store" } });
+    // Health checks of the settle job's Supabase secret and the scheduler's GitHub token: "ok",
+    // "missing" or "rejected <status>". Each check spends a Supabase or GitHub API request with that
+    // secret, so the answer is cached for STATUS_SECONDS: a flood of requests cannot use up the token's
+    // hourly GitHub rate limit, which the scheduler needs to start the workflows.
+    if (url.pathname === "/settle/status" || url.pathname === "/dispatch/status") {
+      const check = url.pathname === "/settle/status" ? keyStatus : tokenStatus;
+      return new Response(await cachedStatus(url.pathname, () => check(env)), {
+        headers: { ...headers, "Cache-Control": `public, max-age=${STATUS_SECONDS}` },
+      });
     }
     if (url.pathname !== "/espn/scoreboard" && url.pathname !== "/espn/summary") {
       return new Response("Not found", { status: 404, headers });
