@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowDown, Check, Lock, Plus, Search } from "lucide-react";
 import { Button, Card, Input, SegmentedControl } from "../common";
+import InjuryTag from "./InjuryTag";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import type { PoolPlayer } from "../../api/draft";
@@ -126,7 +127,10 @@ export default function PoolTable({ draft, gameFilter, tr }: Props) {
                         </span>
                       </div>
                       <div className="min-w-0">
-                        <p className="font-medium text-text-primary">{p.name}</p>
+                        <p className="flex flex-wrap items-center gap-x-2 font-medium text-text-primary">
+                          {p.name}
+                          <InjuryTag injury={draft.injuryOf(p)} tr={tr} />
+                        </p>
                         <p className="text-xs tabular-nums text-text-tertiary">
                           {p.team} {matchup(p.team, game)} · {game ? tipTime(game.start_utc, tr) : ""}
                           <span className="sm:hidden">

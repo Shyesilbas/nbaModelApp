@@ -1,16 +1,18 @@
 import { Trophy } from "lucide-react";
 import { Card, Skeleton } from "../common";
 import { LINEUP_SIZE, type DraftState } from "./useDraft";
-import { num } from "./format";
+import { num, prizeFor } from "./format";
 
 const TOP = 10;
 
 /** The day's standings: top ten plus the user's own row when it falls below. */
 export default function StandingsCard({ draft, tr }: { draft: DraftState; tr: boolean }) {
   const { board, boardLoaded, userId } = draft;
+  // Equal points share a rank, as in the prize payout.
+  const rankOf = (points: number) => board.filter((x) => x.points > points).length + 1;
   const mineIndex = board.findIndex((r) => r.user_id === userId);
-  const rows = board.slice(0, TOP).map((r, i) => ({ r, rank: i + 1 }));
-  if (mineIndex >= TOP) rows.push({ r: board[mineIndex], rank: mineIndex + 1 });
+  const rows = board.slice(0, TOP).map((r) => ({ r, rank: rankOf(r.points) }));
+  if (mineIndex >= TOP) rows.push({ r: board[mineIndex], rank: rankOf(board[mineIndex].points) });
 
   return (
     <Card padding="none">
@@ -38,6 +40,7 @@ export default function StandingsCard({ draft, tr }: { draft: DraftState; tr: bo
           </p>
         </div>
       ) : (
+        <>
         <ol className="divide-y divide-border-light border-t border-border-light">
           {rows.map(({ r, rank }) => {
             const mine = r.user_id === userId;
@@ -49,10 +52,19 @@ export default function StandingsCard({ draft, tr }: { draft: DraftState; tr: bo
                   {r.scored}/{LINEUP_SIZE}
                 </span>
                 <span className="w-14 shrink-0 text-right font-semibold tabular-nums text-text-primary">{num(r.points, tr)}</span>
+                <span className="w-12 shrink-0 text-right text-xs tabular-nums text-status-success-text">
+                  {prizeFor(rank, board.length) > 0 ? `+${prizeFor(rank, board.length)}` : ""}
+                </span>
               </li>
             );
           })}
         </ol>
+        <p className="border-t border-border-light px-5 py-3 text-xs text-text-tertiary">
+          {tr
+            ? "Sağdaki coin, şu anki sıraya göre ödüldür; gün bitince ilk yarıya ödenir."
+            : "The coins on the right are the prize at the current rank, paid to the top half when the day is over."}
+        </p>
+        </>
       )}
     </Card>
   );

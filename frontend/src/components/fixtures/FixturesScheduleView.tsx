@@ -1,3 +1,4 @@
+import { useFavorites } from "../../lib/favorites";
 import React from "react";
 import { Calendar } from "lucide-react";
 import type { DayGroup, DisplayMode } from "./types";
@@ -39,6 +40,13 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
   liveGames,
 }) => {
   const { language } = useLanguage();
+  const fav = useFavorites();
+  // Games of the user's favorite teams lead each day, in their original order.
+  const favoritesFirst = (games: GameFeedRow[]) => {
+    const isFav = (g: GameFeedRow) =>
+      fav.isFavorite("team", g.HOME_TEAM_ABBREVIATION ?? "") || fav.isFavorite("team", g.AWAY_TEAM_ABBREVIATION ?? "");
+    return [...games.filter(isFav), ...games.filter((g) => !isFav(g))];
+  };
 
   if (loading) {
     return (
@@ -157,7 +165,7 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
           {/* Matches List or Grid for that Day */}
           {displayMode === "list" ? (
             <div className="divide-y divide-border-light overflow-hidden rounded border border-border-light bg-background-primary shadow-sm">
-              {dayGroup.games.map((game) => {
+              {favoritesFirst(dayGroup.games).map((game) => {
                 const awayAbbr = game.AWAY_TEAM_ABBREVIATION ?? "";
                 const homeAbbr = game.HOME_TEAM_ABBREVIATION ?? "";
                 return (
@@ -179,7 +187,7 @@ export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
-              {dayGroup.games.map((game) => {
+              {favoritesFirst(dayGroup.games).map((game) => {
                 const awayAbbr = game.AWAY_TEAM_ABBREVIATION ?? "";
                 const homeAbbr = game.HOME_TEAM_ABBREVIATION ?? "";
                 return (

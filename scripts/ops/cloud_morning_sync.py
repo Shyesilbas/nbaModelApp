@@ -173,19 +173,26 @@ def _mark_schedule_final(season: str, fetched_game_ids: List[str]) -> None:
 
 
 def _apply_espn_reschedules(season: str, dry_run: bool) -> int:
-    """Move games the NBA rescheduled to ESPN's date and tip-off (see src/ingestion/espn_schedule.py)."""
-    from src.ingestion.espn_schedule import reschedule_from_espn
+    """Move rescheduled games to ESPN's date and tip-off, and add games the schedule lacks.
+
+    Both come from ESPN's scoreboard (see src/ingestion/espn_schedule.py); returns how many rows changed.
+    """
+    from src.ingestion.espn_schedule import add_unscheduled_games, reschedule_from_espn
 
     sched_path = get_data_paths(season).raw_schedule
     if not os.path.exists(sched_path):
         return 0
     df = pd.read_csv(sched_path, dtype={"GAME_ID": str})
-    fixed, changes = reschedule_from_espn(df, datetime.now(ET).date())
+    events: list = []
+    fixed, changes = reschedule_from_espn(df, datetime.now(ET).date(), events_out=events)
     for change in changes:
         logger.info("Rescheduled %s %s: %s -> %s", change["GAME_ID"], change["matchup"], change["from"], change["to"])
-    if changes and not dry_run:
+    fixed, added = add_unscheduled_games(fixed, events, season)
+    for row in added:
+        logger.info("Added from ESPN %s %s: %s", row["GAME_ID"], row["matchup"], row["to"])
+    if (changes or added) and not dry_run:
         write_csv_atomic(fixed, sched_path)
-    return len(changes)
+    return len(changes) + len(added)
 
 
 def _features_lag_raw(season: str) -> bool:

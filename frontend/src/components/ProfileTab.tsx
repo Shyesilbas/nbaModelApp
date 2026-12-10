@@ -9,6 +9,8 @@ import { toggleFavorite, useFavorites, type Favorite } from "../lib/favorites";
 import { fetchMyHistory, type BetHistoryRow } from "../api/pickem";
 import { fetchMyDraftHistory, type DraftDayResult } from "../api/draft";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../lib/nbaTeams";
+import { useNextGames } from "./profile/useNextGames";
+import type { UpcomingGame } from "../api/draft";
 
 interface Props {
   onOpenTeam: (abbr: string) => void;
@@ -28,6 +30,7 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
   const tr = language === "tr";
   const auth = useAuth();
   const fav = useFavorites();
+  const next = useNextGames();
   const userId = auth.session?.user.id ?? null;
   const [reloadKey, setReloadKey] = useState(0);
   const [data, setData] = useState<{
@@ -158,8 +161,11 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
               render={(f) => (
                 <>
                   <TeamLogo abbr={f.ref} size={32} className="shrink-0" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">
-                    {isKnownTeamAbbr(f.ref) ? TEAM_NAME_BY_ABBR[f.ref] : (f.name ?? f.ref)}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-text-primary">
+                      {isKnownTeamAbbr(f.ref) ? TEAM_NAME_BY_ABBR[f.ref] : (f.name ?? f.ref)}
+                    </span>
+                    <NextGameLine game={next.nextFor(f.ref)} team={f.ref} tr={tr} />
                   </span>
                 </>
               )}
@@ -173,7 +179,14 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
               render={(f) => (
                 <>
                   <PlayerPhoto playerId={f.ref} name={f.name ?? f.ref} size={32} className="shrink-0" />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-text-primary">{f.name ?? f.ref}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-text-primary">{f.name ?? f.ref}</span>
+                    <NextGameLine
+                      game={next.nextFor(next.teamOf.get(Number(f.ref)))}
+                      team={next.teamOf.get(Number(f.ref))}
+                      tr={tr}
+                    />
+                  </span>
                 </>
               )}
               onOpen={(f) => onOpenPlayer(Number(f.ref))}
@@ -265,6 +278,9 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
                     <p className="shrink-0 text-right">
                       <span className="block text-base font-semibold tabular-nums text-text-primary">{dec(d.points)}</span>
                       <span className="text-xs text-text-tertiary">{tr ? "puan" : "pts"}</span>
+                      {d.prize != null && (
+                        <span className="block text-xs tabular-nums text-status-success-text">+{int(d.prize)} coin</span>
+                      )}
                     </p>
                   </li>
                 ))}
@@ -385,6 +401,32 @@ function SectionTitle({
         </button>
       )}
     </div>
+  );
+}
+
+/** "Next: @ CHA · Today 03:00" under a favorite; nothing when no game is known. */
+function NextGameLine({ game, team, tr }: { game: UpcomingGame | null; team: string | undefined; tr: boolean }) {
+  if (!game || !team) return null;
+  const opp = game.home === team ? `${tr ? "-" : "vs"} ${game.away}` : `@ ${game.home}`;
+  const tz = "Europe/Istanbul";
+  const locale = tr ? "tr-TR" : "en-US";
+  const dayOf = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: tz });
+  const start = new Date(game.start_utc);
+  const today = new Date();
+  const tomorrow = new Date(today.getTime() + 86_400_000);
+  const day =
+    dayOf(start) === dayOf(today)
+      ? tr ? "Bugün" : "Today"
+      : dayOf(start) === dayOf(tomorrow)
+        ? tr ? "Yarın" : "Tomorrow"
+        : start.toLocaleDateString(locale, { timeZone: tz, weekday: "short", day: "numeric", month: "short" });
+  const time = start.toLocaleTimeString(locale, { timeZone: tz, hour: "2-digit", minute: "2-digit" });
+  const live = start.getTime() <= today.getTime();
+  return (
+    <span className="flex items-center gap-1.5 text-xs tabular-nums text-text-tertiary">
+      {live && <span className="h-1.5 w-1.5 rounded-full bg-status-success" aria-hidden />}
+      {team} {opp} · {live ? (tr ? "Oynanıyor" : "In progress") : `${day} ${time}`}
+    </span>
   );
 }
 

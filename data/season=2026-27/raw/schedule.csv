@@ -1294,3 +1294,5 @@ GAME_ID,GAME_DATE,GAME_START_UTC,HOME_TEAM_ABBREVIATION,AWAY_TEAM_ABBREVIATION,S
 0022601198,2027-04-11,2027-04-12T00:30:00Z,GSW,UTA,Regular Season,False,Scheduled,,,0,0,False,False,Chase Center,"San Francisco, CA"
 0022601199,2027-04-11,2027-04-12T00:30:00Z,LAC,SAC,Regular Season,False,Scheduled,,,0,0,False,False,Intuit Dome,"Inglewood, CA"
 0022601200,2027-04-11,2027-04-12T00:30:00Z,LAL,PHX,Regular Season,False,Scheduled,,,0,0,False,False,Crypto.com Arena,"Los Angeles, CA"
+0022601227,2026-12-10,2026-12-11T00:00:00Z,PHI,DET,Regular Season,False,Scheduled,,,0,0,False,False,Xfinity Mobile Arena,"Philadelphia, PA"
+0022601228,2026-12-10,2026-12-11T01:00:00Z,DAL,POR,Regular Season,False,Scheduled,,,0,0,False,False,American Airlines Center,"Dallas, TX"

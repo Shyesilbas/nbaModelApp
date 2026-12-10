@@ -5,13 +5,15 @@ and keep daily draft fantasy points current while games run.
 Asks Supabase for games that have started in the last three days but have no winner yet; when there
 are none it stops without calling ESPN. Otherwise it reads ESPN's scoreboard for those US dates and,
 for every game ESPN marks final, writes the score and winner to ``public.games``. Balances are
-computed from that table, so this is the whole payout. Postponed or unfinished games are left alone.
+computed from that table, so this is the whole payout. A game ESPN marks postponed or cancelled has
+its picks and draft lineup rows deleted, which returns the stakes and frees the slots.
 The morning sync (``sync_supabase.py``) later writes the official result over the same row.
 
 Daily draft: for every game that has started in the last 12 hours, has a drafted player and is not yet
 scored as final, it reads ESPN's box score and writes each pool player's ESPN fantasy points to
 ``public.draft_scores`` (``final`` once ESPN marks the game final). ESPN players are matched to the
-pool's NBA ids by team and name.
+pool's NBA ids by team and name. Last, ``settle_draft_prizes()`` pays the coin prizes of every draft
+day whose games are all over (percentile tiers, see ``supabase/migrations/0006``).
 
 Standard library only (runs in the snapshot workflow before any install). Needs SUPABASE_SECRET_KEY;
 without it, or when a service cannot be reached, it prints why and exits 0.
@@ -122,6 +124,38 @@ def match_player(pool: List[Dict[str, Any]], team: str, name: str) -> Optional[i
     return None
 
 
+VOID_STATUSES = {"STATUS_POSTPONED", "STATUS_CANCELED", "STATUS_CANCELLED"}
+
+
+def espn_void(day: str) -> set:
+    """(home, away) of games ESPN marks postponed or cancelled on US date `day`."""
+    data = _request(f"{SCOREBOARD}?dates={day.replace('-', '')}")
+    out = set()
+    for event in data.get("events", []):
+        comp = (event.get("competitions") or [{}])[0]
+        status = (comp.get("status") or event.get("status") or {}).get("type", {})
+        if status.get("name") not in VOID_STATUSES:
+            continue
+        sides = {t.get("homeAway"): ESPN_ABBR.get(t["team"]["abbreviation"], t["team"]["abbreviation"])
+                 for t in comp.get("competitors", [])}
+        if "home" in sides and "away" in sides:
+            out.add((sides["home"], sides["away"]))
+    return out
+
+
+def void_game(base: str, key: str, g: Dict[str, Any], dry_run: bool) -> None:
+    """Postponed or cancelled: delete its picks (the stakes come back) and draft lineup rows."""
+    gid = urllib.parse.quote(g["game_id"])
+    picks = _request(f"{base}/rest/v1/picks?select=user_id&game_id=eq.{gid}", key) or []
+    entries = _request(f"{base}/rest/v1/draft_entries?select=user_id&game_id=eq.{gid}", key) or []
+    print(f"{g['game_id']} {g['away']} @ {g['home']}: postponed, refund {len(picks)} picks, free {len(entries)} lineup slots")
+    if not dry_run:
+        if picks:
+            _request(f"{base}/rest/v1/picks?game_id=eq.{gid}", key, "DELETE")
+        if entries:
+            _request(f"{base}/rest/v1/draft_entries?game_id=eq.{gid}", key, "DELETE")
+
+
 def draft_games(base: str, key: str) -> List[Dict[str, Any]]:
     """Started games of the last 12 hours that have a drafted player and are not scored as final."""
     now = datetime.now(timezone.utc)
@@ -184,6 +218,26 @@ def main() -> None:
     except (urllib.error.URLError, OSError, ValueError) as exc:
         print(f"Could not update draft points: {exc}")
     try:
+        settle_results(base, key, args.dry_run)
+    finally:
+        pay_draft_prizes(base, key, args.dry_run)
+
+
+def pay_draft_prizes(base: str, key: str, dry_run: bool) -> None:
+    """Prizes of draft days whose games are all over (ranked and paid by the database)."""
+    if dry_run:
+        print("Draft prizes: skipped in dry run.")
+        return
+    try:
+        n = _request(f"{base}/rest/v1/rpc/settle_draft_prizes", key, "POST", {}, prefer="return=representation")
+        print(f"Draft prizes: {n or 0} paid.")
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        print(f"Could not pay draft prizes: {exc}")
+
+
+def settle_results(base: str, key: str, dry_run: bool) -> None:
+    """Final scores and winners of started games, and refunds for postponed ones."""
+    try:
         games = open_games(base, key)
         if not games:
             print("No started game is waiting for a result.")
@@ -191,14 +245,18 @@ def main() -> None:
         settled = 0
         for day in sorted({g["game_date"] for g in games}):
             finals = espn_finals(day)
+            void = espn_void(day)
             for g in (g for g in games if g["game_date"] == day):
                 score = finals.get((g["home"], g["away"]))
+                if (g["home"], g["away"]) in void:
+                    void_game(base, key, g, dry_run)
+                    continue
                 if not score:
                     continue
                 row = {**score, "winner": g["home"] if score["home_score"] > score["away_score"] else g["away"],
                        "status": "Final", "updated_at": datetime.now(timezone.utc).isoformat()}
                 print(f"{g['game_id']} {g['away']} @ {g['home']}: {row['away_score']}-{row['home_score']}, {row['winner']}")
-                if not args.dry_run:
+                if not dry_run:
                     _request(f"{base}/rest/v1/games?game_id=eq.{urllib.parse.quote(g['game_id'])}", key, "PATCH", row)
                 settled += 1
         print(f"{settled} of {len(games)} waiting games settled.")

@@ -1,3 +1,4 @@
+import { PRIZE_TIERS } from "./format";
 import { ChevronDown } from "lucide-react";
 import { Card } from "../common";
 
@@ -38,6 +39,28 @@ export default function RulesCard({ tr }: { tr: boolean }) {
                 : "Each player locks at his own tip-off; players whose game has not started can still be swapped."}
             </li>
           </ul>
+          <div>
+            <p className="mb-1 text-xs font-medium text-text-secondary">{tr ? "Günlük ödül (coin)" : "Daily prize (coins)"}</p>
+            <table className="w-full text-xs">
+              <tbody className="divide-y divide-border-light">
+                {PRIZE_TIERS.map((t, i) => (
+                  <tr key={t.share}>
+                    <td className="py-1.5">
+                      {i === 0 ? (tr ? "İlk %1" : "Top 1%") : tr ? `İlk %${t.share * 100}` : `Top ${t.share * 100}%`}
+                    </td>
+                    <td className="py-1.5 text-right font-medium tabular-nums text-status-success-text">+{t.coins}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-1 text-xs text-text-tertiary">
+              {tr
+                ? "Dilimler o günün kadro sayısına göre; eşit puan aynı sırayı alır. Günün birincisi her zaman ilk dilimdedir, ilk yarının altına ödül yok."
+                : "Tiers follow the day's lineup count; equal points share a rank. The day's winner is always in the top tier; no prize below the top half."}
+            </p>
+          </div>
+          <div>
+          <p className="mb-1 text-xs font-medium text-text-secondary">{tr ? "Puanlama" : "Scoring"}</p>
           <table className="w-full text-xs">
             <tbody className="divide-y divide-border-light">
               {SCORING.map(([trLabel, enLabel, pts]) => (
@@ -52,6 +75,7 @@ export default function RulesCard({ tr }: { tr: boolean }) {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </details>
     </Card>

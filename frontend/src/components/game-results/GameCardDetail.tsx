@@ -217,13 +217,14 @@ export function GameCardDetail({
       loadPrivateApi<Array<{ PLAYER_ID: number; POSITION_GROUP?: string; OFFICIAL_POSITION?: string }>>(
         "/frontend-data-api/player-profiles"
       ).catch(() => []),
+      // Same daily report as the injuries page and the draft (the static site exports this one).
       loadPrivateApiFresh<{
-        entries: Array<{ player_name: string; team: string; status: string; reason?: string }>;
-        not_submitted?: string[][];
+        players?: Array<{ player_name: string; team: string; status: string; reason?: string }>;
+        not_filed?: string[];
         error?: string | null;
       }>(
-        `/frontend-data-api/injury-report?season=${encodeURIComponent(activeSeason)}&date=${encodeURIComponent(gameDate)}`
-      ).catch((e: Error) => ({ entries: [], not_submitted: [], error: e.message })),
+        `/frontend-data-api/injuries?season=${encodeURIComponent(activeSeason)}&date=${encodeURIComponent(gameDate.slice(0, 10))}`
+      ).catch((e: Error) => ({ players: [], not_filed: [], error: e.message })),
     ])
       .then(([rosterData, profileData, injuryData]) => {
         if (!active) return;
@@ -244,7 +245,7 @@ export function GameCardDetail({
         setPlayerPositions(posMap);
 
         const map: Record<string, { status: string; reason?: string }> = {};
-        (injuryData?.entries ?? []).forEach((e) => {
+        (injuryData?.players ?? []).forEach((e) => {
           const key = `${e.team}_${e.player_name.toLowerCase().trim()}`;
           map[key] = { status: e.status, reason: e.reason };
           // Also store by name only as fallback
@@ -252,7 +253,7 @@ export function GameCardDetail({
         });
         setInjuries(map);
         setInjuryUnavailable(injuryData?.error ?? null);
-        setNotFiled(new Set((injuryData?.not_submitted ?? []).map((x) => x[1])));
+        setNotFiled(new Set(injuryData?.not_filed ?? []));
       })
       .catch(() => {
         if (!active) return;

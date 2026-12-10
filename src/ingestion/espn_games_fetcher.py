@@ -107,6 +107,8 @@ def _season_id(season: str, season_type: str) -> int:
         return 50000 + start_year
     if season_type in ("Pre Season", "Preseason"):
         return 10000 + start_year
+    if season_type == "NBA Cup":  # Cup final (GAME_ID 006...), outside the regular-season record
+        return 60000 + start_year
     return 40000 + start_year
 
 

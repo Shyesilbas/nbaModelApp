@@ -99,6 +99,7 @@ Site statik olduğu için kullanıcıya ait veriyi yazacak bir sunucusu yok. Sup
 | `0003_service_role_grants.sql` | Bulut senkronunun (secret key, `service_role`) `games` tablosunu okuyup yazabilmesi. |
 | `0004_daily_draft.sql` | Günlük draft: `draft_pool` (günün oyuncuları, ESPN fantezi ortalaması, çarpan), `draft_entries` (kullanıcı başına günde en fazla 5 oyuncu, çarpan eklenince sabitlenir, oyuncu kendi maçı başlayınca kilitlenir), `draft_scores` (maç ve oyuncu başına fantezi puanı), `draft_leaderboard` görünümü. GitHub entegrasyonuyla push'ta kendiliğinden uygulandı. |
 | `0005_favorites.sql` | Favoriler: `favorites` (kullanıcının oyuncu ve takımları; sadece sahibi okur, ekler, siler; tür başına en fazla 50). Profil sayfası ve oyuncu ve takım sayfalarındaki Favori düğmesi kullanır. |
+| `0006_draft_prizes_and_postponed.sql` | Draft ödülleri ve ertelenen maçlar: `draft_prizes` tablosu, ödülü bakiyeye katan yeni `coin_balance`, ödülleri dağıtan `settle_draft_prizes()` ve `service_role`'e tahmin ve kadro satırı silme izni. |
 
 **Kurallar veritabanında, tarayıcıda değil.** Tarayıcıdan gelen her tahmin, kaydedilmeden önce `check_pick` tetikleyicisinden geçer:
 
@@ -177,12 +178,13 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 - **Havuz:** `sync_supabase.py` her Pages çalışmasında bugün ve yarın için havuzu yazar. Giriş şartı: son 15 maçta en az 5 maç ve maç başına 10 dakika. Takım, oyuncunun son kutu skorundaki takımdır, yani takas sonrası yeni takımı.
 - **Puanlar:** `settle_supabase.py`, içinde draft edilmiş oyuncu olan ve son 12 saatte başlamış her maç için ESPN kutu skorunu okur; 10 dakikada bir canlı puan, maç bitince son puanı yazar. ESPN oyuncuları havuzdaki NBA kimliklerine takım ve isimle eşlenir.
 - **Canlı puan (sadece gösterim):** Draft sayfası, maçı süren ve içinde draft edilmiş oyuncu olan maçların ESPN kutu skorunu Cloudflare relay üzerinden 30 saniyede bir okur ve puanı tarayıcıda aynı kural ve aynı isim eşleştirmesiyle hesaplar ([`liveScores.ts`](../frontend/src/components/draft/liveScores.ts)). Kadro ve sıralama bu puanla canlı görünür. Tarayıcı veritabanına hiçbir zaman puan yazmaz; maç bitince kalıcı puanı `settle_supabase.py` yazar ve o andan sonra sayfa onu gösterir. Sekme arka plandayken okuma durur, böylece relay kotası (günde 100.000 istek) korunur.
-- **Ödül:** Henüz yok. Sonra katılımcı sayısına göre yüzdelik dilimlerle dağıtılacak.
+- **Sakatlık:** Havuzda ve kadroda, resmi sakatlık raporunda adı geçen oyuncunun yanında durum yazar (Oynamayacak, Zayıf ihtimal, Belirsiz, Muhtemel). Kaynak, Sakatlıklar sayfasının kullandığı günlük rapordur; eşleştirme takım ve isimle yapılır.
+- **Ödül:** Günün bütün maçları bitince `settle_supabase.py`, veritabanındaki `settle_draft_prizes()` fonksiyonunu çağırır. O günün kadroları puana göre sıralanır (eşit puan aynı sırayı alır) ve coin, kadro sayısına göre yüzdelik dilimlerle ödenir: ilk %1 100, ilk %5 50, ilk %10 30, ilk %20 20, ilk %50 10 coin; ilk yarının altına ödül yok. Bir dilim, sırası `tavan(kadro sayısı x pay)` ve altında olanları kapsar; bu yüzden günün birincisi her zaman 100 alır. Ödül `draft_prizes` tablosuna bir kez yazılır ve bakiyeye eklenir. Sıralama kartı şu anki sıraya göre ödülü, profil sayfası ödenen ödülü gösterir.
 
 ## Bilinen Sınırlar
 
-- Ertelenen ya da iptal edilen maçta kazanan hiç yazılmaz. Bu maça yatırılan coin kilitli kalır; iade kuralı henüz yok.
+- **Ertelenen ya da iptal edilen maç:** ESPN maçı ertelendi ya da iptal edildi diye işaretlerse `settle_supabase.py` o maçın tahminlerini ve draft kadro satırlarını siler. Yatırılan coin bakiyeye hemen döner; boşalan kadro yerine maçı başlamamış başka bir oyuncu eklenebilir. Maç yeni bir tarihe alınırsa yeniden tahmin yapılabilir.
 - Oranlar, site bir maç için tahmin ürettiğinde açılır. Site önümüzdeki 2 günün maçları için tahmin üretir.
-- Draft'ta ödül ve model kadrosu henüz yok; sakatlık raporunda "Out" görünen oyuncular havuzda işaretlenmiyor.
+- Draft'ta modelin kadrosu henüz yok.
 - Coin'e göre sıralama ve oyuncu ya da sayı tahminleri henüz yok. Puan tablosu doğru tahmin sayısına göredir.
 - Coin sanaldır: satın alınamaz ve paraya ya da ödüle çevrilemez. Bu özelliğin bahis sayılmamasının şartı budur.

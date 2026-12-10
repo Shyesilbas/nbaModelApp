@@ -2,6 +2,7 @@ import React from "react";
 import { RefreshCw } from "lucide-react";
 import TeamLogo from "../TeamLogo";
 import type { GameFeedRow } from "../../types/gameFeed";
+import { FavoriteMark } from "./FavoriteMark";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../../lib/nbaTeams";
 import { fmtTipoffTR, isGameEligibleForRefresh } from "../game-results/utils";
 import { useLanguage } from "../../context/useLanguage";
@@ -96,7 +97,7 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
             className={`block max-w-full truncate text-left text-sm transition-colors hover:underline ${teamTextClass}`}
             title={fullName}
           >
-            {fullName}
+            {fullName} <FavoriteMark abbr={abbr} />
           </button>
           <p className="flex items-center gap-2 text-xs tabular-nums text-text-secondary">
             {record && <span className="font-medium">{record}</span>}

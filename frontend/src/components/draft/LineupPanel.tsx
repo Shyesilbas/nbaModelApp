@@ -1,5 +1,6 @@
 import { Lock, Plus, UserPlus, X } from "lucide-react";
 import { Button, Card } from "../common";
+import InjuryTag from "./InjuryTag";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import { openSignIn } from "../../lib/auth";
@@ -106,6 +107,7 @@ export default function LineupPanel({ draft, tr }: Props) {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 text-sm font-medium text-text-primary">{name}</p>
+                {state === "upcoming" && <InjuryTag injury={draft.injuryOf(player)} tr={tr} />}
                 <p className="flex items-center gap-1 text-xs tabular-nums text-text-tertiary">
                   {state === "live" && <span className="h-1.5 w-1.5 rounded-full bg-status-success" aria-hidden />}
                   <span>

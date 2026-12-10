@@ -5,9 +5,9 @@ Run after `main.py --update-data` and before tip-off. Games already in the ledge
 are never rewritten and games that have started are skipped, so each record is a
 true pre-game call. Uses the production models; trains nothing.
 
-Best timing: run `--pre-tip 15 --final-attempt 6` every 10 minutes during game hours. The injury report
-is republished at :00, :15, :30 and :45, so a 15 minute window always contains the newest quarter-hour
-report. Each game is frozen by the first run inside its window, with the newest official injury report. Failed downloads are retried inside the run; if the report is
+Best timing: run `--pre-tip 30 --final-attempt 6` every 10 minutes during game hours, which freezes a game
+20 to 30 minutes before tip-off. The injury report is republished at :00, :15, :30 and :45, so every run
+sees a report at most 15 minutes old. Each game is frozen by the first run inside its window, with the newest official injury report. Failed downloads are retried inside the run; if the report is
 still missing, the game waits for the next run only while more than --final-attempt minutes remain.
 """
 import argparse

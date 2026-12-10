@@ -136,6 +136,12 @@ def update_schedule_files(season: str = None) -> Tuple[int, int]:
         f_count = len(pd.read_csv(raw_finals_csv)) if os.path.exists(raw_finals_csv) else 0
         return s_count, f_count
         
+    # Games the cloud added from ESPN keep their GAME_ID (src/ingestion/espn_schedule.py).
+    if os.path.exists(raw_schedule_csv):
+        from src.ingestion.espn_schedule import keep_espn_added_rows
+
+        df_full = keep_espn_added_rows(pd.read_csv(raw_schedule_csv, dtype={"GAME_ID": str}), df_full)
+
     # Split into schedule (non-Finals) and Finals
     df_sched = df_full[df_full["SEASON_TYPE"] != "NBA Finals"].copy()
     df_finals = df_full[df_full["SEASON_TYPE"] == "NBA Finals"].copy()

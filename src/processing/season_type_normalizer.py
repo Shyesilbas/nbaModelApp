@@ -48,6 +48,13 @@ def parse_game_id_metadata(game_id: Any) -> Dict[str, Optional[Any]]:
             "PLAYOFF_ROUND": None,
             "SERIES_GAME_NUMBER": None
         }
+    elif prefix == "006":  # NBA Cup final: not part of the regular-season record
+        return {
+            "SEASON_TYPE": "NBA Cup",
+            "IS_PLAYOFF": False,
+            "PLAYOFF_ROUND": None,
+            "SERIES_GAME_NUMBER": None
+        }
     elif prefix == "005":
         return {
             "SEASON_TYPE": "PlayIn",

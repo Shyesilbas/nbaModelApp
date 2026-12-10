@@ -3,9 +3,10 @@ name: paper trading snapshot
 # Freezes each game's prediction shortly before tip-off with the newest official injury report.
 # GitHub cron cannot be scheduled per game and skips or delays runs (the first night only one of
 # about twelve fired), so it is set every 10 minutes during US game hours (UTC, covers daylight
-# and standard time) with a 15 minute window: the official injury report is republished at :00, :15, :30
-# and :45, so a run in the last 15 minutes before tip-off always sees the report from the last
-# quarter hour. Any run that does fire in that window freezes the game. Runs with no game due exit before any
+# and standard time) with a 30 minute window: the first run in the window freezes the game, so with
+# runs 10 minutes apart a game is frozen 20 to 30 minutes before tip-off (27 for a :00 or :30 tip with
+# the :03, :13, ... dispatches). The official injury report is republished at :00, :15, :30 and :45,
+# so the run sees the report from the last quarter hour; statuses rarely change after that. Runs with no game due exit before any
 # network call. Data inputs come from scripts/ops/publish_snapshot_data.py (run each morning).
 # The external cron dispatches it every 10 minutes around the clock (3,13,...,53 * * * *), not only in
 # game hours, because each run also rebuilds the Pages demo when a newer injury report is out.
@@ -17,7 +18,7 @@ on:
     inputs:
       pre_tip:
         description: "Minutes before tip-off a game counts as due"
-        default: "15"
+        default: "30"
       dry_run:
         description: "Predict and print only, write nothing"
         type: boolean
@@ -92,7 +93,7 @@ jobs:
         id: base
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Snapshot games about to start
-        run: PYTHONPATH=. python3 scripts/paper_trading_snapshot.py --pre-tip "${{ inputs.pre_tip || '15' }}" --final-attempt 6 ${{ inputs.dry_run && '--dry-run' || '' }}
+        run: PYTHONPATH=. python3 scripts/paper_trading_snapshot.py --pre-tip "${{ inputs.pre_tip || '30' }}" --final-attempt 6 ${{ inputs.dry_run && '--dry-run' || '' }}
       - name: Commit the ledger
         id: commit
         run: |

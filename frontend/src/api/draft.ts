@@ -137,6 +137,8 @@ export interface DraftDayResult {
   /** Rank among the day's lineups (null before the first game of the day starts). */
   rank: number | null;
   entrants: number;
+  /** Coins paid for the day (null until the day is settled or when outside the top half). */
+  prize: number | null;
 }
 
 /** The signed-in user's draft days, newest first, with points and rank among that day's lineups. */
@@ -152,8 +154,12 @@ export async function fetchMyDraftHistory(userId: string, days = 30): Promise<Dr
   for (const r of data ?? []) counts.set(r.game_date, (counts.get(r.game_date) ?? 0) + 1);
   const dates = [...counts.keys()].slice(0, days);
   if (dates.length === 0) return [];
-  const board = await supabase.from("draft_leaderboard").select("user_id, game_date, scored, points").in("game_date", dates);
+  const [board, prizes] = await Promise.all([
+    supabase.from("draft_leaderboard").select("user_id, game_date, scored, points").in("game_date", dates),
+    supabase.from("draft_prizes").select("game_date, coins").eq("user_id", userId).in("game_date", dates),
+  ]);
   fail(board.error);
+  const prizeByDay = new Map((prizes.data ?? []).map((p) => [p.game_date as string, Number(p.coins)]));
   const byDay = new Map<string, { user_id: string; scored: number; points: number }[]>();
   for (const r of board.data ?? []) {
     const list = byDay.get(r.game_date) ?? [];
@@ -171,6 +177,26 @@ export async function fetchMyDraftHistory(userId: string, days = 30): Promise<Dr
       scored: mine?.scored ?? 0,
       rank: mine ? list.filter((r) => r.points > mine.points).length + 1 : null,
       entrants: list.length,
+      prize: prizeByDay.get(d) ?? null,
     };
   });
+}
+
+export interface UpcomingGame {
+  game_id: string;
+  start_utc: string;
+  home: string;
+  away: string;
+}
+
+/** Games from now on (the cloud copy holds about a week ahead), earliest first. */
+export async function fetchUpcomingGames(): Promise<UpcomingGame[]> {
+  const { data, error } = await supabase
+    .from("games")
+    .select("game_id, start_utc, home, away")
+    .gt("start_utc", new Date(Date.now() - 3 * 3600_000).toISOString())
+    .is("winner", null)
+    .order("start_utc");
+  fail(error);
+  return (data ?? []) as UpcomingGame[];
 }

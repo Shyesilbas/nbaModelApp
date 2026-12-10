@@ -3,7 +3,7 @@ from datetime import date
 
 import pandas as pd
 
-from src.ingestion.espn_schedule import reschedule_from_espn
+from src.ingestion.espn_schedule import add_unscheduled_games, keep_espn_added_rows, reschedule_from_espn, unscheduled_events
 
 
 def _schedule():
@@ -90,3 +90,50 @@ def test_cup_placeholders_stay_when_the_bracket_order_is_unknown():
         fixed, changes = _run(schedule, events)
         assert changes == []
         assert fixed["HOME_TEAM_ABBREVIATION"].isna().sum() == schedule["HOME_TEAM_ABBREVIATION"].isna().sum()
+
+
+def test_unscheduled_events_lists_games_the_schedule_lacks():
+    events = [
+        {"home": "ATL", "away": "IND", "date": "2026-12-02", "start": "2026-12-03T01:00:00Z"},  # moved a day
+        {"home": "PHI", "away": "DET", "date": "2026-12-03", "start": "2026-12-04T00:00:00Z"},  # added by the NBA
+        {"home": "SAS", "away": "BOS", "date": "2026-12-04", "start": "2026-12-05T01:00:00Z", "cup": "1",
+         "cup_final": "1", "arena": "T-Mobile Arena", "location": "Las Vegas, NV"},
+    ]
+    missing = unscheduled_events(_schedule(), events)
+    assert [(e["home"], e["away"]) for e in missing] == [("PHI", "DET"), ("SAS", "BOS")]
+
+
+def test_added_games_get_their_own_ids_once():
+    events = [
+        {"home": "PHI", "away": "DET", "date": "2026-12-03", "start": "2026-12-04T00:00:00Z"},
+        {"home": "SAS", "away": "BOS", "date": "2026-12-04", "start": "2026-12-05T01:00:00Z", "cup": "1",
+         "cup_final": "1", "arena": "T-Mobile Arena", "location": "Las Vegas, NV"},
+    ]
+    out, added = add_unscheduled_games(_schedule().assign(SEASON_TYPE="Regular Season"), events, "2026-27")
+    assert [a["GAME_ID"] for a in added] == ["0022690001", "0062690001"]
+    final = out.set_index("GAME_ID").loc["0062690001"]
+    assert final["SEASON_TYPE"] == "NBA Cup" and final["HOME_TEAM_ABBREVIATION"] == "SAS"
+    again, more = add_unscheduled_games(out, events, "2026-27")
+    assert more == [] and len(again) == len(out)
+
+
+def test_cup_knockout_waits_for_its_placeholder():
+    schedule = pd.concat([_schedule(), pd.DataFrame([{
+        "GAME_ID": "0022601229", "GAME_DATE": "2026-12-08", "GAME_START_UTC": "2026-12-09T00:00:00Z",
+        "HOME_TEAM_ABBREVIATION": None, "AWAY_TEAM_ABBREVIATION": None, "GAME_STATUS": "Scheduled"}])],
+        ignore_index=True)
+    events = [{"home": "ATL", "away": "BOS", "date": "2026-12-08", "start": "2026-12-09T00:00:00Z", "cup": "1"}]
+    assert unscheduled_events(schedule, events) == []
+
+
+def test_local_refresh_keeps_espn_added_id():
+    old, _ = add_unscheduled_games(
+        _schedule(), [{"home": "PHI", "away": "DET", "date": "2026-12-03", "start": "2026-12-04T00:00:00Z"}], "2026-27")
+    fresh = pd.concat([_schedule(), pd.DataFrame([{
+        "GAME_ID": "0022601227", "GAME_DATE": "2026-12-03", "GAME_START_UTC": "2026-12-04T00:00:00Z",
+        "HOME_TEAM_ABBREVIATION": "PHI", "AWAY_TEAM_ABBREVIATION": "DET", "GAME_STATUS": "Scheduled"}])],
+        ignore_index=True)
+    merged = keep_espn_added_rows(old, fresh)
+    phi = merged[merged["HOME_TEAM_ABBREVIATION"] == "PHI"]
+    assert phi["GAME_ID"].tolist() == ["0022690001"]
+    assert len(merged) == len(fresh)

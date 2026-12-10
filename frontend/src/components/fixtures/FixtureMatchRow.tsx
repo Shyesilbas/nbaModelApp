@@ -3,6 +3,7 @@ import { ChevronRight, RefreshCw } from "lucide-react";
 import TeamLogo from "../TeamLogo";
 import type { GameFeedRow } from "../../types/gameFeed";
 import { fmtTipoffTR, isGameEligibleForRefresh } from "../game-results/utils";
+import { FavoriteMark } from "./FavoriteMark";
 import { TEAM_NAME_BY_ABBR, getTeamShortName, isKnownTeamAbbr } from "../../lib/nbaTeams";
 import { useLanguage } from "../../context/useLanguage";
 import { liveOverlay, type LiveGame } from "../../api/liveGame";
@@ -98,7 +99,7 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
             } ${teamTextClass}`}
             title={fullName}
           >
-            {getTeamShortName(abbr, fullName)}
+            {getTeamShortName(abbr, fullName)} <FavoriteMark abbr={abbr} />
           </button>
           {record && (
             <span className="mt-0.5 hidden text-xs tabular-nums text-text-muted sm:block">
@@ -152,7 +153,7 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
                 }`}
                 title={t.name}
               >
-                {getTeamShortName(t.abbr, t.name)}
+                {getTeamShortName(t.abbr, t.name)} <FavoriteMark abbr={t.abbr} />
               </button>
               {t.record && <span className="block text-xs tabular-nums text-text-muted">{t.record}</span>}
             </div>
