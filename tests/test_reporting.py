@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from src.evaluation.paper_ledger import last10_baseline, summarize_group
+from src.evaluation.paper_ledger import last10_baseline, margin_tracking, summarize_group
 from src.evaluation.bootstrap import paired_block_bootstrap, verdict
 
 
@@ -95,3 +95,23 @@ def test_roster_report_never_overwrites_in_progress_season_csvs(monkeypatch):
             pass
     assert seen[get_default_season()] is None
     assert seen["2023-24"].endswith("season=2023-24/analysis")
+
+
+def test_margin_tracking_line_and_bands():
+    # Predicted home +2.4 -> favourite home, line 2.5. Away favourite at -7.
+    rows = [
+        {"game_date": "2026-10-20", "predicted_margin": 2.4, "actual_margin": 1, "base_margin": 5},    # fav wins by 1: both
+        {"game_date": "2026-10-20", "predicted_margin": 2.4, "actual_margin": 3, "base_margin": 3},    # fav beats line
+        {"game_date": "2026-10-21", "predicted_margin": 2.0, "actual_margin": -4, "base_margin": None}, # fav loses: line holds
+        {"game_date": "2026-10-21", "predicted_margin": -7.0, "actual_margin": -6, "base_margin": -1}, # away fav wins by 6 < 7.5
+    ]
+    mt = margin_tracking(rows)
+    low, mid = mt["bands"]
+    assert low["label"] == "0-3" and low["games"] == 3
+    assert low["favorite_won"] == round(2 / 3, 4) and low["line_held"] == round(2 / 3, 4) and low["both"] == round(1 / 3, 4)
+    assert mid["label"] == "6-10" and mid["both"] == 1.0
+    assert mt["all"]["within_3"] == 0.75 and mt["all"]["baseline_games"] == 3
+    assert mt["all"]["base_within_3"] == round(1 / 3, 4)
+    if mt["sigma"]:
+        assert 0 < mt["all"]["expected_both"] < mt["all"]["expected_favorite_won"] < 1
+    assert margin_tracking([]) is None

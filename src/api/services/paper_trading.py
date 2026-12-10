@@ -234,7 +234,7 @@ def _evaluation_view(rep: Dict[str, Any]) -> Dict[str, Any]:
     for key, summary in rep["by_version"].items():
         version, origin = key.split("/", 1)
         by_version.append({"version": version, "origin": origin,
-                           **{k: v for k, v in summary.items() if k != "bands"}})
+                           **{k: v for k, v in summary.items() if k not in ("bands", "margin_tracking")}})
     current = {k: v for k, v in rep["current_live"].items() if k != "bands"}
     return {"production_release": rep["production_release"], "current_live": current, "by_version": by_version}
 

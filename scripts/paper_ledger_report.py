@@ -47,6 +47,11 @@ def _ci_cell(ci: dict | None, digits: int) -> str:
     return f"{ci['mean_diff']:+.{digits}f} [{ci['ci_low']:+.{digits}f}, {ci['ci_high']:+.{digits}f}]"
 
 
+def _exp(cell: dict, key: str) -> str:
+    v = cell.get(f"expected_{key}")
+    return f" (%{v * 100:.1f})" if v is not None else ""
+
+
 def render_markdown(rep: dict) -> str:
     cur = rep["current_live"]
     rel = rep["production_release"]
@@ -94,6 +99,28 @@ Not: model MAE satırları tüm maçlar üzerindedir; baseline sütunu yalnızca
         md += "\n### Kalibrasyon (tahmin edilen kazananın olasılığı)\n\n| Güven Bandı | Maç | Ortalama Güven | Gerçekleşen Doğruluk |\n|---|---:|---:|---:|\n"
         for b in cur["bands"]:
             md += f"| {b['label']} | {b['games']} | %{b['mean_confidence'] * 100:.1f} | %{b['accuracy'] * 100:.1f} |\n"
+
+        mt = cur.get("margin_tracking")
+        if mt:
+            md += ("\n### Skor farkı bantları (skor modelinin öne koyduğu taraf = favori)\n\n"
+                   "Handikap çizgisi tahmin edilen farkın tam sayı kısmı + 0.5'tir ve rakibe verilir (113-111 tahmini rakibe +2.5 verir). "
+                   "Çizgi tutar: favori çizginin altında kazanır ya da kaybeder. İkisi birden: favori kazanır ve çizgi tutar. "
+                   "Yakınlık: gerçek fark tahmine 3 / 6 sayı içinde düştü; son-10 baseline aynı maçlarda.\n\n"
+                   "| Tahmin edilen fark | Maç | Ort. tahmin | Ort. gerçek | Favori kazandı (beklenen) | Çizgi tuttu (beklenen) | İkisi birden (beklenen) | ±3 model / son-10 | ±6 model / son-10 |\n"
+                   "|---|---:|---:|---:|---:|---:|---:|---:|---:|\n")
+            for b in mt["bands"] + [{**mt["all"], "label": "**Tümü**"}]:
+                md += (f"| {b['label']} | {b['games']} | {b['mean_predicted']:.1f} | {b['mean_actual']:+.1f} | %{b['favorite_won'] * 100:.1f}{_exp(b, 'favorite_won')} "
+                       f"| %{b['line_held'] * 100:.1f}{_exp(b, 'line_held')} | %{b['both'] * 100:.1f}{_exp(b, 'both')} | %{b['within_3'] * 100:.1f} / %{(b.get('base_within_3') or 0) * 100:.1f} "
+                       f"| %{b['within_6'] * 100:.1f} / %{(b.get('base_within_6') or 0) * 100:.1f} |\n")
+            for k in (3, 6):
+                ci = mt.get(f"within_{k}_vs_last10")
+                if ci:
+                    md += (f"\n±{k} içinde kalma, model - son-10 (pozitif = model daha sık yakın): {ci['mean_diff'] * 100:+.1f} puan "
+                           f"[{ci['ci_low'] * 100:+.1f}, {ci['ci_high'] * 100:+.1f}] (n={ci['n']}); {verdict_higher_better(ci)}.")
+            if mt.get("sigma"):
+                md += (f"\n\nBeklenen oranlar, hataların geçmiş sezonlardaki gibi dağıldığı varsayımıyla hesaplanır (walk-forward margin MAE'den "
+                       f"standart sapma {mt['sigma']:.1f} sayı, normal dağılım); kalibrasyon tablosundaki ortalama güvenin karşılığıdır.")
+            md += "\n\nÇizgi modelin kendi tahmininden geldiği için sapmasız bir modelde 'çizgi tuttu' %50 civarındadır; belirgin sapma, modelin o banttaki farkları abarttığını (yüksek) ya da küçümsediğini (düşük) gösterir.\n"
 
     md += "\n---\n\n## 2. Sürüm ve Kaynak Bazında Döküm\n\n| Sürüm / Kaynak | Maç | Doğruluk | Brier | Elo Brier | Toplam MAE | Margin MAE |\n|---|---:|---:|---:|---:|---:|---:|\n"
     for key, s in rep["by_version"].items():

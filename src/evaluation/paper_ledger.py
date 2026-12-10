@@ -30,6 +30,24 @@ from src.processing.season_type_normalizer import drop_preseason
 
 MIN_PRIOR_GAMES = 3  # last-10 baseline needs at least this many earlier games for both teams
 LAST_N = 10
+# Bands of the predicted score margin (absolute, points) for the margin tracking table.
+MARGIN_BANDS = [(0.0, 3.0), (3.0, 6.0), (6.0, 10.0), (10.0, math.inf)]
+NEAR_POINTS = (3, 6)
+WALK_FORWARD_JSON = Path(__file__).resolve().parents[2] / "reports" / "evaluation" / "multi_season_walk_forward_backtest.json"
+
+
+def margin_sigma() -> float | None:
+    """Spread of the margin error expected from history: walk-forward margin MAE x sqrt(pi / 2) (normal errors)."""
+    try:
+        import json
+        mae = json.loads(WALK_FORWARD_JSON.read_text(encoding="utf-8"))["aggregate_score"]["model_margin_mae"]
+    except (OSError, KeyError, ValueError):
+        return None
+    return float(mae) * math.sqrt(math.pi / 2.0)
+
+
+def _phi(x: np.ndarray) -> np.ndarray:
+    return 0.5 * (1.0 + np.vectorize(math.erf)(x / math.sqrt(2.0)))
 
 
 def _team_games(season: str) -> pd.DataFrame:
@@ -93,6 +111,68 @@ def _log_loss(p: float, y: float) -> float:
     return -(y * math.log(pc) + (1 - y) * math.log(1 - pc))
 
 
+def _margin_cells(rows: list[dict], sigma: float | None = None) -> dict:
+    """Margin tracking for one group of graded games.
+
+    The favourite is the side the score model puts ahead. The handicap line is the predicted margin
+    rounded down to a whole point plus 0.5, given to the underdog: model 113-111 gives the underdog +2.5.
+    It holds when the favourite wins by less than the line or loses; "both" is the favourite winning
+    while the line holds. The near rates count games whose margin landed within 3 / 6 points of the
+    prediction, for the model and for the last-10 baseline on the games that have one. With ``sigma``
+    (the historical margin error spread) the expected rates under normal errors are added, the way the
+    win calibration table pairs mean confidence with realised accuracy."""
+    pred = np.array([r["predicted_margin"] for r in rows], dtype=float)
+    act = np.array([r["actual_margin"] for r in rows], dtype=float)
+    side = np.where(pred >= 0, 1.0, -1.0)
+    fav_pred, fav_act = np.abs(pred), act * side
+    line = np.floor(fav_pred) + 0.5
+    out = {
+        "games": len(rows),
+        "mean_predicted": round(float(fav_pred.mean()), 2),
+        "mean_actual": round(float(fav_act.mean()), 2),
+        "favorite_won": round(float((fav_act > 0).mean()), 4),
+        "line_held": round(float((fav_act < line).mean()), 4),
+        "both": round(float(((fav_act > 0) & (fav_act < line)).mean()), 4),
+    }
+    if sigma:
+        p_line, p_lose = _phi((line - fav_pred) / sigma), _phi(-fav_pred / sigma)
+        out["expected_favorite_won"] = round(float((1.0 - p_lose).mean()), 4)
+        out["expected_line_held"] = round(float(p_line.mean()), 4)
+        out["expected_both"] = round(float((p_line - p_lose).mean()), 4)
+    for k in NEAR_POINTS:
+        out[f"within_{k}"] = round(float((np.abs(pred - act) <= k).mean()), 4)
+    base = [(r["base_margin"], r["actual_margin"]) for r in rows if r.get("base_margin") is not None]
+    if base:
+        b, a = np.array(base, dtype=float).T
+        out["baseline_games"] = len(base)
+        for k in NEAR_POINTS:
+            out[f"base_within_{k}"] = round(float((np.abs(b - a) <= k).mean()), 4)
+    return out
+
+
+def margin_tracking(rows: list[dict]) -> dict | None:
+    """Margin tracking by predicted-margin band plus the pooled row, with a paired bootstrap of the near rates."""
+    if not rows:
+        return None
+    sigma = margin_sigma()
+    bands = []
+    for lo, hi in MARGIN_BANDS:
+        sub = [r for r in rows if lo <= abs(r["predicted_margin"]) < hi]
+        if sub:
+            label = f"{lo:g}+" if math.isinf(hi) else f"{lo:g}-{hi:g}"
+            bands.append({"label": label, **_margin_cells(sub, sigma)})
+    out = {"bands": bands, "all": _margin_cells(rows, sigma), "sigma": round(sigma, 2) if sigma else None}
+    paired = [r for r in rows if r.get("base_margin") is not None]
+    if paired:
+        dates = np.array([r["game_date"] for r in paired])
+        for k in NEAR_POINTS:
+            # Positive = the model lands near the result more often than the baseline.
+            diff = np.array([float(abs(r["predicted_margin"] - r["actual_margin"]) <= k) - float(abs(r["base_margin"] - r["actual_margin"]) <= k)
+                             for r in paired])
+            out[f"within_{k}_vs_last10"] = paired_block_bootstrap(diff, dates)
+    return out
+
+
 def summarize_group(rows: list[dict]) -> dict:
     n = len(rows)
     if not n:
@@ -147,6 +227,7 @@ def summarize_group(rows: list[dict]) -> dict:
                 "accuracy": round(float(np.mean([r["correct"] for r in sub])), 4),
             })
     out["bands"] = bands
+    out["margin_tracking"] = margin_tracking(rows)
     return out
 
 

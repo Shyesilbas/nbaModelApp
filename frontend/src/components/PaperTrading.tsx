@@ -6,6 +6,7 @@ import { TEAM_NAME_BY_ABBR, getTeamShortName } from "../lib/nbaTeams";
 import { CalibrationChart, RollingAccuracyChart } from "./paper/PaperCharts";
 import { BaselineComparison, VersionTable, type Evaluation } from "./paper/PaperBaselines";
 import BacktestCalibration from "./paper/BacktestCalibration";
+import MarginBands from "./paper/MarginBands";
 import PublishSnapshotButton from "./PublishSnapshotButton";
 import { STATIC_DATA } from "../lib/staticData";
 import { loadPrivateApiFresh } from "../lib/dataCache";
@@ -658,6 +659,7 @@ export default function PaperTrading() {
           </div>
 
           <BacktestCalibration live={{ season: report.season, games: s.games_graded, accuracy: s.accuracy, bands: s.bands }} />
+          {report.evaluation?.current_live.margin_tracking && <MarginBands tracking={report.evaluation.current_live.margin_tracking} />}
         </div>
       )}
     </div>
