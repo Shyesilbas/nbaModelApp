@@ -8,7 +8,12 @@
 //   already frozen is skipped, so that run is a no-op).
 // - snapshot.yml once an hour (first run of the hour) from 15:00 UTC until the last tip-off of a game
 //   day, so the Pages demo still follows injury status changes during the day (pages_stale.py).
-// - morning-sync.yml at 06:45 and 07:45 UTC (a no-op when nothing is missing).
+// - morning-sync.yml 30 to 35 minutes after the night's last game got its final score (settle.js writes
+//   `winner` and `updated_at`), so results, the paper ledger grades and the site follow within the hour
+//   instead of waiting for the morning; ESPN's box scores are complete by then. The night counts as
+//   done when every game that started in the last 16 hours has a winner and none starts in the next 8.
+// - morning-sync.yml at 07:45 UTC as a fallback (postponed game without a winner, a missed run, a day
+//   without games; the site still needs its daily rebuild). A no-op when nothing is missing.
 //
 // Needs the secret GITHUB_DISPATCH_TOKEN: a fine-grained token for this repository with
 // "Actions: Read and write". Without it each run logs that and dispatches nothing.
@@ -22,13 +27,26 @@ const PRE_TIP_WINDOWS = [
 ];
 const DAYTIME_FROM_UTC_HOUR = 15;
 const DAYTIME_UNTIL_UTC_HOUR = 5;
-const MORNING_SYNC_UTC_HOURS = [6, 7];
+const MORNING_SYNC_UTC_HOUR = 7;
 const MORNING_SYNC_MINUTE = 45;
+const AFTER_LAST_FINAL = [30, 35];
+const NIGHT_BACK_HOURS = 16;
+const NIGHT_AHEAD_HOURS = 8;
 
-/** Workflows to start at `now` for games with tip-offs `starts` (Date list). Pure, for tests. */
-export function plan(now, starts) {
+/** Whether `now` is 30 to 35 minutes after the night's last final score. `recent`: games that started
+ *  in the last 16 hours as {winner, updated: Date}; `ahead`: minutes to each upcoming tip-off. */
+export function nightJustFinished(now, recent, ahead) {
+  if (recent.length === 0 || recent.some((g) => !g.winner)) return false;
+  if (ahead.some((m) => m > 0 && m < NIGHT_AHEAD_HOURS * 60)) return false;
+  const since = (now - Math.max(...recent.map((g) => g.updated))) / 60_000;
+  return since >= AFTER_LAST_FINAL[0] && since < AFTER_LAST_FINAL[1];
+}
+
+/** Workflows to start at `now`. `games`: {start, winner, updated} (Dates) from 16 hours back to 14 ahead. Pure, for tests. */
+export function plan(now, games) {
   const out = new Set();
-  const ahead = starts.map((s) => (s - now) / 60_000);
+  const ahead = games.filter((g) => g.start > now).map((g) => (g.start - now) / 60_000);
+  const recent = games.filter((g) => g.start <= now && now - g.start < NIGHT_BACK_HOURS * 3600_000);
   // (lo, hi]: with runs every 5 minutes each game falls in each window exactly once.
   if (PRE_TIP_WINDOWS.some(([lo, hi]) => ahead.some((m) => m > lo && m <= hi))) out.add("snapshot.yml");
 
@@ -39,21 +57,23 @@ export function plan(now, starts) {
   const gameHours = hour >= DAYTIME_FROM_UTC_HOUR || hour < DAYTIME_UNTIL_UTC_HOUR;
   if (firstOfHour && gameHours && ahead.some((m) => m > 0 && m < 14 * 60)) out.add("snapshot.yml");
 
-  if (MORNING_SYNC_UTC_HOURS.includes(now.getUTCHours()) && minute >= MORNING_SYNC_MINUTE && minute < MORNING_SYNC_MINUTE + RUN_MINUTES) {
+  if (hour === MORNING_SYNC_UTC_HOUR && minute >= MORNING_SYNC_MINUTE && minute < MORNING_SYNC_MINUTE + RUN_MINUTES) {
     out.add("morning-sync.yml");
   }
+  if (nightJustFinished(now, recent, ahead)) out.add("morning-sync.yml");
   return [...out];
 }
 
-async function upcomingStarts(env, now) {
+async function gamesAround(env, now) {
   const base = (env.SUPABASE_URL || DEFAULT_SUPABASE_URL).replace(/\/$/, "");
+  const from = new Date(now.getTime() - NIGHT_BACK_HOURS * 3600_000);
   const until = new Date(now.getTime() + 14 * 3600_000);
   const res = await fetch(
-    `${base}/rest/v1/games?select=start_utc&start_utc=gt.${now.toISOString()}&start_utc=lt.${until.toISOString()}`,
+    `${base}/rest/v1/games?select=start_utc,winner,updated_at&start_utc=gt.${from.toISOString()}&start_utc=lt.${until.toISOString()}`,
     { headers: { apikey: env.SUPABASE_SECRET_KEY } },
   );
   if (!res.ok) throw new Error(`Supabase games: ${res.status}`);
-  return (await res.json()).map((g) => new Date(g.start_utc));
+  return (await res.json()).map((g) => ({ start: new Date(g.start_utc), winner: g.winner, updated: new Date(g.updated_at) }));
 }
 
 function github(env, path, init = {}) {
@@ -82,13 +102,13 @@ export async function dispatch(env, log = console.log, now = new Date()) {
     log("GITHUB_DISPATCH_TOKEN is not set; dispatching nothing.");
     return;
   }
-  let starts = [];
+  let games = [];
   try {
-    starts = await upcomingStarts(env, now);
+    games = await gamesAround(env, now);
   } catch (err) {
     log(`could not read tip-off times: ${err instanceof Error ? err.message : String(err)}`);
   }
-  for (const workflow of plan(now, starts)) {
+  for (const workflow of plan(now, games)) {
     const res = await github(env, `actions/workflows/${workflow}/dispatches`, {
       method: "POST",
       body: JSON.stringify({ ref: "main" }),

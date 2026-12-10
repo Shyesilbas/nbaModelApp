@@ -3,8 +3,9 @@ name: morning data sync
 # Fetches newly completed NBA games via ESPN's public JSON API, rebuilds features/results/rosters,
 # refreshes the paper-trading ledger report, and pushes the snapshot inputs to the repo so
 # .github/workflows/snapshot.yml always predicts from up-to-date data even when the local machine is off.
-# Dispatched by the Cloudflare Worker "nba-live" at 06:45 and 07:45 UTC (09:45 and 10:45 TRT,
-# cloudflare/live-relay/src/dispatch.js); GitHub's own cron dropped most runs, so it has none. When
+# Dispatched by the Cloudflare Worker "nba-live" (cloudflare/live-relay/src/dispatch.js) 30 to 35
+# minutes after the night's last final score, and at 07:45 UTC (10:45 TRT) as a fallback; GitHub's
+# own cron dropped most runs, so it has none. When
 # nothing is missing the run exits without committing.
 on:
   workflow_dispatch:
