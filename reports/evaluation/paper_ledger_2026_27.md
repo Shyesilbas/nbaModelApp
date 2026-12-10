@@ -3,7 +3,7 @@
 > Bu dosya `scripts/paper_ledger_report.py` tarafından üretilir; elle düzenlenmez.
 > Kilitli sezon: yalnızca prospektif izleme. Bu sonuçlar model seçimi veya ayar için kullanılmaz.
 
-**Rapor Tarihi:** 2026-12-09T06:47:47Z
+**Rapor Tarihi:** 2026-12-10T09:51:34Z
 **Üretim Sürümü:** `v15`
 **Defter:** 340 kayıt, 340 sonuçlanmış ve geçerli, 0 bekleyen, 0 geç (tip-off sonrası, sayılmaz). Son sonuçlanan maç: 2026-12-08
 
