@@ -2,6 +2,10 @@
 """Write final scores to Supabase within minutes of the final buzzer, so pick'em coins pay out at once,
 and keep daily draft fantasy points current while games run.
 
+The scheduled run is the Cloudflare Worker's cron trigger (``cloudflare/live-relay/src/settle.js``,
+every 5 minutes), which follows the same rules; change both together. This script stays for manual
+runs and the ``snapshot.yml`` job during the switch-over.
+
 Asks Supabase for games that have started in the last three days but have no winner yet; when there
 are none it stops without calling ESPN. Otherwise it reads ESPN's scoreboard for those US dates and,
 for every game ESPN marks final, writes the score and winner to ``public.games``. Balances are

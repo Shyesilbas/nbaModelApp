@@ -1,4 +1,4 @@
-// Live game relay for the frontend. ESPN refuses browsers (Akamai "Access Denied") but answers
+// Live game relay for the frontend, plus the Supabase settle job on a cron trigger (settle.js). ESPN refuses browsers (Akamai "Access Denied") but answers
 // Cloudflare's servers, so this Worker fetches the two ESPN endpoints the app needs, adds a CORS
 // header and keeps each answer at the edge for a few seconds: however many people watch, ESPN sees
 // at most one request per URL every CACHE_SECONDS. Any other path is a 404, so the Worker cannot be
@@ -7,6 +7,8 @@
 // Browsers on other websites are turned away (403 before any upstream fetch), so a page elsewhere
 // cannot spend this Worker's daily request allowance. Requests without an Origin header (curl, a
 // browser tab opened on the URL itself) are still answered, which keeps the Worker easy to test.
+import { settle } from "./settle.js";
+
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const CACHE_SECONDS = 3;
 const ALLOWED_ORIGINS = [
@@ -48,5 +50,10 @@ export default {
     out.headers.set("Cache-Control", res.ok ? `public, max-age=${CACHE_SECONDS}` : "no-store");
     out.headers.set("X-Upstream-Status", String(res.status));
     return out;
+  },
+
+  // Cron trigger (wrangler.toml): pick'em payouts, draft and stat pick lines, prizes (settle.js).
+  async scheduled(_controller, env, ctx) {
+    ctx.waitUntil(settle(env));
   },
 };

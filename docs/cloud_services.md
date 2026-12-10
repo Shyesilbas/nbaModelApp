@@ -15,8 +15,8 @@ Bu rapor, sunucusuz (GitHub Pages) siteye eklenen iki ücretsiz bulut servisini 
                  |   Cloudflare Worker "nba-live"   Supabase (Postgres + Auth)
                  |                 |                    ^            ^
                  |                 v                    |            |
-                 |           ESPN JSON API      pages.yml senkronu   snapshot.yml settle işi
-                 |                              (maçlar, oranlar)    (sonuçlar, 10 dk)
+                 |           ESPN JSON API      pages.yml senkronu   Worker cron settle işi
+                 |                              (maçlar, oranlar)    (sonuçlar, 5 dk)
 ```
 
 - Site hâlâ sunucusuz: maç, oyuncu ve tahmin verisi statik JSON dosyalarından gelir.
@@ -35,7 +35,9 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 - Cloudflare hesabında `nba-live` adlı bir Worker var, adresi `https://nba-live.shyesilbas.workers.dev`.
 - Worker GitHub reposuna bağlı (Workers Builds). Kök klasörü `cloudflare/live-relay`. Main'e her push'ta Cloudflare Worker'ı kendisi yeniden kurar. Elle `wrangler deploy` gerekmez.
 - Ayar dosyası [`cloudflare/live-relay/wrangler.toml`](../cloudflare/live-relay/wrangler.toml): ad, giriş dosyası, `workers_dev = true`.
-- Ücretsiz katman günde 100.000 istek verir. Secret, ortam değişkeni ya da veritabanı yoktur.
+- Ücretsiz katman günde 100.000 istek verir.
+- **Zamanlanmış iş (cron):** `wrangler.toml` içindeki `[triggers]` Worker'ı 5 dakikada bir çalıştırır ve Supabase sonuçlandırma işini yapar ([`settle.js`](../cloudflare/live-relay/src/settle.js)). Bunun için Worker'da `SUPABASE_SECRET_KEY` secret'ı gerekir (Cloudflare paneli: Worker > Settings > Variables and Secrets). Secret yoksa her çalışma bunu loglayıp durur. Loglar `[observability]` ile Cloudflare panelindeki Logs sekmesinde görünür.
+- **İşlemci sınırı:** Ücretsiz planda bir çalışma yaklaşık 10 ms işlemci süresi kullanabilir. Bir maçın ESPN özeti yaklaşık 460 KB olduğu için sadece baştaki kutu skoru parçası (yaklaşık 26 KB, 0,4 ms) ayrıştırılır ve bir çalışmada en fazla 6 maç okunur; daha çok maç varsa ardışık çalışmalar sırayla alır.
 
 ### Kod: [`cloudflare/live-relay/src/index.js`](../cloudflare/live-relay/src/index.js)
 
@@ -134,11 +136,11 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 | İş | Nerede, ne sıklıkla | Ne yazar |
 | :--- | :--- | :--- |
 | [`scripts/ops/sync_supabase.py`](../scripts/ops/sync_supabase.py) | `pages.yml`, statik dışa aktarımdan hemen sonra (sabah senkronu, yeni tahmin ve yeni sakatlık raporu sonrası) | Dünden bir hafta sonrasına kadar olan maçlar: başlama saati, skor, kazanan. Model olasılığını önce ledger'ın maç öncesi kaydından, yoksa sitenin o çalışmada ürettiği tahmin dosyasından (`site/api/predict/game_full/...`) alır. |
-| [`scripts/ops/settle_supabase.py`](../scripts/ops/settle_supabase.py) | `snapshot.yml` içindeki `settle` işi, 10 dakikada bir | Başlamış ama kazananı yazılmamış maçları Supabase'e sorar. Varsa ESPN skor tablosundan biten maçların skorunu ve kazananını yazar; coin'ler bu anda ödenir. Bekleyen maç yoksa ESPN'e hiç istek atmaz. |
+| [`cloudflare/live-relay/src/settle.js`](../cloudflare/live-relay/src/settle.js) (elle çalıştırmak için aynı kurallı [`scripts/ops/settle_supabase.py`](../scripts/ops/settle_supabase.py)) | Worker'ın cron tetikleyicisi, 5 dakikada bir. Geçiş süresince `snapshot.yml` içindeki `settle` işi de çalışır; ikisi aynı satırları yazar, birlikte çalışmaları zararsızdır. | Başlamış ama kazananı yazılmamış maçları Supabase'e sorar. Varsa ESPN skor tablosundan biten maçların skorunu ve kazananını yazar; coin'ler bu anda ödenir. Bekleyen maç yoksa ESPN'e hiç istek atmaz. |
 
 - **Tasarruf:** Senkron sezonun tamamını değil, sadece kayan bir haftalık pencereyi yazar. Pencereden çıkan satırlar silinmez (tahminler onlara bağlı) ama bir daha güncellenmez.
 - **Boyut:** Bir maç satırı yaklaşık 200 bayt, bir sezon 300 KB'tan az. Yer kaplayacak olan kullanıcı tahminleridir.
-- **Secret yoksa:** İki betik de durumu yazıp hatasız çıkar. Pages adımı ve `settle` işi `continue-on-error` ile işaretli; Supabase'e ulaşılamaması siteyi bozmaz.
+- **Secret yoksa:** İki betik de durumu yazıp hatasız çıkar. Pages adımı `continue-on-error` ile işaretli, Worker'daki her adımın hatası loglanıp sonrakine geçilir; Supabase'e ulaşılamaması siteyi bozmaz.
 
 ### Frontend bağlantısı
 
@@ -169,7 +171,7 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 | Google girişi "provider is not enabled" | Supabase'de Google sağlayıcısı açılıp kaydedilmemiş. |
 | Google penceresi "origin not allowed" | Google Cloud'da OAuth istemcisinin JavaScript origins listesi. Localhost için hem `http://localhost` hem `http://localhost:5173` gerekebilir. |
 | E-posta bağlantısı gelmiyor | Supabase'in ücretsiz e-posta servisi saatte birkaç mesajla sınırlı. Kalabalıkta özel SMTP gerekir; Google girişi bu sınıra takılmaz. |
-| Bakiye kartla tutarsız | Kart "Sonuç işleniyor" diyorsa `settle` işi henüz kazananı yazmamıştır. Actions'ta "paper trading snapshot" çalışmalarının `settle` işi. |
+| Bakiye kartla tutarsız | Kart "Sonuç işleniyor" diyorsa sonuçlandırma işi henüz kazananı yazmamıştır. Cloudflare panelinde `nba-live` Worker'ının Logs sekmesi (cron çalışmaları). |
 
 ### Günlük draft
 
@@ -179,21 +181,21 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
   - Çarpan: `45 / son 15 maçın ESPN fantezi ortalaması`, 1,0x ile 3,0x arası, oyuncu eklendiği anda sabitlenir. Ortalaması 45'in üstündeki yıldızlar 1,0x oynar; orta ve alt seviyede beklenen puanlar eşitlenir, fark ortalamasının üstüne çıkacak oyuncuyu bulmaktan gelir.
 - **Kilit:** Her oyuncu kendi maçının başlama saatinde kilitlenir. Maçı başlamamış oyuncular çıkarılıp yerine başkası eklenebilir.
 - **Havuz:** `sync_supabase.py` her Pages çalışmasında bugün ve yarın için havuzu yazar. Giriş şartı: son 15 maçta en az 5 maç ve maç başına 10 dakika. Takım, oyuncunun son kutu skorundaki takımdır, yani takas sonrası yeni takımı.
-- **Puanlar:** `settle_supabase.py`, içinde draft edilmiş oyuncu olan ve son 12 saatte başlamış her maç için ESPN kutu skorunu okur; 10 dakikada bir canlı puan, maç bitince son puanı yazar. ESPN oyuncuları havuzdaki NBA kimliklerine takım ve isimle eşlenir.
-- **Canlı puan (sadece gösterim):** Draft sayfası, maçı süren ve içinde draft edilmiş oyuncu olan maçların ESPN kutu skorunu Cloudflare relay üzerinden 30 saniyede bir okur ve puanı tarayıcıda aynı kural ve aynı isim eşleştirmesiyle hesaplar ([`liveScores.ts`](../frontend/src/components/draft/liveScores.ts)). Kadro ve sıralama bu puanla canlı görünür. Tarayıcı veritabanına hiçbir zaman puan yazmaz; maç bitince kalıcı puanı `settle_supabase.py` yazar ve o andan sonra sayfa onu gösterir. Sekme arka plandayken okuma durur, böylece relay kotası (günde 100.000 istek) korunur.
+- **Puanlar:** Sonuçlandırma işi (`settle.js`), içinde draft edilmiş oyuncu olan ve son 12 saatte başlamış her maç için ESPN kutu skorunu okur; 5 dakikada bir canlı puan, maç bitince son puanı yazar. ESPN oyuncuları havuzdaki NBA kimliklerine takım ve isimle eşlenir.
+- **Canlı puan (sadece gösterim):** Draft sayfası, maçı süren ve içinde draft edilmiş oyuncu olan maçların ESPN kutu skorunu Cloudflare relay üzerinden 30 saniyede bir okur ve puanı tarayıcıda aynı kural ve aynı isim eşleştirmesiyle hesaplar ([`liveScores.ts`](../frontend/src/components/draft/liveScores.ts)). Kadro ve sıralama bu puanla canlı görünür. Tarayıcı veritabanına hiçbir zaman puan yazmaz; maç bitince kalıcı puanı sonuçlandırma işi yazar ve o andan sonra sayfa onu gösterir. Sekme arka plandayken okuma durur, böylece relay kotası (günde 100.000 istek) korunur.
 - **Sakatlık:** Havuzda ve kadroda, resmi sakatlık raporunda adı geçen oyuncunun yanında durum yazar (Oynamayacak, Zayıf ihtimal, Belirsiz, Muhtemel). Kaynak, Sakatlıklar sayfasının kullandığı günlük rapordur; eşleştirme takım ve isimle yapılır.
-- **Ödül:** Günün bütün maçları bitince `settle_supabase.py`, veritabanındaki `settle_draft_prizes()` fonksiyonunu çağırır. O günün kadroları puana göre sıralanır (eşit puan aynı sırayı alır) ve coin, kadro sayısına göre yüzdelik dilimlerle ödenir: ilk %1 100, ilk %5 50, ilk %10 30, ilk %20 20, ilk %50 10 coin; ilk yarının altına ödül yok. Bir dilim, sırası `tavan(kadro sayısı x pay)` ve altında olanları kapsar; bu yüzden günün birincisi her zaman 100 alır. Ödül `draft_prizes` tablosuna bir kez yazılır ve bakiyeye eklenir. Sıralama kartı şu anki sıraya göre ödülü, profil sayfası ödenen ödülü gösterir.
+- **Ödül:** Günün bütün maçları bitince sonuçlandırma işi, veritabanındaki `settle_draft_prizes()` fonksiyonunu çağırır. O günün kadroları puana göre sıralanır (eşit puan aynı sırayı alır) ve coin, kadro sayısına göre yüzdelik dilimlerle ödenir: ilk %1 100, ilk %5 50, ilk %10 30, ilk %20 20, ilk %50 10 coin; ilk yarının altına ödül yok. Bir dilim, sırası `tavan(kadro sayısı x pay)` ve altında olanları kapsar; bu yüzden günün birincisi her zaman 100 alır. Ödül `draft_prizes` tablosuna bir kez yazılır ve bakiyeye eklenir. Sıralama kartı şu anki sıraya göre ödülü, profil sayfası ödenen ödülü gösterir.
 
 ### İstatistik tahmini
 
 - **Kurallar:** Her gün dört hedef var: 25+ sayı, 7+ ribaund, 7+ asist, 3+ üçlük. Her hedefe günün draft havuzundan bir oyuncu seçilir; aynı oyuncu iki hedefe konamaz. Katılım ücretsiz.
 - **Kilit:** Seçim, oyuncunun maçı başlayınca kilitlenir; o zamana kadar değiştirilebilir ya da çıkarılabilir. Maçta oynamayan oyuncunun hedefi tutmamış sayılır.
-- **Veri:** Havuz ve maçlar draft ile ortaktır. `sync_supabase.py` havuza oyuncunun son 15 maçtaki sayı, ribaund, asist ve üçlük ortalamasını da yazar; seçim listesi seçilen hedefe göre bu ortalamayla sıralanır. `settle_supabase.py`, içinde draft ya da istatistik seçimi olan maçların ESPN kutu skorundan fantezi puanıyla birlikte bu dört değeri de `draft_scores`'a yazar. Canlı değer, draft'taki gibi tarayıcıda ESPN'den okunur ([`liveStats.ts`](../frontend/src/components/statpick/liveStats.ts)).
-- **Ödül:** Seçilen maçların hepsi bitince `settle_supabase.py`, `settle_stat_picks()` fonksiyonunu çağırır. Her kullanıcının tutan hedefi sayılır ve bir kez yazılır: 4/4 30 coin, 3/4 10 coin, 2/4 ve altı ödülsüz. Sonuç `stat_pick_results` tablosuna yazılır ve bakiyeye eklenir.
+- **Veri:** Havuz ve maçlar draft ile ortaktır. `sync_supabase.py` havuza oyuncunun son 15 maçtaki sayı, ribaund, asist ve üçlük ortalamasını da yazar; seçim listesi seçilen hedefe göre bu ortalamayla sıralanır. Sonuçlandırma işi, içinde draft ya da istatistik seçimi olan maçların ESPN kutu skorundan fantezi puanıyla birlikte bu dört değeri de `draft_scores`'a yazar. Canlı değer, draft'taki gibi tarayıcıda ESPN'den okunur ([`liveStats.ts`](../frontend/src/components/statpick/liveStats.ts)).
+- **Ödül:** Seçilen maçların hepsi bitince sonuçlandırma işi, `settle_stat_picks()` fonksiyonunu çağırır. Her kullanıcının tutan hedefi sayılır ve bir kez yazılır: 4/4 30 coin, 3/4 10 coin, 2/4 ve altı ödülsüz. Sonuç `stat_pick_results` tablosuna yazılır ve bakiyeye eklenir.
 
 ## Bilinen Sınırlar
 
-- **Ertelenen ya da iptal edilen maç:** ESPN maçı ertelendi ya da iptal edildi diye işaretlerse `settle_supabase.py` o maçın tahminlerini, draft kadro satırlarını ve istatistik seçimlerini siler. Yatırılan coin bakiyeye hemen döner; boşalan kadro yerine maçı başlamamış başka bir oyuncu eklenebilir. Maç yeni bir tarihe alınırsa yeniden tahmin yapılabilir.
+- **Ertelenen ya da iptal edilen maç:** ESPN maçı ertelendi ya da iptal edildi diye işaretlerse sonuçlandırma işi o maçın tahminlerini, draft kadro satırlarını ve istatistik seçimlerini siler. Yatırılan coin bakiyeye hemen döner; boşalan kadro yerine maçı başlamamış başka bir oyuncu eklenebilir. Maç yeni bir tarihe alınırsa yeniden tahmin yapılabilir.
 - Oranlar, site bir maç için tahmin ürettiğinde açılır. Site önümüzdeki 2 günün maçları için tahmin üretir.
 - Draft'ta modelin kadrosu henüz yok.
 - Maç skoru tahmini henüz yok.
