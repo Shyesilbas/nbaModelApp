@@ -116,14 +116,16 @@ export class LiveHub {
     this.ctx.acceptWebSocket(server, patches ? [eventId, PATCH_TAG] : [eventId]);
 
     // Answer at once: from memory when another page already follows this game, else fetched now.
-    let entry = this.games.get(eventId);
-    if (!entry) {
+    if (!this.games.has(eventId)) {
       try {
-        entry = await this.refresh(eventId);
+        await this.refresh(eventId);
       } catch (err) {
         server.send(JSON.stringify({ type: "error", message: String(err.message ?? err) }));
       }
     }
+    // Read the stored copy, not refresh's answer: refresh returns null when nothing changed, which is
+    // what a second page opening the same game at the same moment gets.
+    const entry = this.games.get(eventId);
     if (entry) server.send(JSON.stringify({ type: "full", seq: entry.seq, game: entry.game }));
     // A new game must not wait for an alarm set far ahead (another game at halftime).
     const alarm = await this.ctx.storage.getAlarm();
