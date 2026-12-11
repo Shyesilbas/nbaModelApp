@@ -16,6 +16,11 @@ export const SCOREBOARD_MS = 5_000;
 /** List refresh while a game detail is open: only needed to notice that the game has ended. */
 export const SCOREBOARD_BACKGROUND_MS = 30_000;
 /**
+ * Interval for "load once, do not repeat": with push on, an open game learns its own status from the
+ * socket, so the list behind it keeps its last answer instead of polling (FixturesTab).
+ */
+export const POLL_ONCE = 0;
+/**
  * Open game refresh. ESPN caches its answer for 7 seconds and the relay adds nothing measurable, so
  * this interval is the only delay the app adds: 3 s keeps it small without doubling relay requests.
  */
@@ -58,7 +63,7 @@ function usePoll<T>(
       );
     };
     tick();
-    const id = window.setInterval(tick, interval);
+    const id = interval > 0 ? window.setInterval(tick, interval) : undefined;
     document.addEventListener("visibilitychange", tick);
     return () => {
       cancelled = true;
