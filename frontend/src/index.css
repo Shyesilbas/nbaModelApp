@@ -229,9 +229,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in,
-  .animate-score-tick {
+  .animate-fade-in {
     animation: none;
+  }
+
+  /* Reduced motion drops the slide but keeps the color fade, which does not move anything. */
+  .animate-score-tick {
+    animation: score-flash 1400ms ease-out;
   }
 }
 

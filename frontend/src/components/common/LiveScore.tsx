@@ -2,7 +2,7 @@ import { useState } from "react";
 
 /**
  * A live score that slides in and briefly turns green when it changes, so a new basket is
- * noticed without a jump in layout. Nothing moves on first render or under reduced motion.
+ * noticed without a jump in layout. Nothing happens on first render; under reduced motion only the color fades, nothing slides.
  */
 export function LiveScore({ value, className = "" }: { value: number | null | undefined; className?: string }) {
   // Previous value kept in state (adjusted during render): a change bumps `tick`, which remounts the
