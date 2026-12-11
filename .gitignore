@@ -117,3 +117,6 @@ reports/audits/drift_and_leakage_*.md
 # Roster analysis reports, rebuilt by main.py --run-roster-analysis
 reports/operations/season=*/
 docs/project_report/*.pdf
+
+# wrangler dev local state (cloudflare/live-relay)
+.wrangler/

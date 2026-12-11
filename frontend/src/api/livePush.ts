@@ -11,10 +11,17 @@ import { RELAY_BASE } from "./liveGame";
 const PUSH_DEFAULT = false;
 const KEY = "nba-live-push";
 
-function setting(): string {
-  if (typeof window === "undefined") return "";
+/**
+ * Store a `?push=` choice for this tab. Called once from main.tsx before the app starts, because the
+ * router rewrites the address and drops parameters it does not know.
+ */
+export function capturePushSetting(): void {
   const fromUrl = new URLSearchParams(window.location.search).get("push");
   if (fromUrl !== null) sessionStorage.setItem(KEY, fromUrl);
+}
+
+function setting(): string {
+  if (typeof window === "undefined") return "";
   return sessionStorage.getItem(KEY) ?? (PUSH_DEFAULT ? "1" : "0");
 }
 

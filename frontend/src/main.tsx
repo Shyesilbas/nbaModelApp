@@ -5,6 +5,9 @@ import App from './App.tsx'
 import { ThemeProvider } from './context/ThemeContext'
 import { LanguageProvider } from './context/LanguageContext'
 import { ErrorBoundary } from './components/common/ErrorBoundary'
+import { capturePushSetting } from './api/livePush'
+
+capturePushSetting()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

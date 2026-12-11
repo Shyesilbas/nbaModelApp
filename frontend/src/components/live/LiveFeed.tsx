@@ -190,11 +190,17 @@ export function LiveFeed({
         status,
         <>
           <p className="text-sm text-text-secondary">
-            {playerButton(e.actor.athleteId)}
-            <span className="tabular-nums">
-              {" "}· {c.pts} {tr ? "sayı" : "pts"} · {c.fgm}/{c.fga} {tr ? "şut" : "FG"}
-              {e.three && ` · ${c.fg3m}/${c.fg3a} ${tr ? "üçlük" : "3PT"}`}
-            </span>
+            {e.actor.athleteId ? (
+              <>
+                {playerButton(e.actor.athleteId)}
+                <span className="tabular-nums">
+                  {" "}· {c.pts} {tr ? "sayı" : "pts"} · {c.fgm}/{c.fga} {tr ? "şut" : "FG"}
+                  {e.three && ` · ${c.fg3m}/${c.fg3a} ${tr ? "üçlük" : "3PT"}`}
+                </span>
+              </>
+            ) : (
+              <span className="font-medium text-text-primary">{teamName(e.teamId)}</span>
+            )}
           </p>
           {e.assist && sideLine(tr ? "Asist" : "Assist", e.assist, `${e.assist.counts.ast} ast`)}
           {e.andOne &&
@@ -219,10 +225,16 @@ export function LiveFeed({
         e.made > 0 ? `+${e.points}` : tr ? "Kaçtı" : "Missed",
         <>
           <p className="text-sm text-text-secondary">
-            {playerButton(e.actor.athleteId)}
-            <span className="tabular-nums">
-              {" "}· {c.pts} {tr ? "sayı" : "pts"} · {c.ftm}/{c.fta} {tr ? "serbest atış" : "FT"}
-            </span>
+            {e.actor.athleteId ? (
+              <>
+                {playerButton(e.actor.athleteId)}
+                <span className="tabular-nums">
+                  {" "}· {c.pts} {tr ? "sayı" : "pts"} · {c.ftm}/{c.fta} {tr ? "serbest atış" : "FT"}
+                </span>
+              </>
+            ) : (
+              <span className="font-medium text-text-primary">{teamName(e.teamId)}</span>
+            )}
           </p>
           {reboundLine(e)}
         </>,

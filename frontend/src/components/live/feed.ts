@@ -104,6 +104,9 @@ export function buildFeed(game: LiveGameDetail): FeedEntry[] {
   const athleteTeam = (id: string | undefined) => (id ? game.athletes[id]?.teamId ?? null : null);
   const person = (id: string | undefined): FeedPerson | null =>
     id ? { athleteId: id, teamId: athleteTeam(id), counts: tally.snapshot(id) } : null;
+  // ESPN now and then sends a shot or free throw without its shooter: credit the team, never crash.
+  const shooter = (id: string | undefined, teamId: string | null): FeedPerson =>
+    person(id) ?? { athleteId: null, teamId, counts: tally.snapshot(null) };
   const base = (p: LivePlay, ids: string[], points: number): Base => ({
     id: p.id,
     playIds: ids,
@@ -200,7 +203,7 @@ export function buildFeed(game: LiveGameDetail): FeedEntry[] {
         id: p.id,
         teamId: p.teamId,
         kind: "shot",
-        actor: person(a0)!,
+        actor: shooter(a0, p.teamId),
         made: p.scoring,
         three: p.pointsAttempted === 3,
         shot: shotKind(p),
@@ -271,7 +274,7 @@ export function buildFeed(game: LiveGameDetail): FeedEntry[] {
         ...base(last, ids, points),
         id: p.id,
         kind: "freeThrows",
-        actor: person(a0)!,
+        actor: shooter(a0, p.teamId),
         made,
         attempts,
         technical,
