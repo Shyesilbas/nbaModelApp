@@ -196,6 +196,11 @@
     animation: fade-in 180ms ease-out both;
   }
 
+  /* A live score that just changed (LiveScore): slides in, then the success green fades back to its color. */
+  .animate-score-tick {
+    animation: score-slide 320ms ease-out both, score-flash 1400ms ease-out;
+  }
+
   /* Below-the-fold list groups: skip off-screen layout/paint while reserving height. */
   .offscreen-group {
     content-visibility: auto;
@@ -214,8 +219,18 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
+@keyframes score-slide {
+  from { opacity: 0; transform: translateY(-45%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes score-flash {
+  0%, 35% { color: var(--color-status-success-text); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-in {
+  .animate-fade-in,
+  .animate-score-tick {
     animation: none;
   }
 }

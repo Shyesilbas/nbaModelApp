@@ -24,7 +24,7 @@ import { ShootingSummary } from "./ShootingSummary";
 import { TopPerformers } from "./TopPerformers";
 import { PlayerBoxTable } from "./PlayerBoxTable";
 import { HighlightsTab, type PbpData } from "./HighlightsTab";
-import { Button, Badge, Card, EmptyState, InlineError, Skeleton, Tabs } from "../common";
+import { Button, Badge, Card, EmptyState, InlineError, LiveScore, Skeleton, Tabs } from "../common";
 import { loadPrivateApi, loadPrivateApiFresh } from "../../lib/dataCache";
 import { updateUrlRoute } from "../../lib/router";
 import PlayerPhoto from "../PlayerPhoto";
@@ -662,9 +662,9 @@ export function GameCardDetail({
               {lv ? (
                 <>
                   <div className="flex items-baseline justify-center gap-2 text-4xl font-semibold tabular-nums sm:gap-3 sm:text-5xl">
-                    <span className={lv.away.score > lv.home.score ? "text-accent-blue" : "text-text-primary"}>{lv.away.score}</span>
+                    <LiveScore value={lv.away.score} className={lv.away.score > lv.home.score ? "text-accent-blue" : "text-text-primary"} />
                     <span className="text-2xl font-normal text-text-muted sm:text-3xl">–</span>
-                    <span className={lv.home.score > lv.away.score ? "text-accent-blue" : "text-text-primary"}>{lv.home.score}</span>
+                    <LiveScore value={lv.home.score} className={lv.home.score > lv.away.score ? "text-accent-blue" : "text-text-primary"} />
                   </div>
                   <div className="mt-2">
                     <LiveStatusLabel status={lv.status} />

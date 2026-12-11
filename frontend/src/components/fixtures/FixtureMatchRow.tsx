@@ -1,3 +1,4 @@
+import { LiveScore } from "../common";
 import React from "react";
 import { ChevronRight, RefreshCw } from "lucide-react";
 import TeamLogo from "../TeamLogo";
@@ -159,7 +160,7 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
             </div>
             {showScores && (
               <span className={`text-base tabular-nums ${scoreClass(t.won, t.leading)}`}>
-                {t.score}
+                <LiveScore value={t.score} />
               </span>
             )}
           </div>
@@ -183,9 +184,9 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
           ) : (
             <div className="flex flex-col items-center gap-0.5">
               <div className="inline-flex items-center justify-center gap-1.5 text-base tabular-nums">
-                <span className={scoreClass(awayWon, (awayScore ?? 0) > (homeScore ?? 0))}>{awayScore}</span>
+                <LiveScore value={awayScore} className={scoreClass(awayWon, (awayScore ?? 0) > (homeScore ?? 0))} />
                 <span className="text-xs text-text-muted">-</span>
-                <span className={scoreClass(homeWon, (homeScore ?? 0) > (awayScore ?? 0))}>{homeScore}</span>
+                <LiveScore value={homeScore} className={scoreClass(homeWon, (homeScore ?? 0) > (awayScore ?? 0))} />
               </div>
               {lv && statusText}
             </div>

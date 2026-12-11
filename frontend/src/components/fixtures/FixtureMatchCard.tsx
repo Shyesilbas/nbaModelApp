@@ -1,3 +1,4 @@
+import { LiveScore } from "../common";
 import React from "react";
 import { RefreshCw } from "lucide-react";
 import TeamLogo from "../TeamLogo";
@@ -116,7 +117,7 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
                   : "font-medium text-text-secondary"
             }`}
           >
-            {score ?? "-"}
+            <LiveScore value={score} />
           </span>
         )}
       </div>
