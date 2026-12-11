@@ -8,6 +8,7 @@ import { getTeamShortName } from "../../lib/nbaTeams";
 import { buildFeed, type FeedEntry, type FeedPerson } from "./feed";
 import { LivePlayerGameView } from "./LivePlayerGameView";
 import { periodLabel, playSentence, shotTitle, TURNOVER_TR } from "./playText";
+import { FeedScore } from "./FeedScore";
 
 const PAGE = 30;
 type Filter = "all" | "scoring";
@@ -154,7 +155,7 @@ export function LiveFeed({
       <p className="flex items-center gap-1.5 text-xs tabular-nums text-text-tertiary">
         {t && <TeamLogo abbr={t.abbr} size={14} />}
         <span>
-          {game.away.abbr} {e.awayScore}-{e.homeScore} {game.home.abbr} · {periodLabel(e.period, tr)} {e.clock}
+          <FeedScore entry={e} away={game.away} home={game.home} /> · {periodLabel(e.period, tr)} {e.clock}
         </span>
       </p>
     );

@@ -16,6 +16,7 @@ import {
 } from "./livePlayerStats";
 import { LiveShotChart } from "./LiveShotChart";
 import { periodLabel, playSentence, SHOT_EN, SHOT_TR, shotTitle, statusText, TURNOVER_TR } from "./playText";
+import { FeedScore } from "./FeedScore";
 
 interface Photo {
   playerId: number;
@@ -310,7 +311,7 @@ export function LivePlayerGameView({
       >
         <div className="min-w-0 flex-1 space-y-0.5">
           <p className="text-xs tabular-nums text-text-tertiary">
-            {periodLabel(e.period, tr)} {e.clock} · {game.away.abbr} {e.awayScore}-{e.homeScore} {game.home.abbr}
+            {periodLabel(e.period, tr)} {e.clock} · <FeedScore entry={e} away={game.away} home={game.home} />
           </p>
           <p className={`text-sm font-medium ${accent ? "text-accent-blue" : "text-text-primary"}`}>{title}</p>
           {detail && <p className="text-xs text-text-secondary">{detail}</p>}
