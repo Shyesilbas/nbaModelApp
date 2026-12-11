@@ -18,7 +18,7 @@ export function LiveGameCardDetail({
   const { language } = useLanguage();
   const tr = language === "tr";
   const [reloadKey, setReloadKey] = useState(0);
-  const { game, error, freshIds } = useLiveGame(eventId, reloadKey, base);
+  const { game, error, freshIds, pushing } = useLiveGame(eventId, reloadKey, base);
 
   // The browser tab title follows the score while the game is open.
   useEffect(() => {
@@ -41,13 +41,17 @@ export function LiveGameCardDetail({
     );
   }
 
-  const note = isMockBase(base)
+  const note = pushing
     ? tr
-      ? "Yerel test akışı"
-      : "Local test feed"
-    : tr
-      ? `Canlı, ${GAME_MS / 1000} saniyede bir güncellenir`
-      : `Live, refreshed every ${GAME_MS / 1000} seconds`;
+      ? "Canlı, anlık güncellenir"
+      : "Live, updated as it happens"
+    : isMockBase(base)
+      ? tr
+        ? "Yerel test akışı"
+        : "Local test feed"
+      : tr
+        ? `Canlı, ${GAME_MS / 1000} saniyede bir güncellenir`
+        : `Live, refreshed every ${GAME_MS / 1000} seconds`;
 
   return (
     <div className="space-y-4">

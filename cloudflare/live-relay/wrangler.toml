@@ -11,5 +11,15 @@ keep_vars = true
 [triggers]
 crons = ["*/5 * * * *"]
 
+# Live push hub (src/hub.js): one Durable Object holds the WebSockets of open live game pages.
+# SQLite-backed, as the free plan requires.
+[[durable_objects.bindings]]
+name = "LIVE_HUB"
+class_name = "LiveHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LiveHub"]
+
 [observability]
 enabled = true

@@ -53,6 +53,7 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 - **Önbellek:** Her cevap Cloudflare'in kenar sunucusunda 3 saniye tutulur (`CACHE_SECONDS`). Maçı kaç kişi izlerse izlesin, ESPN her adres için 3 saniyede en fazla bir istek görür.
 - **Kim kullanabilir:** Sadece `https://nbamodel.app`, `https://www.nbamodel.app`, `https://shyesilbas.github.io` ve localhost/127.0.0.1 kaynaklı tarayıcılar cevap alır. Başka bir siteden gelen istek, ESPN'e gidilmeden 403 alır; böylece başkası günlük kotayı harcayamaz. Origin başlığı olmayan istekler (curl, adresi doğrudan açmak) test için cevaplanır.
 - Cevaplara `X-Upstream-Status` başlığı eklenir; ESPN'in verdiği durum kodunu gösterir.
+- **Canlı push (`/live/ws`, [`hub.js`](../cloudflare/live-relay/src/hub.js)):** Açık bir canlı maç sayfası, polling yerine tek bir WebSocket ile bağlanabilir. Bağlantılar tek bir Durable Object'e (`LiveHub`, SQLite tabanlı, ücretsiz planın şartı) gider. Nesne 2 saniyede bir yalnızca izleyicisi olan maçların özetini ESPN'den çeker, sitenin okuduğu dört alana (header, boxscore, plays, winprobability) indirger ve değiştiyse gönderir: bağlanınca ve arada bir tüm maç (`full`), arada yalnızca yeni oyunlar ve güncel başlık/kutu skoru (`delta`). Kimse bağlı değilse alarm kurulmaz ve nesne uyur. Neden tek nesne: ücretsiz plan günde 13.000 GB-sn çalışma süresi veriyor; maç başına ayrı nesne kalabalık bir gecede bunu aşar, tek nesne bütün geceyi karşılar. Böylece Worker isteği izleyici sayısıyla büyümez: her izleyici yalnızca bağlanırken bir istek harcar.
 
 ### Frontend bağlantısı
 
@@ -63,6 +64,8 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 - [`frontend/src/components/live/`](../frontend/src/components/live/):
   - Fikstür, bugünün ve dünün bitmemiş maçlarını 5 saniyede bir sorar. Açık maç detayı 3 saniyede bir sorulur (ESPN cevabını zaten 7 saniye önbellekte tutar); o sırada liste 30 saniyede bir sorulur. Sekme gizliyse sorgu durur.
   - Canlı maç detayı (`LiveGameCardDetail`), bitmiş maçla aynı sayfayı kullanır. Sekmeler: Akış, Maç, iki takım.
+  - Push açıksa (`frontend/src/api/livePush.ts`) maç detayı WebSocket'i kullanır ve "Canlı, anlık güncellenir" yazar. Bağlantı koparsa 3 saniyelik polling devralır ve bağlantı 2 saniyeden 30 saniyeye uzayan aralıklarla yeniden denenir. Anahtar: `?push=1` bu sekmede açar, `?push=0` kapatır, `?push=ws://127.0.0.1:8787` yerel `wrangler dev` hub'ına bağlar; seçim yoksa `PUSH_DEFAULT` geçerlidir.
+- **Push'u yerelde denemek:** Tekrar oynatıcı açıkken `npx wrangler@4 dev --config cloudflare/live-relay/wrangler.toml --port 8787 --var ESPN_BASE:http://127.0.0.1:8010/espn` hub'ı tekrar oynatıcıya bağlar; Mock Live sayfasını `?push=ws://127.0.0.1:8787` ile açın.
 - **Yerel test:** `scripts/start_all.sh`, ESPN'i taklit eden tekrar oynatıcıyı (`scripts/ops/mock_live_espn.py`, port 8010) da başlatır. Sadece localhost'ta görünen "Mock Live" sayfası (`MockLiveTab`) bunu kullanır; Pages sitesinde bu sayfa yoktur.
 
 ### Sorun giderme

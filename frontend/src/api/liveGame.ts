@@ -7,7 +7,7 @@
  */
 import { STATIC_DATA } from "../lib/staticData";
 
-const RELAY_BASE = "https://nba-live.shyesilbas.workers.dev";
+export const RELAY_BASE = "https://nba-live.shyesilbas.workers.dev";
 const BUILD_BASE = (import.meta.env.VITE_LIVE_BASE_URL || RELAY_BASE).replace(/\/$/, "");
 /** The replay mock started by `scripts/start_all.sh`. */
 export const MOCK_BASE = "http://127.0.0.1:8010";
@@ -124,7 +124,7 @@ export interface LiveGameDetail extends LiveGame {
   teamStats: Record<string, Record<string, string>>;
 }
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+export type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 async function getJson(url: string, signal?: AbortSignal): Promise<Json> {
   const res = await fetch(url, { cache: "no-store", signal });
@@ -219,6 +219,11 @@ export async function newMockGame(base = MOCK_BASE): Promise<void> {
 
 export async function fetchLiveGame(eventId: string, signal?: AbortSignal, base = liveBase()): Promise<LiveGameDetail> {
   const body = await getJson(`${base}/espn/summary?event=${encodeURIComponent(eventId)}`, signal);
+  return parseLiveGame(eventId, body);
+}
+
+/** ESPN game summary (or the push hub's trimmed copy: header, boxscore, plays, winprobability). */
+export function parseLiveGame(eventId: string, body: Json): LiveGameDetail {
   const comp = (body.header?.competitions ?? [])[0];
   if (!comp) throw new Error("Live feed has no game header");
   const game = normalizeCompetition(eventId, comp);

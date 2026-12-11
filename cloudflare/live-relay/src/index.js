@@ -10,6 +10,8 @@
 import { dispatch, tokenStatus } from "./dispatch.js";
 import { keyStatus, settle } from "./settle.js";
 
+export { LiveHub } from "./hub.js";
+
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const CACHE_SECONDS = 3;
 const ALLOWED_ORIGINS = [
@@ -59,6 +61,14 @@ export default {
       return new Response(await cachedStatus(url.pathname, () => check(env)), {
         headers: { ...headers, "Cache-Control": `public, max-age=${STATUS_SECONDS}` },
       });
+    }
+    // Live push: the page's WebSocket goes to the one hub object (hub.js), which sends each change.
+    if (url.pathname === "/live/ws") {
+      if (request.headers.get("Upgrade") !== "websocket") {
+        return new Response("Expected a WebSocket", { status: 426, headers });
+      }
+      const hub = env.LIVE_HUB.get(env.LIVE_HUB.idFromName("hub"));
+      return hub.fetch(request);
     }
     if (url.pathname !== "/espn/scoreboard" && url.pathname !== "/espn/summary") {
       return new Response("Not found", { status: 404, headers });
