@@ -8,7 +8,7 @@
  */
 import { RELAY_BASE } from "./liveGame";
 
-const PUSH_DEFAULT = false;
+const PUSH_DEFAULT = true;
 const KEY = "nba-live-push";
 
 /**
