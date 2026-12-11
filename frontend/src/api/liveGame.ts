@@ -84,6 +84,8 @@ export interface LiveAthlete {
   shortName: string;
   teamId: string;
   starter: boolean;
+  /** On the floor right now (ESPN "active"); ESPN keeps the last five set after the final buzzer. */
+  onCourt: boolean;
   jersey: string | null;
   headshot: string | null;
   /** ESPN box score line by column name (MIN, PTS, FG "5-9", 3PT, FT, REB, ...); null when ESPN sends none. */
@@ -236,6 +238,7 @@ export async function fetchLiveGame(eventId: string, signal?: AbortSignal, base 
           shortName: String(a.shortName ?? a.displayName ?? ""),
           teamId,
           starter: Boolean(row.starter),
+          onCourt: row.active === true,
           jersey: a.jersey ? String(a.jersey) : null,
           headshot: a.headshot?.href ? String(a.headshot.href) : null,
           stats: values.length > 0 && names.length === values.length

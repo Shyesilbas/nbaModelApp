@@ -97,6 +97,8 @@ export function buildLiveBox(game: LiveGameDetail, nbaId: (a: LiveAthlete | unde
   game.plays.forEach((p) => tally.apply(p));
   const seconds = fromEspn ? null : minutesFromPlays(game);
   const gid = `live-${game.id}`;
+  // Who is on the floor only means something while the game is on (ESPN keeps the last five after it).
+  const live = game.status.state === "in" && athletes.filter((a) => a.onCourt).length > 0;
   const abbrOf = (teamId: string) => (teamId === game.home.id ? game.home.abbr : game.away.abbr);
 
   const row = (a: LiveAthlete): PlayerBoxScore => {
@@ -108,6 +110,7 @@ export function buildLiveBox(game: LiveGameDetail, nbaId: (a: LiveAthlete | unde
       ESPN_ATHLETE_ID: a.id,
       PLAYER_NAME: a.name,
       IS_STARTER: a.starter ? 1 : 0,
+      ...(live ? { ON_COURT: a.onCourt ? 1 : 0 } : {}),
     };
     if (fromEspn) {
       const s = a.stats ?? {};

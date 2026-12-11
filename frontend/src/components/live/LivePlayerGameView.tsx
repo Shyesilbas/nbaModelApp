@@ -110,6 +110,8 @@ export function LivePlayerGameView({
   const [selectedStintIdx, setSelectedStintIdx] = useState<number | null>(null);
 
   const stats = useMemo(() => computeLivePlayerStats(game, athleteId, entries), [game, athleteId, entries]);
+  const espnFloor = Object.values(game.athletes).some((a) => a.onCourt);
+  const onFloor = espnFloor ? Boolean(game.athletes[athleteId]?.onCourt) : Boolean(stats?.onFloor);
 
   const teammateOptions = useMemo(() => {
     const cur = game.athletes[athleteId];
@@ -402,11 +404,12 @@ export function LivePlayerGameView({
               </h2>
               {game.status.state === "in" && (
                 <span className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
+                  {/* ESPN's on-floor flag when the feed has one (same as the team table), else the play log. */}
                   <span
-                    className={`h-1.5 w-1.5 rounded-full ${stats.onFloor ? "bg-status-success-text" : "bg-text-muted"}`}
+                    className={`h-1.5 w-1.5 rounded-full ${onFloor ? "bg-status-success-text" : "bg-text-muted"}`}
                     aria-hidden="true"
                   />
-                  {stats.onFloor ? (tr ? "Sahada" : "On court") : tr ? "Kenarda" : "On bench"}
+                  {onFloor ? (tr ? "Sahada" : "On court") : tr ? "Kenarda" : "On bench"}
                 </span>
               )}
             </div>

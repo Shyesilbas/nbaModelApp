@@ -29,6 +29,8 @@ export interface PlayerBoxScore {
   ESPN_ATHLETE_ID?: string | null;
   PLAYER_NAME: string;
   IS_STARTER?: number | null;
+  /** Live games only: 1 for the five on the floor now, 0 for the rest; absent otherwise. */
+  ON_COURT?: number | null;
   MIN: number | null;
   PTS: number | null;
   FGM?: number | null;

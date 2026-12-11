@@ -87,7 +87,18 @@ export function PlayerBoxTable({
       return (b.PTS ?? 0) - (a.PTS ?? 0);
     });
 
+  // Live games split by who is on the floor now instead of who started.
+  const live = players.some((p) => p.ON_COURT === 1);
   const { starters, bench, inactive } = useMemo(() => {
+    if (live) {
+      const onCourt = players.filter((p) => p.ON_COURT === 1);
+      const sat = players.filter((p) => p.ON_COURT !== 1);
+      return {
+        starters: sortRows(onCourt),
+        bench: sortRows(sat.filter((p) => parseMinutes(p.MIN) > 0)),
+        inactive: sat.filter((p) => parseMinutes(p.MIN) <= 0),
+      };
+    }
     const played = players.filter((p) => parseMinutes(p.MIN) > 0);
     return {
       starters: sortRows(played.filter((p) => p.IS_STARTER === 1)),
@@ -95,10 +106,10 @@ export function PlayerBoxTable({
       inactive: players.filter((p) => parseMinutes(p.MIN) <= 0),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [players, sortCol, sortDir]);
+  }, [players, sortCol, sortDir, live]);
 
-  const hasStarterInfo = players.some((p) => p.IS_STARTER === 1);
-  const played = players.filter((p) => parseMinutes(p.MIN) > 0);
+  const hasStarterInfo = live || players.some((p) => p.IS_STARTER === 1);
+  const played = players.filter((p) => parseMinutes(p.MIN) > 0 || p.ON_COURT === 1);
   const sum = (k: keyof PlayerBoxScore) => played.reduce((a, p) => a + (Number(p[k]) || 0), 0);
   const maxOf = (k: keyof PlayerBoxScore) => Math.max(0, ...played.map((p) => Number(p[k]) || 0));
   const maxPts = maxOf("PTS");
@@ -175,10 +186,14 @@ export function PlayerBoxTable({
     );
   };
 
-  const groupLabel = (label: string, count: number) => (
+  const groupLabel = (label: string, count: number, onCourt = false) => (
     <tr className="bg-background-secondary">
-      <td colSpan={STAT_COLUMNS.length + 1} className="sticky left-0 px-3 py-1.5 text-xs font-medium text-text-secondary">
-        {label} <span className="tabular-nums text-text-muted">{count}</span>
+      <td colSpan={STAT_COLUMNS.length + 1} className="px-3 py-1.5 text-xs font-medium text-text-secondary">
+        {/* The cell spans the whole row, so the label itself sticks to stay in view when the table scrolls. */}
+        <span className="sticky left-3 inline-flex items-center gap-1.5">
+          {onCourt && <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-status-success" />}
+          {label} <span className="tabular-nums text-text-muted">{count}</span>
+        </span>
       </td>
     </tr>
   );
@@ -243,9 +258,12 @@ export function PlayerBoxTable({
             </tr>
           ) : hasStarterInfo ? (
             <>
-              {starters.length > 0 && groupLabel(tr ? "İlk 5" : "Starters", starters.length)}
+              {starters.length > 0 &&
+                (live
+                  ? groupLabel(tr ? "Sahada" : "On the floor", starters.length, true)
+                  : groupLabel(tr ? "İlk 5" : "Starters", starters.length))}
               {starters.map(renderRow)}
-              {bench.length > 0 && groupLabel(tr ? "Yedekler" : "Bench", bench.length)}
+              {bench.length > 0 && groupLabel(live ? (tr ? "Kenarda" : "On the bench") : tr ? "Yedekler" : "Bench", bench.length)}
               {bench.map(renderRow)}
             </>
           ) : (

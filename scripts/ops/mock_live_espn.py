@@ -187,11 +187,24 @@ class Replay:
         summary["plays"] = shown
         ids = {p["id"] for p in shown}
         summary["winprobability"] = [w for w in summary.get("winprobability") or [] if w.get("playId") in ids]
+        # ESPN marks the five on the floor as "active"; replay that from the starters and the
+        # substitutions shown so far ("X enters the game for Y": participants [in, out]).
+        on_floor = {str(row["athlete"]["id"])
+                    for group in (summary.get("boxscore") or {}).get("players") or []
+                    for stats in group.get("statistics") or []
+                    for row in stats.get("athletes") or [] if row.get("starter")}
+        for p in shown:
+            if (p.get("type") or {}).get("text") == "Substitution":
+                ids = [str((x.get("athlete") or {}).get("id")) for x in p.get("participants") or []]
+                if len(ids) == 2:
+                    on_floor.discard(ids[1])
+                    on_floor.add(ids[0])
         for group in (summary.get("boxscore") or {}).get("players") or []:
             for stats in group.get("statistics") or []:
                 stats["totals"] = []
                 for row in stats.get("athletes") or []:
                     row["stats"] = []
+                    row["active"] = str(row["athlete"]["id"]) in on_floor
         for group in (summary.get("boxscore") or {}).get("teams") or []:
             group["statistics"] = []
         for key in ("leaders", "article", "news", "videos", "odds", "pickcenter", "againstTheSpread", "standings"):
