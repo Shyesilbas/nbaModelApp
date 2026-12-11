@@ -5,9 +5,12 @@
 //   plan's daily duration allowance (13,000 GB-s) covers one object for a whole night, not a dozen.
 // - Each socket is tagged with its ESPN event id. An alarm every POLL_MS fetches the summary of each
 //   game that has a socket, trims it to what the site reads and, when it changed, sends it on.
-// - First message is the whole game ("full"); later ones carry the header, box score, win probability
-//   tail and only the plays that are new ("delta"). Any change to an earlier play, and every
-//   FULL_EVERY-th update, sends "full" again so a page cannot drift.
+// - First message is the whole game ("full", with its sequence number). Later ones are a "patch" that
+//   carries only the fields that changed since the previous sequence number (`diff`): a new play and a
+//   few box score cells are 1-3 KB instead of the whole box score. A client that sees a gap in the
+//   numbers reconnects and gets "full" again, so a page cannot drift.
+// - Clients that connect without `v=2` (pages still running the code from before patches) get the
+//   older "delta" message instead (`legacyMessage`); drop it once no such page can be open.
 // - Each game is checked as often as it can change (`delayFor`): every 2 s in play, every 10 s in the
 //   short breaks, not at all for the first 10 minutes of halftime (it lasts 15), every 30 s before
 //   tip-off and after the final. The alarm sleeps until the next game is due or a heartbeat is.
@@ -23,6 +26,8 @@ const IDLE_POLL_MS = 30_000;
 /** Keeps idle sockets (halftime) from being closed by proxies; clients ignore it. */
 const HEARTBEAT_MS = 30_000;
 const FULL_EVERY = 20;
+/** Tag on sockets that understand "patch" messages. */
+const PATCH_TAG = "p2";
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 
 /** The parts of ESPN's summary the site reads (frontend/src/api/liveGame.ts parseLiveGame). */
@@ -36,6 +41,53 @@ function trim(body) {
 }
 
 const statusOf = (game) => game.header?.competitions?.[0]?.status?.type ?? {};
+
+const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+
+/**
+ * Smallest description of how `a` became `b`, or undefined when equal. Forms:
+ * `{"=": value}` replace; `{"o": {key: patch}, "x": [removed keys]}` object; `{"a": {index: patch},
+ * "l": length}` array (new items are replacements past the old end). An array patch larger than the
+ * array itself is sent as a replacement. Applied by frontend/src/api/livePush.ts applyPatch.
+ */
+export function diff(a, b) {
+  if (a === b) return undefined;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    const changes = {};
+    let any = a.length !== b.length;
+    for (let i = 0; i < b.length; i += 1) {
+      const d = i < a.length ? diff(a[i], b[i]) : { "=": b[i] };
+      if (d !== undefined) {
+        changes[i] = d;
+        any = true;
+      }
+    }
+    if (!any) return undefined;
+    const patch = { a: changes, l: b.length };
+    return JSON.stringify(patch).length < JSON.stringify(b).length ? patch : { "=": b };
+  }
+  if (isObject(a) && isObject(b)) {
+    const changes = {};
+    const removed = [];
+    let any = false;
+    for (const k of Object.keys(b)) {
+      const d = k in a ? diff(a[k], b[k]) : { "=": b[k] };
+      if (d !== undefined) {
+        changes[k] = d;
+        any = true;
+      }
+    }
+    for (const k of Object.keys(a)) {
+      if (!(k in b)) {
+        removed.push(k);
+        any = true;
+      }
+    }
+    if (!any) return undefined;
+    return removed.length ? { o: changes, x: removed } : { o: changes };
+  }
+  return { "=": b };
+}
 
 /** Milliseconds until a game is worth fetching again, from its status (and when halftime began). */
 function delayFor(entry, now) {
@@ -60,7 +112,8 @@ export class LiveHub {
     if (!/^\d{1,12}$/.test(eventId)) return new Response("Bad event id", { status: 400 });
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    this.ctx.acceptWebSocket(server, [eventId]);
+    const patches = new URL(request.url).searchParams.get("v") === "2";
+    this.ctx.acceptWebSocket(server, patches ? [eventId, PATCH_TAG] : [eventId]);
 
     // Answer at once: from memory when another page already follows this game, else fetched now.
     let entry = this.games.get(eventId);
@@ -71,7 +124,7 @@ export class LiveHub {
         server.send(JSON.stringify({ type: "error", message: String(err.message ?? err) }));
       }
     }
-    if (entry) server.send(JSON.stringify({ type: "full", game: entry.game }));
+    if (entry) server.send(JSON.stringify({ type: "full", seq: entry.seq, game: entry.game }));
     // A new game must not wait for an alarm set far ahead (another game at halftime).
     const alarm = await this.ctx.storage.getAlarm();
     if (alarm === null || alarm > Date.now() + POLL_MS) await this.ctx.storage.setAlarm(Date.now() + POLL_MS);
@@ -105,6 +158,7 @@ export class LiveHub {
       text,
       playIds: game.plays.map((p) => String(p.id)),
       updates: before ? before.updates : 0,
+      seq: before ? before.seq + (before.text === text ? 0 : 1) : 1,
       checkedAt: now,
       // When halftime was first seen, so its quiet stretch is measured from the buzzer.
       breakSince,
@@ -117,7 +171,15 @@ export class LiveHub {
     return entry;
   }
 
-  messageFor(entry) {
+  /** Patch from the previous version to this one, for sockets tagged PATCH_TAG. */
+  patchFor(entry) {
+    const before = entry.changedFrom;
+    if (!before) return { type: "full", seq: entry.seq, game: entry.game };
+    return { type: "patch", from: before.seq, seq: entry.seq, patch: diff(before.game, entry.game) ?? {} };
+  }
+
+  /** Older "delta" message for pages from before patches. */
+  legacyMessage(entry) {
     const before = entry.changedFrom;
     entry.updates += 1;
     const old = before?.playIds ?? [];
@@ -137,7 +199,7 @@ export class LiveHub {
 
   async alarm() {
     const sockets = this.ctx.getWebSockets();
-    const watched = new Set(sockets.flatMap((ws) => this.ctx.getTags(ws)));
+    const watched = new Set(sockets.flatMap((ws) => this.ctx.getTags(ws)).filter((t) => t !== PATCH_TAG));
     for (const id of this.games.keys()) if (!watched.has(id)) this.games.delete(id);
     if (watched.size === 0) return; // nobody watching: no next alarm, the object can sleep
 
@@ -149,10 +211,17 @@ export class LiveHub {
         try {
           const changed = await this.refresh(eventId);
           if (!changed) return;
-          const text = JSON.stringify(this.messageFor(changed));
+          let patchText = null;
+          let legacyText = null;
           for (const ws of this.ctx.getWebSockets(eventId)) {
             try {
-              ws.send(text);
+              if (this.ctx.getTags(ws).includes(PATCH_TAG)) {
+                patchText ??= JSON.stringify(this.patchFor(changed));
+                ws.send(patchText);
+              } else {
+                legacyText ??= JSON.stringify(this.legacyMessage(changed));
+                ws.send(legacyText);
+              }
             } catch {
               // a socket closing right now; its close handler cleans up
             }

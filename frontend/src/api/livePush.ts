@@ -32,3 +32,24 @@ export function pushUrl(base: string): string | null {
   if (s !== "1" || base !== RELAY_BASE) return null;
   return `${RELAY_BASE.replace(/^http/, "ws")}/live/ws`;
 }
+
+/**
+ * Apply a hub patch (cloudflare/live-relay/src/hub.js `diff`) to a game and return the new game.
+ * Unchanged branches are shared with the old value; nothing is mutated.
+ */
+export function applyPatch(value: unknown, patch: unknown): unknown {
+  if (!patch || typeof patch !== "object") return value;
+  const p = patch as { "="?: unknown; o?: Record<string, unknown>; x?: string[]; a?: Record<string, unknown>; l?: number };
+  if ("=" in p) return p["="];
+  if (p.a) {
+    const out = Array.isArray(value) ? value.slice(0, p.l) : [];
+    for (const [i, sub] of Object.entries(p.a)) out[Number(i)] = applyPatch(out[Number(i)], sub);
+    if (typeof p.l === "number") out.length = p.l;
+    return out;
+  }
+  const base = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+  const out: Record<string, unknown> = { ...base };
+  for (const [k, sub] of Object.entries(p.o ?? {})) out[k] = applyPatch(base[k], sub);
+  for (const k of p.x ?? []) delete out[k];
+  return out;
+}

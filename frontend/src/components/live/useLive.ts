@@ -9,7 +9,7 @@ import {
   type LiveGame,
   type LiveGameDetail,
 } from "../../api/liveGame";
-import { pushUrl } from "../../api/livePush";
+import { applyPatch, pushUrl } from "../../api/livePush";
 
 /** List refresh while the fixture list is on screen; ESPN itself refreshes about every 9 seconds. */
 export const SCOREBOARD_MS = 5_000;
@@ -123,19 +123,23 @@ function usePush(url: string | null, eventId: string | null, reloadKey: number):
     if (!url || !eventId || !key) return;
     let ws: WebSocket | null = null;
     let raw: Json | null = null;
+    let seq = 0;
     let retry = 0;
     let timer: number | undefined;
     let stopped = false;
 
     const apply = (msg: Json) => {
-      if (msg.type === "full") raw = msg.game;
-      else if (msg.type === "delta" && raw) {
-        raw = {
-          header: msg.header,
-          boxscore: msg.boxscore,
-          plays: [...(raw.plays ?? []), ...(msg.plays ?? [])],
-          winprobability: [...(raw.winprobability ?? []).slice(0, msg.winprobabilityFrom), ...(msg.winprobability ?? [])],
-        };
+      if (msg.type === "full") {
+        raw = msg.game;
+        seq = msg.seq;
+      } else if (msg.type === "patch" && raw) {
+        if (msg.from !== seq) {
+          // a missed update: reconnect, the hub starts every connection with the whole game
+          ws?.close(4000, "gap");
+          return;
+        }
+        raw = applyPatch(raw, msg.patch) as Json;
+        seq = msg.seq;
       } else return;
       const data = parseLiveGame(eventId, raw as Json);
       setState((s) => ({ key, data, prev: s?.key === key ? s.data : undefined, open: true }));
@@ -143,7 +147,8 @@ function usePush(url: string | null, eventId: string | null, reloadKey: number):
 
     const connect = () => {
       if (stopped || document.visibilityState === "hidden") return;
-      ws = new WebSocket(`${url}?event=${encodeURIComponent(eventId)}`);
+      // v=2: this page applies "patch" messages (only the changed fields).
+      ws = new WebSocket(`${url}?event=${encodeURIComponent(eventId)}&v=2`);
       ws.onmessage = (ev) => {
         retry = 0;
         try {
