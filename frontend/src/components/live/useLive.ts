@@ -5,7 +5,11 @@ import { fetchLiveGame, fetchLiveScoreboard, liveBase, matchupKey, type LiveGame
 export const SCOREBOARD_MS = 5_000;
 /** List refresh while a game detail is open: only needed to notice that the game has ended. */
 export const SCOREBOARD_BACKGROUND_MS = 30_000;
-export const GAME_MS = 5_000;
+/**
+ * Open game refresh. ESPN caches its answer for 7 seconds and the relay adds nothing measurable, so
+ * this interval is the only delay the app adds: 3 s keeps it small without doubling relay requests.
+ */
+export const GAME_MS = 3_000;
 
 interface PollResult<T> {
   key: string;

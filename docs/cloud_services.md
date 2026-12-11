@@ -61,7 +61,7 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
   - `fetchLiveScoreboard` ve `fetchLiveGame` ESPN cevabını uygulamanın tiplerine çevirir.
   - `liveOverlay`, canlı skorun kayıtlı skorun yerine ne zaman geçeceğine karar verir.
 - [`frontend/src/components/live/`](../frontend/src/components/live/):
-  - Fikstür, bugünün ve dünün bitmemiş maçlarını 5 saniyede bir sorar. Bir maç detayı açıkken liste 30 saniyede bir sorulur; sekme gizliyse sorgu durur.
+  - Fikstür, bugünün ve dünün bitmemiş maçlarını 5 saniyede bir sorar. Açık maç detayı 3 saniyede bir sorulur (ESPN cevabını zaten 7 saniye önbellekte tutar); o sırada liste 30 saniyede bir sorulur. Sekme gizliyse sorgu durur.
   - Canlı maç detayı (`LiveGameCardDetail`), bitmiş maçla aynı sayfayı kullanır. Sekmeler: Akış, Maç, iki takım.
 - **Yerel test:** `scripts/start_all.sh`, ESPN'i taklit eden tekrar oynatıcıyı (`scripts/ops/mock_live_espn.py`, port 8010) da başlatır. Sadece localhost'ta görünen "Mock Live" sayfası (`MockLiveTab`) bunu kullanır; Pages sitesinde bu sayfa yoktur.
 
