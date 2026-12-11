@@ -1,82 +1,82 @@
 {
   "season": "2026-27",
-  "generated_utc": "2026-12-10T09:51:34Z",
+  "generated_utc": "2026-12-11T06:41:45Z",
   "production_release": "v15",
-  "ledger_rows": 340,
-  "graded": 340,
+  "ledger_rows": 353,
+  "graded": 353,
   "pending": 0,
   "invalid_late": 0,
-  "last_game_date": "2026-12-08",
+  "last_game_date": "2026-12-10",
   "current_live": {
-    "games": 296,
-    "accuracy": 0.652,
-    "brier": 0.2151,
-    "log_loss": 0.6206,
-    "home_win_rate": 0.5203,
-    "mae_total": 15.55,
-    "mae_margin": 11.04,
-    "elo_games": 296,
-    "elo_brier": 0.2151,
-    "elo_accuracy": 0.6622,
-    "roc_auc": 0.7199,
-    "elo_auc": 0.7171,
+    "games": 309,
+    "accuracy": 0.644,
+    "brier": 0.2189,
+    "log_loss": 0.6292,
+    "home_win_rate": 0.5178,
+    "mae_total": 15.42,
+    "mae_margin": 11.26,
+    "elo_games": 309,
+    "elo_brier": 0.2195,
+    "elo_accuracy": 0.6537,
+    "roc_auc": 0.7075,
+    "elo_auc": 0.7049,
     "auc_vs_elo": {
-      "mean_diff": 0.00281,
-      "ci_low": -0.02917,
-      "ci_high": 0.0327,
+      "mean_diff": 0.00254,
+      "ci_low": -0.02818,
+      "ci_high": 0.02917,
       "level": 0.95,
-      "n": 296,
-      "blocks": 42,
-      "p_model_better": 0.566
+      "n": 309,
+      "blocks": 43,
+      "p_model_better": 0.567
     },
     "brier_vs_elo": {
-      "mean_diff": 1e-05,
-      "ci_low": -0.0092,
-      "ci_high": 0.00978,
+      "mean_diff": -0.00053,
+      "ci_low": -0.00979,
+      "ci_high": 0.00892,
       "level": 0.95,
-      "n": 296,
-      "blocks": 42,
-      "p_model_better": 0.4995
+      "n": 309,
+      "blocks": 43,
+      "p_model_better": 0.5445
     },
-    "baseline_games": 292,
-    "base_mae_total": 15.08,
-    "base_mae_margin": 11.31,
+    "baseline_games": 305,
+    "base_mae_total": 14.97,
+    "base_mae_margin": 11.51,
     "total_vs_last10": {
-      "mean_diff": 0.46042,
-      "ci_low": -0.19569,
-      "ci_high": 1.13675,
+      "mean_diff": 0.43326,
+      "ci_low": -0.15913,
+      "ci_high": 1.04568,
       "level": 0.95,
-      "n": 292,
-      "blocks": 42,
-      "p_model_better": 0.0935
+      "n": 305,
+      "blocks": 43,
+      "p_model_better": 0.0805
     },
     "margin_vs_last10": {
-      "mean_diff": -0.2509,
-      "ci_low": -0.7478,
-      "ci_high": 0.2544,
+      "mean_diff": -0.22801,
+      "ci_low": -0.68204,
+      "ci_high": 0.26182,
       "level": 0.95,
-      "n": 292,
-      "blocks": 42,
-      "p_model_better": 0.836
+      "n": 305,
+      "blocks": 43,
+      "p_model_better": 0.83
     },
     "bands": [
       {
         "label": "50-60%",
-        "games": 85,
-        "mean_confidence": 0.5444,
-        "accuracy": 0.5176
+        "games": 89,
+        "mean_confidence": 0.5438,
+        "accuracy": 0.5169
       },
       {
         "label": "60-70%",
-        "games": 95,
-        "mean_confidence": 0.646,
-        "accuracy": 0.6526
+        "games": 100,
+        "mean_confidence": 0.6455,
+        "accuracy": 0.65
       },
       {
         "label": "70-80%",
-        "games": 79,
-        "mean_confidence": 0.7476,
-        "accuracy": 0.7215
+        "games": 83,
+        "mean_confidence": 0.7479,
+        "accuracy": 0.6988
       },
       {
         "label": "80-100%",
@@ -84,78 +84,185 @@
         "mean_confidence": 0.8442,
         "accuracy": 0.8108
       }
-    ]
+    ],
+    "margin_tracking": {
+      "bands": [
+        {
+          "label": "0-3",
+          "games": 91,
+          "mean_predicted": 1.46,
+          "mean_actual": 0.14,
+          "favorite_won": 0.5385,
+          "line_held": 0.4945,
+          "both": 0.033,
+          "expected_favorite_won": 0.5428,
+          "expected_line_held": 0.5001,
+          "expected_both": 0.0429,
+          "within_3": 0.1429,
+          "within_6": 0.3297,
+          "baseline_games": 89,
+          "base_within_3": 0.1124,
+          "base_within_6": 0.2697
+        },
+        {
+          "label": "3-6",
+          "games": 87,
+          "mean_predicted": 4.42,
+          "mean_actual": 4.84,
+          "favorite_won": 0.6322,
+          "line_held": 0.4483,
+          "both": 0.0805,
+          "expected_favorite_won": 0.6271,
+          "expected_line_held": 0.5028,
+          "expected_both": 0.1299,
+          "within_3": 0.2299,
+          "within_6": 0.3333,
+          "baseline_games": 87,
+          "base_within_3": 0.1494,
+          "base_within_6": 0.3448
+        },
+        {
+          "label": "6-10",
+          "games": 86,
+          "mean_predicted": 7.87,
+          "mean_actual": 5.5,
+          "favorite_won": 0.686,
+          "line_held": 0.5465,
+          "both": 0.2326,
+          "expected_favorite_won": 0.7179,
+          "expected_line_held": 0.5009,
+          "expected_both": 0.2188,
+          "within_3": 0.2093,
+          "within_6": 0.4535,
+          "baseline_games": 84,
+          "base_within_3": 0.1786,
+          "base_within_6": 0.3214
+        },
+        {
+          "label": "10+",
+          "games": 45,
+          "mean_predicted": 12.86,
+          "mean_actual": 11.4,
+          "favorite_won": 0.8222,
+          "line_held": 0.6,
+          "both": 0.4222,
+          "expected_favorite_won": 0.8248,
+          "expected_line_held": 0.5023,
+          "expected_both": 0.3271,
+          "within_3": 0.1556,
+          "within_6": 0.3778,
+          "baseline_games": 45,
+          "base_within_3": 0.1333,
+          "base_within_6": 0.4
+        }
+      ],
+      "all": {
+        "games": 309,
+        "mean_predicted": 5.74,
+        "mean_actual": 4.6,
+        "favorite_won": 0.6472,
+        "line_held": 0.5113,
+        "both": 0.1586,
+        "expected_favorite_won": 0.6563,
+        "expected_line_held": 0.5014,
+        "expected_both": 0.1577,
+        "within_3": 0.1877,
+        "within_6": 0.3722,
+        "baseline_games": 305,
+        "base_within_3": 0.1443,
+        "base_within_6": 0.3246
+      },
+      "sigma": 13.59,
+      "within_3_vs_last10": {
+        "mean_diff": 0.03934,
+        "ci_low": 0.0,
+        "ci_high": 0.08027,
+        "level": 0.95,
+        "n": 305,
+        "blocks": 43,
+        "p_model_better": 0.0225
+      },
+      "within_6_vs_last10": {
+        "mean_diff": 0.0459,
+        "ci_low": 0.0,
+        "ci_high": 0.08824,
+        "level": 0.95,
+        "n": 305,
+        "blocks": 43,
+        "p_model_better": 0.0215
+      }
+    }
   },
   "all_valid": {
-    "games": 340,
-    "accuracy": 0.6353,
-    "brier": 0.2188,
-    "log_loss": 0.6286,
-    "home_win_rate": 0.5118,
-    "mae_total": 15.49,
-    "mae_margin": 11.33,
-    "elo_games": 340,
-    "elo_brier": 0.2172,
-    "elo_accuracy": 0.65,
-    "roc_auc": 0.7125,
-    "elo_auc": 0.7158,
+    "games": 353,
+    "accuracy": 0.6289,
+    "brier": 0.222,
+    "log_loss": 0.6358,
+    "home_win_rate": 0.5099,
+    "mae_total": 15.37,
+    "mae_margin": 11.5,
+    "elo_games": 353,
+    "elo_brier": 0.2209,
+    "elo_accuracy": 0.6431,
+    "roc_auc": 0.7013,
+    "elo_auc": 0.7045,
     "auc_vs_elo": {
-      "mean_diff": -0.00325,
-      "ci_low": -0.03109,
-      "ci_high": 0.02226,
+      "mean_diff": -0.00324,
+      "ci_low": -0.02985,
+      "ci_high": 0.02377,
       "level": 0.95,
-      "n": 340,
-      "blocks": 48,
-      "p_model_better": 0.39
+      "n": 353,
+      "blocks": 49,
+      "p_model_better": 0.379
     },
     "brier_vs_elo": {
-      "mean_diff": 0.00164,
-      "ci_low": -0.00697,
-      "ci_high": 0.01101,
+      "mean_diff": 0.00111,
+      "ci_low": -0.00739,
+      "ci_high": 0.01011,
       "level": 0.95,
-      "n": 340,
-      "blocks": 48,
-      "p_model_better": 0.338
+      "n": 353,
+      "blocks": 49,
+      "p_model_better": 0.391
     },
-    "baseline_games": 292,
-    "base_mae_total": 15.08,
-    "base_mae_margin": 11.31,
+    "baseline_games": 305,
+    "base_mae_total": 14.97,
+    "base_mae_margin": 11.51,
     "total_vs_last10": {
-      "mean_diff": 0.46042,
-      "ci_low": -0.19569,
-      "ci_high": 1.13675,
+      "mean_diff": 0.43326,
+      "ci_low": -0.15913,
+      "ci_high": 1.04568,
       "level": 0.95,
-      "n": 292,
-      "blocks": 42,
-      "p_model_better": 0.0935
+      "n": 305,
+      "blocks": 43,
+      "p_model_better": 0.0805
     },
     "margin_vs_last10": {
-      "mean_diff": -0.2509,
-      "ci_low": -0.7478,
-      "ci_high": 0.2544,
+      "mean_diff": -0.22801,
+      "ci_low": -0.68204,
+      "ci_high": 0.26182,
       "level": 0.95,
-      "n": 292,
-      "blocks": 42,
-      "p_model_better": 0.836
+      "n": 305,
+      "blocks": 43,
+      "p_model_better": 0.83
     },
     "bands": [
       {
         "label": "50-60%",
-        "games": 103,
-        "mean_confidence": 0.546,
-        "accuracy": 0.4951
+        "games": 107,
+        "mean_confidence": 0.5455,
+        "accuracy": 0.4953
       },
       {
         "label": "60-70%",
-        "games": 107,
-        "mean_confidence": 0.6473,
-        "accuracy": 0.6355
+        "games": 112,
+        "mean_confidence": 0.6468,
+        "accuracy": 0.6339
       },
       {
         "label": "70-80%",
-        "games": 91,
-        "mean_confidence": 0.747,
-        "accuracy": 0.7253
+        "games": 95,
+        "mean_confidence": 0.7473,
+        "accuracy": 0.7053
       },
       {
         "label": "80-100%",
@@ -163,7 +270,114 @@
         "mean_confidence": 0.8428,
         "accuracy": 0.7949
       }
-    ]
+    ],
+    "margin_tracking": {
+      "bands": [
+        {
+          "label": "0-3",
+          "games": 108,
+          "mean_predicted": 1.5,
+          "mean_actual": 0.18,
+          "favorite_won": 0.537,
+          "line_held": 0.4907,
+          "both": 0.0278,
+          "expected_favorite_won": 0.5439,
+          "expected_line_held": 0.5,
+          "expected_both": 0.0438,
+          "within_3": 0.1389,
+          "within_6": 0.3333,
+          "baseline_games": 89,
+          "base_within_3": 0.1124,
+          "base_within_6": 0.2697
+        },
+        {
+          "label": "3-6",
+          "games": 97,
+          "mean_predicted": 4.48,
+          "mean_actual": 4.68,
+          "favorite_won": 0.6289,
+          "line_held": 0.4433,
+          "both": 0.0722,
+          "expected_favorite_won": 0.6288,
+          "expected_line_held": 0.5025,
+          "expected_both": 0.1313,
+          "within_3": 0.2165,
+          "within_6": 0.3093,
+          "baseline_games": 87,
+          "base_within_3": 0.1494,
+          "base_within_6": 0.3448
+        },
+        {
+          "label": "6-10",
+          "games": 98,
+          "mean_predicted": 7.85,
+          "mean_actual": 5.84,
+          "favorite_won": 0.6837,
+          "line_held": 0.5408,
+          "both": 0.2245,
+          "expected_favorite_won": 0.7174,
+          "expected_line_held": 0.5009,
+          "expected_both": 0.2183,
+          "within_3": 0.2347,
+          "within_6": 0.449,
+          "baseline_games": 84,
+          "base_within_3": 0.1786,
+          "base_within_6": 0.3214
+        },
+        {
+          "label": "10+",
+          "games": 50,
+          "mean_predicted": 13.17,
+          "mean_actual": 10.28,
+          "favorite_won": 0.8,
+          "line_held": 0.64,
+          "both": 0.44,
+          "expected_favorite_won": 0.8283,
+          "expected_line_held": 0.5021,
+          "expected_both": 0.3303,
+          "within_3": 0.16,
+          "within_6": 0.38,
+          "baseline_games": 45,
+          "base_within_3": 0.1333,
+          "base_within_6": 0.4
+        }
+      ],
+      "all": {
+        "games": 353,
+        "mean_predicted": 5.73,
+        "mean_actual": 4.42,
+        "favorite_won": 0.6402,
+        "line_held": 0.5127,
+        "both": 0.153,
+        "expected_favorite_won": 0.6557,
+        "expected_line_held": 0.5012,
+        "expected_both": 0.1569,
+        "within_3": 0.1898,
+        "within_6": 0.3654,
+        "baseline_games": 305,
+        "base_within_3": 0.1443,
+        "base_within_6": 0.3246
+      },
+      "sigma": 13.59,
+      "within_3_vs_last10": {
+        "mean_diff": 0.03934,
+        "ci_low": 0.0,
+        "ci_high": 0.08027,
+        "level": 0.95,
+        "n": 305,
+        "blocks": 43,
+        "p_model_better": 0.0225
+      },
+      "within_6_vs_last10": {
+        "mean_diff": 0.0459,
+        "ci_low": 0.0,
+        "ci_high": 0.08824,
+        "level": 0.95,
+        "n": 305,
+        "blocks": 43,
+        "p_model_better": 0.0215
+      }
+    }
   },
   "by_version": {
     "v11/backfill": {
@@ -216,7 +430,81 @@
           "mean_confidence": 0.7453,
           "accuracy": 0.6667
         }
-      ]
+      ],
+      "margin_tracking": {
+        "bands": [
+          {
+            "label": "0-3",
+            "games": 10,
+            "mean_predicted": 1.59,
+            "mean_actual": 2.8,
+            "favorite_won": 0.6,
+            "line_held": 0.4,
+            "both": 0.0,
+            "expected_favorite_won": 0.5464,
+            "expected_line_held": 0.5003,
+            "expected_both": 0.0467,
+            "within_3": 0.2,
+            "within_6": 0.4
+          },
+          {
+            "label": "3-6",
+            "games": 6,
+            "mean_predicted": 5.08,
+            "mean_actual": 9.5,
+            "favorite_won": 0.6667,
+            "line_held": 0.3333,
+            "both": 0.0,
+            "expected_favorite_won": 0.6456,
+            "expected_line_held": 0.4976,
+            "expected_both": 0.1431,
+            "within_3": 0.1667,
+            "within_6": 0.1667
+          },
+          {
+            "label": "6-10",
+            "games": 6,
+            "mean_predicted": 7.13,
+            "mean_actual": 11.17,
+            "favorite_won": 0.6667,
+            "line_held": 0.5,
+            "both": 0.1667,
+            "expected_favorite_won": 0.6996,
+            "expected_line_held": 0.501,
+            "expected_both": 0.2006,
+            "within_3": 0.3333,
+            "within_6": 0.3333
+          },
+          {
+            "label": "10+",
+            "games": 2,
+            "mean_predicted": 18.2,
+            "mean_actual": -0.5,
+            "favorite_won": 0.5,
+            "line_held": 1.0,
+            "both": 0.5,
+            "expected_favorite_won": 0.8973,
+            "expected_line_held": 0.4941,
+            "expected_both": 0.3915,
+            "within_3": 0.0,
+            "within_6": 0.5
+          }
+        ],
+        "all": {
+          "games": 24,
+          "mean_predicted": 5.23,
+          "mean_actual": 6.29,
+          "favorite_won": 0.625,
+          "line_held": 0.4583,
+          "both": 0.0833,
+          "expected_favorite_won": 0.6388,
+          "expected_line_held": 0.4993,
+          "expected_both": 0.138,
+          "within_3": 0.2083,
+          "within_6": 0.3333
+        },
+        "sigma": 13.59
+      }
     },
     "v11/live": {
       "games": 12,
@@ -258,7 +546,81 @@
           "mean_confidence": 0.8063,
           "accuracy": 1.0
         }
-      ]
+      ],
+      "margin_tracking": {
+        "bands": [
+          {
+            "label": "0-3",
+            "games": 5,
+            "mean_predicted": 1.84,
+            "mean_actual": -1.6,
+            "favorite_won": 0.4,
+            "line_held": 0.6,
+            "both": 0.0,
+            "expected_favorite_won": 0.5538,
+            "expected_line_held": 0.4959,
+            "expected_both": 0.0497,
+            "within_3": 0.0,
+            "within_6": 0.4
+          },
+          {
+            "label": "3-6",
+            "games": 3,
+            "mean_predicted": 5.17,
+            "mean_actual": -15.67,
+            "favorite_won": 0.3333,
+            "line_held": 0.6667,
+            "both": 0.0,
+            "expected_favorite_won": 0.6478,
+            "expected_line_held": 0.5,
+            "expected_both": 0.1478,
+            "within_3": 0.0,
+            "within_6": 0.0
+          },
+          {
+            "label": "6-10",
+            "games": 3,
+            "mean_predicted": 8.97,
+            "mean_actual": 4.67,
+            "favorite_won": 0.6667,
+            "line_held": 0.3333,
+            "both": 0.0,
+            "expected_favorite_won": 0.7447,
+            "expected_line_held": 0.4961,
+            "expected_both": 0.2408,
+            "within_3": 0.6667,
+            "within_6": 0.6667
+          },
+          {
+            "label": "10+",
+            "games": 1,
+            "mean_predicted": 10.4,
+            "mean_actual": 4.0,
+            "favorite_won": 1.0,
+            "line_held": 1.0,
+            "both": 1.0,
+            "expected_favorite_won": 0.7779,
+            "expected_line_held": 0.5029,
+            "expected_both": 0.2808,
+            "within_3": 0.0,
+            "within_6": 0.0
+          }
+        ],
+        "all": {
+          "games": 12,
+          "mean_predicted": 5.17,
+          "mean_actual": -3.08,
+          "favorite_won": 0.5,
+          "line_held": 0.5833,
+          "both": 0.0833,
+          "expected_favorite_won": 0.6437,
+          "expected_line_held": 0.4976,
+          "expected_both": 0.1412,
+          "within_3": 0.1667,
+          "within_6": 0.3333
+        },
+        "sigma": 13.59
+      }
     },
     "v12/live": {
       "games": 7,
@@ -300,7 +662,81 @@
           "mean_confidence": 0.8288,
           "accuracy": 0.0
         }
-      ]
+      ],
+      "margin_tracking": {
+        "bands": [
+          {
+            "label": "0-3",
+            "games": 2,
+            "mean_predicted": 1.95,
+            "mean_actual": -7.0,
+            "favorite_won": 0.5,
+            "line_held": 0.5,
+            "both": 0.0,
+            "expected_favorite_won": 0.557,
+            "expected_line_held": 0.5015,
+            "expected_both": 0.0584,
+            "within_3": 0.0,
+            "within_6": 0.0
+          },
+          {
+            "label": "3-6",
+            "games": 1,
+            "mean_predicted": 4.1,
+            "mean_actual": 23.0,
+            "favorite_won": 1.0,
+            "line_held": 0.0,
+            "both": 0.0,
+            "expected_favorite_won": 0.6185,
+            "expected_line_held": 0.5117,
+            "expected_both": 0.1303,
+            "within_3": 0.0,
+            "within_6": 0.0
+          },
+          {
+            "label": "6-10",
+            "games": 2,
+            "mean_predicted": 8.35,
+            "mean_actual": -1.0,
+            "favorite_won": 0.5,
+            "line_held": 1.0,
+            "both": 0.5,
+            "expected_favorite_won": 0.7299,
+            "expected_line_held": 0.5044,
+            "expected_both": 0.2343,
+            "within_3": 0.5,
+            "within_6": 0.5
+          },
+          {
+            "label": "10+",
+            "games": 2,
+            "mean_predicted": 16.4,
+            "mean_actual": -1.0,
+            "favorite_won": 0.5,
+            "line_held": 1.0,
+            "both": 0.5,
+            "expected_favorite_won": 0.8626,
+            "expected_line_held": 0.5029,
+            "expected_both": 0.3656,
+            "within_3": 0.5,
+            "within_6": 0.5
+          }
+        ],
+        "all": {
+          "games": 7,
+          "mean_predicted": 8.21,
+          "mean_actual": 0.71,
+          "favorite_won": 0.5714,
+          "line_held": 0.7143,
+          "both": 0.2857,
+          "expected_favorite_won": 0.7025,
+          "expected_line_held": 0.5042,
+          "expected_both": 0.2067,
+          "within_3": 0.2857,
+          "within_6": 0.2857
+        },
+        "sigma": 13.59
+      }
     },
     "v15/backfill": {
       "games": 1,
@@ -321,78 +757,110 @@
           "mean_confidence": 0.5353,
           "accuracy": 1.0
         }
-      ]
+      ],
+      "margin_tracking": {
+        "bands": [
+          {
+            "label": "6-10",
+            "games": 1,
+            "mean_predicted": 6.2,
+            "mean_actual": 20.0,
+            "favorite_won": 1.0,
+            "line_held": 0.0,
+            "both": 0.0,
+            "expected_favorite_won": 0.6758,
+            "expected_line_held": 0.5088,
+            "expected_both": 0.1846,
+            "within_3": 0.0,
+            "within_6": 0.0
+          }
+        ],
+        "all": {
+          "games": 1,
+          "mean_predicted": 6.2,
+          "mean_actual": 20.0,
+          "favorite_won": 1.0,
+          "line_held": 0.0,
+          "both": 0.0,
+          "expected_favorite_won": 0.6758,
+          "expected_line_held": 0.5088,
+          "expected_both": 0.1846,
+          "within_3": 0.0,
+          "within_6": 0.0
+        },
+        "sigma": 13.59
+      }
     },
     "v15/live": {
-      "games": 296,
-      "accuracy": 0.652,
-      "brier": 0.2151,
-      "log_loss": 0.6206,
-      "home_win_rate": 0.5203,
-      "mae_total": 15.55,
-      "mae_margin": 11.04,
-      "elo_games": 296,
-      "elo_brier": 0.2151,
-      "elo_accuracy": 0.6622,
-      "roc_auc": 0.7199,
-      "elo_auc": 0.7171,
+      "games": 309,
+      "accuracy": 0.644,
+      "brier": 0.2189,
+      "log_loss": 0.6292,
+      "home_win_rate": 0.5178,
+      "mae_total": 15.42,
+      "mae_margin": 11.26,
+      "elo_games": 309,
+      "elo_brier": 0.2195,
+      "elo_accuracy": 0.6537,
+      "roc_auc": 0.7075,
+      "elo_auc": 0.7049,
       "auc_vs_elo": {
-        "mean_diff": 0.00281,
-        "ci_low": -0.02917,
-        "ci_high": 0.0327,
+        "mean_diff": 0.00254,
+        "ci_low": -0.02818,
+        "ci_high": 0.02917,
         "level": 0.95,
-        "n": 296,
-        "blocks": 42,
-        "p_model_better": 0.566
+        "n": 309,
+        "blocks": 43,
+        "p_model_better": 0.567
       },
       "brier_vs_elo": {
-        "mean_diff": 1e-05,
-        "ci_low": -0.0092,
-        "ci_high": 0.00978,
+        "mean_diff": -0.00053,
+        "ci_low": -0.00979,
+        "ci_high": 0.00892,
         "level": 0.95,
-        "n": 296,
-        "blocks": 42,
-        "p_model_better": 0.4995
+        "n": 309,
+        "blocks": 43,
+        "p_model_better": 0.5445
       },
-      "baseline_games": 292,
-      "base_mae_total": 15.08,
-      "base_mae_margin": 11.31,
+      "baseline_games": 305,
+      "base_mae_total": 14.97,
+      "base_mae_margin": 11.51,
       "total_vs_last10": {
-        "mean_diff": 0.46042,
-        "ci_low": -0.19569,
-        "ci_high": 1.13675,
+        "mean_diff": 0.43326,
+        "ci_low": -0.15913,
+        "ci_high": 1.04568,
         "level": 0.95,
-        "n": 292,
-        "blocks": 42,
-        "p_model_better": 0.0935
+        "n": 305,
+        "blocks": 43,
+        "p_model_better": 0.0805
       },
       "margin_vs_last10": {
-        "mean_diff": -0.2509,
-        "ci_low": -0.7478,
-        "ci_high": 0.2544,
+        "mean_diff": -0.22801,
+        "ci_low": -0.68204,
+        "ci_high": 0.26182,
         "level": 0.95,
-        "n": 292,
-        "blocks": 42,
-        "p_model_better": 0.836
+        "n": 305,
+        "blocks": 43,
+        "p_model_better": 0.83
       },
       "bands": [
         {
           "label": "50-60%",
-          "games": 85,
-          "mean_confidence": 0.5444,
-          "accuracy": 0.5176
+          "games": 89,
+          "mean_confidence": 0.5438,
+          "accuracy": 0.5169
         },
         {
           "label": "60-70%",
-          "games": 95,
-          "mean_confidence": 0.646,
-          "accuracy": 0.6526
+          "games": 100,
+          "mean_confidence": 0.6455,
+          "accuracy": 0.65
         },
         {
           "label": "70-80%",
-          "games": 79,
-          "mean_confidence": 0.7476,
-          "accuracy": 0.7215
+          "games": 83,
+          "mean_confidence": 0.7479,
+          "accuracy": 0.6988
         },
         {
           "label": "80-100%",
@@ -400,7 +868,114 @@
           "mean_confidence": 0.8442,
           "accuracy": 0.8108
         }
-      ]
+      ],
+      "margin_tracking": {
+        "bands": [
+          {
+            "label": "0-3",
+            "games": 91,
+            "mean_predicted": 1.46,
+            "mean_actual": 0.14,
+            "favorite_won": 0.5385,
+            "line_held": 0.4945,
+            "both": 0.033,
+            "expected_favorite_won": 0.5428,
+            "expected_line_held": 0.5001,
+            "expected_both": 0.0429,
+            "within_3": 0.1429,
+            "within_6": 0.3297,
+            "baseline_games": 89,
+            "base_within_3": 0.1124,
+            "base_within_6": 0.2697
+          },
+          {
+            "label": "3-6",
+            "games": 87,
+            "mean_predicted": 4.42,
+            "mean_actual": 4.84,
+            "favorite_won": 0.6322,
+            "line_held": 0.4483,
+            "both": 0.0805,
+            "expected_favorite_won": 0.6271,
+            "expected_line_held": 0.5028,
+            "expected_both": 0.1299,
+            "within_3": 0.2299,
+            "within_6": 0.3333,
+            "baseline_games": 87,
+            "base_within_3": 0.1494,
+            "base_within_6": 0.3448
+          },
+          {
+            "label": "6-10",
+            "games": 86,
+            "mean_predicted": 7.87,
+            "mean_actual": 5.5,
+            "favorite_won": 0.686,
+            "line_held": 0.5465,
+            "both": 0.2326,
+            "expected_favorite_won": 0.7179,
+            "expected_line_held": 0.5009,
+            "expected_both": 0.2188,
+            "within_3": 0.2093,
+            "within_6": 0.4535,
+            "baseline_games": 84,
+            "base_within_3": 0.1786,
+            "base_within_6": 0.3214
+          },
+          {
+            "label": "10+",
+            "games": 45,
+            "mean_predicted": 12.86,
+            "mean_actual": 11.4,
+            "favorite_won": 0.8222,
+            "line_held": 0.6,
+            "both": 0.4222,
+            "expected_favorite_won": 0.8248,
+            "expected_line_held": 0.5023,
+            "expected_both": 0.3271,
+            "within_3": 0.1556,
+            "within_6": 0.3778,
+            "baseline_games": 45,
+            "base_within_3": 0.1333,
+            "base_within_6": 0.4
+          }
+        ],
+        "all": {
+          "games": 309,
+          "mean_predicted": 5.74,
+          "mean_actual": 4.6,
+          "favorite_won": 0.6472,
+          "line_held": 0.5113,
+          "both": 0.1586,
+          "expected_favorite_won": 0.6563,
+          "expected_line_held": 0.5014,
+          "expected_both": 0.1577,
+          "within_3": 0.1877,
+          "within_6": 0.3722,
+          "baseline_games": 305,
+          "base_within_3": 0.1443,
+          "base_within_6": 0.3246
+        },
+        "sigma": 13.59,
+        "within_3_vs_last10": {
+          "mean_diff": 0.03934,
+          "ci_low": 0.0,
+          "ci_high": 0.08027,
+          "level": 0.95,
+          "n": 305,
+          "blocks": 43,
+          "p_model_better": 0.0225
+        },
+        "within_6_vs_last10": {
+          "mean_diff": 0.0459,
+          "ci_low": 0.0,
+          "ci_high": 0.08824,
+          "level": 0.95,
+          "n": 305,
+          "blocks": 43,
+          "p_model_better": 0.0215
+        }
+      }
     }
   },
   "weekly_current_live": [
@@ -460,91 +1035,91 @@
     },
     {
       "week": "2026-12-07",
-      "games": 6,
-      "accuracy": 0.5,
-      "brier": 0.2086,
-      "elo_brier": 0.26,
-      "mae_total": 15.47,
-      "mae_margin": 14.2
+      "games": 19,
+      "accuracy": 0.4737,
+      "brier": 0.2751,
+      "elo_brier": 0.3001,
+      "mae_total": 13.36,
+      "mae_margin": 15.52
     }
   ],
   "shadow_current_live": {
     "win_live_roster_v1": {
-      "games": 143,
-      "shadow_brier": 0.24,
-      "production_brier": 0.2394,
-      "shadow_accuracy": 0.6154,
+      "games": 156,
+      "shadow_brier": 0.2464,
+      "production_brier": 0.2449,
+      "shadow_accuracy": 0.5962,
       "shadow_vs_production": {
-        "mean_diff": 0.0006,
-        "ci_low": -0.00227,
-        "ci_high": 0.00357,
+        "mean_diff": 0.00143,
+        "ci_low": -0.00161,
+        "ci_high": 0.00446,
         "level": 0.95,
-        "n": 143,
-        "blocks": 22,
-        "p_model_better": 0.342
+        "n": 156,
+        "blocks": 23,
+        "p_model_better": 0.1715
       },
-      "elo_brier": 0.2432,
+      "elo_brier": 0.2495,
       "shadow_vs_elo": {
-        "mean_diff": -0.00321,
-        "ci_low": -0.01019,
-        "ci_high": 0.00288,
+        "mean_diff": -0.00313,
+        "ci_low": -0.00891,
+        "ci_high": 0.00257,
         "level": 0.95,
-        "n": 143,
-        "blocks": 22,
-        "p_model_better": 0.848
+        "n": 156,
+        "blocks": 23,
+        "p_model_better": 0.864
       }
     }
   },
   "players_current_live": {
-    "games": 143,
-    "rows": 2743,
-    "projected_to_play": 3031,
-    "played_share_of_projected": 0.905,
-    "box_score_players": 3078,
-    "box_score_players_listed": 0.9828,
-    "minutes_mae": 4.95,
-    "raw_pts_mae": 5.151,
+    "games": 156,
+    "rows": 2991,
+    "projected_to_play": 3309,
+    "played_share_of_projected": 0.9039,
+    "box_score_players": 3363,
+    "box_score_players_listed": 0.9804,
+    "minutes_mae": 4.89,
+    "raw_pts_mae": 5.101,
     "stats": {
       "pts": {
-        "rows": 2743,
-        "model_mae": 4.624,
-        "ema10_mae": 4.665,
+        "rows": 2991,
+        "model_mae": 4.61,
+        "ema10_mae": 4.655,
         "model_vs_ema10": {
-          "mean_diff": -0.04097,
-          "ci_low": -0.09487,
-          "ci_high": 0.01816,
+          "mean_diff": -0.04543,
+          "ci_low": -0.09483,
+          "ci_high": 0.00653,
           "level": 0.95,
-          "n": 2743,
-          "blocks": 22,
-          "p_model_better": 0.9085
+          "n": 2991,
+          "blocks": 23,
+          "p_model_better": 0.953
         }
       },
       "reb": {
-        "rows": 2743,
-        "model_mae": 1.943,
-        "ema10_mae": 1.938,
+        "rows": 2991,
+        "model_mae": 1.931,
+        "ema10_mae": 1.927,
         "model_vs_ema10": {
-          "mean_diff": 0.00456,
-          "ci_low": -0.02716,
-          "ci_high": 0.04248,
+          "mean_diff": 0.00401,
+          "ci_low": -0.0245,
+          "ci_high": 0.037,
           "level": 0.95,
-          "n": 2743,
-          "blocks": 22,
-          "p_model_better": 0.3935
+          "n": 2991,
+          "blocks": 23,
+          "p_model_better": 0.407
         }
       },
       "ast": {
-        "rows": 2743,
-        "model_mae": 1.384,
-        "ema10_mae": 1.387,
+        "rows": 2991,
+        "model_mae": 1.38,
+        "ema10_mae": 1.391,
         "model_vs_ema10": {
-          "mean_diff": -0.00305,
-          "ci_low": -0.0264,
-          "ci_high": 0.02308,
+          "mean_diff": -0.01122,
+          "ci_low": -0.03848,
+          "ci_high": 0.01725,
           "level": 0.95,
-          "n": 2743,
-          "blocks": 22,
-          "p_model_better": 0.62
+          "n": 2991,
+          "blocks": 23,
+          "p_model_better": 0.791
         }
       }
     }
