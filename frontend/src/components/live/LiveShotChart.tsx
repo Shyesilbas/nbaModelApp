@@ -7,7 +7,10 @@ import { periodLabel, shotTitle } from "./playText";
 type ShotFilter = "all" | "made" | "missed";
 
 const toSvgX = (x: number) => Math.max(10, Math.min(490, x * 10));
-const toSvgY = (y: number) => Math.max(10, Math.min(460, (y + 5.25) * 10));
+// ESPN puts the rim at y = 1 (dunks sit there, and stated shot distances fit a hoop at y = 1),
+// while the drawn rim is 5.25 ft from the baseline; shift so the two rims line up.
+const ESPN_RIM_Y = 1;
+const toSvgY = (y: number) => Math.max(10, Math.min(460, (y - ESPN_RIM_Y + 5.25) * 10));
 
 export function LiveShotChart({
   title,
