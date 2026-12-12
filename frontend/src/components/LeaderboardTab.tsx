@@ -5,17 +5,12 @@ import { fetchCoinLeaderboard, type CoinRow } from "../api/pickem";
 import { CURRENT_SEASON } from "../lib/constants";
 import { useAuth } from "../lib/auth";
 import { useLanguage } from "../context/useLanguage";
+import { usWeekStart } from "../lib/usWeek";
 
 type Scope = "week" | "season";
 type GameFilter = "all" | "picks" | "draft" | "stat";
 
-/** Monday of the current US week (game dates are US dates), as YYYY-MM-DD. */
-function weekStart(): string {
-  const us = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
-  us.setDate(us.getDate() - ((us.getDay() + 6) % 7));
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${us.getFullYear()}-${pad(us.getMonth() + 1)}-${pad(us.getDate())}`;
-}
+const weekStart = () => usWeekStart();
 
 const SEASON_FROM = `${CURRENT_SEASON.slice(0, 4)}-09-01`;
 

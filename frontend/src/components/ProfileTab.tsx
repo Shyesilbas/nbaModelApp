@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, ListChecks, LogOut, Pencil, Star, Target, Trophy, UserCircle } from "lucide-react";
+import { ChevronRight, Flame, ListChecks, LogOut, Pencil, Star, Target, Trophy, UserCircle } from "lucide-react";
 import { Button, Card, EmptyState, InlineError, Input, PageHeader, Skeleton } from "./common";
 import PlayerPhoto from "./PlayerPhoto";
 import TeamLogo from "./TeamLogo";
@@ -8,11 +8,12 @@ import { openSignIn, saveDisplayName, signOut, useAuth } from "../lib/auth";
 import { toggleFavorite, useFavorites, type Favorite } from "../lib/favorites";
 import { fetchMyHistory, fmtLine, historyKey, pickStatusOf, type BetHistoryRow, type PickStatus } from "../api/pickem";
 import { fetchMyDraftHistory, type DraftDayResult } from "../api/draft";
-import { fetchMyStatPickHistory, type StatPickDaySummary } from "../api/statPick";
+import { fetchMyBestStatHit, fetchMyStatPickHistory, type StatPickDaySummary, type StatPickHit } from "../api/statPick";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../lib/nbaTeams";
 import { useNextGames } from "./profile/useNextGames";
 import { DraftDayModal } from "./profile/DraftDayModal";
 import { StatPickDayModal } from "./profile/StatPickDayModal";
+import { FormCard } from "./profile/FormCard";
 import type { UpcomingGame } from "../api/draft";
 
 interface Props {
@@ -42,6 +43,7 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
     picks: BetHistoryRow[];
     drafts: DraftDayResult[];
     statDays: StatPickDaySummary[];
+    bestHit: StatPickHit | null;
     error: string | null;
     at: number;
   } | null>(null);
@@ -50,11 +52,22 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    Promise.all([fetchMyHistory(userId, 200), fetchMyDraftHistory(userId), fetchMyStatPickHistory(userId)]).then(
-      ([picks, drafts, statDays]) => !cancelled && setData({ key, picks, drafts, statDays, error: null, at: Date.now() }),
+    // The best stat hit is extra: when it fails the rest of the profile still loads.
+    const bestHit = fetchMyBestStatHit(userId).catch(() => null);
+    Promise.all([fetchMyHistory(userId, 200), fetchMyDraftHistory(userId), fetchMyStatPickHistory(userId), bestHit]).then(
+      ([picks, drafts, statDays, best]) =>
+        !cancelled && setData({ key, picks, drafts, statDays, bestHit: best, error: null, at: Date.now() }),
       (err) =>
         !cancelled &&
-        setData({ key, picks: [], drafts: [], statDays: [], error: err instanceof Error ? err.message : String(err), at: Date.now() }),
+        setData({
+          key,
+          picks: [],
+          drafts: [],
+          statDays: [],
+          bestHit: null,
+          error: err instanceof Error ? err.message : String(err),
+          at: Date.now(),
+        }),
     );
     return () => {
       cancelled = true;
@@ -142,6 +155,13 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
 
       {current?.error && (
         <InlineError title={tr ? "Profil verisi yüklenemedi" : "Profile data failed to load"} message={current.error} onRetry={() => setReloadKey((k) => k + 1)} />
+      )}
+
+      {!current?.error && (
+        <section className="space-y-3">
+          <SectionTitle icon={<Flame size={16} strokeWidth={1.5} />} title={tr ? "Formun" : "Your form"} />
+          <FormCard data={current} tr={tr} onOpenPlayer={onOpenPlayer} />
+        </section>
       )}
 
       <section className="space-y-3">

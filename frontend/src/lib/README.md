@@ -5,7 +5,7 @@ Centralizes frontend configuration constants, private SQLite data-API caching, U
 > [!NOTE]
 > **Backend Counterparts & Architecture:**
 > - **Backend API & Store:** [`src/api/README.md`](../../../src/api/README.md) · [`src/frontend_store/README.md`](../../../src/frontend_store/README.md)
-> - **Key Entry Points:** [`constants.ts`](constants.ts) · [`dataCache.ts`](dataCache.ts) · [`archiveData.ts`](archiveData.ts) · [`router.ts`](router.ts) · [`nbaTeams.ts`](nbaTeams.ts) · [`teamRecords.ts`](teamRecords.ts) · [`injuryTime.ts`](injuryTime.ts) · [`injuryReason.ts`](injuryReason.ts) · [`predictionReport.ts`](predictionReport.ts) · [`fill.ts`](fill.ts) · [`staticData.ts`](staticData.ts) · [`leagueRanks.ts`](leagueRanks.ts)
+> - **Key Entry Points:** [`constants.ts`](constants.ts) · [`dataCache.ts`](dataCache.ts) · [`archiveData.ts`](archiveData.ts) · [`router.ts`](router.ts) · [`nbaTeams.ts`](nbaTeams.ts) · [`teamRecords.ts`](teamRecords.ts) · [`injuryTime.ts`](injuryTime.ts) · [`injuryReason.ts`](injuryReason.ts) · [`predictionReport.ts`](predictionReport.ts) · [`fill.ts`](fill.ts) · [`staticData.ts`](staticData.ts) · [`leagueRanks.ts`](leagueRanks.ts) · [`usWeek.ts`](usWeek.ts) (Monday-to-Sunday US game weeks for the weekly leaderboard and the profile form card)
 
 ## Business Rules & Invariants
 - **Single Data Gateway (`dataCache.ts`, `archiveData.ts`):** All `/frontend-data-api/*` requests attach `X-Data-Token` (`API_DATA_TOKEN`) via `loadPrivateApi` (in-memory deduplicated promise cache that evicts on error), `loadPrivateApiFresh` (`no-store` for live-updating fixtures/box scores), or `postPrivateApi`.

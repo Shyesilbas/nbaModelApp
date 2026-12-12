@@ -332,3 +332,73 @@ export async function fetchMyStatPickDayDetail(userId: string, day: string): Pro
     })
     .sort((a, b) => (order.get(a.stat) ?? 9) - (order.get(b.stat) ?? 9));
 }
+
+/** A stat pick that reached its target, with the rarity multiplier frozen at pick time. */
+export interface StatPickHit {
+  game_date: string;
+  stat: StatKey;
+  multiplier: number;
+  player_id: number;
+  name: string;
+  team: string;
+  value: number;
+  target: number;
+}
+
+/**
+ * The user's hit stat pick with the highest rarity multiplier over the last `days` pick days (latest
+ * first on a tie), or null before the first hit. Reads stat_picks, draft_scores and draft_pool only.
+ */
+export async function fetchMyBestStatHit(userId: string, days = 60): Promise<StatPickHit | null> {
+  const { data, error } = await supabase
+    .from("stat_picks")
+    .select("game_date, stat, player_id, game_id, multiplier")
+    .eq("user_id", userId)
+    .order("game_date", { ascending: false })
+    .limit(days * 4);
+  if (error && /multiplier/.test(error.message)) return null;
+  fail(error);
+  const picks = (data ?? [])
+    .map((r) => ({
+      game_date: String(r.game_date),
+      stat: r.stat as StatKey,
+      player_id: Number(r.player_id),
+      game_id: String(r.game_id),
+      multiplier: r.multiplier == null ? 1.0 : Number(r.multiplier),
+    }))
+    .filter((p) => p.game_id)
+    // Highest multiplier first; the rows already come newest first, and the sort is stable.
+    .sort((a, b) => b.multiplier - a.multiplier)
+    .slice(0, 40);
+  if (picks.length === 0) return null;
+
+  const { data: scores, error: scoreErr } = await supabase
+    .from("draft_scores")
+    .select("game_id, player_id, pts, reb, ast, fg3m")
+    .in("game_id", [...new Set(picks.map((p) => p.game_id))])
+    .in("player_id", [...new Set(picks.map((p) => p.player_id))]);
+  fail(scoreErr);
+  const lineByKey = new Map((scores ?? []).map((s) => [scoreKey(String(s.game_id), Number(s.player_id)), s]));
+  const best = picks.find((p) => {
+    const v = lineByKey.get(scoreKey(p.game_id, p.player_id))?.[p.stat];
+    return v != null && Number(v) >= STAT_TARGET[p.stat];
+  });
+  if (!best) return null;
+
+  const { data: pool } = await supabase
+    .from("draft_pool")
+    .select("name, team")
+    .eq("game_date", best.game_date)
+    .eq("player_id", best.player_id)
+    .maybeSingle();
+  return {
+    game_date: best.game_date,
+    stat: best.stat,
+    multiplier: best.multiplier,
+    player_id: best.player_id,
+    name: pool ? String(pool.name) : `#${best.player_id}`,
+    team: pool ? String(pool.team) : "",
+    value: Number(lineByKey.get(scoreKey(best.game_id, best.player_id))?.[best.stat]),
+    target: STAT_TARGET[best.stat],
+  };
+}
