@@ -4,6 +4,8 @@ compatibility_date = "2026-12-01"
 workers_dev = true
 # Keep variables set in the dashboard across deploys (secrets are always kept).
 keep_vars = true
+# Short share links (src/share.js). nbamodel.app's DNS is on Cloudflare for this; the site itself stays on GitHub Pages.
+routes = [{ pattern = "s.nbamodel.app", custom_domain = true }]
 
 # Every 5 minutes: GitHub workflow scheduler (src/dispatch.js, secret GITHUB_DISPATCH_TOKEN) and the
 # Supabase settle job (src/settle.js). Needs SUPABASE_SECRET_KEY, added with type Secret (Cloudflare
@@ -17,9 +19,18 @@ crons = ["*/5 * * * *"]
 name = "LIVE_HUB"
 class_name = "LiveHub"
 
+# Share links (src/share.js): one object keeps shared card images and titles for 30 days.
+[[durable_objects.bindings]]
+name = "SHARE_STORE"
+class_name = "ShareStore"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["LiveHub"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["ShareStore"]
 
 [observability]
 enabled = true

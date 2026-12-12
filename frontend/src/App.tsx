@@ -45,6 +45,7 @@ const PlayerCompare = lazy(() =>
 
 import { LOCAL_DEV } from "./api/liveGame";
 import MobileTabBar from "./components/layout/MobileTabBar";
+import { SharedCardModal } from "./components/common/SharedCardModal";
 
 const MENU_ITEMS = [
   { id: "game-results", labelKey: "gameResults", icon: <CalendarDays size={16} strokeWidth={1.5} />, sectionKey: "leagueSection" },
@@ -539,6 +540,9 @@ export default function App() {
         tr={language === "tr"}
         onSelect={handleTabChange}
       />
+
+      {/* Card from a short share link (?share=<id>) */}
+      <SharedCardModal />
 
       {/* Global Command Palette (Cmd + K) */}
       {commandPaletteOpen && (

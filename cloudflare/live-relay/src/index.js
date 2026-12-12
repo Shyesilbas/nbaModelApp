@@ -9,8 +9,10 @@
 // browser tab opened on the URL itself) are still answered, which keeps the Worker easy to test.
 import { dispatch, tokenStatus } from "./dispatch.js";
 import { keyStatus, settle } from "./settle.js";
+import { handleShare } from "./share.js";
 
 export { LiveHub } from "./hub.js";
+export { ShareStore } from "./share.js";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const IMAGE_HOSTS = new Set(["a.espncdn.com", "cdn.nba.com", "ak-static.cms.nba.com"]);
@@ -40,7 +42,7 @@ const allowed = (origin) => !origin || ALLOWED_ORIGINS.includes(origin) || LOCAL
 function cors(origin) {
   return {
     "Access-Control-Allow-Origin": origin || "*",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     Vary: "Origin",
   };
 }
@@ -51,9 +53,12 @@ export default {
     if (!allowed(origin)) return new Response("Origin not allowed", { status: 403 });
     const headers = cors(origin);
     if (request.method === "OPTIONS") return new Response(null, { headers });
-    if (request.method !== "GET") return new Response("Method not allowed", { status: 405, headers });
 
     const url = new URL(request.url);
+    // Share links (share.js): POST /share stores a card, /s/<id> and s.nbamodel.app/<id> show it.
+    const shared = await handleShare(request, env, url, headers);
+    if (shared) return shared;
+    if (request.method !== "GET") return new Response("Method not allowed", { status: 405, headers });
     // Health checks of the settle job's Supabase secret and the scheduler's GitHub token: "ok",
     // "missing" or "rejected <status>". Each check spends a Supabase or GitHub API request with that
     // secret, so the answer is cached for STATUS_SECONDS: a flood of requests cannot use up the token's

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy, Download, Link2, Share2 } from "lucide-react";
 import { useLanguage } from "../../context/useLanguage";
 import { useTheme } from "../../context/useTheme";
@@ -11,7 +11,10 @@ import {
   renderShareCardBlob,
   type ShareCardPayload,
   type ShareFormat,
+  type ShareMeta,
 } from "../../lib/shareCard";
+import { createShareLink, ShareLinkError } from "../../lib/shareCard/shareLink";
+import { useAuth } from "../../lib/auth";
 import { BrandIcon } from "./BrandIcon";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
@@ -94,9 +97,65 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
   const active = current?.blob && current?.dataUrl ? { blob: current.blob, dataUrl: current.dataUrl } : null;
   const renderError = current?.error ?? null;
 
-  const flash = (msg: string) => {
+  const [feedbackError, setFeedbackError] = useState(false);
+  const flash = (msg: string, error = false) => {
     setFeedback(msg);
-    window.setTimeout(() => setFeedback((cur) => (cur === msg ? null : cur)), 2600);
+    setFeedbackError(error);
+    window.setTimeout(() => setFeedback((cur) => (cur === msg ? null : cur)), error ? 4000 : 2600);
+  };
+
+  // Short link with a card preview (lib/shareCard/shareLink.ts), made on the first link action and
+  // reused while the card stays the same; the image is always the landscape card, as previews show it.
+  const auth = useAuth();
+  const sharer = auth.session ? (auth.profile?.display_name ?? null) : null;
+  const linkKey = renderKey ? renderKey.replace(`|${format}|`, "|") : null;
+  const [link, setLink] = useState<{ key: string; url: string } | null>(null);
+  const [linkPending, setLinkPending] = useState(false);
+  const linkJob = useRef<{ key: string; promise: Promise<string> } | null>(null);
+
+  const ensureLink = (): Promise<string> => {
+    if (!cardPayload || !meta || !linkKey) return Promise.reject(new ShareLinkError("other"));
+    if (link?.key === linkKey) return Promise.resolve(link.url);
+    if (linkJob.current?.key === linkKey) return linkJob.current.promise;
+    const key = linkKey;
+    setLinkPending(true);
+    const promise = (async () => {
+      const image =
+        format === "landscape" && active ? active.blob : (await renderShareCardBlob(cardPayload, "landscape", theme, tr)).blob;
+      return createShareLink({ image, title: meta.title, text: meta.text, kind: cardPayload.kind, sharer });
+    })();
+    linkJob.current = { key, promise };
+    promise.then(
+      (url) => setLink({ key, url }),
+      () => {
+        if (linkJob.current?.key === key) linkJob.current = null;
+      },
+    ).finally(() => setLinkPending(false));
+    return promise;
+  };
+
+  const linkErrorText = (err: unknown) => {
+    const code = err instanceof ShareLinkError ? err.code : "other";
+    if (code === "rate") return tr ? "Kısa sürede çok fazla paylaşım yaptın; biraz sonra tekrar dene." : "Too many shares for now; try again a bit later.";
+    if (code === "full") return tr ? "Paylaşım şu an yoğun; biraz sonra tekrar dene." : "Sharing is busy right now; try again later.";
+    return tr ? "Kısa link oluşturulamadı; sayfa linki kullanıldı." : "Could not make a short link; used the page link.";
+  };
+
+  /** Opens a share intent with the short link; the tab opens at once so the browser does not block it. */
+  const openWithLink = (build: (m: ShareMeta) => string) => {
+    if (!meta) return;
+    const win = window.open("", "_blank");
+    if (win) win.opener = null;
+    ensureLink()
+      .then((url) => build({ ...meta, url }))
+      .catch((err) => {
+        flash(linkErrorText(err), true);
+        return build(meta);
+      })
+      .then((target) => {
+        if (win) win.location.href = target;
+        else window.open(target, "_blank", "noopener,noreferrer");
+      });
   };
 
   const handleDownload = () => {
@@ -122,11 +181,30 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
 
   const handleCopyLink = async () => {
     if (!meta) return;
+    const done = () => flash(tr ? "Kısa link kopyalandı." : "Short link copied.");
+    // Safari keeps the click's permission only if the clipboard write starts now, with the link still on its way.
+    if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+      try {
+        const text = ensureLink().then((url) => new Blob([url], { type: "text/plain" }));
+        await navigator.clipboard.write([new ClipboardItem({ "text/plain": text })]);
+        done();
+        return;
+      } catch {
+        // Falls through to writeText below (also when the link could not be made).
+      }
+    }
     try {
-      await navigator.clipboard.writeText(meta.url);
-      flash(tr ? "Bağlantı kopyalandı." : "Link copied.");
-    } catch {
-      flash(tr ? "Bağlantı kopyalanamadı." : "Could not copy link.");
+      const url = await ensureLink();
+      await navigator.clipboard.writeText(url);
+      done();
+    } catch (err) {
+      if (!(err instanceof ShareLinkError)) {
+        flash(tr ? "Bağlantı kopyalanamadı." : "Could not copy link.", true);
+        return;
+      }
+      // No short link: say why, and copy the page link instead where the browser still allows it.
+      flash(linkErrorText(err), true);
+      await navigator.clipboard.writeText(meta.url).catch(() => undefined);
     }
   };
 
@@ -145,6 +223,8 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
     if (!blobToShare) return;
 
     const file = new File([blobToShare], meta.filename, { type: "image/png" });
+    // The short link if one was made already; Instagram shares the image itself, so no new link is made here.
+    const caption = `${meta.text}\n${link?.key === linkKey ? link.url : meta.url}`;
     const canNativeShare =
       typeof navigator !== "undefined" &&
       typeof navigator.share === "function" &&
@@ -156,7 +236,7 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
         await navigator.share({
           files: [file],
           title: meta.title,
-          text: `${meta.text}\n${meta.url}`,
+          text: caption,
         });
         return;
       } catch {
@@ -166,7 +246,7 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
 
     triggerDownload(blobToShare, meta.filename);
     try {
-      await navigator.clipboard.writeText(`${meta.text}\n${meta.url}`);
+      await navigator.clipboard.writeText(caption);
       flash(
         tr
           ? "Dikey PNG indirildi ve açıklama kopyalandı. Instagram'da paylaşabilirsin."
@@ -175,10 +255,6 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
     } catch {
       flash(tr ? "Dikey PNG indirildi. Instagram'da paylaşabilirsin." : "Portrait PNG downloaded for Instagram.");
     }
-  };
-
-  const openExternal = (url: string) => {
-    window.open(url, "_blank", "noopener,noreferrer");
   };
 
   return (
@@ -256,8 +332,8 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => meta && openExternal(buildTwitterIntentUrl(meta))}
-            disabled={!meta}
+            onClick={() => openWithLink(buildTwitterIntentUrl)}
+            disabled={!meta || linkPending}
             leftIcon={<BrandIcon name="x" />}
           >
             X
@@ -274,8 +350,8 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => meta && openExternal(buildRedditSubmitUrl(meta))}
-            disabled={!meta}
+            onClick={() => openWithLink(buildRedditSubmitUrl)}
+            disabled={!meta || linkPending}
             leftIcon={<BrandIcon name="reddit" />}
           >
             Reddit
@@ -283,8 +359,8 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => meta && openExternal(buildWhatsAppShareUrl(meta))}
-            disabled={!meta}
+            onClick={() => openWithLink(buildWhatsAppShareUrl)}
+            disabled={!meta || linkPending}
             leftIcon={<BrandIcon name="whatsapp" />}
           >
             WhatsApp
@@ -292,8 +368,8 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
           <Button
             variant="secondary"
             size="sm"
-            onClick={() => meta && openExternal(buildTelegramShareUrl(meta))}
-            disabled={!meta}
+            onClick={() => openWithLink(buildTelegramShareUrl)}
+            disabled={!meta || linkPending}
             leftIcon={<BrandIcon name="telegram" />}
           >
             Telegram
@@ -323,17 +399,20 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
           <Button
             variant="ghost"
             size="sm"
-            onClick={handleCopyLink}
-            disabled={!meta}
+            onClick={() => void handleCopyLink()}
+            disabled={!meta || linkPending}
             leftIcon={<Link2 size={14} strokeWidth={1.75} />}
           >
-            {tr ? "Linki Kopyala" : "Copy Link"}
+            {linkPending ? (tr ? "Link hazırlanıyor..." : "Preparing link...") : tr ? "Linki Kopyala" : "Copy Link"}
           </Button>
         </div>
 
         {feedback && (
-          <p role="status" className="flex items-center gap-1.5 text-xs text-status-success-text">
-            <Check size={14} strokeWidth={2} aria-hidden="true" />
+          <p
+            role="status"
+            className={`flex items-center gap-1.5 text-xs ${feedbackError ? "text-status-error-text" : "text-status-success-text"}`}
+          >
+            {!feedbackError && <Check size={14} strokeWidth={2} aria-hidden="true" />}
             <span>{feedback}</span>
           </p>
         )}
