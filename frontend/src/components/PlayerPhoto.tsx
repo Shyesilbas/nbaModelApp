@@ -7,11 +7,12 @@ type Props = {
   /** Image to use instead of the NBA headshot (e.g. ESPN's for players without a known NBA id). */
   src?: string | null;
   size?: number;
+  frameless?: boolean;
   className?: string;
   style?: React.CSSProperties;
 };
 
-function PlayerPhotoComponent({ playerId, name, src: srcOverride, size = 44, className = "", style }: Props) {
+function PlayerPhotoComponent({ playerId, name, src: srcOverride, size = 44, frameless = false, className = "", style }: Props) {
 
   const [failedId, setFailedId] = React.useState<number | string | null>(null);
   const [loadedSrc, setLoadedSrc] = React.useState<string | null>(null);
@@ -27,7 +28,9 @@ function PlayerPhotoComponent({ playerId, name, src: srcOverride, size = 44, cla
   if (failed) {
     return (
       <div
-        className={`flex shrink-0 items-center justify-center rounded-full bg-background-media text-xs font-medium uppercase text-text-secondary ${className}`}
+        className={`flex shrink-0 items-center justify-center text-xs font-medium uppercase text-text-secondary ${
+          frameless ? "" : "rounded-full bg-background-media"
+        } ${className}`}
         style={{ width: size, height: size, ...style }}
         title={name}
         aria-label={name}
@@ -41,7 +44,9 @@ function PlayerPhotoComponent({ playerId, name, src: srcOverride, size = 44, cla
   const loaded = loadedSrc === src;
   return (
     <span
-      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-background-media ring-1 ring-border-light ${className}`}
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-hidden ${
+        frameless ? "" : "rounded-full bg-background-media ring-1 ring-border-light"
+      } ${className}`}
       style={{ width: size, height: size, ...style }}
       title={name}
     >
@@ -58,7 +63,7 @@ function PlayerPhotoComponent({ playerId, name, src: srcOverride, size = 44, cla
         loading="lazy"
         decoding="async"
         // Transparent text so a broken image never spills its alt text.
-        className={`absolute inset-0 h-full w-full object-cover text-transparent transition-opacity ${loaded ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-0 h-full w-full ${frameless ? "object-contain" : "object-cover"} text-transparent transition-opacity ${loaded ? "opacity-100" : "opacity-0"}`}
         onLoad={() => setLoadedSrc(src)}
         onError={() => setFailedId(src)}
       />

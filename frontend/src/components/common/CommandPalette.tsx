@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
 import { Search, Shield, CornerDownLeft, X } from "lucide-react";
 import { loadPrivateApi } from "../../lib/dataCache";
-import { NBA_TEAMS, getTeamLogoUrl } from "../../lib/nbaTeams";
+import { NBA_TEAMS } from "../../lib/nbaTeams";
 import PlayerPhoto from "../PlayerPhoto";
+import TeamLogo from "../TeamLogo";
 import { useLanguage } from "../../context/useLanguage";
 
 interface PlayerProfile {
@@ -344,15 +345,11 @@ const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
               >
                 <div className="flex min-w-0 items-center gap-3">
                   {item.type === "player" && item.playerId ? (
-                    <PlayerPhoto playerId={item.playerId} name={item.title} size={28} className="shrink-0" />
+                    <PlayerPhoto playerId={item.playerId} name={item.title} size={30} frameless className="shrink-0" />
+                  ) : item.teamAbbr ? (
+                    <TeamLogo abbr={item.teamAbbr} name={item.title} size={28} className="shrink-0" />
                   ) : (
-                    <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border bg-background-secondary">
-                      {item.teamAbbr ? (
-                        <img src={getTeamLogoUrl(item.teamAbbr, 20)} alt="" className="h-5 w-5 object-contain" />
-                      ) : (
-                        <Shield size={16} strokeWidth={1.5} className="text-text-muted" aria-hidden="true" />
-                      )}
-                    </div>
+                    <Shield size={18} strokeWidth={1.5} className="shrink-0 text-text-muted" aria-hidden="true" />
                   )}
                   <div className="min-w-0">
                     <div className="truncate text-sm font-semibold text-text-primary">{item.title}</div>
