@@ -92,9 +92,11 @@ function ShotCell({
 
 function GameLogTable({
   games,
+  currentTeam,
   onGameClick,
 }: {
   games: GameRow[];
+  currentTeam?: string | null;
   onGameClick?: (game: GameRow) => void;
 }) {
   const { language, formatDate } = useLanguage();
@@ -105,6 +107,16 @@ function GameLogTable({
 
   const renderItems = useMemo(() => {
     const items: RenderItem[] = [];
+    // If the player was traded after his latest played game, show the trade banner at the top.
+    if (currentTeam && games[0]?.TEAM_ABBREVIATION && currentTeam !== games[0].TEAM_ABBREVIATION) {
+      items.push({
+        type: "trade",
+        from: games[0].TEAM_ABBREVIATION,
+        to: currentTeam,
+        dateBefore: games[0].GAME_DATE,
+        dateAfter: null,
+      });
+    }
     for (let i = 0; i < games.length; i++) {
       const g = games[i];
       items.push({ type: "game", data: g });
@@ -126,7 +138,7 @@ function GameLogTable({
       }
     }
     return items;
-  }, [games]);
+  }, [games, currentTeam]);
 
   const totalPages = Math.ceil(renderItems.length / PAGE_SIZE);
   const visible = renderItems.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
@@ -1223,10 +1235,10 @@ export default function PlayerPage({
     );
   }, [seasonsList, playerGames, playerAvgs]);
   const currentAvgs = playerAvgs[selectedSeason] ?? null;
-  const teamForSeason = (s: string) =>
-    playerAvgs[s]?.teams?.at(-1) ??
-    playerGames[s]?.[0]?.TEAM_ABBREVIATION ??
-    (s === "2026-27" ? selectedPlayer?.CURRENT_TEAM ?? null : null);
+  const teamForSeason = (s: string) => {
+    if (s === "2026-27" && selectedPlayer?.CURRENT_TEAM) return selectedPlayer.CURRENT_TEAM;
+    return playerAvgs[s]?.teams?.at(-1) ?? playerGames[s]?.[0]?.TEAM_ABBREVIATION ?? null;
+  };
 
   const currentGames = useMemo(() => {
     const games = playerGames[selectedSeason] ?? [];
@@ -1552,6 +1564,7 @@ export default function PlayerPage({
                       <GameLogTable
                         key={`${selectedSeason}-${typeFilter}-${hideDnp}-${opponentSearch}`}
                         games={currentGames}
+                        currentTeam={selectedSeason === "2026-27" ? selectedPlayer?.CURRENT_TEAM : null}
                         onGameClick={setOpenGame}
                       />
                     </>

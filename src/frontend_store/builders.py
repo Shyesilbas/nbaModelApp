@@ -489,7 +489,8 @@ def build_global_store() -> None:
         index, season_avgs = _season_global_summary(season)
         for pid_str, entry in index.items():
             pid = int(pid_str)
-            for team_key in ("roster_team", "boxscore_team"):
+            # Live roster_team reflects post-game trades/signings before a player logs a game for his new team.
+            for team_key in ("boxscore_team", "roster_team"):
                 if entry.get(team_key):
                     current_team[pid] = entry[team_key]
             for name_key in ("roster_name", "boxscore_name"):

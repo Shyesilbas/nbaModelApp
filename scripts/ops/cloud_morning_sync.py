@@ -239,13 +239,17 @@ def _refresh_espn_transactions() -> None:
         logger.warning("ESPN transactions refresh failed (continuing with cached feed): %s", exc)
 
 
-def _refresh_nba_transactions() -> None:
+def _refresh_nba_transactions() -> bool:
     try:
-        from src.ingestion.ingest_transactions import ingest_transactions
+        from src.ingestion.ingest_transactions import OUT_PATH, ingest_transactions
 
+        before = OUT_PATH.read_bytes() if OUT_PATH.exists() else b""
         ingest_transactions()
+        after = OUT_PATH.read_bytes() if OUT_PATH.exists() else b""
+        return before != after
     except Exception as exc:
         logger.warning("NBA player movement refresh failed (continuing with cached feed): %s", exc)
+        return False
 
 
 def _report_lags_ledger(season: str) -> bool:
@@ -363,9 +367,10 @@ def main() -> int:
         logger.info("Dry run: skipping disk writes, derived rebuilds, and report refresh.")
         return 0
 
+    trades_changed = False
     if not args.skip_transactions:
         _refresh_espn_transactions()
-        _refresh_nba_transactions()
+        trades_changed = _refresh_nba_transactions()
 
     needs_rebuild = bool(fetched_ids) or bool(aux_updated) or bool(rescheduled) or args.force_rebuild or _features_lag_raw(season)
     if needs_rebuild:
@@ -373,6 +378,11 @@ def main() -> int:
         if not args.skip_reports:
             _refresh_reports(season)
     else:
+        if trades_changed:
+            from src.analysis.live_roster_refresh import build_live_roster
+
+            logger.info("Player movement feed updated; rebuilding team_rosters_live.csv for %s...", season)
+            build_live_roster(season)
         logger.info("Raw data and features already up to date; skipping derived rebuilds.")
         if not args.skip_reports and _report_lags_ledger(season):
             _refresh_reports(season)
