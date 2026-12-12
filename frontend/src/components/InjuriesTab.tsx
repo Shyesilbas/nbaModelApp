@@ -251,10 +251,7 @@ export default function InjuriesTab() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeader
-          title={tr ? "Sakatlık raporu" : "Injury report"}
-          subtitle={tr ? "Resmi NBA oyuncu durumu ve maç öncesi değişiklikler, 15 dakikada bir senkronize edilir" : "Official NBA player availability and status updates, synchronized every 15 minutes"}
-        />
+        <PageHeader title={tr ? "Sakatlık raporu" : "Injury report"} />
 
         <div className="flex flex-wrap items-center gap-2">
           {data?.published_et && (

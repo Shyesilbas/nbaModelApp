@@ -353,10 +353,10 @@ export default function PaperTrading() {
   const showCalibration = sectionTab === "calibration";
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <PageHeader title={p.title} subtitle={fill(p.subtitle, { season: report.season })} />
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageHeader title={p.title} />
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Medal } from "lucide-react";
-import { Card, EmptyState, InlineError, PageHeader, SegmentedControl, Skeleton, Tabs } from "./common";
+import { Card, EmptyState, InlineError, SegmentedControl, Skeleton, Tabs } from "./common";
 import { fetchCoinLeaderboard, type CoinRow } from "../api/pickem";
 import { CURRENT_SEASON } from "../lib/constants";
 import { useAuth } from "../lib/auth";
@@ -79,40 +79,31 @@ export default function LeaderboardTab() {
   }, [board]);
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow={CURRENT_SEASON}
-        title={tr ? "Sıralama" : "Leaderboard"}
-        subtitle={
-          tr
-            ? "Tahmin Oyunu, Günlük Draft ve İstatistik Tahmini'nden kazanılan coin. Başlangıç ve günlük hediye coin sayılmaz; tahminler maç bitince sayılır."
-            : "Coins won in the Prediction Game, Daily Draft and Stat Picks. Start and daily gift coins do not count; picks count once the game is over."
-        }
-        actions={
-          <SegmentedControl
-            ariaLabel={tr ? "Dönem" : "Period"}
-            value={scope}
-            onChange={setScope}
-            items={[
-              { id: "week", label: tr ? "Bu hafta" : "This week" },
-              { id: "season", label: tr ? "Sezon" : "Season" },
-            ]}
-          />
-        }
-      />
-
-      <Tabs
-        variant="underline"
-        ariaLabel={tr ? "Oyun filtresi" : "Game filter"}
-        activeKey={game}
-        onChange={setGame}
-        items={[
-          { id: "all", label: tr ? "Genel" : "Overall", count: board ? counts.all : undefined },
-          { id: "picks", label: tr ? "Tahmin Oyunu" : "Prediction Game", count: board ? counts.picks : undefined },
-          { id: "draft", label: tr ? "Günlük Draft" : "Daily Draft", count: board ? counts.draft : undefined },
-          { id: "stat", label: tr ? "İstatistik Tahmini" : "Stat Picks", count: board ? counts.stat : undefined },
-        ]}
-      />
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="sr-only">{tr ? "Sıralama" : "Leaderboard"}</h1>
+        <Tabs
+          variant="underline"
+          ariaLabel={tr ? "Oyun filtresi" : "Game filter"}
+          activeKey={game}
+          onChange={setGame}
+          items={[
+            { id: "all", label: tr ? "Genel" : "Overall", count: board ? counts.all : undefined },
+            { id: "picks", label: tr ? "Tahmin Oyunu" : "Prediction Game", count: board ? counts.picks : undefined },
+            { id: "draft", label: tr ? "Günlük Draft" : "Daily Draft", count: board ? counts.draft : undefined },
+            { id: "stat", label: tr ? "İstatistik Tahmini" : "Stat Picks", count: board ? counts.stat : undefined },
+          ]}
+        />
+        <SegmentedControl
+          ariaLabel={tr ? "Dönem" : "Period"}
+          value={scope}
+          onChange={setScope}
+          items={[
+            { id: "week", label: tr ? "Bu hafta" : "This week" },
+            { id: "season", label: tr ? "Sezon" : "Season" },
+          ]}
+        />
+      </div>
 
       {!board ? (
         <Card padding="none">
@@ -213,6 +204,11 @@ export default function LeaderboardTab() {
           </table>
         </Card>
       )}
+      <p className="text-xs text-text-tertiary">
+        {tr
+          ? "Başlangıç ve günlük hediye coinler sıralamaya dahil edilmez; yalnızca oyunlardan kazanılan coinler sayılır."
+          : "Start and daily gift coins are excluded; only coins won across the three games count."}
+      </p>
     </div>
   );
 }

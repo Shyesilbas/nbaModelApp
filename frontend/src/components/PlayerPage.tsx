@@ -21,7 +21,7 @@ import PlayerGameCard from "./player/PlayerGameCard";
 import { fmtPct, fmtStat } from "./player/format";
 import { PlayerStatRanks } from "./ranks/PlayerStatRanks";
 import type { PlayerProfile, SeasonAverages } from "./player/types";
-import { Card, Button, Badge, Input, Skeleton, EmptyState, InlineError, PageHeader, SegmentedControl } from "./common";
+import { Card, Button, Badge, Input, Skeleton, EmptyState, InlineError, PageHeader, SegmentedControl, Tabs } from "./common";
 import { useLanguage } from "../context/useLanguage";
 
 /* ─────────── Types ─────────── */
@@ -1090,6 +1090,7 @@ export default function PlayerPage({
   const [opponentSearch, setOpponentSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "RS" | "PO">("all");
   const [hideDnp, setHideDnp] = useState(false);
+  const [profileSection, setProfileSection] = useState<"games" | "trends">("games");
   const seasonSyncedPidRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -1428,15 +1429,25 @@ export default function PlayerPage({
             />
           ) : (
             <>
-              {/* Performance Trend Radar */}
-              <PlayerTrendRadar
-                games={playerGames[selectedSeason] ?? []}
-                seasonAvgs={playerAvgs[selectedSeason] ?? null}
-                season={selectedSeason}
+              <Tabs<"games" | "trends">
+                variant="underline"
+                ariaLabel={language === "tr" ? "Oyuncu profili sekmeleri" : "Player profile sections"}
+                activeKey={profileSection}
+                onChange={setProfileSection}
+                items={[
+                  { id: "games", label: language === "tr" ? "Maç günlüğü" : "Game log", count: currentGames.length },
+                  { id: "trends", label: language === "tr" ? "Form & trend" : "Form & trends" },
+                ]}
               />
 
-              {/* Game Log Section */}
-              <Card padding="md" className="space-y-4">
+              {profileSection === "trends" ? (
+                <PlayerTrendRadar
+                  games={playerGames[selectedSeason] ?? []}
+                  seasonAvgs={playerAvgs[selectedSeason] ?? null}
+                  season={selectedSeason}
+                />
+              ) : (
+                <Card padding="md" className="space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-light pb-4">
                   <div>
                     <h2 className="text-lg font-semibold text-text-primary">
@@ -1566,6 +1577,7 @@ export default function PlayerPage({
                   />
                 )}
               </Card>
+              )}
             </>
           )}
         </div>

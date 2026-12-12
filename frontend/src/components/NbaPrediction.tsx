@@ -219,7 +219,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
     setResult(null);
     setActiveResultTab("overview");
     setError(null);
-    setSelectorOpen(true);
+    setSelectorOpen(false);
     void submitGame(game.HOME_TEAM_ABBREVIATION, game.AWAY_TEAM_ABBREVIATION, game.GAME_DATE);
   };
 
@@ -261,12 +261,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={t.menu.predictions}
-        subtitle={tr
-          ? "Bir maç seç; modelin kazanma olasılığını, skor tahminini ve oyuncu beklentilerini gör."
-          : "Pick a game to see the model's win chance, score estimate and player projections."}
-      />
+      <PageHeader title={t.menu.predictions} />
 
       {loadingData ? (
         <div className="space-y-5" aria-busy="true" aria-label={t.predictions.loadingEngine}>
@@ -289,28 +284,35 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
               type="button"
               aria-expanded={selectorOpen}
               onClick={() => setSelectorOpen((v) => !v)}
-              className="flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-background-tertiary"
+              className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-background-tertiary sm:px-5"
             >
-              <div className="flex min-w-0 items-center gap-3">
-                <Calendar size={16} className="shrink-0 text-text-secondary" aria-hidden="true" />
-                <div className="min-w-0">
-                  <p className="text-xs text-text-muted">{tr ? "Maç" : "Game"}</p>
-                  {home && away && date ? (
-                    <p className="mt-0.5 truncate text-sm font-semibold text-text-primary">
-                      {awayInfo.name} @ {homeInfo.name} · <span className="tabular-nums">{formatDate(date)}</span>
-                    </p>
-                  ) : (
-                    <p className="mt-0.5 text-sm text-text-secondary">
-                      {tr ? "Henüz maç seçilmedi" : "No game selected"}
-                    </p>
-                  )}
-                </div>
+              <div className="flex min-w-0 items-center gap-2.5">
+                {home && away && date ? (
+                  <>
+                    <TeamLogo abbr={away} name={awayInfo.name} size={20} className="shrink-0" />
+                    <span className="truncate text-sm font-semibold text-text-primary">
+                      {awayInfo.name} @ {homeInfo.name}
+                    </span>
+                    <TeamLogo abbr={home} name={homeInfo.name} size={20} className="shrink-0" />
+                    <span className="hidden text-xs tabular-nums text-text-tertiary sm:inline">· {formatDate(date)}</span>
+                  </>
+                ) : (
+                  <>
+                    <Calendar size={16} className="shrink-0 text-text-secondary" aria-hidden="true" />
+                    <span className="text-sm text-text-secondary">
+                      {tr ? "Maç seç" : "Select a game"}
+                    </span>
+                  </>
+                )}
               </div>
-              {selectorOpen ? (
-                <ChevronUp size={16} className="shrink-0 text-text-secondary" aria-hidden="true" />
-              ) : (
-                <ChevronDown size={16} className="shrink-0 text-text-secondary" aria-hidden="true" />
-              )}
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-text-secondary">
+                {!selectorOpen && home && away && (tr ? "Değiştir" : "Change")}
+                {selectorOpen ? (
+                  <ChevronUp size={16} aria-hidden="true" />
+                ) : (
+                  <ChevronDown size={16} aria-hidden="true" />
+                )}
+              </span>
             </button>
 
             {selectorOpen && (
