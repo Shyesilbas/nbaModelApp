@@ -1,4 +1,56 @@
 Transaction_Type,TRANSACTION_DATE,TRANSACTION_DESCRIPTION,TEAM_ID,TEAM_SLUG,PLAYER_ID,PLAYER_SLUG,Additional_Sort,GroupSort
+Trade,2026-12-11,New Orleans Pelicans received guard Terance Mann from Brooklyn Nets.,1610612740.0,pelicans,1629611.0,terance-mann,1610612751.0,Trade 2026020
+Trade,2026-12-11,New Orleans Pelicans received forward Michael Porter Jr. from Brooklyn Nets.,1610612740.0,pelicans,1629008.0,michael-porter-jr,1610612751.0,Trade 2026020
+Trade,2026-12-11,New Orleans Pelicans received draft consideration from Brooklyn Nets.,1610612740.0,pelicans,0.0,,1610612751.0,Trade 2026020
+Trade,2026-12-11,Brooklyn Nets received forward Trey Murphy III from New Orleans Pelicans.,1610612751.0,nets,1630530.0,trey-murphy-iii,1610612740.0,Trade 2026020
+Trade,2026-12-11,Brooklyn Nets received guard Jordan Poole from New Orleans Pelicans.,1610612751.0,nets,1629673.0,jordan-poole,1610612740.0,Trade 2026020
+Signing,2026-12-08,Washington Wizards signed forward John Ukomadu to a Two-Way Contract.,1610612764.0,wizards,1642578.0,john-ukomadu,0.0,Signing 1159573
+Waive,2026-12-08,Washington Wizards waived guard Reece Beekman.,1610612764.0,wizards,1641736.0,reece-beekman,0.0,Waive 1159581
+Waive,2026-12-07,Sacramento Kings waived forward Mason Plumlee.,1610612758.0,kings,203486.0,mason-plumlee,0.0,Waive 1159562
+Trade,2026-12-03,New Orleans Pelicans received guard Jalen Green from Phoenix Suns.,1610612740.0,pelicans,1630224.0,jalen-green,1610612756.0,Trade 2026019
+Trade,2026-12-03,Phoenix Suns received guard Dejounte Murray from New Orleans Pelicans.,1610612756.0,suns,1627749.0,dejounte-murray,1610612740.0,Trade 2026019
+Trade,2026-12-03,Phoenix Suns received draft consideration from New Orleans Pelicans.,1610612756.0,suns,0.0,,1610612740.0,Trade 2026019
+Signing,2026-11-30,Utah Jazz signed guard Cam Thomas to a Rest-of-Season Contract.,1610612762.0,jazz,1630560.0,cam-thomas,0.0,Signing 1158904
+Waive,2026-11-30,Utah Jazz waived center Tony Bradley.,1610612762.0,jazz,1628396.0,tony-bradley,0.0,Waive 1158906
+Signing,2026-11-27,Memphis Grizzlies signed center Lawson Lovering to a 10-Day Contract.,1610612763.0,grizzlies,1643133.0,lawson-lovering,0.0,Signing 1158839
+Signing,2026-11-25,Orlando Magic signed guard Kevin Porter Jr. to a Rest-of-Season Contract.,1610612753.0,magic,1629645.0,kevin-porter-jr,0.0,Signing 1158824
+Signing,2026-11-23,Sacramento Kings signed guard Gabe Vincent to a Rest-of-Season Contract.,1610612758.0,kings,1629216.0,gabe-vincent,0.0,Signing 1158757
+Waive,2026-11-23,Chicago Bulls waived center Orlando Robinson.,1610612741.0,bulls,1631115.0,orlando-robinson,0.0,Waive 1158788
+Signing,2026-11-18,Cleveland Cavaliers signed guard Zack Austin to a Two-Way Contract.,1610612739.0,cavaliers,1643113.0,zack-austin,0.0,Signing 1158582
+Waive,2026-11-18,Cleveland Cavaliers waived forward Riley Minix.,1610612739.0,cavaliers,1642434.0,riley-minix,0.0,Waive 1158592
+Signing,2026-11-17,Utah Jazz signed center Jonas Aidoo to a Two-Way Contract.,1610612762.0,jazz,1643265.0,jonas-aidoo,0.0,Signing 1158557
+Signing,2026-11-16,Atlanta Hawks signed center Rafael Castro to a Two-Way Contract.,1610612737.0,hawks,1643572.0,rafael-castro,0.0,Signing 1158556
+Waive,2026-11-16,Atlanta Hawks waived guard Keshon Gilbert.,1610612737.0,hawks,1642933.0,keshon-gilbert,0.0,Waive 1158362
+Waive,2026-11-16,Utah Jazz waived guard Trey Alexander.,1610612762.0,jazz,1641725.0,trey-alexander,0.0,Waive 1158363
+Signing,2026-11-13,Chicago Bulls signed center Orlando Robinson to a Rest-of-Season Contract.,1610612741.0,bulls,1631115.0,orlando-robinson,0.0,Signing 1157986
+Signing,2026-11-12,Minnesota Timberwolves signed forward Johni Broome to a Two-Way Contract.,1610612750.0,timberwolves,1641780.0,johni-broome,0.0,Signing 1157968
+Signing,2026-11-11,Sacramento Kings signed forward Mason Plumlee to a Rest-of-Season Contract.,1610612758.0,kings,203486.0,mason-plumlee,0.0,Signing 1157910
+Signing,2026-11-10,Los Angeles Lakers signed forward Carson Cooper to a Two-Way Contract.,1610612747.0,lakers,1643721.0,carson-cooper,0.0,Signing 1157879
+Waive,2026-11-10,Los Angeles Lakers waived center Lawson Lovering.,1610612747.0,lakers,1643133.0,lawson-lovering,0.0,Waive 1157854
+Trade,2026-11-08,Sacramento Kings received draft consideration from Oklahoma City Thunder.,1610612758.0,kings,0.0,,1610612760.0,Trade 2026018
+Trade,2026-11-08,Oklahoma City Thunder received guard Nique Clifford from Sacramento Kings.,1610612760.0,thunder,1642363.0,nique-clifford,1610612758.0,Trade 2026018
+Waive,2026-11-08,Oklahoma City Thunder waived forward Dalen Terry.,1610612760.0,thunder,1631207.0,dalen-terry,0.0,Waive 1157634
+Signing,2026-11-07,Memphis Grizzlies signed guard Richie Saunders to a Two-Way Contract.,1610612763.0,grizzlies,1643563.0,richie-saunders,0.0,Signing 1157609
+Signing,2026-11-07,Cleveland Cavaliers signed forward Riley Minix to a Two-Way Contract.,1610612739.0,cavaliers,1642434.0,riley-minix,0.0,Signing 1157611
+Waive,2026-11-07,Memphis Grizzlies waived forward Carson Cooper.,1610612763.0,grizzlies,1643721.0,carson-cooper,0.0,Waive 1157626
+Waive,2026-11-07,Cleveland Cavaliers waived forward Tristan Enaruna.,1610612739.0,cavaliers,1642400.0,tristan-enaruna,0.0,Waive 1157633
+Signing,2026-11-05,Toronto Raptors signed guard Kevin McCullar Jr. to a Two-Way Contract.,1610612761.0,raptors,1641755.0,kevin-mccullar-jr,0.0,Signing 1157461
+Signing,2026-11-05,Cleveland Cavaliers signed forward Norchad Omier to a Two-Way Contract.,1610612739.0,cavaliers,1641807.0,norchad-omier,0.0,Signing 1157524
+Waive,2026-11-05,Cleveland Cavaliers waived forward Riley Minix.,1610612739.0,cavaliers,1642434.0,riley-minix,0.0,Waive 1157525
+Signing,2026-11-04,Oklahoma City Thunder signed forward Dalen Terry to a Rest-of-Season Contract.,1610612760.0,thunder,1631207.0,dalen-terry,0.0,Signing 1157414
+Waive,2026-11-03,Minnesota Timberwolves waived forward Enrique Freeman.,1610612750.0,timberwolves,1642402.0,enrique-freeman,0.0,Waive 1157373
+Signing,2026-10-29,LA Clippers signed guard Blake Wesley to a 10-Day Contract.,1610612746.0,clippers,1631104.0,blake-wesley,0.0,Signing 1157124
+Signing,2026-10-28,Los Angeles Lakers signed center Lawson Lovering to a Two-Way Contract.,1610612747.0,lakers,1643133.0,lawson-lovering,0.0,Signing 1157098
+Waive,2026-10-28,Los Angeles Lakers waived forward AK Okereke.,1610612747.0,lakers,1643758.0,ak-okereke,0.0,Waive 1157095
+Signing,2026-10-27,Minnesota Timberwolves signed forward Enrique Freeman to a Two-Way Contract.,1610612750.0,timberwolves,1642402.0,enrique-freeman,0.0,Signing 1157080
+Signing,2026-10-24,Oklahoma City Thunder signed guard Micah Peavy to a Two-Way Contract.,1610612760.0,thunder,1642877.0,micah-peavy,0.0,Signing 1156894
+Waive,2026-10-24,Oklahoma City Thunder waived guard Otega Oweh.,1610612760.0,thunder,1642923.0,otega-oweh,0.0,Waive 1156893
+Signing,2026-10-23,Sacramento Kings signed guard Sean Pedulla to a Two-Way Contract.,1610612758.0,kings,1642951.0,sean-pedulla,0.0,Signing 1156765
+Signing,2026-10-23,New York Knicks signed forward Dalton Knecht to a Two-Way Contract.,1610612752.0,knicks,1642261.0,dalton-knecht,0.0,Signing 1156891
+Signing,2026-10-23,Utah Jazz signed guard Kobe Bufkin to a Two-Way Contract.,1610612762.0,jazz,1641723.0,kobe-bufkin,0.0,Signing 1156892
+Waive,2026-10-23,New York Knicks waived guard Kevin McCullar Jr..,1610612752.0,knicks,1641755.0,kevin-mccullar-jr,0.0,Waive 1156695
+Signing,2026-10-21,Dallas Mavericks signed guard Walter Clayton Jr. to a Two-Way Contract.,1610612742.0,mavericks,1642383.0,walter-clayton-jr,0.0,Signing 1156189
+Waive,2026-10-21,Utah Jazz waived forward Blake Hinson.,1610612762.0,jazz,1642396.0,blake-hinson,0.0,Waive 1156182
 AwardOnWaivers,2026-10-19,Phoenix Suns claimed forward Drew Timme off waivers.,1610612756.0,suns,1631166.0,drew-timme,0.0,AwardedOnWaivers 1155740
 ContractConverted,2026-10-19,Phoenix Suns converted the contract of center Duop Reath to a Two-Way Contract.,1610612756.0,suns,1641871.0,duop-reath,0.0,ContractConverted 1155732
 ContractConverted,2026-10-19,Houston Rockets converted the contract of forward Oscar Tshiebwe to a Two-Way Contract.,1610612745.0,rockets,1631131.0,oscar-tshiebwe,0.0,ContractConverted 1155851
@@ -26,7 +78,7 @@ ContractConverted,2026-10-17,Washington Wizards converted the contract of guard 
 Signing,2026-10-17,LA Clippers signed guard Cam Christie to a Two-Way Contract.,1610612746.0,clippers,1642353.0,cam-christie,0.0,Signing 1155439
 Waive,2026-10-17,Atlanta Hawks waived forward Cameron Corhen.,1610612737.0,hawks,1643723.0,cameron-corhen,0.0,Waive 1155482
 Waive,2026-10-17,Atlanta Hawks waived guard Kobe Johnson.,1610612737.0,hawks,1642937.0,kobe-johnson,0.0,Waive 1155483
-Waive,2026-10-17,Boston Celtics waived  Tucker DeVries.,1610612738.0,celtics,1643620.0,tucker-devries,0.0,Waive 1155484
+Waive,2026-10-17,Boston Celtics waived forward Tucker DeVries.,1610612738.0,celtics,1643620.0,tucker-devries,0.0,Waive 1155484
 Waive,2026-10-17,Boston Celtics waived guard Hayden Gray.,1610612738.0,celtics,1643060.0,hayden-gray,0.0,Waive 1155485
 Waive,2026-10-17,Boston Celtics waived forward Gabe McGlothan.,1610612738.0,celtics,1642440.0,gabe-mcglothan,0.0,Waive 1155486
 Waive,2026-10-17,Boston Celtics waived guard Milos Uzan.,1610612738.0,celtics,1642870.0,milos-uzan,0.0,Waive 1155487
@@ -36,9 +88,9 @@ Waive,2026-10-17,Chicago Bulls waived guard Brandon Boston.,1610612741.0,bulls,1
 Waive,2026-10-17,Chicago Bulls waived forward Jalen Bridges.,1610612741.0,bulls,1641779.0,jalen-bridges,0.0,Waive 1155491
 Waive,2026-10-17,Chicago Bulls waived forward Drew Peterson.,1610612741.0,bulls,1641809.0,drew-peterson,0.0,Waive 1155492
 Waive,2026-10-17,Chicago Bulls waived center Orlando Robinson.,1610612741.0,bulls,1631115.0,orlando-robinson,0.0,Waive 1155493
-Waive,2026-10-17,Cleveland Cavaliers waived  Rashaun Agee.,1610612739.0,cavaliers,1643772.0,rashaun-agee,0.0,Waive 1155494
+Waive,2026-10-17,Cleveland Cavaliers waived forward Rashaun Agee.,1610612739.0,cavaliers,1643772.0,rashaun-agee,0.0,Waive 1155494
 Waive,2026-10-17,Cleveland Cavaliers waived guard Zack Austin.,1610612739.0,cavaliers,1643113.0,zack-austin,0.0,Waive 1155495
-Waive,2026-10-17,Cleveland Cavaliers waived  Tre'Von Spillers.,1610612739.0,cavaliers,1643773.0,trevon-spillers,0.0,Waive 1155496
+Waive,2026-10-17,Cleveland Cavaliers waived forward Tre'Von Spillers.,1610612739.0,cavaliers,1643773.0,trevon-spillers,0.0,Waive 1155496
 Waive,2026-10-17,Cleveland Cavaliers waived guard Noam Yaacov.,1610612739.0,cavaliers,1643037.0,noam-yaacov,0.0,Waive 1155497
 Waive,2026-10-17,Dallas Mavericks waived guard Seth Lundy.,1610612742.0,mavericks,1641754.0,seth-lundy,0.0,Waive 1155498
 Waive,2026-10-17,Dallas Mavericks waived guard John Poulakidas.,1610612742.0,mavericks,1642967.0,john-poulakidas,0.0,Waive 1155499
@@ -50,7 +102,7 @@ Waive,2026-10-17,Detroit Pistons waived guard Brice Williams.,1610612765.0,pisto
 Waive,2026-10-17,Golden State Warriors waived forward Tyler Burton.,1610612744.0,warriors,1631174.0,tyler-burton,0.0,Waive 1155505
 Waive,2026-10-17,Golden State Warriors waived forward Dalen Terry.,1610612744.0,warriors,1631207.0,dalen-terry,0.0,Waive 1155506
 Waive,2026-10-17,Golden State Warriors waived forward Alex Toohey.,1610612744.0,warriors,1642893.0,alex-toohey,0.0,Waive 1155507
-Waive,2026-10-17,Houston Rockets waived  Bryce Harris.,1610612745.0,rockets,1643809.0,bryce-harris,0.0,Waive 1155509
+Waive,2026-10-17,Houston Rockets waived guard Bryce Harris.,1610612745.0,rockets,1643809.0,bryce-harris,0.0,Waive 1155509
 Waive,2026-10-17,Houston Rockets waived forward Cameron Matthews.,1610612745.0,rockets,1643069.0,cameron-matthews,0.0,Waive 1155511
 Waive,2026-10-17,Houston Rockets waived guard Caleb McConnell.,1610612745.0,rockets,1641799.0,caleb-mcconnell,0.0,Waive 1155512
 Waive,2026-10-17,Indiana Pacers waived forward James Johnson.,1610612754.0,pacers,201949.0,james-johnson,0.0,Waive 1155513
@@ -60,11 +112,11 @@ Waive,2026-10-17,LA Clippers waived guard Miye Oni.,1610612746.0,clippers,162967
 Waive,2026-10-17,LA Clippers waived guard Jahmyl Telfort.,1610612746.0,clippers,1643141.0,jahmyl-telfort,0.0,Waive 1155520
 Waive,2026-10-17,LA Clippers waived guard Blake Wesley.,1610612746.0,clippers,1631104.0,blake-wesley,0.0,Waive 1155521
 Waive,2026-10-17,Los Angeles Lakers waived center Rafael Castro.,1610612747.0,lakers,1643572.0,rafael-castro,0.0,Waive 1155522
-Waive,2026-10-17,Los Angeles Lakers waived forward Niwa Tait-Jones.,1610612747.0,lakers,1643092.0,niwa-tait-jones,0.0,Waive 1155523
+Waive,2026-10-17,Los Angeles Lakers waived forward Aniwaniwa Tait-Jones.,1610612747.0,lakers,1643092.0,aniwaniwa-tait-jones,0.0,Waive 1155523
 Waive,2026-10-17,Memphis Grizzlies waived forward Zach Cleveland.,1610612763.0,grizzlies,1643617.0,zach-cleveland,0.0,Waive 1155524
 Waive,2026-10-17,Miami Heat waived  Ezra Ausar.,1610612748.0,heat,1643726.0,ezra-ausar,0.0,Waive 1155525
 Waive,2026-10-17,Miami Heat waived center Kylor Kelley.,1610612748.0,heat,1630283.0,kylor-kelley,0.0,Waive 1155526
-Waive,2026-10-17,Miami Heat waived forward Gabe Madsen.,1610612748.0,heat,1643019.0,gabe-madsen,0.0,Waive 1155527
+Waive,2026-10-17,Miami Heat waived forward Gabriel Madsen.,1610612748.0,heat,1643019.0,gabriel-madsen,0.0,Waive 1155527
 Waive,2026-10-17,Miami Heat waived guard Bez Mbeng.,1610612748.0,heat,1643016.0,bez-mbeng,0.0,Waive 1155528
 Waive,2026-10-17,Milwaukee Bucks waived forward Johni Broome.,1610612749.0,bucks,1641780.0,johni-broome,0.0,Waive 1155529
 Waive,2026-10-17,Milwaukee Bucks waived guard Marcus Garrett.,1610612749.0,bucks,1630585.0,marcus-garrett,0.0,Waive 1155530
@@ -80,16 +132,16 @@ Waive,2026-10-17,New Orleans Pelicans waived forward Jalon Moore.,1610612740.0,p
 Waive,2026-10-17,New York Knicks waived guard Bruce Brown.,1610612752.0,knicks,1628971.0,bruce-brown,0.0,Waive 1155542
 Waive,2026-10-17,New York Knicks waived guard Dink Pate.,1610612752.0,knicks,1641825.0,dink-pate,0.0,Waive 1155543
 Waive,2026-10-17,Oklahoma City Thunder waived forward Buddy Boeheim.,1610612760.0,thunder,1631205.0,buddy-boeheim,0.0,Waive 1155544
-Waive,2026-10-17,Oklahoma City Thunder waived  Nate Johnson.,1610612760.0,thunder,1643992.0,nate-johnson,0.0,Waive 1155545
-Waive,2026-10-17,Oklahoma City Thunder waived  Christoph Tilly.,1610612760.0,thunder,1643754.0,christoph-tilly,0.0,Waive 1155546
+Waive,2026-10-17,Oklahoma City Thunder waived guard Nate Johnson.,1610612760.0,thunder,1643992.0,nate-johnson,0.0,Waive 1155545
+Waive,2026-10-17,Oklahoma City Thunder waived center Christoph Tilly.,1610612760.0,thunder,1643754.0,christoph-tilly,0.0,Waive 1155546
 Waive,2026-10-17,Oklahoma City Thunder waived guard Dariq Whitehead.,1610612760.0,thunder,1641727.0,dariq-whitehead,0.0,Waive 1155547
 Waive,2026-10-17,Oklahoma City Thunder waived guard Lamar Wilkerson.,1610612760.0,thunder,1643566.0,lamar-wilkerson,0.0,Waive 1155548
 Waive,2026-10-17,Phoenix Suns waived guard Kennedy Chandler.,1610612756.0,suns,1631113.0,kennedy-chandler,0.0,Waive 1155556
 Waive,2026-10-17,Phoenix Suns waived forward Haywood Highsmith.,1610612756.0,suns,1629312.0,haywood-highsmith,0.0,Waive 1155557
 Waive,2026-10-17,Phoenix Suns waived forward Phillip Wheeler.,1610612756.0,suns,1630762.0,phillip-wheeler,0.0,Waive 1155559
 Waive,2026-10-17,Portland Trail Blazers waived forward Jeremy Sochan.,1610612757.0,blazers,1631110.0,jeremy-sochan,0.0,Waive 1155560
-Waive,2026-10-17,Toronto Raptors waived  Nimari Burnett.,1610612761.0,raptors,1643718.0,nimari-burnett,0.0,Waive 1155564
-Waive,2026-10-17,Toronto Raptors waived  Jalen Celestine.,1610612761.0,raptors,1643719.0,jalen-celestine,0.0,Waive 1155565
+Waive,2026-10-17,Toronto Raptors waived guard Nimari Burnett.,1610612761.0,raptors,1643718.0,nimari-burnett,0.0,Waive 1155564
+Waive,2026-10-17,Toronto Raptors waived forward Jalen Celestine.,1610612761.0,raptors,1643719.0,jalen-celestine,0.0,Waive 1155565
 Waive,2026-10-17,Toronto Raptors waived forward Tyson Degenhart.,1610612761.0,raptors,1643091.0,tyson-degenhart,0.0,Waive 1155566
 Waive,2026-10-17,Toronto Raptors waived guard Tyreke Key.,1610612761.0,raptors,1642615.0,tyreke-key,0.0,Waive 1155567
 Waive,2026-10-17,Toronto Raptors waived center Jamarion Sharp.,1610612761.0,raptors,1642481.0,jamarion-sharp,0.0,Waive 1155568
@@ -102,7 +154,7 @@ Waive,2026-10-17,Washington Wizards waived guard Alondes Williams.,1610612764.0,
 ContractConverted,2026-10-16,Philadelphia 76ers converted the contract of center Tacko Fall to a Two-Way Contract.,1610612755.0,sixers,1629605.0,tacko-fall,0.0,ContractConverted 1155425
 Signing,2026-10-16,Boston Celtics re-signed guard Payton Pritchard to a Veteran Extension.,1610612738.0,celtics,1630202.0,payton-pritchard,0.0,Signing 1155348
 Waive,2026-10-16,New Orleans Pelicans waived center Hunter Dickinson.,1610612740.0,pelicans,1630621.0,hunter-dickinson,0.0,Waive 1155414
-Waive,2026-10-16,Oklahoma City Thunder waived  Andrew Holifield.,1610612760.0,thunder,1643808.0,andrew-holifield,0.0,Waive 1155415
+Waive,2026-10-16,Oklahoma City Thunder waived forward Andrew Holifield.,1610612760.0,thunder,1643808.0,andrew-holifield,0.0,Waive 1155415
 Waive,2026-10-16,Oklahoma City Thunder waived guard Anthony Pritchard.,1610612760.0,thunder,1643208.0,anthony-pritchard,0.0,Waive 1155416
 Waive,2026-10-16,Oklahoma City Thunder waived guard Zhaire Smith.,1610612760.0,thunder,1629015.0,zhaire-smith,0.0,Waive 1155417
 Waive,2026-10-16,Portland Trail Blazers waived guard Caleb Houstan.,1610612757.0,blazers,1631216.0,caleb-houstan,0.0,Waive 1155418
@@ -112,8 +164,8 @@ Waive,2026-10-16,LA Clippers waived center Nathan Mensah.,1610612746.0,clippers,
 Waive,2026-10-16,Orlando Magic waived forward Malaki Branham.,1610612753.0,magic,1631103.0,malaki-branham,0.0,Waive 1155549
 Waive,2026-10-16,Orlando Magic waived guard JD Davison.,1610612753.0,magic,1631120.0,jd-davison,0.0,Waive 1155550
 Waive,2026-10-16,Orlando Magic waived forward Kevin Knox II.,1610612753.0,magic,1628995.0,kevin-knox-ii,0.0,Waive 1155551
-Waive,2026-10-16,Philadelphia 76ers waived  Cris Carroll.,1610612755.0,sixers,1643985.0,cris-carroll,0.0,Waive 1155552
-Waive,2026-10-16,Philadelphia 76ers waived  Taye Fields.,1610612755.0,sixers,1643818.0,taye-fields,0.0,Waive 1155553
+Waive,2026-10-16,Philadelphia 76ers waived forward Cris Carroll.,1610612755.0,sixers,1643985.0,cris-carroll,0.0,Waive 1155552
+Waive,2026-10-16,Philadelphia 76ers waived guard Taye Fields.,1610612755.0,sixers,1643818.0,taye-fields,0.0,Waive 1155553
 Waive,2026-10-16,Philadelphia 76ers waived forward Dillon Jones.,1610612755.0,sixers,1641794.0,dillon-jones,0.0,Waive 1155554
 Waive,2026-10-16,Philadelphia 76ers waived guard Jameer Nelson Jr..,1610612755.0,sixers,1642392.0,jameer-nelson-jr,0.0,Waive 1155555
 Waive,2026-10-16,Sacramento Kings waived guard Elfrid Payton.,1610612758.0,kings,203901.0,elfrid-payton,0.0,Waive 1155561
@@ -124,7 +176,7 @@ Waive,2026-10-15,Atlanta Hawks waived forward Giorgi Bezhanishvili.,1610612737.0
 Waive,2026-10-15,Brooklyn Nets waived forward Ben Humrichous.,1610612751.0,nets,1643750.0,ben-humrichous,0.0,Waive 1155288
 Waive,2026-10-15,Charlotte Hornets waived forward Wyatt Fricks.,1610612766.0,hornets,1643769.0,wyatt-fricks,0.0,Waive 1155289
 Waive,2026-10-15,Charlotte Hornets waived guard DaJuan Gordon.,1610612766.0,hornets,1642547.0,dajuan-gordon,0.0,Waive 1155290
-Waive,2026-10-15,LA Clippers waived  Fletcher Loyer.,1610612746.0,clippers,1643630.0,fletcher-loyer,0.0,Waive 1155291
+Waive,2026-10-15,LA Clippers waived guard Fletcher Loyer.,1610612746.0,clippers,1643630.0,fletcher-loyer,0.0,Waive 1155291
 Waive,2026-10-15,Miami Heat waived forward Ian Schieffelin.,1610612748.0,heat,1643867.0,ian-schieffelin,0.0,Waive 1155293
 Waive,2026-10-15,New York Knicks waived guard Ochai Agbaji.,1610612752.0,knicks,1630534.0,ochai-agbaji,0.0,Waive 1155294
 Waive,2026-10-15,New York Knicks waived center Tony Bradley.,1610612752.0,knicks,1628396.0,tony-bradley,0.0,Waive 1155295
@@ -150,7 +202,7 @@ Waive,2026-10-14,Utah Jazz waived forward Chance Moore.,1610612762.0,jazz,164386
 Waive,2026-10-13,Atlanta Hawks waived guard Isaac McKneely.,1610612737.0,hawks,1643724.0,isaac-mckneely,0.0,Waive 1155102
 Waive,2026-10-13,Denver Nuggets waived forward Pedro Bradshaw.,1610612743.0,nuggets,1630817.0,pedro-bradshaw,0.0,Waive 1155106
 Waive,2026-10-13,San Antonio Spurs waived guard R.J. Davis.,1610612759.0,spurs,1642930.0,rj-davis,0.0,Waive 1155110
-Waive,2026-10-13,Utah Jazz waived  Mohamed Wague.,1610612762.0,jazz,1643753.0,mohamed-wague,0.0,Waive 1155111
+Waive,2026-10-13,Utah Jazz waived forward Mohamed Wague.,1610612762.0,jazz,1643753.0,mohamed-wague,0.0,Waive 1155111
 Waive,2026-10-12,Denver Nuggets waived guard Lonnie Walker IV.,1610612743.0,nuggets,1629022.0,lonnie-walker-iv,0.0,Waive 1155053
 Waive,2026-10-12,Toronto Raptors waived guard Chucky Hepburn.,1610612761.0,raptors,1642935.0,chucky-hepburn,0.0,Waive 1155054
 Waive,2026-10-12,New Orleans Pelicans waived guard Caleb Houstan.,1610612740.0,pelicans,1631216.0,caleb-houstan,0.0,Waive 1155062
@@ -159,7 +211,7 @@ Waive,2026-10-12,Dallas Mavericks waived  Darin Green Jr..,1610612742.0,maverick
 Waive,2026-10-12,Dallas Mavericks waived forward Chris Mantis.,1610612742.0,mavericks,1643246.0,chris-mantis,0.0,Waive 1155105
 Waive,2026-10-12,LA Clippers waived guard Yuki Kawamura.,1610612746.0,clippers,1642530.0,yuki-kawamura,0.0,Waive 1155107
 Waive,2026-10-12,Sacramento Kings waived guard Damari Monsanto.,1610612758.0,kings,1643368.0,damari-monsanto,0.0,Waive 1155108
-Waive,2026-10-12,Sacramento Kings waived  Aaron Nkrumah.,1610612758.0,kings,1643635.0,aaron-nkrumah,0.0,Waive 1155109
+Waive,2026-10-12,Sacramento Kings waived guard Aaron Nkrumah.,1610612758.0,kings,1643635.0,aaron-nkrumah,0.0,Waive 1155109
 Waive,2026-10-11,Brooklyn Nets waived guard Dion Brown.,1610612751.0,nets,1643749.0,dion-brown,0.0,Waive 1155023
 Waive,2026-10-11,Brooklyn Nets waived forward Dain Dainja.,1610612751.0,nets,1643120.0,dain-dainja,0.0,Waive 1155024
 Waive,2026-10-11,Golden State Warriors waived guard Miles Kelly.,1610612744.0,warriors,1642939.0,miles-kelly,0.0,Waive 1155025
@@ -167,13 +219,13 @@ Signing,2026-10-10,Golden State Warriors re-signed guard Brandin Podziemski to a
 Waive,2026-10-10,Washington Wizards waived forward Skal Labissiere.,1610612764.0,wizards,1627746.0,skal-labissiere,0.0,Waive 1155026
 Waive,2026-10-09,Cleveland Cavaliers waived guard Curtis Jones.,1610612739.0,cavaliers,1642938.0,curtis-jones,0.0,Waive 1155016
 Waive,2026-10-09,Cleveland Cavaliers waived guard Kadary Richmond.,1610612739.0,cavaliers,1642955.0,kadary-richmond,0.0,Waive 1155017
-Waive,2026-10-09,Los Angeles Lakers waived  William Kyle.,1610612747.0,lakers,1643759.0,william-kyle,0.0,Waive 1155018
+Waive,2026-10-09,Los Angeles Lakers waived forward William Kyle.,1610612747.0,lakers,1643759.0,william-kyle,0.0,Waive 1155018
 Waive,2026-10-09,Miami Heat waived forward J'Vonne Hadley.,1610612748.0,heat,1643727.0,jvonne-hadley,0.0,Waive 1155019
 Waive,2026-10-09,Miami Heat waived guard Lester Quinones.,1610612748.0,heat,1631311.0,lester-quinones,0.0,Waive 1155020
 Waive,2026-10-09,Miami Heat waived guard Dennis Smith Jr..,1610612748.0,heat,1628372.0,dennis-smith-jr,0.0,Waive 1155021
 Waive,2026-10-09,New Orleans Pelicans waived center Christian Koloko.,1610612740.0,pelicans,1631132.0,christian-koloko,0.0,Waive 1155022
 Waive,2026-10-07,Sacramento Kings waived guard Trhae Mitchell.,1610612758.0,kings,1630342.0,trhae-mitchell,0.0,Waive 1154834
-Waive,2026-10-06,LA Clippers waived  Fletcher Loyer.,1610612746.0,clippers,1643630.0,fletcher-loyer,0.0,Waive 1154780
+Waive,2026-10-06,LA Clippers waived guard Fletcher Loyer.,1610612746.0,clippers,1643630.0,fletcher-loyer,0.0,Waive 1154780
 Waive,2026-10-06,Oklahoma City Thunder waived guard Robert McCray V.,1610612760.0,thunder,1643597.0,robert-mccray-v,0.0,Waive 1154782
 Waive,2026-10-06,Orlando Magic waived guard Johnell Davis.,1610612753.0,magic,1641785.0,johnell-davis,0.0,Waive 1154783
 Waive,2026-10-06,Utah Jazz waived guard Terrell Brown Jr..,1610612762.0,jazz,1631474.0,terrell-brown-jr,0.0,Waive 1154784
@@ -200,7 +252,7 @@ Waive,2026-09-30,Denver Nuggets waived guard KJ Simpson.,1610612743.0,nuggets,16
 Waive,2026-09-30,New York Knicks waived center N'Faly Dante.,1610612752.0,knicks,1642368.0,nfaly-dante,0.0,Waive 1154569
 Waive,2026-09-30,New York Knicks waived guard John Konchar.,1610612752.0,knicks,1629723.0,john-konchar,0.0,Waive 1154570
 Waive,2026-09-30,New York Knicks waived forward Toby Okani.,1610612752.0,knicks,1643253.0,toby-okani,0.0,Waive 1154571
-Waive,2026-09-30,Portland Trail Blazers waived  Lee Hyun-jung.,1610612757.0,blazers,1643876.0,lee-hyun-jung,0.0,Waive 1154573
+Waive,2026-09-30,Portland Trail Blazers waived guard Hyunjung Lee.,1610612757.0,blazers,1631253.0,hyunjung-lee,0.0,Waive 1156220
 Signing,2026-09-28,Memphis Grizzlies signed forward Carson Cooper to a Two-Way Contract.,1610612763.0,grizzlies,1643721.0,carson-cooper,0.0,Signing 1154418
 Waive,2026-09-28,Charlotte Hornets waived guard Rob Dillingham.,1610612766.0,hornets,1642265.0,rob-dillingham,0.0,Waive 1154441
 Waive,2026-09-28,Memphis Grizzlies waived center Lawson Lovering.,1610612763.0,grizzlies,1643133.0,lawson-lovering,0.0,Waive 1154444
@@ -230,7 +282,7 @@ Waive,2026-09-25,Detroit Pistons waived forward Romeo Weems.,1610612765.0,piston
 Waive,2026-09-25,LA Clippers waived center Jamarion Sharp.,1610612746.0,clippers,1642481.0,jamarion-sharp,0.0,Waive 1154332
 Waive,2026-09-25,Memphis Grizzlies waived guard D'Angelo Russell.,1610612763.0,grizzlies,1626156.0,dangelo-russell,0.0,Waive 1154333
 Waive,2026-09-25,Sacramento Kings waived forward Gabe Levin.,1610612758.0,kings,1629792.0,gabe-levin,0.0,Waive 1154334
-Waive,2026-09-25,Sacramento Kings waived  Tyrone Marshall Jr..,1610612758.0,kings,1643865.0,tyrone-marshall-jr,0.0,Waive 1154335
+Waive,2026-09-25,Sacramento Kings waived forward Tyrone Marshall Jr..,1610612758.0,kings,1643865.0,tyrone-marshall-jr,0.0,Waive 1154335
 Signing,2026-09-24,New Orleans Pelicans signed forward Julian Reese to a Two-Way Contract.,1610612740.0,pelicans,1642882.0,julian-reese,0.0,Signing 1154203
 Waive,2026-09-24,Atlanta Hawks waived guard Keon Johnson.,1610612737.0,hawks,1630553.0,keon-johnson,0.0,Waive 1154220
 Waive,2026-09-24,Detroit Pistons waived guard Jordan Riley.,1610612765.0,pistons,1643740.0,jordan-riley,0.0,Waive 1154221
@@ -277,7 +329,7 @@ Waive,2026-09-21,Brooklyn Nets waived forward Aaron Scott.,1610612751.0,nets,164
 Waive,2026-09-21,Indiana Pacers waived forward Kowacie Reeves Jr..,1610612754.0,pacers,1643636.0,kowacie-reeves-jr,0.0,Waive 1154079
 Waive,2026-09-21,Indiana Pacers waived guard Jalen Warley.,1610612754.0,pacers,1643793.0,jalen-warley,0.0,Waive 1154080
 Waive,2026-09-21,"New Orleans Pelicans waived guard Dominique Daniels, Jr..",1610612740.0,pelicans,1643737.0,"dominique-daniels,-jr",0.0,Waive 1154081
-Waive,2026-09-21,Golden State Warriors waived  Obi Agbim.,1610612744.0,warriors,1643855.0,obi-agbim,0.0,Waive 1154115
+Waive,2026-09-21,Golden State Warriors waived guard Obi Agbim.,1610612744.0,warriors,1643855.0,obi-agbim,0.0,Waive 1154115
 Waive,2026-09-20,Charlotte Hornets waived guard Bez Mbeng.,1610612766.0,hornets,1643016.0,bez-mbeng,0.0,Waive 1154064
 Waive,2026-09-19,Golden State Warriors waived forward Elias Ralph.,1610612744.0,warriors,1643805.0,elias-ralph,0.0,Waive 1154044
 Waive,2026-09-19,Minnesota Timberwolves waived guard Stephen Thompson.,1610612750.0,timberwolves,1629808.0,stephen-thompson,0.0,Waive 1154045
@@ -308,7 +360,7 @@ Waive,2026-09-15,New Orleans Pelicans waived forward Johnny O'Neil.,1610612740.0
 Waive,2026-09-15,New York Knicks waived guard Jaden Akins.,1610612752.0,knicks,1643022.0,jaden-akins,0.0,Waive 1153905
 Waive,2026-09-15,New York Knicks waived forward Nick Jourdain.,1610612752.0,knicks,1643100.0,nick-jourdain,0.0,Waive 1153906
 Waive,2026-09-15,New York Knicks waived guard Mitchell Mascari.,1610612752.0,knicks,1643112.0,mitchell-mascari,0.0,Waive 1153907
-Waive,2026-09-15,"New York Knicks waived forward Igor Milicic, Jr..",1610612752.0,knicks,1642945.0,"igor-milicic,-jr",0.0,Waive 1153908
+Waive,2026-09-15,New York Knicks waived forward Igor Milicic.,1610612752.0,knicks,1642945.0,igor-milicic,0.0,Waive 1153908
 Waive,2026-09-15,New York Knicks waived forward Toby Okani.,1610612752.0,knicks,1643253.0,toby-okani,0.0,Waive 1153909
 Waive,2026-09-15,New York Knicks waived guard Paul Zilinskas.,1610612752.0,knicks,1643224.0,paul-zilinskas,0.0,Waive 1153910
 Trade,2026-09-14,LA Clippers received guard Gradey Dick from Toronto Raptors.,1610612746.0,clippers,1641711.0,gradey-dick,1610612761.0,Trade 2026015
@@ -584,7 +636,7 @@ Signing,2026-07-03,Utah Jazz signed guard Tamar Bates to a Two-Way Contract.,161
 Signing,2026-07-03,Chicago Bulls signed forward Tobe Awaka to a Two-Way Contract.,1610612741.0,bulls,1643591.0,tobe-awaka,0.0,Signing 1152759
 Signing,2026-07-03,Dallas Mavericks signed guard Sergio de Larrea to a Rookie Scale Contract.,1610612742.0,mavericks,1643547.0,sergio-de-larrea,0.0,Signing 1152762
 Signing,2026-07-03,Minnesota Timberwolves re-signed guard Bones Hyland to a Contract.,1610612750.0,timberwolves,1630538.0,bones-hyland,0.0,Signing 1152764
-Signing,2026-07-03,Philadelphia 76ers signed guard Labaron Philon to a Rookie Scale Contract.,1610612755.0,sixers,1642889.0,labaron-philon,0.0,Signing 1152765
+Signing,2026-07-03,Philadelphia 76ers signed guard Labaron Philon Jr. to a Rookie Scale Contract.,1610612755.0,sixers,1642889.0,labaron-philon-jr,0.0,Signing 1152765
 Signing,2026-07-03,Dallas Mavericks signed forward Tobi Lawal to a Two-Way Contract.,1610612742.0,mavericks,1643588.0,tobi-lawal,0.0,Signing 1152769
 Signing,2026-07-03,LA Clippers signed guard Keaton Wagler to a Rookie Scale Contract.,1610612746.0,clippers,1643413.0,keaton-wagler,0.0,Signing 1152770
 Signing,2026-07-03,Chicago Bulls signed guard Jaylin Sellers to a Two-Way Contract.,1610612741.0,bulls,1643637.0,jaylin-sellers,0.0,Signing 1152771
@@ -612,7 +664,7 @@ Waive,2026-07-02,Oklahoma City Thunder waived forward Payton Sandfort.,161061276
 Signing,2026-07-01,Portland Trail Blazers signed center Branden Carlson to a Contract.,1610612757.0,blazers,1642382.0,branden-carlson,0.0,Signing 1152649
 Signing,2026-07-01,Washington Wizards re-signed forward Jamir Watkins to a Two-Way Contract.,1610612764.0,wizards,1642364.0,jamir-watkins,0.0,Signing 1152661
 Signing,2026-07-01,Cleveland Cavaliers signed guard Meleek Thomas to a Contract.,1610612739.0,cavaliers,1643509.0,meleek-thomas,0.0,Signing 1152662
-Signing,2026-07-01,"Cleveland Cavaliers signed center Ernest Udeh, Jr. to a Two-Way Contract.",1610612739.0,cavaliers,1643640.0,"ernest-udeh,-jr",0.0,Signing 1152663
+Signing,2026-07-01,Cleveland Cavaliers signed center Ernest Udeh Jr. to a Two-Way Contract.,1610612739.0,cavaliers,1643640.0,ernest-udeh-jr,0.0,Signing 1152663
 Signing,2026-07-01,Orlando Magic signed forward Jonathan Isaac to a Contract.,1610612753.0,magic,1628371.0,jonathan-isaac,0.0,Signing 1152665
 Signing,2026-07-01,Orlando Magic re-signed guard Jevon Carter to a Contract.,1610612753.0,magic,1628975.0,jevon-carter,0.0,Signing 1152666
 Signing,2026-07-01,Orlando Magic signed center Nikola Vucevic to a Contract.,1610612753.0,magic,202696.0,nikola-vucevic,0.0,Signing 1152667
@@ -626,7 +678,7 @@ Signing,2026-07-01,Utah Jazz signed guard Darryn Peterson to a Rookie Scale Cont
 Signing,2026-07-01,Miami Heat signed guard Ryan Conwell to a Contract.,1610612748.0,heat,1643553.0,ryan-conwell,0.0,Signing 1152679
 Signing,2026-07-01,Orlando Magic re-signed center Colin Castleton to a Two-Way Contract.,1610612753.0,magic,1630658.0,colin-castleton,0.0,Signing 1152682
 Signing,2026-07-01,Orlando Magic signed forward Izaiyah Nelson to a Two-Way Contract.,1610612753.0,magic,1643593.0,izaiyah-nelson,0.0,Signing 1152683
-Signing,2026-07-01,"Cleveland Cavaliers signed center Ernest Udeh, Jr. to a Two-Way Contract.",1610612739.0,cavaliers,1643640.0,"ernest-udeh,-jr",0.0,Signing 1152685
+Signing,2026-07-01,Cleveland Cavaliers signed center Ernest Udeh Jr. to a Two-Way Contract.,1610612739.0,cavaliers,1643640.0,ernest-udeh-jr,0.0,Signing 1152685
 Signing,2026-07-01,Boston Celtics re-signed forward Amari Williams to a Two-Way Contract.,1610612738.0,celtics,1642873.0,amari-williams,0.0,Signing 1152686
 Signing,2026-07-01,Sacramento Kings signed guard Emanuel Sharp to a Contract.,1610612758.0,kings,1643567.0,emanuel-sharp,0.0,Signing 1152687
 Signing,2026-07-01,Sacramento Kings signed forward Alex Karaban to a Rookie Scale Contract.,1610612758.0,kings,1642284.0,alex-karaban,0.0,Signing 1152688
@@ -1163,7 +1215,7 @@ Waive,2025-10-14,Atlanta Hawks waived guard MJ Walker.,1610612737.0,hawks,163064
 Waive,2025-10-14,Brooklyn Nets waived guard Terry Roberts.,1610612751.0,nets,1642011.0,terry-roberts,0.0,Waive 1137543
 Waive,2025-10-14,Brooklyn Nets waived forward Trevon Scott.,1610612751.0,nets,1630286.0,trevon-scott,0.0,Waive 1137544
 Waive,2025-10-14,LA Clippers waived forward Trentyn Flowers.,1610612746.0,clippers,1642280.0,trentyn-flowers,0.0,Waive 1137545
-Waive,2025-10-14,Miami Heat waived forward Gabe Madsen.,1610612748.0,heat,1643019.0,gabe-madsen,0.0,Waive 1137546
+Waive,2025-10-14,Miami Heat waived forward Gabriel Madsen.,1610612748.0,heat,1643019.0,gabriel-madsen,0.0,Waive 1137546
 Waive,2025-10-14,Oklahoma City Thunder waived forward Payton Sandfort.,1610612760.0,thunder,1642362.0,payton-sandfort,0.0,Waive 1137547
 Waive,2025-10-14,Utah Jazz waived guard Max Abmas.,1610612762.0,jazz,1630546.0,max-abmas,0.0,Waive 1137548
 Waive,2025-10-14,Utah Jazz waived forward Cameron McGriff.,1610612762.0,jazz,1630787.0,cameron-mcgriff,0.0,Waive 1137549
@@ -1252,10 +1304,10 @@ Waive,2025-09-26,Atlanta Hawks waived guard Lamont Butler.,1610612737.0,hawks,16
 Waive,2025-09-26,Atlanta Hawks waived guard Kobe Johnson.,1610612737.0,hawks,1642937.0,kobe-johnson,0.0,Waive 1136880
 Waive,2025-09-26,Atlanta Hawks waived center Malik Williams.,1610612737.0,hawks,1642013.0,malik-williams,0.0,Waive 1136881
 Waive,2025-09-26,Los Angeles Lakers waived guard Jarron Cumberland.,1610612747.0,lakers,1629600.0,jarron-cumberland,0.0,Waive 1136884
-Waive,2025-09-26,"Philadelphia 76ers waived forward Igor Milicic, Jr..",1610612755.0,sixers,1642945.0,"igor-milicic,-jr",0.0,Waive 1136885
+Waive,2025-09-26,Philadelphia 76ers waived forward Igor Milicic.,1610612755.0,sixers,1642945.0,igor-milicic,0.0,Waive 1136885
 Waive,2025-09-25,Charlotte Hornets waived guard Nick Smith Jr..,1610612766.0,hornets,1641733.0,nick-smith-jr,0.0,Waive 1136801
 Waive,2025-09-25,Chicago Bulls waived forward Wooga Poplar.,1610612741.0,bulls,1642390.0,wooga-poplar,0.0,Waive 1136802
-Waive,2025-09-25,Miami Heat waived forward Gabe Madsen.,1610612748.0,heat,1643019.0,gabe-madsen,0.0,Waive 1136803
+Waive,2025-09-25,Miami Heat waived forward Gabriel Madsen.,1610612748.0,heat,1643019.0,gabriel-madsen,0.0,Waive 1136803
 Waive,2025-09-25,LA Clippers waived forward Zach Freemantle.,1610612746.0,clippers,1643021.0,zach-freemantle,0.0,Waive 1136848
 Waive,2025-09-25,Los Angeles Lakers waived forward Arthur Kaluma.,1610612747.0,lakers,1641751.0,arthur-kaluma,0.0,Waive 1136851
 Waive,2025-09-25,Portland Trail Blazers waived forward Blake Hinson.,1610612757.0,blazers,1642396.0,blake-hinson,0.0,Waive 1136853

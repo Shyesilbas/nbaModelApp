@@ -239,6 +239,15 @@ def _refresh_espn_transactions() -> None:
         logger.warning("ESPN transactions refresh failed (continuing with cached feed): %s", exc)
 
 
+def _refresh_nba_transactions() -> None:
+    try:
+        from src.ingestion.ingest_transactions import ingest_transactions
+
+        ingest_transactions()
+    except Exception as exc:
+        logger.warning("NBA player movement refresh failed (continuing with cached feed): %s", exc)
+
+
 def _report_lags_ledger(season: str) -> bool:
     """True when the saved paper-ledger JSON report has fewer graded games than the ledger."""
     from src.api.services.paper_trading import grade, load_results, read_ledger
@@ -356,6 +365,7 @@ def main() -> int:
 
     if not args.skip_transactions:
         _refresh_espn_transactions()
+        _refresh_nba_transactions()
 
     needs_rebuild = bool(fetched_ids) or bool(aux_updated) or bool(rescheduled) or args.force_rebuild or _features_lag_raw(season)
     if needs_rebuild:
