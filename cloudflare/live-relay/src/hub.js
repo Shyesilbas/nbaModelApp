@@ -17,7 +17,13 @@
 // - The fixture list subscribes to a day's scoreboard the same way (`?board=YYYYMMDD&v=2`, tag
 //   `sb:YYYYMMDD`): fetched once for every viewer, trimmed to what the list reads, every 5 s while a
 //   game is on, 10 s when one is about to start, 60 s otherwise.
-// - With no socket left the alarm is not set again and the object goes to sleep.
+// - Draft and StatPick subscribe to a day's box scores (`?box=YYYYMMDD&v=2`, tag `bx:YYYYMMDD`): every
+//   game of the day that has tipped off, cut to header and player stat rows, refetched every 15 s
+//   while a game is on (a finished game is not fetched again), 60 s otherwise.
+// - Cloudflare evicts the object from memory when it idles for a few seconds (sockets stay open).
+//   Before a wait of SNAPSHOT_MIN_MS or more the latest copy and its sequence number go to storage, so
+//   the next check still sends a small patch instead of the whole feed to every page.
+// - With no socket left the alarm is not set again, snapshots are dropped and the object sleeps.
 
 const POLL_MS = 2_000;
 /** Quarter breaks (about 2 minutes) and the last minutes of halftime. */
@@ -31,6 +37,12 @@ const BOARD_LIVE_MS = 5_000;
 const BOARD_SOON_MS = 10_000;
 const BOARD_IDLE_MS = 60_000;
 const BOARD_PREFIX = "sb:";
+const BOX_PREFIX = "bx:";
+/** Waits at least this long may outlast the object's memory: keep a snapshot in storage. */
+const SNAPSHOT_MIN_MS = 8_000;
+const SNAP_PREFIX = "snap:";
+/** Day box scores while a game is on. */
+const BOX_LIVE_MS = 15_000;
 /** Keeps idle sockets (halftime) from being closed by proxies; clients ignore it. */
 const HEARTBEAT_MS = 30_000;
 const FULL_EVERY = 20;
@@ -71,7 +83,30 @@ function trimEvent(e) {
   };
 }
 
+/** A game summary cut to what Draft and StatPick read (frontend parseLiveGame: header, player rows). */
+function trimBox(body, event) {
+  return {
+    header: { competitions: [trimEvent(event).competitions[0]] },
+    boxscore: {
+      players: (body.boxscore?.players ?? []).map((group) => ({
+        team: { id: group.team?.id },
+        statistics: (group.statistics ?? []).map((st) => ({
+          names: st.names ?? st.labels ?? [],
+          athletes: (st.athletes ?? []).map((row) => ({
+            athlete: { id: row.athlete?.id, displayName: row.athlete?.displayName, shortName: row.athlete?.shortName },
+            stats: row.stats ?? [],
+            starter: row.starter,
+            active: row.active,
+          })),
+        })),
+      })),
+    },
+  };
+}
+
 const isBoard = (key) => key.startsWith(BOARD_PREFIX);
+const isBox = (key) => key.startsWith(BOX_PREFIX);
+const boxState = (g) => g.header?.competitions?.[0]?.status?.type?.state;
 const statusOf = (game) => game.header?.competitions?.[0]?.status?.type ?? {};
 
 const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -123,6 +158,9 @@ export function diff(a, b) {
 
 /** Milliseconds until a game is worth fetching again, from its status (and when halftime began). */
 function delayFor(entry, now) {
+  if (entry.box) {
+    return Object.values(entry.game.games ?? {}).some((g) => boxState(g) === "in") ? BOX_LIVE_MS : BOARD_IDLE_MS;
+  }
   if (entry.board) {
     const events = entry.game.events ?? [];
     if (events.some((e) => e.status?.type?.state === "in")) return BOARD_LIVE_MS;
@@ -150,12 +188,15 @@ export class LiveHub {
   async fetch(request) {
     const params = new URL(request.url).searchParams;
     const board = params.get("board");
+    const box = params.get("box");
     const patches = params.get("v") === "2";
-    // Key of what this socket follows: an ESPN event id, or "sb:" + a scoreboard day (patches only).
+    // Key of what this socket follows: an ESPN event id, "sb:" + a scoreboard day or "bx:" + a box
+    // score day (the day feeds need patches).
     let eventId;
-    if (board !== null) {
-      if (!/^\d{8}$/.test(board) || !patches) return new Response("Bad board day", { status: 400 });
-      eventId = BOARD_PREFIX + board;
+    if (board !== null || box !== null) {
+      const day = board ?? box;
+      if (!/^\d{8}$/.test(day) || !patches) return new Response("Bad day", { status: 400 });
+      eventId = (board !== null ? BOARD_PREFIX : BOX_PREFIX) + day;
     } else {
       eventId = params.get("event") ?? "";
       if (!/^\d{1,12}$/.test(eventId)) return new Response("Bad event id", { status: 400 });
@@ -186,19 +227,64 @@ export class LiveHub {
   async refresh(eventId) {
     const base = this.env.ESPN_BASE || ESPN;
     const board = isBoard(eventId);
-    const url = board
-      ? `${base}/scoreboard?dates=${eventId.slice(BOARD_PREFIX.length)}`
-      : `${base}/summary?event=${eventId}`;
-    const res = await fetch(url, {
-      cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 1, "400-599": 0 } },
-    });
-    if (!res.ok) throw new Error(`ESPN answered ${res.status}`);
-    const body = await res.json();
-    const game = board ? { events: (body.events ?? []).map(trimEvent) } : trim(body);
+    const box = isBox(eventId);
+    let before = this.games.get(eventId);
+    if (!before) {
+      // Memory lost since the last check: start from the stored snapshot when there is one.
+      const snap = await this.ctx.storage.get(SNAP_PREFIX + eventId);
+      if (snap) {
+        const old = JSON.parse(snap.text);
+        before = {
+          game: old,
+          text: snap.text,
+          seq: snap.seq,
+          updates: 0,
+          saved: true,
+          playIds: board || box ? [] : (old.plays ?? []).map((p) => String(p.id)),
+        };
+      }
+    }
+    const get = async (url) => {
+      const res = await fetch(url, {
+        cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 1, "400-599": 0 } },
+      });
+      if (!res.ok) throw new Error(`ESPN answered ${res.status}`);
+      return res.json();
+    };
+    let game;
+    if (board || box) {
+      const body = await get(`${base}/scoreboard?dates=${eventId.slice(BOARD_PREFIX.length)}`);
+      if (board) {
+        game = { events: (body.events ?? []).map(trimEvent) };
+      } else {
+        const games = {};
+        await Promise.all(
+          (body.events ?? [])
+            .filter((e) => e.status?.type?.state !== "pre")
+            .map(async (e) => {
+              const id = String(e.id);
+              const known = before?.game.games?.[id];
+              // A finished game's box score no longer changes: keep the copy already fetched as final.
+              if (known && boxState(known) === "post") {
+                games[id] = known;
+                return;
+              }
+              try {
+                games[id] = trimBox(await get(`${base}/summary?event=${id}`), e);
+              } catch (err) {
+                console.log(`hub: box ${id} ${err.message ?? err}`);
+                if (known) games[id] = known; // keep the last copy over a failed fetch
+              }
+            }),
+        );
+        game = { games };
+      }
+    } else {
+      game = trim(await get(`${base}/summary?event=${eventId}`));
+    }
     const text = JSON.stringify(game);
-    const before = this.games.get(eventId);
     const now = Date.now();
-    const halftime = !board && statusOf(game).name === "STATUS_HALFTIME";
+    const halftime = !board && !box && statusOf(game).name === "STATUS_HALFTIME";
     // Halftime start is kept in storage too: the object may sleep between checks and lose memory,
     // and restarting the quiet stretch would miss the start of the second half.
     const halfKey = `half:${eventId}`;
@@ -213,7 +299,8 @@ export class LiveHub {
       game,
       text,
       board,
-      playIds: board ? [] : game.plays.map((p) => String(p.id)),
+      box,
+      playIds: board || box ? [] : game.plays.map((p) => String(p.id)),
       updates: before ? before.updates : 0,
       seq: before ? before.seq + (before.text === text ? 0 : 1) : 1,
       checkedAt: now,
@@ -221,6 +308,15 @@ export class LiveHub {
       breakSince,
     };
     entry.nextAt = now + delayFor(entry, now);
+    entry.saved = Boolean(before?.saved) && before.text === text;
+    if (!entry.saved && entry.nextAt - now >= SNAPSHOT_MIN_MS) {
+      try {
+        await this.ctx.storage.put(SNAP_PREFIX + eventId, { text, seq: entry.seq });
+        entry.saved = true;
+      } catch (err) {
+        console.log(`hub: snapshot ${eventId} ${err.message ?? err}`); // too large: memory only
+      }
+    }
     this.games.set(eventId, entry);
     if (before && before.text === text) return null;
     if (before) delete before.changedFrom; // keep one step of history, not a chain
@@ -258,7 +354,12 @@ export class LiveHub {
     const sockets = this.ctx.getWebSockets();
     const watched = new Set(sockets.flatMap((ws) => this.ctx.getTags(ws)).filter((t) => t !== PATCH_TAG));
     for (const id of this.games.keys()) if (!watched.has(id)) this.games.delete(id);
-    if (watched.size === 0) return; // nobody watching: no next alarm, the object can sleep
+    if (watched.size === 0) {
+      // nobody watching: drop snapshots, set no next alarm, and let the object sleep
+      const snaps = await this.ctx.storage.list({ prefix: SNAP_PREFIX });
+      if (snaps.size > 0) await this.ctx.storage.delete([...snaps.keys()]);
+      return;
+    }
 
     const now = Date.now();
     await Promise.all(

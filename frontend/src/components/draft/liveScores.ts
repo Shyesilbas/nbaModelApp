@@ -1,4 +1,4 @@
-import { fetchLiveGame, fetchLiveScoreboard, matchupKey } from "../../api/liveGame";
+import { fetchLiveGame, fetchLiveScoreboard, matchupKey, type LiveGameDetail } from "../../api/liveGame";
 import { scoreKey, type DraftGame, type PoolPlayer, type ScoreMap } from "../../api/draft";
 
 /**
@@ -65,25 +65,42 @@ export function matchPoolPlayer<T extends { team: string; name: string }>(pool: 
  * One scoreboard call finds the ESPN ids, then one box score call per game.
  */
 export async function fetchLiveFantasy(day: string, games: DraftGame[], pool: PoolPlayer[], signal?: AbortSignal): Promise<ScoreMap> {
-  if (games.length === 0) return {};
+  return liveFantasyFrom(await fetchLiveBoxes(day, games, signal), games, pool);
+}
+
+/**
+ * Box scores of the ESPN games matching `games` that have tipped off: one scoreboard call finds the
+ * ESPN ids, then one summary call per game. The push hub's day box feed gives the same list.
+ */
+export async function fetchLiveBoxes(day: string, games: DraftGame[], signal?: AbortSignal): Promise<LiveGameDetail[]> {
+  if (games.length === 0) return [];
   const board = await fetchLiveScoreboard(day, signal);
   const byMatchup = new Map(board.map((g) => [matchupKey(g.away.abbr, g.home.abbr), g]));
-  const out: ScoreMap = {};
-  await Promise.all(
+  const details = await Promise.all(
     games.map(async (g) => {
       const ev = byMatchup.get(matchupKey(g.away, g.home));
-      if (!ev || ev.status.state === "pre") return;
-      const detail = await fetchLiveGame(ev.id, signal).catch(() => null);
-      if (!detail) return;
-      const abbrByTeamId = { [detail.home.id]: detail.home.abbr, [detail.away.id]: detail.away.abbr };
-      const gamePool = pool.filter((p) => p.game_id === g.game_id);
-      for (const a of Object.values(detail.athletes)) {
-        const fp = espnFantasyPoints(a.stats);
-        if (fp == null) continue;
-        const p = matchPoolPlayer(gamePool, abbrByTeamId[a.teamId] ?? "", a.name);
-        if (p) out[scoreKey(g.game_id, p.player_id)] = { fp, final: false };
-      }
+      if (!ev || ev.status.state === "pre") return null;
+      return fetchLiveGame(ev.id, signal).catch(() => null);
     }),
   );
+  return details.filter((d): d is LiveGameDetail => d !== null);
+}
+
+/** Fantasy points of the pool players in `games`, from box scores (fetched or pushed). */
+export function liveFantasyFrom(details: LiveGameDetail[], games: DraftGame[], pool: PoolPlayer[]): ScoreMap {
+  const byMatchup = new Map(details.map((d) => [matchupKey(d.away.abbr, d.home.abbr), d]));
+  const out: ScoreMap = {};
+  for (const g of games) {
+    const detail = byMatchup.get(matchupKey(g.away, g.home));
+    if (!detail || detail.status.state === "pre") continue;
+    const abbrByTeamId = { [detail.home.id]: detail.home.abbr, [detail.away.id]: detail.away.abbr };
+    const gamePool = pool.filter((p) => p.game_id === g.game_id);
+    for (const a of Object.values(detail.athletes)) {
+      const fp = espnFantasyPoints(a.stats);
+      if (fp == null) continue;
+      const p = matchPoolPlayer(gamePool, abbrByTeamId[a.teamId] ?? "", a.name);
+      if (p) out[scoreKey(g.game_id, p.player_id)] = { fp, final: false };
+    }
+  }
   return out;
 }

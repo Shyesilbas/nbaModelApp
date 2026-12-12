@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { scoreKey, type DraftGame } from "../../api/draft";
 import {
   STAT_KEYS,
@@ -18,7 +18,8 @@ import {
 import { openSignIn, useAuth } from "../../lib/auth";
 import { usDate, type DayKey, type GameState } from "../draft/useDraft";
 import { useDayInjuries } from "../draft/useDayInjuries";
-import { fetchLiveStatLines } from "./liveStats";
+import { fetchLiveStatLines, liveStatLinesFrom } from "./liveStats";
+import { useLiveBoxes } from "../live/useLive";
 
 const REFRESH_MS = 120_000;
 /** Box scores of games on now, read straight from ESPN for live values (never stored from here). */
@@ -138,10 +139,38 @@ export function useStatPick() {
     };
   }, []);
 
-  const now = Math.max(stored?.at ?? 0, espn?.at ?? 0);
+  // Push on: the hub's day box feed replaces the 30 s fetch below while its socket is up.
+  // Only while a picked game has tipped off and is not stored as final (time from the last stored
+  // refresh, so the socket is not open all day before tip-off).
+  const storedAt = stored?.at ?? 0;
+  const storedFinal = new Set(
+    Object.entries(stored?.key === storedKey ? stored.lines : {}).filter(([, v]) => v.final).map(([k]) => k.split(":")[0]),
+  );
+  const pickedOn = Boolean(
+    current &&
+      pickedGameIds &&
+      current.games.some(
+        (g) =>
+          pickedGameIds.split(",").includes(g.game_id) &&
+          !g.winner &&
+          !storedFinal.has(g.game_id) &&
+          Date.parse(g.start_utc) <= storedAt,
+      ),
+  );
+  const boxes = useLiveBoxes(pickedOn ? day : null);
+  const boxesOn = boxes !== null;
+  const pushed = useMemo(() => {
+    if (!boxes || !current || !pickedGameIds) return null;
+    const picked = new Set(pickedGameIds.split(","));
+    const games = current.games.filter((g) => picked.has(g.game_id) && !g.winner);
+    return { day, lines: liveStatLinesFrom(boxes.games, games, current.pool), at: boxes.at };
+  }, [boxes, current, pickedGameIds, day]);
+  const espnNow = pushed ?? espn;
+
+  const now = Math.max(stored?.at ?? 0, espnNow?.at ?? 0);
   const lines: StatLineMap = { ...(stored?.key === storedKey ? stored.lines : {}) };
-  if (espn?.day === day) {
-    for (const [k, v] of Object.entries(espn.lines)) if (!lines[k]?.final) lines[k] = v;
+  if (espnNow?.day === day) {
+    for (const [k, v] of Object.entries(espnNow.lines)) if (!lines[k]?.final) lines[k] = v;
   }
   const games = current?.games ?? [];
   const gameById = new Map(games.map((g) => [g.game_id, g]));
@@ -157,7 +186,7 @@ export function useStatPick() {
   const liveGames = games.filter((g) => pickedGameIds.includes(g.game_id) && gameState(g.game_id) === "live");
   const liveIds = liveGames.map((g) => g.game_id).join(",");
   useEffect(() => {
-    if (!current || !liveIds) return;
+    if (!current || !liveIds || boxesOn) return;
     const ctrl = new AbortController();
     const wanted = current.games.filter((g) => liveIds.split(",").includes(g.game_id));
     fetchLiveStatLines(day, wanted, current.pool, ctrl.signal).then(
@@ -165,7 +194,7 @@ export function useStatPick() {
       () => undefined,
     );
     return () => ctrl.abort();
-  }, [espnTick, current, liveIds, day]);
+  }, [espnTick, current, liveIds, day, boxesOn]);
 
   const poolById = new Map((current?.pool ?? []).map((p) => [p.player_id, p]));
   const rows: TargetRow[] = STAT_KEYS.map((stat) => {

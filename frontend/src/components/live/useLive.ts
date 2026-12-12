@@ -236,3 +236,25 @@ export function useLiveGame(eventId: string | null, reloadKey: number, base = li
   }, [game, previous]);
   return { game, error: pushing ? null : polled?.error ?? null, freshIds, pushing };
 }
+
+export interface LiveBoxes {
+  /** Box scores of the day's games that have tipped off (header and player rows only). */
+  games: LiveGameDetail[];
+  /** When this copy arrived. */
+  at: number;
+}
+
+const parseBoxes = (raw: Json): LiveBoxes => ({
+  games: Object.entries((raw.games ?? {}) as Record<string, Json>).map(([id, body]) => parseLiveGame(id, body)),
+  at: Date.now(),
+});
+
+/**
+ * Box scores of one US day (`YYYY-MM-DD`) from the push hub's day feed, for Draft and StatPick: one
+ * socket instead of a scoreboard plus a summary per game every 30 s. Null while push is off or the
+ * socket is down; callers then fetch as before.
+ */
+export function useLiveBoxes(day: string | null, base = liveBase()): LiveBoxes | null {
+  const feed = useHubFeed(pushUrl(base), day ? `box=${day.replace(/-/g, "")}` : null, parseBoxes, 0);
+  return feed?.open && feed.data ? feed.data : null;
+}
