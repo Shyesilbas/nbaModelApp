@@ -116,6 +116,26 @@ jobs:
           npm run build
           cp -R ../site/api dist/api
 
+      # Closed seasons' per-game files become ~170 bundles in the deployed copy only (13,000 files
+      # -> ~2,900; Cloudflare Pages allows 20,000 per deployment). The release keeps single files.
+      - name: Bundle closed-season game files
+        run: |
+          season=$(PYTHONPATH=. python3 -c "from src.core.season_utils import get_default_season; print(get_default_season())")
+          python3 scripts/ops/bundle_static_site.py --api frontend/dist/api --current "$season"
+
+      # Cloudflare Pages (project "nbamodel"): uploads only files whose content changed. Needs the
+      # CLOUDFLARE_API_TOKEN secret (Account > Cloudflare Pages > Edit) and the CLOUDFLARE_ACCOUNT_ID
+      # variable; skipped without them.
+      - name: Deploy to Cloudflare Pages
+        working-directory: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "No Cloudflare token or account id: skipped"; exit 0; fi
+          npx --yes wrangler@4 pages project create nbamodel --production-branch main >/dev/null 2>&1 || true
+          npx --yes wrangler@4 pages deploy dist --project-name nbamodel --branch main --commit-dirty=true
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist

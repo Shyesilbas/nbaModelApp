@@ -156,7 +156,13 @@ function normalizeStatus(raw: Json | undefined): LiveStatus {
 
 function normalizeTeam(raw: Json): LiveTeam {
   const team = raw.team ?? {};
-  const record = (raw.record ?? raw.records ?? []).find((r: Json) => r.type === "total");
+  // Regular-season games carry a list of records; playoff summaries may send a plain string or object.
+  const records = raw.record ?? raw.records;
+  const record = Array.isArray(records)
+    ? records.find((r: Json) => r?.type === "total")
+    : typeof records === "string"
+      ? { summary: records }
+      : records && typeof records === "object" ? records : undefined;
   return {
     id: String(raw.id ?? team.id),
     abbr: normalizeAbbr(String(team.abbreviation ?? "")),

@@ -24,6 +24,8 @@ const ALLOWED_ORIGINS = [
   "https://shyesilbas.github.io",
 ];
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
+// The Cloudflare Pages project's own addresses (nbamodel.pages.dev and its preview subdomains).
+const PAGES_ORIGIN = /^https:\/\/([a-z0-9-]+\.)?nbamodel\.pages\.dev$/;
 
 const STATUS_SECONDS = 300;
 
@@ -37,7 +39,7 @@ async function cachedStatus(path, check) {
   return text;
 }
 
-const allowed = (origin) => !origin || ALLOWED_ORIGINS.includes(origin) || LOCAL_ORIGIN.test(origin);
+const allowed = (origin) => !origin || ALLOWED_ORIGINS.includes(origin) || LOCAL_ORIGIN.test(origin) || PAGES_ORIGIN.test(origin);
 
 function cors(origin) {
   return {
