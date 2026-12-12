@@ -5,11 +5,11 @@ import {
   STAT_TARGET,
   fetchMyStatPicks,
   fetchMyStatResults,
-  fetchRecentStatPickPlayerIds,
   fetchStatLines,
   fetchStatPickDay,
   removeStatPick,
   setStatPick,
+  statPickMultiplier,
   type StatKey,
   type StatLineMap,
   type StatPick,
@@ -31,6 +31,7 @@ export type PickStatus = "empty" | "upcoming" | "live" | "hit" | "miss";
 export interface TargetRow {
   stat: StatKey;
   target: number;
+  multiplier: number;
   pick: StatPick | undefined;
   player: StatPoolPlayer | undefined;
   /** The stat so far (null before the player's game has a box score line). */
@@ -61,7 +62,6 @@ export function useStatPick() {
   const [espnTick, setEspnTick] = useState(0);
   const [data, setData] = useState<DayData | null>(null);
   const [picks, setPicks] = useState<{ key: string; list: StatPick[] } | null>(null);
-  const [cooldown, setCooldown] = useState<{ key: string; map: Map<number, string> } | null>(null);
   const [stored, setStored] = useState<{ key: string; lines: StatLineMap; at: number } | null>(null);
   const [espn, setEspn] = useState<{ day: string; lines: StatLineMap; at: number } | null>(null);
   const [results, setResults] = useState<{ key: string; list: StatResult[] } | null>(null);
@@ -95,10 +95,6 @@ export function useStatPick() {
     fetchMyStatPicks(userId, day).then(
       (list) => !cancelled && setPicks({ key: picksKey, list }),
       () => !cancelled && setPicks({ key: picksKey, list: [] }),
-    );
-    fetchRecentStatPickPlayerIds(userId, day).then(
-      (map) => !cancelled && setCooldown({ key: picksKey, map }),
-      () => !cancelled && setCooldown({ key: picksKey, map: new Map() }),
     );
     return () => {
       cancelled = true;
@@ -206,13 +202,15 @@ export function useStatPick() {
   const rows: TargetRow[] = STAT_KEYS.map((stat) => {
     const pick = myPicks.find((p) => p.stat === stat);
     const target = STAT_TARGET[stat];
-    if (!pick) return { stat, target, pick, player: undefined, value: null, status: "empty" };
+    if (!pick) return { stat, target, multiplier: 1.0, pick, player: undefined, value: null, status: "empty" };
+    const player = poolById.get(pick.player_id);
+    const multiplier = pick.multiplier > 1.0 ? pick.multiplier : statPickMultiplier(stat, player?.avg[stat]);
     const line = lines[scoreKey(pick.game_id, pick.player_id)];
     const value = line ? line[stat] : null;
     const state = gameState(pick.game_id);
     const status: PickStatus =
       value != null && value >= target ? "hit" : state === "final" ? "miss" : state === "live" ? "live" : "upcoming";
-    return { stat, target, pick, player: poolById.get(pick.player_id), value, status };
+    return { stat, target, multiplier, pick, player, value, status };
   });
 
   const setDayKey = (k: DayKey) => {
@@ -274,8 +272,6 @@ export function useStatPick() {
     rows,
     /** Player id -> the target he is picked for. */
     pickedFor: new Map(myPicks.map((p) => [p.player_id, p.stat] as const)),
-    /** Player id -> last date picked within the 3-day cooldown window. */
-    cooldownByPlayer: cooldown?.key === picksKey ? cooldown.map : new Map<number, string>(),
     /** The day's settled result (null until every picked game is over and the settle job has run). */
     result: resultList.find((r) => r.game_date === day) ?? null,
     history: resultList,

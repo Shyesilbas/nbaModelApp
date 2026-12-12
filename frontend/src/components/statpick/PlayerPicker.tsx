@@ -4,8 +4,8 @@ import { Button, Card, Input, SegmentedControl } from "../common";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import InjuryTag from "../draft/InjuryTag";
-import { STAT_KEYS, STAT_TARGET, type StatKey, type StatPoolPlayer } from "../../api/statPick";
-import { matchup, num, tipTime } from "../draft/format";
+import { STAT_KEYS, STAT_TARGET, statPickMultiplier, type StatKey, type StatPoolPlayer } from "../../api/statPick";
+import { matchup, mult, num, tipTime } from "../draft/format";
 import { STAT_NAME, TARGET_LABEL } from "./labels";
 import type { StatPickState } from "./useStatPick";
 
@@ -22,7 +22,7 @@ const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 
 /** Players of the day's games that have not started, best average for the chosen target first. */
 const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, active, onActive, tr }, ref) {
-  const { pool, gameById, gameState, pickedFor, cooldownByPlayer, rows, pending, choose } = sp;
+  const { pool, gameById, gameState, pickedFor, rows, pending, choose } = sp;
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query);
   const [shown, setShown] = useState(PAGE);
@@ -70,16 +70,18 @@ const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, 
       <Card padding="none">
         <div className="flex items-center justify-between border-b border-border-light bg-background-secondary px-4 py-2.5 text-xs text-text-tertiary">
           <span>{tr ? "Oyuncu" : "Player"}</span>
-          <span className="pr-14">{tr ? `${statName} ort.` : `${statName} avg`}</span>
+          <div className="flex items-center gap-3 pr-14">
+            <span className="w-12 text-right">{tr ? `${statName} ort.` : `${statName} avg`}</span>
+            <span className="w-11 text-right">{tr ? "Çarpan" : "Mult"}</span>
+          </div>
         </div>
         <ul className="divide-y divide-border-light">
           {list.slice(0, shown).map((p) => {
             const game = gameById.get(p.game_id);
             const usedFor = pickedFor.get(p.player_id);
             const isPick = usedFor === active;
-            const cooldownDate = !isPick ? cooldownByPlayer.get(p.player_id) : undefined;
-            const onCooldown = Boolean(cooldownDate);
             const avg = p.avg[active];
+            const rarity = statPickMultiplier(active, avg);
             return (
               <li key={p.player_id} className={`flex items-center gap-3 px-4 py-2.5 transition-colors ${isPick ? "bg-accent-blue-50" : ""}`}>
                 <div className="relative shrink-0">
@@ -96,15 +98,17 @@ const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, 
                   <p className="text-xs tabular-nums text-text-tertiary">
                     {p.team} {matchup(p.team, game)} · {game ? tipTime(game.start_utc, tr) : ""}
                     {usedFor && !isPick && <span className="text-accent-blue"> · {TARGET_LABEL[usedFor][tr ? 0 : 1]}</span>}
-                    {onCooldown && !usedFor && (
-                      <span className="text-text-secondary"> · {tr ? "Son 3 günde seçildi" : "Used in last 3 days"}</span>
-                    )}
                   </p>
                 </div>
                 <span
-                  className={`w-12 shrink-0 text-right text-sm font-semibold tabular-nums ${avg != null && avg >= target ? "text-accent-blue" : "text-text-primary"}`}
+                  className={`w-12 shrink-0 text-right text-sm font-semibold tabular-nums ${avg != null && avg >= target ? "text-text-primary" : "text-text-secondary"}`}
                 >
                   {avg == null ? "-" : num(avg, tr)}
+                </span>
+                <span
+                  className={`w-11 shrink-0 text-right text-xs font-semibold tabular-nums ${rarity > 1.0 ? "text-accent-blue" : "text-text-tertiary"}`}
+                >
+                  {mult(rarity, tr)}
                 </span>
                 {isPick ? (
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center text-accent-blue sm:h-8 sm:w-8">
@@ -113,20 +117,10 @@ const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, 
                 ) : (
                   <button
                     type="button"
-                    disabled={pending != null || Boolean(usedFor) || onCooldown}
+                    disabled={pending != null || Boolean(usedFor)}
                     onClick={() => choose(active, p)}
                     aria-label={tr ? `${p.name}: ${TARGET_LABEL[active][0]} için seç` : `Pick ${p.name} for ${TARGET_LABEL[active][1]}`}
-                    title={
-                      usedFor
-                        ? tr
-                          ? "Başka hedefte seçili"
-                          : "Picked for another target"
-                        : onCooldown
-                          ? tr
-                            ? "Son 3 günde seçildi"
-                            : "Used in the last 3 days"
-                          : undefined
-                    }
+                    title={usedFor ? (tr ? "Başka hedefte seçili" : "Picked for another target") : undefined}
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-border bg-background-primary text-text-secondary transition-colors hover:border-accent-blue hover:text-accent-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-not-allowed disabled:opacity-50 sm:h-8 sm:w-8"
                   >
                     <Plus size={16} strokeWidth={1.5} />

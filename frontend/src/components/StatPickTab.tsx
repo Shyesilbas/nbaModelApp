@@ -30,8 +30,8 @@ export default function StatPickTab() {
         title={tr ? "İstatistik Tahmini" : "Stat Picks"}
         subtitle={
           tr
-            ? "Her hedef için bir oyuncu seç: 25+ sayı, 7+ ribaund, 7+ asist, 3+ üçlük. 3 tutarsa 15, 4 tutarsa 50 coin."
-            : "Pick one player per target: 25+ points, 7+ rebounds, 7+ assists, 3+ threes. 3 hits pay 15 coins, 4 pay 50."
+            ? "Her hedef için bir oyuncu seç: 25+ sayı, 7+ ribaund, 7+ asist, 3+ üçlük. Sürpriz seçimlerin çarpanıyla 3 tutarsa 15–60, 4 tutarsa 50–200 coin."
+            : "Pick one player per target: 25+ points, 7+ rebounds, 7+ assists, 3+ threes. With rarity multipliers, 3 hits pay 15–60 coins and 4 pay 50–200."
         }
         actions={
           <Tabs
@@ -125,18 +125,18 @@ function RulesCard({ tr }: { tr: boolean }) {
     ? [
         "Her gün dört hedef var: 25+ sayı, 7+ ribaund, 7+ asist, 3+ üçlük. Her hedefe günün maçlarından bir oyuncu seç.",
         "Her hedef ayrı oyuncu ister; aynı oyuncuyu iki hedefe koyamazsın.",
-        "Seçtiğin bir oyuncuyu sonraki 3 gün boyunca tekrar seçemezsin.",
+        "Sürpriz çarpanı: Son 15 maç ortalaması hedefin %80'i ve üstündeki oyuncular 1,0x oynar. Daha düşük ortalamalı oyuncular karesel olarak 4,0x'e kadar çarpan alır.",
         "Seçim, oyuncunun maçı başlayınca kilitlenir. O zamana kadar değiştirebilir ya da çıkarabilirsin.",
         "Oyuncu maçta oynamazsa o hedef tutmamış sayılır. Maç ertelenirse seçim silinir.",
-        "Seçtiğin maçların hepsi bitince sonuç yazılır: 3 tutarsa 15, 4 tutarsa 50 coin. Katılım ücretsiz.",
+        "Seçtiğin maçların hepsi bitince yalnızca tutan seçimlerin ortalama çarpanı temel ödülle çarpılır: 3 tutarsa 15 x ort. çarpan (15–60), 4 tutarsa 50 x ort. çarpan (50–200 coin). Katılım ücretsiz.",
       ]
     : [
         "Every day has four targets: 25+ points, 7+ rebounds, 7+ assists, 3+ threes. Pick one player per target from the day's games.",
         "Each target needs a different player; the same player cannot fill two targets.",
-        "Once you pick a player, you cannot pick him again for the next 3 days.",
+        "Rarity multiplier: players averaging at least 80% of the target play at 1.0x. Lower averages scale quadratically up to 4.0x.",
         "A pick locks when the player's game tips off. Until then you can swap or remove it.",
         "A player who does not play misses. If the game is postponed, the pick is removed.",
-        "Once all your picked games are over the day is settled: 3 hits pay 15 coins, 4 pay 50. Free to play.",
+        "Once all your picked games finish, only hitting picks set the average multiplier: 3 hits pay round(15 x avg mult) (15–60), 4 pay round(50 x avg mult) (50–200 coins). Free to play.",
       ];
   return (
     <Card padding="none">

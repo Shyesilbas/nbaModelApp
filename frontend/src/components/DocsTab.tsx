@@ -2,7 +2,7 @@ import { ArrowRight } from "lucide-react";
 import { Button, Card, PageHeader } from "./common";
 import { useLanguage } from "../context/useLanguage";
 import { PRIZE_TIERS } from "./draft/format";
-import { STAT_COOLDOWN_DAYS, STAT_PRIZES, STAT_TARGET } from "../api/statPick";
+import { STAT_PRIZES, STAT_RARITY_MAX_MULTIPLIER, STAT_TARGET } from "../api/statPick";
 import { MAX_STAKE } from "./pickem/useGamePick";
 
 const DRAFT_SCORING: [string, string, string][] = [
@@ -235,12 +235,16 @@ export default function DocsTab({ onOpenTab }: Props) {
                 : "Each target requires a different player; the same player cannot be used twice on the same day."}
             </li>
             <li>
-              <span className="font-medium text-text-primary">
-                {tr ? `${STAT_COOLDOWN_DAYS} gün bekleme kuralı:` : `${STAT_COOLDOWN_DAYS}-day cooldown:`}
-              </span>{" "}
+              <span className="font-medium text-text-primary">{tr ? "Sürpriz (rarity) çarpanı:" : "Rarity multiplier:"}</span>{" "}
               {tr
-                ? `Seçtiğin bir oyuncuyu sonraki ${STAT_COOLDOWN_DAYS} gün boyunca İstatistik Tahmini'nde tekrar seçemezsin.`
-                : `Once you pick a player in Stat Picks, you cannot pick him again for the next ${STAT_COOLDOWN_DAYS} days.`}
+                ? `Son 15 maç ortalaması hedefin %80'i ve üstünde olan oyuncular 1,0x oynar (ör. 20+ sayı, 5,6+ ribaund/asist, 2,4+ üçlük). Daha düşük ortalamalı sürpriz seçimler karesel olarak ${STAT_RARITY_MAX_MULTIPLIER.toFixed(1).replace(".", ",")}x'e kadar çarpan alır.`
+                : `Players averaging at least 80% of the target play at 1.0x (e.g. 20+ pts, 5.6+ reb/ast, 2.4+ threes). Lower averages scale quadratically up to ${STAT_RARITY_MAX_MULTIPLIER.toFixed(1)}x.`}
+            </li>
+            <li>
+              <span className="font-medium text-text-primary">{tr ? "Ödül hesabı:" : "Payout calculation:"}</span>{" "}
+              {tr
+                ? "Gün sonunda yalnızca tutan seçimlerin ortalama çarpanı temel ödülle (15 veya 50 coin) çarpılır; tutmayan bir seçim çarpan katkısı vermez."
+                : "At settlement, only hitting picks set the average multiplier applied to the base prize (15 or 50 coins); missed picks do not boost your multiplier."}
             </li>
             <li>
               <span className="font-medium text-text-primary">{tr ? "Kilit ve oynamama:" : "Lock and DNP:"}</span>{" "}
@@ -274,7 +278,9 @@ export default function DocsTab({ onOpenTab }: Props) {
                       <td className="py-1.5 text-text-secondary">
                         {p.hits}/4 {tr ? "hedef tutarsa" : "targets hit"}
                       </td>
-                      <td className="py-1.5 text-right font-semibold tabular-nums text-status-success-text">+{int(p.coins)} coin</td>
+                      <td className="py-1.5 text-right font-semibold tabular-nums text-status-success-text">
+                        +{int(p.coins)}–{int(p.coins * STAT_RARITY_MAX_MULTIPLIER)} coin
+                      </td>
                     </tr>
                   ))}
                 </tbody>

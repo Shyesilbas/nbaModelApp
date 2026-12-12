@@ -4,6 +4,7 @@ import { EmptyState, InlineError, Modal, Skeleton } from "../common";
 import PlayerPhoto from "../PlayerPhoto";
 import { fetchMyStatPickDayDetail, type StatPickDayPlayer, type StatPickDaySummary } from "../../api/statPick";
 import { TARGET_LABEL } from "../statpick/labels";
+import { mult } from "../draft/format";
 
 interface Props {
   userId: string;
@@ -128,7 +129,10 @@ export function StatPickDayModal({ userId, daySummary, tr, onClose, onOpenPlayer
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-medium text-text-primary">{p.name}</span>
                       <span className="block text-xs tabular-nums text-text-tertiary">
-                        {TARGET_LABEL[p.stat][tr ? 0 : 1]} · {matchupText(p)}
+                        {TARGET_LABEL[p.stat][tr ? 0 : 1]}
+                        {p.multiplier > 1.0 && <span className="ml-1 font-semibold text-accent-blue">{mult(p.multiplier, tr)}</span>}
+                        {" · "}
+                        {matchupText(p)}
                       </span>
                     </span>
                   </button>

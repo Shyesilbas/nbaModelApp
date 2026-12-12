@@ -11,13 +11,34 @@ export type StatKey = "pts" | "reb" | "ast" | "fg3m";
 export const STAT_KEYS: StatKey[] = ["pts", "reb", "ast", "fg3m"];
 /** A pick hits when the player reaches this many. Same as `settle_stat_picks` in supabase/migrations/0007. */
 export const STAT_TARGET: Record<StatKey, number> = { pts: 25, reb: 7, ast: 7, fg3m: 3 };
-/** Coins by hits of the day; fewer hits pay nothing. Same as `settle_stat_picks` in supabase/migrations/0011. */
+/** Base coins by hits of the day (multiplied by the average rarity multiplier of hitting picks). Same as `settle_stat_picks` in supabase/migrations/0012. */
 export const STAT_PRIZES: { hits: number; coins: number }[] = [
   { hits: 4, coins: 50 },
   { hits: 3, coins: 15 },
 ];
-/** Days after picking a player before the same user can pick him again. */
-export const STAT_COOLDOWN_DAYS = 3;
+/** Players averaging at or above 80% of the target stay at 1.0x; lower averages scale quadratically up to 4.0x. */
+export const STAT_RARITY_THRESHOLD_RATIO = 0.8;
+export const STAT_RARITY_MAX_MULTIPLIER = 4.0;
+
+/**
+ * Rarity multiplier for a player's last-15 average on `stat`.
+ * Exact mirror of `public.stat_pick_multiplier(stat, avg_val)` in supabase/migrations/0012.
+ */
+export function statPickMultiplier(stat: StatKey, avg: number | null | undefined): number {
+  if (avg == null) return 1.0;
+  const threshold = STAT_TARGET[stat] * STAT_RARITY_THRESHOLD_RATIO;
+  if (avg >= threshold) return 1.0;
+  if (avg <= 0) return STAT_RARITY_MAX_MULTIPLIER;
+  const raw = (threshold / avg) ** 2;
+  return Math.round(Math.min(STAT_RARITY_MAX_MULTIPLIER, Math.max(1.0, raw)) * 10) / 10;
+}
+
+/** Expected coin payout for `hits` (3 or 4) given the multipliers of those hitting picks. */
+export function statPickPayout(hits: 3 | 4, multipliers: number[]): number {
+  const base = hits === 4 ? 50 : 15;
+  const avgMult = multipliers.length > 0 ? multipliers.reduce((s, m) => s + m, 0) / multipliers.length : 1.0;
+  return Math.round(base * avgMult);
+}
 
 export interface StatPoolPlayer {
   player_id: number;
@@ -31,6 +52,8 @@ export interface StatPick {
   stat: StatKey;
   player_id: number;
   game_id: string;
+  /** Frozen rarity multiplier (1.0 to 4.0) set by the database at pick time. */
+  multiplier: number;
 }
 
 export interface StatLine {
@@ -77,13 +100,26 @@ export async function fetchStatPickDay(day: string): Promise<{ pool: StatPoolPla
 }
 
 export async function fetchMyStatPicks(userId: string, day: string): Promise<StatPick[]> {
-  const { data, error } = await supabase
+  let res = await supabase
     .from("stat_picks")
-    .select("stat, player_id, game_id")
+    .select("stat, player_id, game_id, multiplier")
     .eq("user_id", userId)
     .eq("game_date", day);
-  fail(error);
-  return (data ?? []) as StatPick[];
+  if (res.error && /multiplier/.test(res.error.message)) {
+    // Migration 0012 not applied yet: fall back to 1.0x multiplier.
+    res = (await supabase
+      .from("stat_picks")
+      .select("stat, player_id, game_id")
+      .eq("user_id", userId)
+      .eq("game_date", day)) as typeof res;
+  }
+  fail(res.error);
+  return ((res.data ?? []) as Array<Record<string, unknown>>).map((r) => ({
+    stat: r.stat as StatKey,
+    player_id: Number(r.player_id),
+    game_id: String(r.game_id),
+    multiplier: r.multiplier == null ? 1.0 : Number(r.multiplier),
+  }));
 }
 
 export async function fetchStatLines(gameIds: string[]): Promise<StatLineMap> {
@@ -116,7 +152,6 @@ export async function fetchMyStatResults(userId: string, limit = 14): Promise<St
 const PICK_ERRORS: [RegExp, string][] = [
   [/game has started/i, "started"],
   [/not in the pool/i, "pool"],
-  [/last 3 days/i, "cooldown"],
   [/player_id_key|stat_picks_user_id_game_date_player_id/i, "used"],
   [/duplicate key/i, "taken"],
 ];
@@ -124,13 +159,26 @@ const PICK_ERRORS: [RegExp, string][] = [
 const known = (message: string) => PICK_ERRORS.find(([re]) => re.test(message))?.[1] ?? message;
 
 async function insertPick(userId: string, day: string, stat: StatKey, playerId: number): Promise<StatPick> {
-  const { data, error } = await supabase
+  let res = await supabase
     .from("stat_picks")
     .insert({ user_id: userId, game_date: day, stat, player_id: playerId, game_id: "" })
-    .select("stat, player_id, game_id")
+    .select("stat, player_id, game_id, multiplier")
     .single();
-  if (error) throw new Error(known(error.message));
-  return data as StatPick;
+  if (res.error && /multiplier/.test(res.error.message)) {
+    res = (await supabase
+      .from("stat_picks")
+      .insert({ user_id: userId, game_date: day, stat, player_id: playerId, game_id: "" })
+      .select("stat, player_id, game_id")
+      .single()) as typeof res;
+  }
+  if (res.error) throw new Error(known(res.error.message));
+  const row = res.data as Record<string, unknown>;
+  return {
+    stat: row.stat as StatKey,
+    player_id: Number(row.player_id),
+    game_id: String(row.game_id),
+    multiplier: row.multiplier == null ? 1.0 : Number(row.multiplier),
+  };
 }
 
 /** Removes the pick for `stat`; resolves false when the database kept it (its game has started). */
@@ -160,34 +208,6 @@ export async function setStatPick(userId: string, day: string, stat: StatKey, pl
     }
   }
   return insertPick(userId, day, stat, playerId);
-}
-
-/** Shifts a YYYY-MM-DD date string by `deltaDays` in UTC. */
-function shiftIsoDay(isoDay: string, deltaDays: number): string {
-  const d = new Date(`${isoDay}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + deltaDays);
-  return d.toISOString().slice(0, 10);
-}
-
-/** Player IDs the user picked in the preceding `STAT_COOLDOWN_DAYS` days before `day`, mapped to the last picked date. */
-export async function fetchRecentStatPickPlayerIds(userId: string, day: string): Promise<Map<number, string>> {
-  const from = shiftIsoDay(day, -STAT_COOLDOWN_DAYS);
-  const to = shiftIsoDay(day, -1);
-  const { data, error } = await supabase
-    .from("stat_picks")
-    .select("player_id, game_date")
-    .eq("user_id", userId)
-    .gte("game_date", from)
-    .lte("game_date", to);
-  fail(error);
-  const map = new Map<number, string>();
-  for (const r of data ?? []) {
-    const pid = Number(r.player_id);
-    const dt = String(r.game_date);
-    const prev = map.get(pid);
-    if (!prev || dt > prev) map.set(pid, dt);
-  }
-  return map;
 }
 
 export interface StatPickDaySummary {
@@ -238,6 +258,7 @@ export async function fetchMyStatPickHistory(userId: string, days = 30): Promise
 export interface StatPickDayPlayer {
   stat: StatKey;
   target: number;
+  multiplier: number;
   player_id: number;
   name: string;
   team: string;
@@ -297,6 +318,7 @@ export async function fetchMyStatPickDayDetail(userId: string, day: string): Pro
       return {
         stat: pick.stat,
         target,
+        multiplier: pick.multiplier,
         player_id: pick.player_id,
         name: p ? String(p.name) : `#${pick.player_id}`,
         team: p ? String(p.team) : "",

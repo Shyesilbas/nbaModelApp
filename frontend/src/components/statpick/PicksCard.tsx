@@ -4,8 +4,8 @@ import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import InjuryTag from "../draft/InjuryTag";
 import { openSignIn } from "../../lib/auth";
-import { STAT_PRIZES, type StatKey } from "../../api/statPick";
-import { matchup, tipTime } from "../draft/format";
+import { STAT_PRIZES, statPickPayout, type StatKey } from "../../api/statPick";
+import { matchup, mult, tipTime } from "../draft/format";
 import { TARGET_LABEL } from "./labels";
 import type { PickStatus, StatPickState } from "./useStatPick";
 
@@ -25,9 +25,11 @@ const STATUS: Record<Exclude<PickStatus, "empty" | "upcoming">, { dot: string; t
 /** The four targets with the chosen player, his value so far and the day's hit count. */
 export default function PicksCard({ sp, active, onSelect, tr }: Props) {
   const { rows, userId, authReady, gameById, gameState, pending, remove, result } = sp;
-  const picked = rows.filter((r) => r.pick).length;
+  const pickedRows = rows.filter((r) => r.pick);
+  const picked = pickedRows.length;
   const hits = rows.filter((r) => r.status === "hit").length;
   const started = rows.some((r) => r.status !== "empty" && r.status !== "upcoming");
+  const fullPayout = picked === 4 ? statPickPayout(4, pickedRows.map((r) => r.multiplier)) : null;
 
   const summary = result
     ? tr
@@ -35,11 +37,15 @@ export default function PicksCard({ sp, active, onSelect, tr }: Props) {
       : `${result.hits}/${result.picks} hit${result.coins > 0 ? `, you won ${result.coins} coins.` : "; 3 were needed for a prize."}`
     : started
       ? tr
-        ? `Şu ana kadar ${hits} tuttu. 3 tutarsa 15, 4 tutarsa 50 coin.`
-        : `${hits} hit so far. 3 hits pay 15 coins, 4 pay 50.`
-      : tr
-        ? "3 tutarsa 15, 4 tutarsa 50 coin. Katılım ücretsiz."
-        : "3 hits pay 15 coins, 4 pay 50. Free to play.";
+        ? `Şu ana kadar ${hits} tuttu. Ödül tutan seçimlerin çarpanıyla çarpılır.`
+        : `${hits} hit so far. Prize scales with the multiplier of your hitting picks.`
+      : fullPayout != null
+        ? tr
+          ? `4/4 tutarsa tahmini ${fullPayout} coin (sürpriz çarpanlar dahil). Katılım ücretsiz.`
+          : `4/4 pays an estimated ${fullPayout} coins (with rarity multipliers). Free to play.`
+        : tr
+          ? "3 tutarsa 15+, 4 tutarsa 50+ coin (sürpriz çarpanla 4x'e kadar). Katılım ücretsiz."
+          : "3 hits pay 15+, 4 pay 50+ coins (up to 4x with rarity multipliers). Free to play.";
 
   return (
     <Card padding="none">
@@ -104,7 +110,12 @@ export default function PicksCard({ sp, active, onSelect, tr }: Props) {
                   </span>
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className={`block text-xs font-medium ${isActive ? "text-accent-blue-800" : "text-text-tertiary"}`}>{label}</span>
+                  <span className={`block text-xs font-medium ${isActive ? "text-accent-blue-800" : "text-text-tertiary"}`}>
+                    {label}
+                    {r.pick && r.multiplier > 1.0 && (
+                      <span className="ml-1.5 font-semibold tabular-nums text-accent-blue">{mult(r.multiplier, tr)}</span>
+                    )}
+                  </span>
                   {r.pick ? (
                     <>
                       <span className="line-clamp-2 text-sm font-medium text-text-primary">{name}</span>
@@ -159,9 +170,9 @@ export default function PicksCard({ sp, active, onSelect, tr }: Props) {
           );
         })}
       </ul>
-      <p className="border-t border-border-light px-5 py-3 text-xs text-text-tertiary">
-        {STAT_PRIZES.map((p) => (tr ? `${p.hits}/4: ${p.coins} coin` : `${p.hits}/4: ${p.coins} coins`)).join(" · ")}
-        {tr ? " · 2/4 ve altı: ödül yok" : " · 2/4 or fewer: no prize"}
+      <p className="border-t border-border-light px-5 py-3 text-xs tabular-nums text-text-tertiary">
+        {STAT_PRIZES.map((p) => (tr ? `${p.hits}/4: ${p.coins}+ coin` : `${p.hits}/4: ${p.coins}+ coins`)).join(" · ")}
+        {tr ? " · çarpanla 4x'e kadar · 2/4 ve altı: ödül yok" : " · up to 4x with rarity · 2/4 or fewer: no prize"}
       </p>
     </Card>
   );
