@@ -65,12 +65,12 @@ function pickRecord(list: { r: BetHistoryRow; won: boolean }[]): PickRecord {
   };
 }
 
-export function pickForm(picks: BetHistoryRow[], thisMonday: string, lastMonday: string) {
+export function pickForm(picks: BetHistoryRow[], thisMonday: string, seasonFrom: string) {
   const settled = settledPicks(picks);
   return {
     streak: streakOf(settled.map((x) => x.won)),
     week: pickRecord(settled.filter((x) => inWeek(x.r.game_date, thisMonday))),
-    last: pickRecord(settled.filter((x) => inWeek(x.r.game_date, lastMonday))),
+    season: pickRecord(settled.filter((x) => x.r.game_date >= seasonFrom)),
     all: pickRecord(settled),
   };
 }
@@ -96,12 +96,12 @@ function draftRecord(days: DraftDayPrize[]): DraftRecord {
  * Draft streak counts prize days in a row. A day counts once it is over (before `today`, a US date):
  * its prize is written when the day settles, and no prize then means the lineup finished outside the top half.
  */
-export function draftForm(days: DraftDayPrize[], today: string, thisMonday: string, lastMonday: string) {
+export function draftForm(days: DraftDayPrize[], today: string, thisMonday: string, seasonFrom: string) {
   const done = days.filter((d) => d.game_date < today).sort(byDate);
   return {
     streak: streakOf(done.map((d) => (d.prize ?? 0) > 0)),
     week: draftRecord(days.filter((d) => inWeek(d.game_date, thisMonday))),
-    last: draftRecord(days.filter((d) => inWeek(d.game_date, lastMonday))),
+    season: draftRecord(days.filter((d) => d.game_date >= seasonFrom)),
     all: draftRecord(days),
   };
 }
@@ -122,12 +122,12 @@ function statRecord(results: StatResult[]): StatRecord {
 }
 
 /** Stat streak counts settled days in a row that paid coins (3 or 4 targets hit). */
-export function statForm(results: StatResult[], thisMonday: string, lastMonday: string) {
+export function statForm(results: StatResult[], thisMonday: string, seasonFrom: string) {
   const done = [...results].sort(byDate);
   return {
     streak: streakOf(done.map((r) => r.coins > 0)),
     week: statRecord(results.filter((r) => inWeek(r.game_date, thisMonday))),
-    last: statRecord(results.filter((r) => inWeek(r.game_date, lastMonday))),
+    season: statRecord(results.filter((r) => r.game_date >= seasonFrom)),
     all: statRecord(results),
   };
 }

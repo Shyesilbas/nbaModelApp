@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Medal } from "lucide-react";
 import { Card, EmptyState, InlineError, SegmentedControl, Skeleton, Tabs } from "./common";
 import { fetchCoinLeaderboard, type CoinRow } from "../api/pickem";
-import { CURRENT_SEASON } from "../lib/constants";
+import { SEASON_START_DATE } from "../lib/constants";
 import { useAuth } from "../lib/auth";
 import { useLanguage } from "../context/useLanguage";
 import { usWeekStart } from "../lib/usWeek";
@@ -12,7 +12,7 @@ type GameFilter = "all" | "picks" | "draft" | "stat";
 
 const weekStart = () => usWeekStart();
 
-const SEASON_FROM = `${CURRENT_SEASON.slice(0, 4)}-09-01`;
+const SEASON_FROM = SEASON_START_DATE;
 
 function metricOf(row: CoinRow, game: GameFilter): number {
   if (game === "picks") return row.picks;

@@ -5,6 +5,7 @@ import type { DraftDayPrize } from "../../api/draft";
 import type { StatPickHit, StatResult } from "../../api/statPick";
 import { STAT_NAME } from "../statpick/labels";
 import { usWeekStart } from "../../lib/usWeek";
+import { SEASON_START_DATE } from "../../lib/constants";
 import { dayIn, draftForm, hitRate, pickForm, statForm, type Streak } from "./personalForm";
 
 export interface FormData {
@@ -29,10 +30,10 @@ const SUCCESS = "text-status-success-text";
 const ERROR = "text-status-error-text";
 
 type Cell = ReactNode;
-/** A row of a block's table: label, then this week, last week, all time. */
+/** A row of a block's table: label, then this week, this season, all time. */
 type Row = [string, Cell, Cell, Cell];
 
-/** One block per game (predictions, daily draft, stat picks): the streak, then this week, last week and all time side by side. */
+/** One block per game (predictions, daily draft, stat picks): the streak, then this week, this season and all time side by side. */
 export function FormCard({ data, tr, onOpenPlayer }: Props) {
   const locale = tr ? "tr-TR" : "en-US";
   const int = (n: number) => n.toLocaleString(locale);
@@ -67,14 +68,13 @@ export function FormCard({ data, tr, onOpenPlayer }: Props) {
 
   const now = new Date(data.at);
   const thisMonday = usWeekStart(0, now);
-  const lastMonday = usWeekStart(1, now);
-  const pick = pickForm(data.picks, thisMonday, lastMonday);
-  const draft = draftForm(data.draftDays, dayIn(now), thisMonday, lastMonday);
-  const stat = statForm(data.statResults, thisMonday, lastMonday);
+  const pick = pickForm(data.picks, thisMonday, SEASON_START_DATE);
+  const draft = draftForm(data.draftDays, dayIn(now), thisMonday, SEASON_START_DATE);
+  const stat = statForm(data.statResults, thisMonday, SEASON_START_DATE);
   const best = data.bestHit;
 
   const pickRows = (): Row[] => {
-    const cols = [pick.week, pick.last, pick.all];
+    const cols = [pick.week, pick.season, pick.all];
     const any = (r: (typeof cols)[number]) => r.won + r.lost > 0;
     const rate = (r: (typeof cols)[number]) => {
       const h = hitRate(r.won, r.lost);
@@ -90,7 +90,7 @@ export function FormCard({ data, tr, onOpenPlayer }: Props) {
   };
 
   const draftRows = (): Row[] => {
-    const cols = [draft.week, draft.last, draft.all];
+    const cols = [draft.week, draft.season, draft.all];
     return [
       [tr ? "Oynanan gün" : "Days played", ...cols.map((r) => count(r.days, r.days > 0))] as Row,
       [tr ? "Ödül alınan gün" : "Prize days", ...cols.map((r) => count(r.prizeDays, r.days > 0))] as Row,
@@ -99,7 +99,7 @@ export function FormCard({ data, tr, onOpenPlayer }: Props) {
   };
 
   const statRows = (): Row[] => {
-    const cols = [stat.week, stat.last, stat.all];
+    const cols = [stat.week, stat.season, stat.all];
     return [
       ...[4, 3, 2, 1, 0].map(
         (h) => [tr ? `${h}/4 hedef` : `${h}/4 targets`, ...cols.map((r) => count(r.byHits[h], r.days > 0))] as Row,
@@ -196,7 +196,7 @@ function GameBlock({
           <tr className="text-xs text-text-tertiary">
             <th className="pb-1 text-left font-normal" />
             <th className="pb-1 text-right font-normal">{tr ? "Bu hafta" : "This week"}</th>
-            <th className="pb-1 text-right font-normal">{tr ? "Geçen hafta" : "Last week"}</th>
+            <th className="pb-1 text-right font-normal">{tr ? "Bu sezon" : "This season"}</th>
             <th className="pb-1 text-right font-normal">{tr ? "Tümü" : "All time"}</th>
           </tr>
         </thead>

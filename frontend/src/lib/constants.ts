@@ -4,6 +4,8 @@
  */
 
 export const CURRENT_SEASON = "2026-27";
+/** First game date counted in the current season (US date) for the season leaderboard and profile. */
+export const SEASON_START_DATE = `${CURRENT_SEASON.slice(0, 4)}-09-01`;
 export const MIN_PREDICTION_DATE = "2026-10-01";
 
 export const API_BASE_URL = (
