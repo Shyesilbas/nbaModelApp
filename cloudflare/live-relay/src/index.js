@@ -14,7 +14,7 @@ export { LiveHub } from "./hub.js";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const CACHE_SECONDS = 3;
-const FINAL_CACHE_SECONDS = 604800; // 7 days for immutable finished-game ESPN payloads (?final=1)
+const FINAL_CACHE_SECONDS = 604800; // 7 days for finished-game ESPN payloads (?final=1), cached apart from live ones
 const ALLOWED_ORIGINS = [
   "https://nbamodel.app",
   "https://www.nbamodel.app",
@@ -75,10 +75,9 @@ export default {
       return new Response("Not found", { status: 404, headers });
     }
     const isFinal = url.searchParams.get("final") === "1";
-    const upstreamParams = new URLSearchParams(url.searchParams);
-    upstreamParams.delete("final");
-    const qs = upstreamParams.toString();
-    const upstream = ESPN + url.pathname.slice("/espn".length) + (qs ? `?${qs}` : "");
+    // `final=1` stays in the upstream URL on purpose: ESPN ignores it, and the edge cache keys on that URL,
+    // so a 7-day finished-game entry can never be served to the 3-second live path, the hub or the settle job.
+    const upstream = ESPN + url.pathname.slice("/espn".length) + url.search;
     const ttl = isFinal ? FINAL_CACHE_SECONDS : CACHE_SECONDS;
 
     const res = await fetch(upstream, {

@@ -132,12 +132,12 @@ Push hub yalnızca süren maçlar içindir. Biten bir maçın detayı açılınc
 | Tarayıcı HTTP önbelleği | 7 gün (`Cache-Control: public, max-age=604800`) | Aynı kullanıcı sayfayı yenilese de Worker'a yeniden istek gitmez |
 | Sayfa hafızası | Sekme açık kaldıkça | Aynı maç tekrar açılınca ya da detay ile Maç Akışı sekmesi aynı anda isteyince tek istek yapılır |
 
-- **Relay'deki değişiklik:** `final=1` parametresi ESPN'e gönderilmeden adresten silinir; yalnızca önbellek süresini 3 saniyeden 7 güne çıkarır. Hata cevapları (400-599) hiç önbelleğe alınmaz.
+- **Relay'deki değişiklik:** `final=1` önbellek süresini 3 saniyeden 7 güne çıkarır ve ayrı bir önbellek kaydı açar. Hata cevapları (400-599) hiç önbelleğe alınmaz.
 - **Neden güvenli:** Biten maçın verisi değişmez; 7 gün boyunca aynı cevabı vermek doğru sonucu verir.
 - **Maliyet:** Detayı ilk kez açan her tarayıcı 2 Worker isteği harcar (liste ve özet), sonra 7 gün boyunca hiç harcamaz. Hub'ın alarm ve süre kotasına dokunmaz. Kenar önbelleği çalıştığı için ESPN'e giden istek izleyici sayısıyla artmaz.
 - **Doğrulandı (2026-12-12):** Aynı `final=1` isteği ikinci kez gönderildiğinde Cloudflare `cf-cache-status: HIT` döndü.
 
-**Dikkat: önbellek anahtarı canlı yolla ortak.** Cloudflare kenar önbelleği ESPN adresine göre tutulur ve `final` parametresi bu adresten silindiği için `final=1` istek canlı istekle (relay'in 3 saniyelik yolu, hub'ın 1 saniyelik yolu) aynı kaydı kullanır. Deneyle doğrulandı: `final=1` ile önbelleğe giren bir gün listesi, sonradan `final` olmadan istendiğinde 10 saniyelik eski kayıttan (`HIT`, `age: 10`) geldi. Bu yüzden `final=1` istek yalnızca o günün bütün maçları bittikten sonra yapılmalıdır. Bugünkü kurallarla bu sağlanıyor, çünkü depo maçı sabah senkronundan sonra bitmiş sayar. Ancak gün henüz sürerken `final=1` ile istenirse o günün listesi canlı skor, push ve sonuç yazma için 7 gün donar. Kalıcı çözüm, `final=1` isteklerin ayrı bir önbellek anahtarı kullanmasıdır (bkz. Açık işler).
+**Canlı yoldan ayrı önbellek.** Cloudflare kenar önbelleği kaydı ESPN adresine göre tutar. `final=1` parametresi bu yüzden ESPN adresinde bırakılır (ESPN onu yok sayar; cevaplar birebir aynı olduğu denendi). Böylece biten maç kaydı canlı yolun (relay'in 3 saniyelik yolu, hub, sonuç yazma) kaydından ayrıdır: gün sürerken yapılan bir `final=1` istek bile o günün canlı skorunu, push yayınını ya da sonuç yazmayı 7 gün eski veriyle dolduramaz. 5b97d06'da parametre siliniyordu ve iki yol aynı kaydı paylaşıyordu (bir `final=1` kaydının parametresiz isteğe `age: 10` ile döndüğü görüldü); bu, sonraki commit'te düzeltildi.
 
 ## 9. Maliyet
 
@@ -198,14 +198,12 @@ Push hub yalnızca süren maçlar içindir. Biten bir maçın detayı açılınc
 | Devre arasından sonra ikinci yarı geç geliyor | `half:<id>` kaydı; 10 dakikalık sessizlik ilk görülen andan sayılır. |
 | Kotaya yaklaşılıyor | Panelde HTTP (bağlantı) sayısına bakın; alarm sayısı izleyiciyle artmaz. |
 | Biten maçta grafik, şut haritası ya da Maç Akışı yok | Maç ESPN'de bulunamadı (eski arşiv maçı ya da takım kısaltması eşleşmedi). Tarayıcıda `/espn/scoreboard?dates=...&final=1` cevabına bakın. |
-| Bir günün canlı skoru eski kalıyor, `age` değeri saniyeleri aşıyor | O gün için `final=1` istek gün bitmeden yapılmış olabilir (bölüm 8). Cevaptaki `age` ve `cache-control` başlıklarına bakın. |
 | Push'u herkes için kapatmak | `livePush.ts` içinde `PUSH_DEFAULT = false` yapıp main'e gönderin; sayfalar polling'e döner. |
 
 ## 12. Açık işler
 
 - İlk dolu maç gecesinden sonra panel sayılarını bu rapordaki tahminle karşılaştırmak.
 - Eski `delta` yolunu (`legacyMessage`, `FULL_EVERY`) yama öncesi sekmeler kapandıktan sonra silmek.
-- `final=1` istekleri canlı yoldan ayırmak: relay `final` parametresini ESPN adresinde bırakırsa (ESPN bilinmeyen parametreyi yok sayar) iki yol ayrı önbellek kaydı kullanır ve gün sürerken yapılan bir `final=1` istek canlı veriyi donduramaz.
 
 ## 13. Değişiklik geçmişi
 
@@ -221,3 +219,4 @@ Push hub yalnızca süren maçlar içindir. Biten bir maçın detayı açılınc
 | `74241a3` | 2026-12-12 | Fikstür listesi skor tablosu yayınına geçti |
 | `63b8c32` | 2026-12-12 | Draft ve İstatistik Tahmini kutu skoru yayınına geçti; uzun beklemeler öncesi anlık görüntü |
 | `5b97d06` | 2026-12-12 | Biten maçlar ESPN detayını relay'den `final=1` ile alır; 7 günlük kenar ve tarayıcı önbelleği; biten maçta Maç Akışı sekmesi |
+| 5b97d06 sonrası | 2026-12-12 | `final=1` ESPN adresinde kalır; biten maç önbelleği canlı yoldan ayrıldı |
