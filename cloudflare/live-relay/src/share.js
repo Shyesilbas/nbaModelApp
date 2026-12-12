@@ -16,7 +16,7 @@ import { DurableObject } from "cloudflare:workers";
 
 export const SHARE_HOST = "s.nbamodel.app";
 const APP_URL = "https://nbamodel.app/";
-const APP_PAGES = [/^https:\/\/nbamodel\.app\//, /^https:\/\/www\.nbamodel\.app\//, /^https:\/\/shyesilbas\.github\.io\//, /^https:\/\/([a-z0-9-]+\.)?nbamodel\.pages\.dev\//];
+const APP_PAGES = [/^https:\/\/nbamodel\.app\//, /^https:\/\/www\.nbamodel\.app\//, /^https:\/\/([a-z0-9-]+\.)?nbamodel\.pages\.dev\//];
 const MAX_IMAGE_BYTES = 600_000;
 const MAX_TEXT = 300;
 const SHARES_PER_IP_HOUR = 30;

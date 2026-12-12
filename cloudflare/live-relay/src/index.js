@@ -21,7 +21,6 @@ const FINAL_CACHE_SECONDS = 604800; // 7 days for finished-game ESPN payloads (?
 const ALLOWED_ORIGINS = [
   "https://nbamodel.app",
   "https://www.nbamodel.app",
-  "https://shyesilbas.github.io",
 ];
 const LOCAL_ORIGIN = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 // The Cloudflare Pages project's own addresses (nbamodel.pages.dev and its preview subdomains).
