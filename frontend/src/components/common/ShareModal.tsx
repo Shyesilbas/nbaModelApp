@@ -48,14 +48,29 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
     error: string | null;
   } | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  // Rows the user switched off on a comparison card; kept per payload so a new card starts with every row.
+  const [hidden, setHidden] = useState<{ payload: ShareCardPayload | null; keys: string[] }>({ payload: null, keys: [] });
+  const hiddenKeys = useMemo(() => (hidden.payload === payload ? hidden.keys : []), [hidden, payload]);
+  const toggleRow = (key: string) =>
+    setHidden((prev) => {
+      const keys = prev.payload === payload ? prev.keys : [];
+      return { payload, keys: keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key] };
+    });
+
+  const cardPayload = useMemo<ShareCardPayload | null>(() => {
+    if (!payload || payload.kind !== "player-compare" || hiddenKeys.length === 0) return payload;
+    return { ...payload, rows: payload.rows.filter((r) => !hiddenKeys.includes(r.key)) };
+  }, [payload, hiddenKeys]);
 
   const meta = useMemo(() => (payload ? buildShareMeta(payload, tr) : null), [payload, tr]);
-  const renderKey = payload ? `${payload.kind}|${format}|${theme}|${tr ? "tr" : "en"}|${meta?.title ?? ""}` : null;
+  const renderKey = payload
+    ? `${payload.kind}|${format}|${theme}|${tr ? "tr" : "en"}|${meta?.title ?? ""}|${hiddenKeys.join(",")}`
+    : null;
 
   useEffect(() => {
-    if (!isOpen || !payload || !renderKey) return;
+    if (!isOpen || !cardPayload || !renderKey) return;
     let cancelled = false;
-    renderShareCardBlob(payload, format, theme, tr).then(
+    renderShareCardBlob(cardPayload, format, theme, tr).then(
       ({ blob, dataUrl }) => {
         if (!cancelled) setRendered({ key: renderKey, blob, dataUrl, error: null });
       },
@@ -73,7 +88,7 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
     return () => {
       cancelled = true;
     };
-  }, [isOpen, payload, format, theme, tr, renderKey]);
+  }, [isOpen, cardPayload, format, theme, tr, renderKey]);
 
   const current = renderKey && rendered?.key === renderKey ? rendered : null;
   const active = current?.blob && current?.dataUrl ? { blob: current.blob, dataUrl: current.dataUrl } : null;
@@ -116,12 +131,12 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
   };
 
   const handleInstagram = async () => {
-    if (!payload || !meta) return;
+    if (!cardPayload || !meta) return;
     let blobToShare = active?.blob ?? null;
     if (format !== "portrait") {
       setFormat("portrait");
       try {
-        const res = await renderShareCardBlob(payload, "portrait", theme, tr);
+        const res = await renderShareCardBlob(cardPayload, "portrait", theme, tr);
         blobToShare = res.blob;
       } catch {
         // Use currently rendered blob if portrait fails
@@ -204,6 +219,37 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
             />
           )}
         </div>
+
+        {payload?.kind === "player-compare" && payload.rows.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-xs text-text-tertiary">
+              {tr ? "Kartta görünecek istatistikler (kapatmak için dokun)" : "Stats on the card (tap to switch off)"}
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {payload.rows.map((r) => {
+                const on = !hiddenKeys.includes(r.key);
+                // Keep at least one row on the card.
+                const locked = on && payload.rows.length - hiddenKeys.length <= 1;
+                return (
+                  <button
+                    key={r.key}
+                    type="button"
+                    aria-pressed={on}
+                    disabled={locked}
+                    onClick={() => toggleRow(r.key)}
+                    className={`inline-flex h-10 items-center rounded border px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-not-allowed sm:h-8 ${
+                      on
+                        ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
+                        : "border-border-light text-text-tertiary line-through hover:text-text-primary"
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* Social share channels */}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -297,36 +343,65 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
 }
 
 interface ShareButtonProps {
-  /** Called only when the user clicks Share, so payload assembly stays lazy. */
-  getPayload: () => ShareCardPayload | null;
+  /** Called only when the user clicks Share, so payload assembly stays lazy; may load data first. */
+  getPayload: () => ShareCardPayload | null | Promise<ShareCardPayload | null>;
   label?: string;
   compact?: boolean;
+  iconOnly?: boolean;
   className?: string;
 }
 
 /** Compact share trigger that lazily builds the card payload and opens ShareModal. */
-export function ShareButton({ getPayload, label, compact = false, className = "" }: ShareButtonProps) {
+export function ShareButton({
+  getPayload,
+  label,
+  compact = false,
+  iconOnly = false,
+  className = "",
+}: ShareButtonProps) {
   const { language } = useLanguage();
   const tr = language === "tr";
   const [payload, setPayload] = useState<ShareCardPayload | null>(null);
+  const [pending, setPending] = useState(false);
 
-  const handleOpen = () => {
-    const next = getPayload();
-    if (next) setPayload(next);
+  const handleOpen = async () => {
+    setPending(true);
+    try {
+      const next = await getPayload();
+      if (next) setPayload(next);
+    } finally {
+      setPending(false);
+    }
   };
+
+  const title = label ?? (tr ? "Paylaş" : "Share");
 
   return (
     <>
-      <Button
-        variant="secondary"
-        size="sm"
-        onClick={handleOpen}
-        leftIcon={<Share2 size={14} strokeWidth={1.75} />}
-        aria-label={label ?? (tr ? "Paylaş" : "Share")}
-        className={className}
-      >
-        {!compact && (label ?? (tr ? "Paylaş" : "Share"))}
-      </Button>
+      {iconOnly ? (
+        <button
+          type="button"
+          onClick={() => void handleOpen()}
+          disabled={pending}
+          aria-label={title}
+          title={title}
+          className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded text-text-secondary transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:opacity-50 ${className}`}
+        >
+          <Share2 size={17} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      ) : (
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => void handleOpen()}
+          disabled={pending}
+          leftIcon={<Share2 size={14} strokeWidth={1.75} />}
+          aria-label={title}
+          className={className}
+        >
+          {!compact && title}
+        </Button>
+      )}
       <ShareModal isOpen={Boolean(payload)} onClose={() => setPayload(null)} payload={payload} />
     </>
   );

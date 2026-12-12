@@ -8,9 +8,13 @@ import { useLanguage } from "../../context/useLanguage";
 interface PlayerProfile {
   PLAYER_ID: number;
   PLAYER_NAME: string;
+  CURRENT_TEAM?: string;
   CURRENT_TEAM_ABBREVIATION?: string;
   POSITION_GROUP?: string;
 }
+
+const PINNED_TEAMS = ["LAL", "SAS", "BOS", "GSW", "MIA"] as const;
+const PINNED_PLAYERS = ["victor wembanyama", "luka doncic", "shai gilgeous-alexander"] as const;
 
 interface CommandPaletteProps {
   isOpen: boolean;
@@ -156,7 +160,7 @@ const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
       players.map((p) => ({
         player: p,
         nameFold: foldText(p.PLAYER_NAME),
-        teamLow: p.CURRENT_TEAM_ABBREVIATION?.toLowerCase() ?? "",
+        teamLow: (p.CURRENT_TEAM || p.CURRENT_TEAM_ABBREVIATION || "").toLowerCase(),
       })),
     [players]
   );
@@ -166,21 +170,30 @@ const CommandPaletteDialog: React.FC<CommandPaletteDialogProps> = ({
     const teamTag = tr ? "NBA Takımı" : "NBA Team";
 
     if (!q) {
-      const topTeams = NBA_TEAMS.slice(0, 5).map((team) => ({
-        type: "team" as const,
-        id: team.abbr,
-        title: team.name,
-        subtitle: `${team.abbr} · ${teamTag}`,
-        teamAbbr: team.abbr,
-      }));
-      const samplePlayers = players.slice(0, 5).map((p) => ({
-        type: "player" as const,
-        id: String(p.PLAYER_ID),
-        playerId: p.PLAYER_ID,
-        title: p.PLAYER_NAME,
-        subtitle: `${p.CURRENT_TEAM_ABBREVIATION || "NBA"} · ${p.POSITION_GROUP || t.common.player}`,
-        teamAbbr: p.CURRENT_TEAM_ABBREVIATION,
-      }));
+      const topTeams = PINNED_TEAMS.map((abbr) => NBA_TEAMS.find((tItem) => tItem.abbr === abbr))
+        .filter((team): team is (typeof NBA_TEAMS)[number] => Boolean(team))
+        .map((team) => ({
+          type: "team" as const,
+          id: team.abbr,
+          title: team.name,
+          subtitle: `${team.abbr} · ${teamTag}`,
+          teamAbbr: team.abbr,
+        }));
+      const pinnedPlayers = PINNED_PLAYERS.map(
+        (target) => indexedPlayers.find(({ nameFold }) => nameFold === target)?.player
+      ).filter((p): p is PlayerProfile => Boolean(p));
+      const defaultPlayers = pinnedPlayers.length > 0 ? pinnedPlayers : players.slice(0, 3);
+      const samplePlayers = defaultPlayers.map((p) => {
+        const team = p.CURRENT_TEAM || p.CURRENT_TEAM_ABBREVIATION;
+        return {
+          type: "player" as const,
+          id: String(p.PLAYER_ID),
+          playerId: p.PLAYER_ID,
+          title: p.PLAYER_NAME,
+          subtitle: `${team || "NBA"} · ${p.POSITION_GROUP || t.common.player}`,
+          teamAbbr: team,
+        };
+      });
       return [...topTeams, ...samplePlayers];
     }
 

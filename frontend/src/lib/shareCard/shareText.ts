@@ -119,6 +119,31 @@ export function buildShareMeta(payload: ShareCardPayload, tr: boolean): ShareMet
       const text = `${payload.awayTeam} ${payload.awayScore} - ${payload.homeScore} ${payload.homeTeam} · ${payload.statusLabel} (${payload.dateLabel})`;
       return { title, text, url, filename: `nba-game-${payload.awayTeam}-${payload.homeTeam}.png` };
     }
+
+    case "player-profile": {
+      const topStats = payload.stats.slice(0, 3).map((s) => `${s.value} ${s.label}`).join(" · ");
+      const title = `${payload.name} (${payload.team}) · ${payload.season}`;
+      const text = topStats ? `${payload.name} (${payload.teamName} · ${payload.season}): ${topStats}` : title;
+      return { title, text, url, filename: `nba-player-${payload.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}.png` };
+    }
+
+    case "team-profile": {
+      const recPart = payload.record ? ` (${payload.record})` : "";
+      const title = `${payload.teamName}${recPart} · ${payload.season}`;
+      const topStats = payload.stats.slice(0, 3).map((s) => `${s.label} ${s.value}`).join(" · ");
+      const text = topStats ? `${title} — ${topStats}` : title;
+      return { title, text, url, filename: `nba-team-${payload.team.toLowerCase()}-${payload.season}.png` };
+    }
+
+    case "trade": {
+      const teamsStr = payload.sides.map((s) => s.team).join(" ↔ ");
+      const headline = payload.sides
+        .map((s) => `${s.team}: ${s.players.map((p) => p.name.split(" ").slice(-1)[0]).join(", ") || s.assets[0] || ""}`)
+        .join(" | ");
+      const title = `${tr ? "NBA Takası" : "NBA Trade"} · ${teamsStr} (${payload.dateLabel})`;
+      const text = `${title}\n${headline}`;
+      return { title, text, url, filename: `nba-trade-${payload.sides.map((s) => s.team).join("-")}.png` };
+    }
   }
 }
 

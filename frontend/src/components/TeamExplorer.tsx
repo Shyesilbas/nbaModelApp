@@ -11,9 +11,11 @@ import { CURRENT_SEASON } from "../lib/constants";
 import { loadArchivedGameIndex } from "../lib/archiveData";
 import { computeSeasonTeamRecords, type TeamRecordsMap } from "../lib/teamRecords";
 import type { GameFeedRow, TeamRosterEntry } from "../types/gameFeed";
-import { Card, Skeleton, EmptyState, InlineError, Select, SegmentedControl, Tabs } from "./common";
+import { Card, Skeleton, EmptyState, InlineError, Select, SegmentedControl, ShareButton, Tabs } from "./common";
 import { useLanguage } from "../context/useLanguage";
 import { TeamStatRanks } from "./ranks/TeamStatRanks";
+import { teamShareGroups } from "./ranks/statDefs";
+import { loadTeamRanks } from "../lib/leagueRanks";
 
 interface TeamRosterItem {
   TEAM_ABBREVIATION: string;
@@ -405,29 +407,89 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
         <div className="flex min-w-0 items-center gap-3">
           <TeamLogo abbr={activeTeam} name={activeTeamFull} size={40} />
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-semibold leading-tight text-text-primary sm:text-2xl">
-              {activeTeamFull}
-            </h1>
-            <p className="mt-0.5 text-xs tabular-nums text-text-secondary">
+            <div className="flex items-center gap-1">
+              <h1 className="truncate text-xl font-semibold leading-tight text-text-primary sm:text-2xl">
+                {activeTeamFull}
+              </h1>
+              <FavoriteButton kind="team" refId={activeTeam} name={activeTeamFull} iconOnly className="h-8 w-8 shrink-0" />
+              <ShareButton
+                iconOnly
+                className="h-8 w-8 shrink-0"
+                getPayload={async () => {
+                  // Same league table as the Season stats card; the card falls back to the four totals without it.
+                  const ranks = await loadTeamRanks(selectedSeason).catch(() => null);
+                  const rankRow = ranks?.teams.find((t) => t.team === activeTeam) ?? null;
+                  const gp = teamRecentGames.length;
+                  let ptsFor = 0;
+                  let ptsAgainst = 0;
+                  for (const g of teamRecentGames) {
+                    const isHome = g.HOME_TEAM_ABBREVIATION === activeTeam;
+                    const h = Number(g.HOME_SCORE) || 0;
+                    const a = Number(g.AWAY_SCORE) || 0;
+                    ptsFor += isHome ? h : a;
+                    ptsAgainst += isHome ? a : h;
+                  }
+                  const ppg = gp > 0 ? (ptsFor / gp).toFixed(1) : "—";
+                  const oppPpg = gp > 0 ? (ptsAgainst / gp).toFixed(1) : "—";
+                  const diffVal = gp > 0 ? (ptsFor - ptsAgainst) / gp : null;
+                  const diffStr = diffVal != null ? `${diffVal >= 0 ? "+" : ""}${diffVal.toFixed(1)}` : "—";
+                  const top3 = [...sortedTeamRoster]
+                    .sort((a, b) => Number(b.AVG_PTS || 0) - Number(a.AVG_PTS || 0))
+                    .slice(0, 3)
+                    .map((p) => ({
+                      playerId: p.PLAYER_ID,
+                      name: p.PLAYER_NAME || `Player ${p.PLAYER_ID}`,
+                      line: `${Number(p.AVG_PTS || 0).toFixed(1)} PTS · ${Number(p.AVG_REB || 0).toFixed(1)} REB · ${Number(p.AVG_AST || 0).toFixed(1)} AST`,
+                    }));
+                  return {
+                    kind: "team-profile",
+                    season: selectedSeason,
+                    team: activeTeam,
+                    teamName: activeTeamFull,
+                    conference: activeRecord?.conference
+                      ? tr
+                        ? activeRecord.conference === "East"
+                          ? "Doğu"
+                          : "Batı"
+                        : activeRecord.conference
+                      : null,
+                    record: activeRecord?.recordFormatted ?? null,
+                    streak:
+                      activeRecord?.streak && activeRecord.streak !== "-"
+                        ? tr
+                          ? activeRecord.streak.replace(/^W/, "G").replace(/^L/, "M")
+                          : activeRecord.streak
+                        : null,
+                    stats: [
+                      { label: tr ? "Maç" : "GP", value: String(gp) },
+                      { label: tr ? "Sayı" : "PPG", value: ppg },
+                      { label: tr ? "Yenen" : "OPP", value: oppPpg },
+                      { label: tr ? "Fark" : "DIFF", value: diffStr },
+                    ],
+                    statGroups: rankRow ? teamShareGroups(rankRow, tr) : undefined,
+                    leaders: top3,
+                  };
+                }}
+              />
+            </div>
+            <p className="mt-0.5 text-xs font-medium tabular-nums text-text-secondary">
               {[
                 activeRecord?.conference ? (tr ? (activeRecord.conference === "East" ? "Doğu" : "Batı") : activeRecord.conference) : null,
                 activeRecord?.recordFormatted,
                 activeRecord?.streak && activeRecord.streak !== "-"
                   ? (tr ? activeRecord.streak.replace(/^W/, "G").replace(/^L/, "M") : activeRecord.streak)
                   : null,
-                selectedSeason,
               ].filter(Boolean).join(" · ")}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {onOpenTrade && (
-            <HeaderAction icon={<RefreshCw size={16} strokeWidth={1.5} aria-hidden />} onClick={onOpenTrade}>
+            <HeaderAction icon={<RefreshCw size={16} strokeWidth={1.5} aria-hidden />} onClick={onOpenTrade} className="sm:h-9">
               {tr ? "Takas analizi" : "Trade analysis"}
             </HeaderAction>
           )}
-          <FavoriteButton kind="team" refId={activeTeam} name={activeTeamFull} />
           <div className="w-44">
             <Select
               aria-label={t.team.selectTeam}

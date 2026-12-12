@@ -17,12 +17,13 @@ import { updateUrlRoute, parseUrlRoute } from "../lib/router";
 import PlayerPhoto from "./PlayerPhoto";
 import TeamLogo from "./TeamLogo";
 import PlayerHeroCard from "./player/PlayerHeroCard";
-import HeaderAction from "./common/HeaderAction";
 import PlayerGameCard from "./player/PlayerGameCard";
 import { fmtPct, fmtStat } from "./player/format";
 import { PlayerStatRanks } from "./ranks/PlayerStatRanks";
+import { playerShareGroups } from "./ranks/statDefs";
+import { loadPlayerRanks } from "../lib/leagueRanks";
 import type { PlayerProfile, SeasonAverages } from "./player/types";
-import { Card, Button, Badge, Input, Skeleton, EmptyState, InlineError, PageHeader, SegmentedControl, Tabs } from "./common";
+import { Card, Button, Badge, Input, Skeleton, EmptyState, InlineError, PageHeader, SegmentedControl, ShareButton, Tabs } from "./common";
 import { useLanguage } from "../context/useLanguage";
 
 /* ─────────── Types ─────────── */
@@ -1419,11 +1420,62 @@ export default function PlayerPage({
             onSeasonChange={setSelectedSeason}
             teamFor={teamForSeason}
             actions={
-              onCompare && (
-                <HeaderAction icon={<ArrowLeftRight size={16} strokeWidth={1.5} aria-hidden />} onClick={() => onCompare(selectedPlayer.PLAYER_ID)}>
-                  {language === "tr" ? "Karşılaştır" : "Compare"}
-                </HeaderAction>
-              )
+              <div className="flex items-center gap-1">
+                {onCompare && (
+                  <button
+                    type="button"
+                    onClick={() => onCompare(selectedPlayer.PLAYER_ID)}
+                    title={language === "tr" ? "Karşılaştır" : "Compare"}
+                    aria-label={language === "tr" ? "Karşılaştır" : "Compare"}
+                    className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded text-text-secondary transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+                  >
+                    <ArrowLeftRight size={17} strokeWidth={1.75} aria-hidden="true" />
+                  </button>
+                )}
+                <ShareButton
+                  iconOnly
+                  className="h-8 w-8 shrink-0"
+                  getPayload={async () => {
+                    const trLang = language === "tr";
+                    // Same league table as the Season stats card; the card falls back to the eight averages without it.
+                    const ranks = await loadPlayerRanks(selectedSeason).catch(() => null);
+                    const rankRow = ranks?.players.find((r) => r.id === selectedPlayer.PLAYER_ID) ?? null;
+                    const abbr = teamForSeason(selectedSeason) ?? selectedPlayer.CURRENT_TEAM ?? "";
+                    const teamName = abbr && isKnownTeamAbbr(abbr) ? TEAM_NAME_BY_ABBR[abbr] : abbr;
+                    const bioParts = [
+                      selectedPlayer.HEIGHT,
+                      selectedPlayer.WEIGHT ? `${selectedPlayer.WEIGHT} lbs` : null,
+                      selectedPlayer.COUNTRY,
+                      selectedPlayer.DRAFT_YEAR ? `Draft ${selectedPlayer.DRAFT_YEAR}` : null,
+                    ].filter(Boolean);
+                    const stats = currentAvgs
+                      ? [
+                          { label: trLang ? "Sayı" : "PTS", value: fmtStat(currentAvgs.PTS) },
+                          { label: trLang ? "Ribaund" : "REB", value: fmtStat(currentAvgs.REB) },
+                          { label: trLang ? "Asist" : "AST", value: fmtStat(currentAvgs.AST) },
+                          { label: trLang ? "Dakika" : "MIN", value: fmtStat(currentAvgs.MIN) },
+                          { label: "FG%", value: fmtPct(currentAvgs.FG_PCT) },
+                          { label: "3P%", value: fmtPct(currentAvgs.FG3_PCT) },
+                          { label: "FT%", value: fmtPct(currentAvgs.FT_PCT) },
+                          { label: trLang ? "T. Çalma" : "STL", value: fmtStat(currentAvgs.STL) },
+                        ]
+                      : [];
+                    return {
+                      kind: "player-profile",
+                      season: selectedSeason,
+                      playerId: selectedPlayer.PLAYER_ID,
+                      name: selectedPlayer.PLAYER_NAME ?? String(selectedPlayer.PLAYER_ID),
+                      team: abbr,
+                      teamName,
+                      position: selectedPlayer.OFFICIAL_POSITION ?? null,
+                      bio: bioParts.length > 0 ? bioParts.join(" · ") : null,
+                      gamesPlayed: currentAvgs?.games_played ?? null,
+                      stats,
+                      statGroups: rankRow ? playerShareGroups(rankRow, trLang) : undefined,
+                    };
+                  }}
+                />
+              </div>
             }
           >
             {availableSeasons.length > 0 && (

@@ -87,7 +87,10 @@ export interface PlayerCompareSharePayload {
     team: string;
     wins: number;
   };
+  /** Every stat row; the share window lets the user switch rows off before drawing. */
   rows: {
+    /** Stable id for the on/off switch. */
+    key: string;
     label: string;
     v1: string;
     v2: string;
@@ -113,10 +116,62 @@ export interface GameScoreSharePayload {
   shareUrl?: string;
 }
 
+/** A titled row of season stats with league ranks, as on the team and player pages. */
+export interface ShareStatGroup {
+  title: string;
+  items: { label: string; value: string; /** Formatted league rank ("22." / "22nd"), null when not ranked. */ rank: string | null }[];
+}
+
+export interface PlayerProfileSharePayload {
+  kind: "player-profile";
+  season: string;
+  playerId: number;
+  name: string;
+  team: string;
+  teamName: string;
+  position?: string | null;
+  bio?: string | null;
+  gamesPlayed?: number | null;
+  stats: { label: string; value: string }[];
+  /** Season stats with league ranks; drawn instead of `stats` when present. */
+  statGroups?: ShareStatGroup[];
+  shareUrl?: string;
+}
+
+export interface TeamProfileSharePayload {
+  kind: "team-profile";
+  season: string;
+  team: string;
+  teamName: string;
+  conference?: string | null;
+  record?: string | null;
+  streak?: string | null;
+  stats: { label: string; value: string }[];
+  /** Offense and defense with league ranks; drawn instead of `stats` when present. */
+  statGroups?: ShareStatGroup[];
+  leaders: { playerId?: number; name: string; line: string }[];
+  shareUrl?: string;
+}
+
+export interface TradeSharePayload {
+  kind: "trade";
+  dateLabel: string;
+  sides: {
+    team: string;
+    teamName: string;
+    players: { playerId?: number; name: string }[];
+    assets: string[];
+  }[];
+  shareUrl?: string;
+}
+
 export type ShareCardPayload =
   | DraftSharePayload
   | StatPickSharePayload
   | PickemSharePayload
   | ModelPredictionSharePayload
   | PlayerCompareSharePayload
-  | GameScoreSharePayload;
+  | GameScoreSharePayload
+  | PlayerProfileSharePayload
+  | TeamProfileSharePayload
+  | TradeSharePayload;

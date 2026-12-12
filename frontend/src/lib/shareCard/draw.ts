@@ -8,10 +8,14 @@ import type {
   ModelPredictionSharePayload,
   PickemSharePayload,
   PlayerCompareSharePayload,
+  PlayerProfileSharePayload,
+  ShareStatGroup,
   ShareCardPayload,
   ShareFormat,
   ShareTheme,
   StatPickSharePayload,
+  TeamProfileSharePayload,
+  TradeSharePayload,
 } from "./types";
 
 const DIMENSIONS: Record<ShareFormat, { w: number; h: number }> = {
@@ -920,21 +924,30 @@ async function drawPlayerCompareCard(
   ctx.fillText(`${p.p1.wins} — ${p.p2.wins}`, midX, hy + (portrait ? 12 : 8));
 
   // Stat comparison rows with visual mirrored bars
+  // Every row the user kept: one column, or two in landscape beyond seven rows; rows shrink to fit.
   const rowsTop = area.top + headerH + (portrait ? 28 : 16);
-  const maxRows = portrait ? 8 : 6;
-  const visible = p.rows.slice(0, maxRows);
+  const visible = p.rows;
+  const cols = !portrait && visible.length > 7 ? 2 : 1;
+  const perCol = Math.max(Math.ceil(visible.length / cols), 1);
   const availH = area.bottom - rowsTop;
-  const gap = portrait ? 18 : 10;
-  const rowH = Math.min(portrait ? 96 : 56, Math.floor((availH - gap * (visible.length - 1)) / Math.max(visible.length, 1)));
-  const totalH = rowH * visible.length + gap * (visible.length - 1);
+  const gap = perCol > 8 ? (portrait ? 8 : 6) : portrait ? 18 : 10;
+  const colGap = 20;
+  const colW = (area.width - colGap * (cols - 1)) / cols;
+  const rowH = Math.min(portrait ? 96 : 56, Math.floor((availH - gap * (perCol - 1)) / perCol));
+  const totalH = rowH * perCol + gap * (perCol - 1);
   const startY = rowsTop + Math.floor((availH - totalH) / 2);
+  const compact = rowH < (portrait ? 70 : 46);
 
   const parseNum = (s: string) => parseFloat(s.replace(/[^0-9.-]/g, "")) || 0;
 
   visible.forEach((r, idx) => {
-    const ry = startY + idx * (rowH + gap);
+    const col = Math.floor(idx / perCol);
+    const rx = area.x + col * (colW + colGap);
+    const rRight = rx + colW;
+    const cMid = rx + colW / 2;
+    const ry = startY + (idx % perCol) * (rowH + gap);
     const my = ry + rowH / 2;
-    fillRoundRect(ctx, area.x, ry, area.width, rowH, 14, glassFill(theme), glassBorder(theme), 1);
+    fillRoundRect(ctx, rx, ry, colW, rowH, compact ? 10 : 14, glassFill(theme), glassBorder(theme), 1);
 
     const n1 = parseNum(r.v1);
     const n2 = parseNum(r.v2);
@@ -944,26 +957,29 @@ async function drawPlayerCompareCard(
     ctx.textBaseline = "middle";
     ctx.textAlign = "center";
     ctx.fillStyle = pal.textMuted;
-    ctx.font = `700 ${portrait ? 19 : 14}px ${FONT_SANS}`;
-    ctx.fillText(r.label.toUpperCase(), midX, my);
+    const labelHalf = cols > 1 ? 62 : portrait ? 86 : 72;
+    fitFont(ctx, r.label.toUpperCase(), 700, compact ? (portrait ? 17 : 13) : portrait ? 19 : 14, 10, labelHalf * 2 - 12);
+    ctx.fillText(r.label.toUpperCase(), cMid, my);
 
     // Values
+    const valSize = compact ? (portrait ? 24 : 18) : portrait ? 28 : 21;
+    const pad = cols > 1 ? 16 : 24;
     ctx.textAlign = "left";
     ctx.fillStyle = r.winner === 1 ? pal.textPrimary : pal.textSecondary;
-    ctx.font = `${r.winner === 1 ? 800 : 600} ${portrait ? 28 : 21}px ${FONT_SANS}`;
-    ctx.fillText(r.v1, area.x + 24, my);
+    ctx.font = `${r.winner === 1 ? 800 : 600} ${valSize}px ${FONT_SANS}`;
+    ctx.fillText(r.v1, rx + pad, my);
 
     ctx.textAlign = "right";
     ctx.fillStyle = r.winner === 2 ? pal.textPrimary : pal.textSecondary;
-    ctx.font = `${r.winner === 2 ? 800 : 600} ${portrait ? 28 : 21}px ${FONT_SANS}`;
-    ctx.fillText(r.v2, area.right - 24, my);
+    ctx.font = `${r.winner === 2 ? 800 : 600} ${valSize}px ${FONT_SANS}`;
+    ctx.fillText(r.v2, rRight - pad, my);
 
     // Mirrored mini bars between value and center label
-    const barMaxW = area.width * 0.22;
-    const barH = portrait ? 10 : 8;
+    const barMaxW = colW * (cols > 1 ? 0.16 : 0.22);
+    const barH = compact ? 6 : portrait ? 10 : 8;
     const barY = my - barH / 2;
-    const leftBarEnd = midX - (portrait ? 86 : 72);
-    const rightBarStart = midX + (portrait ? 86 : 72);
+    const leftBarEnd = cMid - labelHalf;
+    const rightBarStart = cMid + labelHalf;
 
     const w1 = Math.max(8, Math.round((Math.abs(n1) / maxV) * barMaxW));
     const w2 = Math.max(8, Math.round((Math.abs(n2) / maxV) * barMaxW));
@@ -1122,6 +1138,458 @@ async function drawGameScoreCard(
   }
 }
 
+/* ─────────── 7. Player Profile Card ─────────── */
+
+async function drawPlayerProfileCard(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  pal: CardPalette,
+  p: PlayerProfileSharePayload,
+  theme: ShareTheme,
+  tr: boolean,
+) {
+  const area = drawEditorialChrome(ctx, w, h, pal, theme, tr ? "Oyuncu Profili" : "Player Profile", p.season, tr);
+  const portrait = h > w;
+
+  const [avatar, logo] = await Promise.all([
+    loadImageSafe(getPlayerHeadshotUrl(p.playerId)),
+    p.team ? loadImageSafe(getTeamLogoUrl(p.team, 128, theme === "dark")) : Promise.resolve(null),
+  ]);
+
+  // Identity header
+  const avSize = portrait ? 168 : 132;
+  const headTop = area.top + (portrait ? 28 : 16);
+  const avCx = area.x + avSize / 2;
+  const avCy = headTop + avSize / 2;
+
+  drawPlayerPortrait(ctx, avatar, p.name, p.team, avCx, avCy, avSize, pal);
+
+  const tx = area.x + avSize + (portrait ? 34 : 28);
+  const maxTextW = area.right - tx - (portrait ? 16 : 90);
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillStyle = pal.textPrimary;
+  ctx.font = `800 ${portrait ? 48 : 40}px ${FONT_SANS}`;
+  drawTruncatedText(ctx, p.name, tx, avCy - (portrait ? 34 : 26), maxTextW, "left");
+
+  // Team logo + name + position
+  const subY = avCy + (portrait ? 16 : 12);
+  if (p.team) {
+    drawTeamLogo(ctx, logo, p.team, tx + 14, subY, 28, pal);
+  }
+  const teamLine = [p.teamName || p.team, p.position].filter(Boolean).join(" · ");
+  ctx.fillStyle = pal.textSecondary;
+  ctx.font = `600 ${portrait ? 24 : 20}px ${FONT_SANS}`;
+  drawTruncatedText(ctx, teamLine, tx + (p.team ? 38 : 0), subY, maxTextW - 40, "left");
+
+  if (p.bio) {
+    ctx.fillStyle = pal.textMuted;
+    ctx.font = `500 ${portrait ? 19 : 15}px ${FONT_SANS}`;
+    drawTruncatedText(ctx, p.bio, tx, avCy + (portrait ? 56 : 44), maxTextW, "left");
+  }
+
+  // Games played pill on right (landscape)
+  if (!portrait && p.gamesPlayed != null) {
+    drawPill(
+      ctx,
+      `${p.gamesPlayed} ${tr ? "MAÇ" : "GP"}`,
+      area.right,
+      avCy - 18,
+      glassFill(theme),
+      pal.textSecondary,
+      16,
+      "right",
+      glassBorder(theme),
+    );
+  }
+
+  // Stat grid (4x2 in landscape, 2x4 in portrait)
+  const gridTop = headTop + avSize + (portrait ? 56 : 36);
+  const availH = area.bottom - gridTop;
+  if (p.statGroups && p.statGroups.length > 0) {
+    const panelH = Math.min(availH, portrait ? 760 : 320);
+    drawStatPanel(ctx, p.statGroups, area.x, gridTop, area.width, panelH, pal, theme, portrait);
+    return;
+  }
+  const cols = portrait ? 2 : 4;
+  const stats = p.stats.slice(0, 8);
+  const rows = Math.ceil(Math.max(stats.length, 1) / cols);
+  const gap = portrait ? 22 : 16;
+  const cellW = (area.width - gap * (cols - 1)) / cols;
+  const cellH = Math.min(portrait ? 185 : 148, Math.floor((availH - gap * (rows - 1)) / rows));
+  const totalH = cellH * rows + gap * (rows - 1);
+  const startY = gridTop + Math.floor((availH - totalH) / 2);
+
+  stats.forEach((st, idx) => {
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const cx = area.x + col * (cellW + gap);
+    const cy = startY + row * (cellH + gap);
+
+    fillRoundRect(ctx, cx, cy, cellW, cellH, 16, glassFill(theme), glassBorder(theme), 1.5);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = pal.textMuted;
+    ctx.font = `700 ${portrait ? 20 : 15}px ${FONT_SANS}`;
+    ctx.fillText(st.label.toUpperCase(), cx + cellW / 2, cy + cellH * 0.34);
+
+    ctx.fillStyle = pal.textPrimary;
+    ctx.font = `800 ${portrait ? 48 : 38}px ${FONT_SANS}`;
+    ctx.fillText(st.value, cx + cellW / 2, cy + cellH * 0.68);
+  });
+}
+
+/* ─────────── Season stats panel (team and player profile) ─────────── */
+
+/** Largest font size (down to `min`) at which `text` fits in `maxW`. */
+function fitFont(ctx: CanvasRenderingContext2D, text: string, weight: number, size: number, min: number, maxW: number) {
+  let s = size;
+  ctx.font = `${weight} ${s}px ${FONT_SANS}`;
+  while (s > min && ctx.measureText(text).width > maxW) {
+    s -= 1;
+    ctx.font = `${weight} ${s}px ${FONT_SANS}`;
+  }
+}
+
+/**
+ * The page's "Season stats" card: one panel, a titled row per group, each stat as label, value and league rank.
+ * Ranks use the accent color, as the blue rank numbers on the page.
+ */
+function drawStatPanel(
+  ctx: CanvasRenderingContext2D,
+  groups: ShareStatGroup[],
+  x: number,
+  top: number,
+  width: number,
+  height: number,
+  pal: CardPalette,
+  theme: ShareTheme,
+  portrait: boolean,
+) {
+  fillRoundRect(ctx, x, top, width, height, 16, glassFill(theme), glassBorder(theme), 1.5);
+  const padX = portrait ? 28 : 22;
+  const padY = portrait ? 22 : 14;
+  const n = Math.max(groups.length, 1);
+  const groupH = (height - padY * 2) / n;
+  const innerW = width - padX * 2;
+
+  groups.forEach((g, gi) => {
+    const gy = top + padY + gi * groupH;
+    if (gi > 0) {
+      ctx.strokeStyle = theme === "dark" ? "rgba(255,255,255,0.08)" : "rgba(15,23,42,0.08)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x + padX, gy);
+      ctx.lineTo(x + width - padX, gy);
+      ctx.stroke();
+    }
+    ctx.textBaseline = "middle";
+    ctx.textAlign = "left";
+    ctx.fillStyle = pal.textSecondary;
+    ctx.font = `600 ${portrait ? 20 : 14}px ${FONT_SANS}`;
+    ctx.fillText(g.title, x + padX, gy + groupH * 0.15);
+
+    const cols = Math.max(g.items.length, 1);
+    const colW = innerW / cols;
+    g.items.forEach((it, i) => {
+      const cx = x + padX + colW * i + colW / 2;
+      ctx.textAlign = "center";
+      ctx.fillStyle = pal.textMuted;
+      fitFont(ctx, it.label, 500, portrait ? 19 : 14, 11, colW - 8);
+      ctx.fillText(it.label, cx, gy + groupH * 0.38);
+
+      ctx.fillStyle = pal.textPrimary;
+      fitFont(ctx, it.value, 700, portrait ? 40 : 27, 16, colW - 8);
+      ctx.fillText(it.value, cx, gy + groupH * 0.62);
+
+      ctx.fillStyle = it.rank ? pal.accent : pal.textMuted;
+      ctx.font = `600 ${portrait ? 21 : 15}px ${FONT_SANS}`;
+      ctx.fillText(it.rank ?? "—", cx, gy + groupH * 0.85);
+    });
+  });
+}
+
+/* ─────────── 8. Team Profile Card ─────────── */
+
+async function drawTeamProfileCard(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  pal: CardPalette,
+  p: TeamProfileSharePayload,
+  theme: ShareTheme,
+  tr: boolean,
+) {
+  const area = drawEditorialChrome(ctx, w, h, pal, theme, tr ? "Takım Profili" : "Team Profile", p.season, tr);
+  const portrait = h > w;
+
+  const [logo, leaderImgs] = await Promise.all([
+    loadImageSafe(getTeamLogoUrl(p.team, 256, theme === "dark")),
+    Promise.all(
+      p.leaders.slice(0, 3).map((l) => (l.playerId ? loadImageSafe(getPlayerHeadshotUrl(l.playerId)) : Promise.resolve(null))),
+    ),
+  ]);
+
+  const groups = p.statGroups && p.statGroups.length > 0 ? p.statGroups : null;
+
+  // Team header
+  const logoSize = groups ? (portrait ? 140 : 84) : portrait ? 160 : 124;
+  const headTop = area.top + (portrait ? 24 : 14);
+  const ly = headTop + logoSize / 2;
+  drawTeamLogo(ctx, logo, p.team, area.x + logoSize / 2, ly, logoSize, pal);
+
+  const tx = area.x + logoSize + (portrait ? 32 : 28);
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = pal.textPrimary;
+  ctx.font = `800 ${portrait ? 46 : 38}px ${FONT_SANS}`;
+  drawTruncatedText(ctx, p.teamName, tx, ly - (portrait ? 24 : 18), area.right - tx - (portrait ? 0 : 180), "left");
+
+  const metaLine = [p.conference, p.record, p.streak].filter(Boolean).join(" · ");
+  if (metaLine) {
+    ctx.fillStyle = pal.textSecondary;
+    ctx.font = `600 ${portrait ? 26 : 20}px ${FONT_SANS}`;
+    drawTruncatedText(ctx, metaLine, tx, ly + (portrait ? 24 : 20), area.right - tx, "left");
+  }
+
+  // Record callout on right in landscape
+  if (!portrait && p.record) {
+    ctx.textAlign = "right";
+    ctx.fillStyle = pal.textPrimary;
+    ctx.font = `800 44px ${FONT_SANS}`;
+    ctx.fillText(p.record, area.right, ly);
+  }
+
+  // Team KPI strip, or the season stats panel with league ranks
+  const kpiTop = headTop + logoSize + (groups ? (portrait ? 40 : 18) : portrait ? 48 : 30);
+  const kpiH = groups ? (portrait ? 460 : 246) : portrait ? 160 : 112;
+  const stats = p.stats.slice(0, 4);
+  if (groups) {
+    drawStatPanel(ctx, groups, area.x, kpiTop, area.width, kpiH, pal, theme, portrait);
+  } else if (stats.length > 0) {
+    const gap = 16;
+    const cellW = (area.width - gap * (stats.length - 1)) / stats.length;
+    stats.forEach((st, idx) => {
+      const cx = area.x + idx * (cellW + gap);
+      fillRoundRect(ctx, cx, kpiTop, cellW, kpiH, 16, glassFill(theme), glassBorder(theme), 1.5);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = pal.textMuted;
+      ctx.font = `700 ${portrait ? 18 : 14}px ${FONT_SANS}`;
+      ctx.fillText(st.label.toUpperCase(), cx + cellW / 2, kpiTop + kpiH * 0.32);
+
+      ctx.fillStyle = pal.textPrimary;
+      ctx.font = `800 ${portrait ? 40 : 32}px ${FONT_SANS}`;
+      ctx.fillText(st.value, cx + cellW / 2, kpiTop + kpiH * 0.68);
+    });
+  }
+
+  // Team leaders
+  const leaders = p.leaders.slice(0, 3);
+  if (leaders.length > 0) {
+    const leadTitleY = kpiTop + kpiH + (groups ? (portrait ? 44 : 24) : portrait ? 56 : 36);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = pal.textMuted;
+    ctx.font = `700 ${portrait ? 18 : 14}px ${FONT_SANS}`;
+    ctx.fillText((tr ? "Takım Liderleri" : "Team Leaders").toUpperCase(), area.x, leadTitleY);
+
+    const listTop = leadTitleY + (groups ? (portrait ? 26 : 16) : portrait ? 28 : 20);
+    const availH = area.bottom - listTop;
+
+    if (!portrait) {
+      const gap = 16;
+      const cw = (area.width - gap * (leaders.length - 1)) / leaders.length;
+      const ch = Math.min(130, availH);
+      leaders.forEach((l, idx) => {
+        const cx = area.x + idx * (cw + gap);
+        const my = listTop + ch / 2;
+        fillRoundRect(ctx, cx, listTop, cw, ch, 16, glassFill(theme), glassBorder(theme), 1.5);
+        const avS = 68;
+        drawPlayerPortrait(ctx, leaderImgs[idx], l.name, p.team, cx + 22 + avS / 2, my, avS, pal);
+        const lx = cx + 22 + avS + 16;
+        ctx.textAlign = "left";
+        ctx.fillStyle = pal.textPrimary;
+        ctx.font = `700 20px ${FONT_SANS}`;
+        drawTruncatedText(ctx, l.name, lx, my - 13, cw - avS - 48, "left");
+        ctx.fillStyle = pal.textSecondary;
+        ctx.font = `600 15px ${FONT_SANS}`;
+        drawTruncatedText(ctx, l.line, lx, my + 14, cw - avS - 48, "left");
+      });
+    } else {
+      const gap = 22;
+      const rh = Math.min(168, Math.floor((availH - gap * (leaders.length - 1)) / leaders.length));
+      leaders.forEach((l, idx) => {
+        const ry = listTop + idx * (rh + gap);
+        const my = ry + rh / 2;
+        fillRoundRect(ctx, area.x, ry, area.width, rh, 18, glassFill(theme), glassBorder(theme), 1.5);
+        const avS = 96;
+        drawPlayerPortrait(ctx, leaderImgs[idx], l.name, p.team, area.x + 28 + avS / 2, my, avS, pal);
+        const lx = area.x + 28 + avS + 24;
+        ctx.textAlign = "left";
+        ctx.fillStyle = pal.textPrimary;
+        ctx.font = `700 30px ${FONT_SANS}`;
+        drawTruncatedText(ctx, l.name, lx, my - 18, area.width - avS - 80, "left");
+        ctx.fillStyle = pal.textSecondary;
+        ctx.font = `600 22px ${FONT_SANS}`;
+        drawTruncatedText(ctx, l.line, lx, my + 20, area.width - avS - 80, "left");
+      });
+    }
+  }
+}
+
+/* ─────────── 9. Trade Card ─────────── */
+
+async function drawTradeCard(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  pal: CardPalette,
+  p: TradeSharePayload,
+  theme: ShareTheme,
+  tr: boolean,
+) {
+  const area = drawEditorialChrome(ctx, w, h, pal, theme, tr ? "NBA Takası" : "NBA Trade", p.dateLabel, tr);
+  const portrait = h > w;
+  const sides = p.sides.slice(0, 3);
+
+  const [logos, sideAvatars] = await Promise.all([
+    Promise.all(sides.map((s) => loadImageSafe(getTeamLogoUrl(s.team, 128, theme === "dark")))),
+    Promise.all(
+      sides.map((s) =>
+        Promise.all(
+          s.players.slice(0, 4).map((pl) => (pl.playerId ? loadImageSafe(getPlayerHeadshotUrl(pl.playerId)) : Promise.resolve(null))),
+        ),
+      ),
+    ),
+  ]);
+
+  // Headline: BKN <-> NOP
+  const headY = area.top + (portrait ? 26 : 16);
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
+  ctx.fillStyle = pal.textPrimary;
+  ctx.font = `800 ${portrait ? 42 : 34}px ${FONT_SANS}`;
+  ctx.fillText(sides.map((s) => s.team).join(" ↔ "), area.x, headY);
+
+  const totalPlayers = sides.reduce((acc, s) => acc + s.players.length, 0);
+  ctx.textAlign = "right";
+  ctx.fillStyle = pal.textSecondary;
+  ctx.font = `600 ${portrait ? 22 : 18}px ${FONT_SANS}`;
+  ctx.fillText(
+    `${totalPlayers} ${tr ? "oyuncu" : totalPlayers === 1 ? "player" : "players"}`,
+    area.right,
+    headY,
+  );
+
+  const contentTop = headY + (portrait ? 58 : 44);
+  const availH = area.bottom - contentTop;
+
+  if (!portrait) {
+    // Side-by-side columns in landscape
+    const gap = 18;
+    const colW = (area.width - gap * (sides.length - 1)) / Math.max(sides.length, 1);
+    const colH = Math.min(410, availH);
+    const startY = contentTop + Math.floor((availH - colH) / 2);
+
+    sides.forEach((s, sIdx) => {
+      const cx = area.x + sIdx * (colW + gap);
+      fillRoundRect(ctx, cx, startY, colW, colH, 18, glassFill(theme), glassBorder(theme), 1.5);
+
+      // Column header: logo + team receives
+      drawTeamLogo(ctx, logos[sIdx], s.team, cx + 38, startY + 42, 42, pal);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = pal.textPrimary;
+      ctx.font = `800 22px ${FONT_SANS}`;
+      drawTruncatedText(ctx, s.teamName, cx + 70, startY + 34, colW - 88, "left");
+      ctx.fillStyle = pal.textMuted;
+      ctx.font = `600 13px ${FONT_SANS}`;
+      ctx.fillText(tr ? "GELENLER" : "RECEIVES", cx + 70, startY + 56);
+
+      // Divider
+      ctx.strokeStyle = glassBorder(theme);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cx + 20, startY + 78);
+      ctx.lineTo(cx + colW - 20, startY + 78);
+      ctx.stroke();
+
+      // Players list
+      const visiblePlayers = s.players.slice(0, 4);
+      let py = startY + 114;
+      visiblePlayers.forEach((pl, pIdx) => {
+        drawPlayerPortrait(ctx, sideAvatars[sIdx][pIdx], pl.name, s.team, cx + 44, py, 48, pal);
+        ctx.fillStyle = pal.textPrimary;
+        ctx.font = `700 20px ${FONT_SANS}`;
+        drawTruncatedText(ctx, pl.name, cx + 80, py, colW - 100, "left");
+        py += 64;
+      });
+
+      if (s.players.length > 4) {
+        ctx.fillStyle = pal.textMuted;
+        ctx.font = `600 15px ${FONT_SANS}`;
+        ctx.fillText(`+${s.players.length - 4} ${tr ? "oyuncu daha" : "more"}`, cx + 24, py - 10);
+      }
+
+      if (s.assets.length > 0) {
+        ctx.fillStyle = pal.textSecondary;
+        ctx.font = `500 14px ${FONT_SANS}`;
+        drawTruncatedText(ctx, `+ ${s.assets.join(", ")}`, cx + 22, startY + colH - 26, colW - 44, "left");
+      }
+    });
+  } else {
+    // Stacked team blocks in portrait
+    const gap = 24;
+    const blockH = Math.min(460, Math.floor((availH - gap * (sides.length - 1)) / Math.max(sides.length, 1)));
+    const totalH = blockH * sides.length + gap * (sides.length - 1);
+    const startY = contentTop + Math.floor((availH - totalH) / 2);
+
+    sides.forEach((s, sIdx) => {
+      const by = startY + sIdx * (blockH + gap);
+      fillRoundRect(ctx, area.x, by, area.width, blockH, 20, glassFill(theme), glassBorder(theme), 1.5);
+
+      drawTeamLogo(ctx, logos[sIdx], s.team, area.x + 48, by + 48, 52, pal);
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = pal.textPrimary;
+      ctx.font = `800 28px ${FONT_SANS}`;
+      drawTruncatedText(ctx, s.teamName, area.x + 88, by + 38, area.width - 120, "left");
+      ctx.fillStyle = pal.textMuted;
+      ctx.font = `700 15px ${FONT_SANS}`;
+      ctx.fillText(tr ? "GELENLER" : "RECEIVES", area.x + 88, by + 66);
+
+      ctx.strokeStyle = glassBorder(theme);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(area.x + 24, by + 92);
+      ctx.lineTo(area.right - 24, by + 92);
+      ctx.stroke();
+
+      const visiblePlayers = s.players.slice(0, 4);
+      const cols = visiblePlayers.length > 2 ? 2 : 1;
+      const cellW = (area.width - 48) / cols;
+      visiblePlayers.forEach((pl, pIdx) => {
+        const col = pIdx % cols;
+        const row = Math.floor(pIdx / cols);
+        const px = area.x + 28 + col * cellW;
+        const py = by + 144 + row * 82;
+        drawPlayerPortrait(ctx, sideAvatars[sIdx][pIdx], pl.name, s.team, px + 30, py, 60, pal);
+        ctx.fillStyle = pal.textPrimary;
+        ctx.font = `700 24px ${FONT_SANS}`;
+        drawTruncatedText(ctx, pl.name, px + 76, py, cellW - 88, "left");
+      });
+
+      if (s.assets.length > 0) {
+        ctx.fillStyle = pal.textSecondary;
+        ctx.font = `500 17px ${FONT_SANS}`;
+        drawTruncatedText(ctx, `+ ${s.assets.join(", ")}`, area.x + 28, by + blockH - 30, area.width - 56, "left");
+      }
+    });
+  }
+}
+
 /* ─────────── Public entrypoint ─────────── */
 
 export async function renderShareCardBlob(
@@ -1157,6 +1625,15 @@ export async function renderShareCardBlob(
       break;
     case "game-score":
       await drawGameScoreCard(ctx, w, h, pal, payload, theme, tr);
+      break;
+    case "player-profile":
+      await drawPlayerProfileCard(ctx, w, h, pal, payload, theme, tr);
+      break;
+    case "team-profile":
+      await drawTeamProfileCard(ctx, w, h, pal, payload, theme, tr);
+      break;
+    case "trade":
+      await drawTradeCard(ctx, w, h, pal, payload, theme, tr);
       break;
   }
 

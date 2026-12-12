@@ -735,7 +735,8 @@ export const PlayerCompare: React.FC<PlayerCompareProps> = ({
             <ShareButton
               className="h-9"
               getPayload={() => {
-                const shareKeys: MetricKey[] = ["PTS", "REB", "AST", "STL", "BLK", "FG_PCT", "FG3_PCT", "MIN"];
+                // Every row of the "All" view, in page order; the share window can switch rows off.
+                const shareKeys: MetricKey[] = [...OFFENSE_KEYS, ...DEFENSE_KEYS, ...SHOOTING_KEYS, ...CONTEXT_KEYS];
                 const rows = shareKeys
                   .map((k) => metricByKey.get(k))
                   .filter((m): m is Metric => Boolean(m))
@@ -744,6 +745,7 @@ export const PlayerCompare: React.FC<PlayerCompareProps> = ({
                     const v2 = s2?.[m.key];
                     const w = leader(m, v1, v2);
                     return {
+                      key: m.key,
                       label: m.label,
                       v1: v1 != null ? m.format(v1) : "—",
                       v2: v2 != null ? m.format(v2) : "—",

@@ -172,11 +172,17 @@ export default function PlayerHeroCard({
             className="shrink-0 border border-border"
           />
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h1 id="player-hero-name" className="text-xl font-semibold text-text-primary">
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+              <h1 id="player-hero-name" className="mr-1 text-xl font-semibold text-text-primary">
                 {player.PLAYER_NAME}
               </h1>
-              <FavoriteButton kind="player" refId={player.PLAYER_ID} name={player.PLAYER_NAME ?? String(player.PLAYER_ID)} />
+              <FavoriteButton
+                kind="player"
+                refId={player.PLAYER_ID}
+                name={player.PLAYER_NAME ?? String(player.PLAYER_ID)}
+                iconOnly
+                className="h-8 w-8 shrink-0"
+              />
               {actions}
             </div>
             {teams.length > 0 && (

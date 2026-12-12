@@ -7,11 +7,13 @@ export default function FavoriteButton({
   kind,
   refId,
   name,
+  iconOnly = false,
   className = "",
 }: {
   kind: FavoriteKind;
   refId: string | number;
   name: string;
+  iconOnly?: boolean;
   className?: string;
 }) {
   const { language } = useLanguage();
@@ -19,6 +21,26 @@ export default function FavoriteButton({
   const fav = useFavorites();
   const on = fav.isFavorite(kind, refId);
   const label = on ? (tr ? "Favorilerden çıkar" : "Remove from favorites") : tr ? "Favorilere ekle" : "Add to favorites";
+
+  if (iconOnly) {
+    return (
+      <button
+        type="button"
+        aria-pressed={on}
+        aria-label={`${label}: ${name}`}
+        title={label}
+        onClick={(e) => {
+          e.stopPropagation();
+          void toggleFavorite(kind, refId, name);
+        }}
+        className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+          on ? "text-accent-blue" : "text-text-secondary hover:text-text-primary"
+        } ${className}`}
+      >
+        <Star size={18} strokeWidth={1.75} className={on ? "fill-current" : ""} aria-hidden />
+      </button>
+    );
+  }
 
   return (
     <button

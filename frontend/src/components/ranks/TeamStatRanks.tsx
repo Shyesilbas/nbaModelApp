@@ -2,43 +2,13 @@ import { useMemo, useState } from "react";
 import { BarChart3 } from "lucide-react";
 import TeamLogo from "../TeamLogo";
 import { Card, EmptyState, InlineError, Skeleton } from "../common";
-import { fmtPct } from "../player/format";
 import { TEAM_NAME_BY_ABBR } from "../../lib/nbaTeams";
 import type { TeamRankKey } from "../../lib/leagueRanks";
+import { TEAM_ALL as ALL, TEAM_DEFENSE as DEFENSE, TEAM_OFFENSE as OFFENSE, fmtTeamStat as fmt, type TeamStatDef as StatDef } from "./statDefs";
 import { useLanguage } from "../../context/useLanguage";
 import { StatRankGrid, type StatRankGroup } from "./StatRankGrid";
 import { RankingModal, type RankingEntry } from "./RankingModal";
 import { useTeamRanks } from "./useTeamRanks";
-
-interface StatDef {
-  key: TeamRankKey;
-  short: [string, string]; // [tr, en]
-  long: [string, string];
-  pct?: boolean;
-}
-
-const OFFENSE: StatDef[] = [
-  { key: "PTS", short: ["Sayı", "PPG"], long: ["Maç başı sayı", "Points per game"] },
-  { key: "FG_PCT", short: ["FG%", "FG%"], long: ["Saha içi isabet", "Field goal %"], pct: true },
-  { key: "FG3_PCT", short: ["3P%", "3P%"], long: ["Üçlük isabeti", "Three-point %"], pct: true },
-  { key: "FT_PCT", short: ["FT%", "FT%"], long: ["Serbest atış isabeti", "Free throw %"], pct: true },
-  { key: "AST", short: ["Asist", "AST"], long: ["Maç başı asist", "Assists per game"] },
-  { key: "TOV", short: ["Top kaybı", "TO"], long: ["Maç başı top kaybı", "Turnovers per game"] },
-];
-
-const DEFENSE: StatDef[] = [
-  { key: "OPP_PTS", short: ["Yenen sayı", "OPPG"], long: ["Maç başı yenen sayı", "Opponent points per game"] },
-  { key: "OPP_FG_PCT", short: ["Rakip FG%", "OFG%"], long: ["Rakibin saha içi isabeti", "Opponent field goal %"], pct: true },
-  { key: "OPP_FG3_PCT", short: ["Rakip 3P%", "O3P%"], long: ["Rakibin üçlük isabeti", "Opponent three-point %"], pct: true },
-  { key: "BLK", short: ["Blok", "BLK"], long: ["Maç başı blok", "Blocks per game"] },
-  { key: "STL", short: ["Top çalma", "STL"], long: ["Maç başı top çalma", "Steals per game"] },
-  { key: "REB", short: ["Ribaund", "REB"], long: ["Maç başı ribaund", "Rebounds per game"] },
-];
-
-const ALL = [...OFFENSE, ...DEFENSE];
-
-const fmt = (def: StatDef, v: number | null | undefined) =>
-  v == null ? "—" : def.pct ? fmtPct(v) : v.toFixed(1);
 
 interface TeamStatRanksProps {
   season: string;

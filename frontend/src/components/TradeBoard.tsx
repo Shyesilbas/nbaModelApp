@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowRightLeft } from "lucide-react";
 import TeamLogo from "./TeamLogo";
 import PlayerPhoto from "./PlayerPhoto";
-import { Button, Card, DatePicker, EmptyState, InlineError, Select, Skeleton, PageHeader, SegmentedControl } from "./common";
+import { Button, Card, DatePicker, EmptyState, InlineError, Select, Skeleton, PageHeader, SegmentedControl, ShareButton } from "./common";
 import { loadPrivateApi } from "../lib/dataCache";
 import { TEAM_NAME_BY_ABBR, type NbaTeamAbbr } from "../lib/nbaTeams";
 import { useLanguage } from "../context/useLanguage";
@@ -199,6 +199,20 @@ function TradeCard({
           <span className="font-medium tabular-nums">
             {count} {tr ? "oyuncu" : count === 1 ? "player" : "players"}
           </span>
+          <ShareButton
+            compact
+            className="h-7 px-2"
+            getPayload={() => ({
+              kind: "trade",
+              dateLabel: formatDate(trade.date),
+              sides: trade.sides.map((s) => ({
+                team: s.team,
+                teamName: TEAM_NAME_BY_ABBR[s.team as NbaTeamAbbr] || s.team,
+                players: s.players.map((pl) => ({ playerId: pl.id, name: pl.name })),
+                assets: s.assets,
+              })),
+            })}
+          />
         </div>
       </div>
       <div

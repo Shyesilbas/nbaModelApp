@@ -1,48 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import PlayerPhoto from "../PlayerPhoto";
 import { InlineError, Skeleton } from "../common";
-import { fmtPct } from "../player/format";
 import { loadPlayerRanks, type PlayerRankKey, type PlayerRanks } from "../../lib/leagueRanks";
+import { PLAYER_ALL as ALL, PLAYER_BASIC as BASIC, PLAYER_SHOOTING as SHOOTING, fmtPlayerStat as fmt, type PlayerStatDef as StatDef } from "./statDefs";
 import { useLanguage } from "../../context/useLanguage";
 import { StatRankGrid, type StatRankGroup } from "./StatRankGrid";
 import { RankingModal, type RankingEntry } from "./RankingModal";
-
-interface StatDef {
-  key: PlayerRankKey;
-  short: [string, string]; // [tr, en]
-  long: [string, string];
-  kind?: "pct" | "int" | "signed";
-}
-
-const BASIC: StatDef[] = [
-  { key: "G", short: ["Maç", "G"], long: ["Oynanan maç", "Games played"], kind: "int" },
-  { key: "PTS", short: ["Sayı", "PTS"], long: ["Maç başı sayı", "Points per game"] },
-  { key: "REB", short: ["Ribaund", "REB"], long: ["Maç başı ribaund", "Rebounds per game"] },
-  { key: "AST", short: ["Asist", "AST"], long: ["Maç başı asist", "Assists per game"] },
-  { key: "STL", short: ["Top çalma", "STL"], long: ["Maç başı top çalma", "Steals per game"] },
-  { key: "BLK", short: ["Blok", "BLK"], long: ["Maç başı blok", "Blocks per game"] },
-  { key: "TOV", short: ["Top kaybı", "TO"], long: ["Maç başı top kaybı", "Turnovers per game"] },
-];
-
-const SHOOTING: StatDef[] = [
-  { key: "MIN", short: ["Dakika", "MIN"], long: ["Maç başı dakika", "Minutes per game"] },
-  { key: "FG_PCT", short: ["FG%", "FG%"], long: ["Saha içi isabet", "Field goal %"], kind: "pct" },
-  { key: "FG3_PCT", short: ["3P%", "3P%"], long: ["Üçlük isabeti", "Three-point %"], kind: "pct" },
-  { key: "FG3A", short: ["3PA", "3PA"], long: ["Maç başı üçlük denemesi", "Three-point attempts per game"] },
-  { key: "FT_PCT", short: ["FT%", "FT%"], long: ["Serbest atış isabeti", "Free throw %"], kind: "pct" },
-  { key: "FTA", short: ["FTA", "FTA"], long: ["Maç başı serbest atış", "Free throw attempts per game"] },
-  { key: "PLUS_MINUS", short: ["+/-", "+/-"], long: ["Maç başı artı/eksi", "Plus/minus per game"], kind: "signed" },
-];
-
-const ALL = [...BASIC, ...SHOOTING];
-
-function fmt(def: StatDef, v: number | null | undefined): string {
-  if (v == null) return "—";
-  if (def.kind === "pct") return fmtPct(v);
-  if (def.kind === "int") return String(v);
-  if (def.kind === "signed") return `${v > 0 ? "+" : ""}${v.toFixed(1)}`;
-  return v.toFixed(1);
-}
 
 interface PlayerStatRanksProps {
   season: string;
