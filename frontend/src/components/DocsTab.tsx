@@ -323,8 +323,8 @@ export default function DocsTab({ onOpenTab }: Props) {
           <li className="px-5 py-3">
             <span className="font-medium text-text-primary">{tr ? "Bildirimler ve Profil:" : "Notifications and Profile:"}</span>{" "}
             {tr
-              ? "Maçlar bittiğinde ve gün sonu ödülleri yattığında üst bardaki bildirim zilinden kazanılan coinleri görebilir, Profil sayfasından geçmiş draft ve istatistik kadrolarına tıklayarak oyuncu bazlı detayları inceleyebilirsin. Profildeki Formun kartı üst üste doğru tahmin serini, bu haftayı geçen haftayla ve en yüksek çarpanla tuttuğun istatistik hedefini gösterir."
-              : "Settled picks and daily prizes appear in the header notification bell, and past Draft and Stat Picks days can be opened from your Profile page for player-by-player breakdowns. The Your form card on the Profile shows your correct-pick streak, this week against last week, and your stat pick hit with the highest multiplier."}
+              ? "Maçlar bittiğinde ve gün sonu ödülleri yattığında üst bardaki bildirim zilinden kazanılan coinleri görebilir, Profil sayfasından geçmiş draft ve istatistik kadrolarına tıklayarak oyuncu bazlı detayları inceleyebilirsin. Profildeki Formun kartı her oyun için ayrı serini (Tahmin Oyunu: üst üste doğru tahmin; Draft ve İstatistik Tahmini: üst üste ödül alınan gün), bu haftayı, geçen haftayı ve haftalık coin'ini gösterir."
+              : "Settled picks and daily prizes appear in the header notification bell, and past Draft and Stat Picks days can be opened from your Profile page for player-by-player breakdowns. The Your form card on the Profile shows, for each game, your streak (Predictions: correct picks in a row; Draft and Stat Picks: prize days in a row), this week, last week and coins this week."}
           </li>
         </ul>
       </Card>
