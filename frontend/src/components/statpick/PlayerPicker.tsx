@@ -1,5 +1,5 @@
 import { forwardRef, useDeferredValue, useMemo, useState } from "react";
-import { Check, Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Plus, Search } from "lucide-react";
 import { Button, Card, Input, SegmentedControl } from "../common";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
@@ -18,24 +18,40 @@ interface Props {
   tr: boolean;
 }
 
+type SortKey = "avg" | "mult";
+type SortDir = "desc" | "asc";
+
 const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
-/** Players of the day's games that have not started, best average for the chosen target first. */
+/** Players of the day's games that have not started, sortable by average or rarity multiplier. */
 const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, active, onActive, tr }, ref) {
   const { pool, gameById, gameState, pickedFor, rows, pending, choose } = sp;
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query);
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "avg", dir: "desc" });
   const [shown, setShown] = useState(PAGE);
   const target = STAT_TARGET[active];
   const currentPick = rows.find((r) => r.stat === active)?.pick;
 
+  const toggleSort = (key: SortKey) => {
+    setSort((prev) => (prev.key === key ? { key, dir: prev.dir === "desc" ? "asc" : "desc" } : { key, dir: "desc" }));
+    setShown(PAGE);
+  };
+
   const list = useMemo(() => {
     const q = fold(deferred.trim());
     const avg = (p: StatPoolPlayer) => p.avg[active] ?? -1;
+    const rarity = (p: StatPoolPlayer) => statPickMultiplier(active, p.avg[active]);
+    const dir = sort.dir === "desc" ? 1 : -1;
     return pool
       .filter((p) => gameState(p.game_id) === "upcoming" && (!q || fold(p.name).includes(q) || p.team.toLowerCase() === q))
-      .sort((a, b) => avg(b) - avg(a) || a.name.localeCompare(b.name));
-  }, [pool, deferred, active, gameState]);
+      .sort((a, b) => {
+        if (sort.key === "mult") {
+          return dir * (rarity(b) - rarity(a)) || avg(b) - avg(a) || a.name.localeCompare(b.name);
+        }
+        return dir * (avg(b) - avg(a)) || a.name.localeCompare(b.name);
+      });
+  }, [pool, deferred, active, gameState, sort]);
 
   const statName = STAT_NAME[active][tr ? 0 : 1];
 
@@ -67,12 +83,35 @@ const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, 
         aria-label={tr ? "Oyuncu veya takım ara" : "Search player or team"}
       />
 
-      <Card padding="none">
-        <div className="flex items-center justify-between border-b border-border-light bg-background-secondary px-4 py-2.5 text-xs text-text-tertiary">
+      <Card padding="none" className="overflow-hidden">
+        <div className="overflow-y-auto" style={{ maxHeight: "min(74vh, 46rem)" }}>
+          <div className="sticky top-0 z-sticky flex items-center justify-between border-b border-border-light bg-background-secondary px-4 py-2.5 text-xs text-text-tertiary">
           <span>{tr ? "Oyuncu" : "Player"}</span>
           <div className="flex items-center gap-3 pr-14">
-            <span className="w-12 text-right">{tr ? `${statName} ort.` : `${statName} avg`}</span>
-            <span className="w-11 text-right">{tr ? "Çarpan" : "Mult"}</span>
+            <button
+              type="button"
+              onClick={() => toggleSort("avg")}
+              aria-pressed={sort.key === "avg"}
+              className={`inline-flex w-16 items-center justify-end gap-1 rounded-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                sort.key === "avg" ? "text-text-primary" : "hover:text-text-primary"
+              }`}
+            >
+              <span>{tr ? `${statName} ort.` : `${statName} avg`}</span>
+              {sort.key === "avg" &&
+                (sort.dir === "desc" ? <ArrowDown size={12} strokeWidth={1.5} aria-hidden /> : <ArrowUp size={12} strokeWidth={1.5} aria-hidden />)}
+            </button>
+            <button
+              type="button"
+              onClick={() => toggleSort("mult")}
+              aria-pressed={sort.key === "mult"}
+              className={`inline-flex w-14 items-center justify-end gap-1 rounded-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                sort.key === "mult" ? "text-text-primary" : "hover:text-text-primary"
+              }`}
+            >
+              <span>{tr ? "Çarpan" : "Mult"}</span>
+              {sort.key === "mult" &&
+                (sort.dir === "desc" ? <ArrowDown size={12} strokeWidth={1.5} aria-hidden /> : <ArrowUp size={12} strokeWidth={1.5} aria-hidden />)}
+            </button>
           </div>
         </div>
         <ul className="divide-y divide-border-light">
@@ -130,17 +169,18 @@ const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, 
             );
           })}
         </ul>
-        {list.length === 0 && (
-          <p className="px-4 py-8 text-center text-sm text-text-secondary">
-            {query
-              ? tr
-                ? "Bu aramaya uyan oyuncu yok."
-                : "No players match this search."
-              : tr
-                ? "Bu günün bütün maçları başladı."
-                : "Every game of this day has started."}
-          </p>
-        )}
+          {list.length === 0 && (
+            <p className="px-4 py-8 text-center text-sm text-text-secondary">
+              {query
+                ? tr
+                  ? "Bu aramaya uyan oyuncu yok."
+                  : "No players match this search."
+                : tr
+                  ? "Bu günün bütün maçları başladı."
+                  : "Every game of this day has started."}
+            </p>
+          )}
+        </div>
       </Card>
       {list.length > shown && (
         <Button variant="secondary" className="w-full" onClick={() => setShown((n) => n + PAGE)}>

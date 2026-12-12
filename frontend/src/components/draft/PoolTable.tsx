@@ -117,90 +117,92 @@ export default function PoolTable({ draft, gameFilter, tr }: Props) {
         aria-label={tr ? "Oyuncu veya takım ara" : "Search player or team"}
       />
 
-      <Card padding="none" className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-border-light bg-background-secondary text-xs text-text-tertiary">
-              <th className="px-4 py-2.5 text-left font-medium">{tr ? "Oyuncu" : "Player"}</th>
-              {header("avg", tr ? "Ort." : "Avg", "hidden sm:table-cell")}
-              {header("multiplier", tr ? "Çarpan" : "Mult.")}
-              {header("projected", tr ? "Beklenen" : "Projected", "hidden sm:table-cell")}
-              <th className="w-14 py-2.5 pl-2 pr-4">
-                <span className="sr-only">{tr ? "Ekle" : "Add"}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-border-light">
-            {rows.slice(0, shown).map((p) => {
-              const game = gameById.get(p.game_id);
-              const locked = gameState(p.game_id) !== "upcoming";
-              const picked = inLineup.has(p.player_id);
-              const projected = p.avg_fp * p.multiplier;
-              return (
-                <tr key={p.player_id} className={`transition-colors ${picked ? "bg-accent-blue-50" : "hover:bg-background-tertiary"}`}>
-                  <td className="px-4 py-2.5">
-                    <div className="flex items-center gap-3">
-                      <div className="relative shrink-0">
-                        <PlayerPhoto playerId={p.player_id} name={p.name} size={40} />
-                        <span className="absolute -bottom-1 -right-1 rounded-full bg-background-primary p-0.5">
-                          <TeamLogo abbr={p.team} size={16} />
-                        </span>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="flex flex-wrap items-center gap-x-2 font-medium text-text-primary">
-                          {p.name}
-                          <InjuryTag injury={draft.injuryOf(p)} tr={tr} />
-                        </p>
-                        <p className="text-xs tabular-nums text-text-tertiary">
-                          {p.team} {matchup(p.team, game)} · {game ? tipTime(game.start_utc, tr) : ""}
-                          <span className="sm:hidden">
-                            {" "}
-                            · {tr ? "bekl." : "proj."} {num(projected, tr)}
+      <Card padding="none" className="overflow-hidden">
+        <div className="overflow-auto" style={{ maxHeight: "min(74vh, 46rem)" }}>
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 z-sticky bg-background-secondary">
+              <tr className="border-b border-border-light text-xs text-text-tertiary">
+                <th className="px-4 py-2.5 text-left font-medium">{tr ? "Oyuncu" : "Player"}</th>
+                {header("avg", tr ? "Ort." : "Avg", "hidden sm:table-cell")}
+                {header("multiplier", tr ? "Çarpan" : "Mult.")}
+                {header("projected", tr ? "Beklenen" : "Projected", "hidden sm:table-cell")}
+                <th className="w-14 py-2.5 pl-2 pr-4">
+                  <span className="sr-only">{tr ? "Ekle" : "Add"}</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border-light">
+              {rows.slice(0, shown).map((p) => {
+                const game = gameById.get(p.game_id);
+                const locked = gameState(p.game_id) !== "upcoming";
+                const picked = inLineup.has(p.player_id);
+                const projected = p.avg_fp * p.multiplier;
+                return (
+                  <tr key={p.player_id} className={`transition-colors ${picked ? "bg-accent-blue-50" : "hover:bg-background-tertiary"}`}>
+                    <td className="px-4 py-2.5">
+                      <div className="flex items-center gap-3">
+                        <div className="relative shrink-0">
+                          <PlayerPhoto playerId={p.player_id} name={p.name} size={40} />
+                          <span className="absolute -bottom-1 -right-1 rounded-full bg-background-primary p-0.5">
+                            <TeamLogo abbr={p.team} size={16} />
                           </span>
-                        </p>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="flex flex-wrap items-center gap-x-2 font-medium text-text-primary">
+                            {p.name}
+                            <InjuryTag injury={draft.injuryOf(p)} tr={tr} />
+                          </p>
+                          <p className="text-xs tabular-nums text-text-tertiary">
+                            {p.team} {matchup(p.team, game)} · {game ? tipTime(game.start_utc, tr) : ""}
+                            <span className="sm:hidden">
+                              {" "}
+                              · {tr ? "bekl." : "proj."} {num(projected, tr)}
+                            </span>
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  </td>
-                  <td className="hidden px-2 py-2.5 text-right tabular-nums text-text-secondary sm:table-cell">{num(p.avg_fp, tr)}</td>
-                  <td className={`px-2 py-2.5 text-right font-semibold tabular-nums ${multTone(p.multiplier)}`}>{mult(p.multiplier, tr)}</td>
-                  <td className="hidden px-2 py-2.5 text-right sm:table-cell">
-                    <div className="ml-auto w-20">
-                      <p className="tabular-nums text-text-primary">{num(projected, tr)}</p>
-                      <div className="mt-1 h-1 rounded-full bg-background-tertiary">
-                        <div className="h-full rounded-full bg-accent-blue transition-all duration-300" style={{ width: `${(projected / maxProjected) * 100}%` }} />
+                    </td>
+                    <td className="hidden px-2 py-2.5 text-right tabular-nums text-text-secondary sm:table-cell">{num(p.avg_fp, tr)}</td>
+                    <td className={`px-2 py-2.5 text-right font-semibold tabular-nums ${multTone(p.multiplier)}`}>{mult(p.multiplier, tr)}</td>
+                    <td className="hidden px-2 py-2.5 text-right sm:table-cell">
+                      <div className="ml-auto w-20">
+                        <p className="tabular-nums text-text-primary">{num(projected, tr)}</p>
+                        <div className="mt-1 h-1 rounded-full bg-background-tertiary">
+                          <div className="h-full rounded-full bg-accent-blue transition-all duration-300" style={{ width: `${(projected / maxProjected) * 100}%` }} />
+                        </div>
                       </div>
-                    </div>
-                  </td>
-                  <td className="py-2.5 pl-2 pr-4 text-right">
-                    {picked ? (
-                      <span className="ml-auto flex h-10 w-10 items-center justify-center text-accent-blue sm:h-8 sm:w-8">
-                        <Check size={16} strokeWidth={1.5} aria-label={tr ? "Kadroda" : "In lineup"} />
-                      </span>
-                    ) : locked ? (
-                      <span className="ml-auto flex h-10 w-10 items-center justify-center text-text-tertiary sm:h-8 sm:w-8">
-                        <Lock size={14} strokeWidth={1.5} aria-label={tr ? "Maç başladı" : "Game started"} />
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={pendingId === p.player_id || (Boolean(userId) && full)}
-                        onClick={() => add(p)}
-                        aria-label={tr ? `${p.name} ekle` : `Add ${p.name}`}
-                        title={userId && full ? (tr ? "Kadro dolu" : "Lineup full") : undefined}
-                        className="ml-auto flex h-10 w-10 items-center justify-center rounded border border-border bg-background-primary text-text-secondary transition-colors hover:border-accent-blue hover:text-accent-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-not-allowed disabled:opacity-50 sm:h-8 sm:w-8"
-                      >
-                        <Plus size={16} strokeWidth={1.5} />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        {rows.length === 0 && (
-          <p className="px-4 py-8 text-center text-sm text-text-secondary">{tr ? "Bu filtreye uyan oyuncu yok." : "No players match these filters."}</p>
-        )}
+                    </td>
+                    <td className="py-2.5 pl-2 pr-4 text-right">
+                      {picked ? (
+                        <span className="ml-auto flex h-10 w-10 items-center justify-center text-accent-blue sm:h-8 sm:w-8">
+                          <Check size={16} strokeWidth={1.5} aria-label={tr ? "Kadroda" : "In lineup"} />
+                        </span>
+                      ) : locked ? (
+                        <span className="ml-auto flex h-10 w-10 items-center justify-center text-text-tertiary sm:h-8 sm:w-8">
+                          <Lock size={14} strokeWidth={1.5} aria-label={tr ? "Maç başladı" : "Game started"} />
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={pendingId === p.player_id || (Boolean(userId) && full)}
+                          onClick={() => add(p)}
+                          aria-label={tr ? `${p.name} ekle` : `Add ${p.name}`}
+                          title={userId && full ? (tr ? "Kadro dolu" : "Lineup full") : undefined}
+                          className="ml-auto flex h-10 w-10 items-center justify-center rounded border border-border bg-background-primary text-text-secondary transition-colors hover:border-accent-blue hover:text-accent-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-not-allowed disabled:opacity-50 sm:h-8 sm:w-8"
+                        >
+                          <Plus size={16} strokeWidth={1.5} />
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {rows.length === 0 && (
+            <p className="px-4 py-8 text-center text-sm text-text-secondary">{tr ? "Bu filtreye uyan oyuncu yok." : "No players match these filters."}</p>
+          )}
+        </div>
       </Card>
       {rows.length > shown && (
         <Button variant="secondary" className="w-full" onClick={() => setShown((n) => n + PAGE)}>

@@ -1,13 +1,11 @@
 import { useState } from "react";
 import { Users } from "lucide-react";
-import { Card, EmptyState, InlineError, PageHeader, Skeleton, Tabs } from "./common";
+import { Card, EmptyState, InlineError, Skeleton, Tabs } from "./common";
 import { useLanguage } from "../context/useLanguage";
 import { useDraft, type DayKey } from "./draft/useDraft";
 import GameStrip from "./draft/GameStrip";
 import LineupPanel from "./draft/LineupPanel";
 import PoolTable from "./draft/PoolTable";
-import StandingsCard from "./draft/StandingsCard";
-import RulesCard from "./draft/RulesCard";
 import { DRAFT_ERRORS, dayLabel } from "./draft/format";
 
 /** Daily draft: 5 players, ESPN fantasy points times a frozen multiplier, each locked at his tip-off. */
@@ -20,27 +18,20 @@ export default function DraftTab() {
   const errorText = draft.error ? (DRAFT_ERRORS[draft.error]?.[tr ? 0 : 1] ?? draft.error) : null;
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={tr ? "Günlük Draft" : "Daily Draft"}
-        subtitle={
-          tr
-            ? "5 oyuncu seç, çarpanlarla puan topla. Yıldızlar 1,0x oynar; değerli oyuncuyu bulan öne geçer."
-            : "Pick 5 players and score with multipliers. Stars play at 1.0x; finding value is how you win."
-        }
-        actions={
-          <Tabs
-            variant="segmented"
-            ariaLabel={tr ? "Gün" : "Day"}
-            activeKey={draft.dayKey}
-            onChange={draft.setDayKey}
-            items={[
-              { id: "today", label: `${tr ? "Bugün" : "Today"} · ${dayLabel(draft.days.today, tr)}` },
-              { id: "tomorrow", label: `${tr ? "Yarın" : "Tomorrow"} · ${dayLabel(draft.days.tomorrow, tr)}` },
-            ]}
-          />
-        }
-      />
+    <div className="space-y-4">
+      <div className="flex items-center justify-end">
+        <h1 className="sr-only">{tr ? "Günlük Draft" : "Daily Draft"}</h1>
+        <Tabs
+          variant="segmented"
+          ariaLabel={tr ? "Gün" : "Day"}
+          activeKey={draft.dayKey}
+          onChange={draft.setDayKey}
+          items={[
+            { id: "today", label: `${tr ? "Bugün" : "Today"} · ${dayLabel(draft.days.today, tr)}` },
+            { id: "tomorrow", label: `${tr ? "Yarın" : "Tomorrow"} · ${dayLabel(draft.days.tomorrow, tr)}` },
+          ]}
+        />
+      </div>
 
       {draft.loading ? (
         <div className="grid gap-6 xl:grid-cols-5">
@@ -73,7 +64,7 @@ export default function DraftTab() {
           }
         />
       ) : (
-        // Phones and tablets: lineup, pool, standings. Wide screens: pool on the left, the rest beside it.
+        // Phones and tablets: lineup then pool. Wide screens: scrollable pool on the left, sticky lineup beside it.
         <div className="flex flex-col gap-6 xl:grid xl:grid-cols-5 xl:items-start">
           <div className="order-2 min-w-0 space-y-4 xl:order-none xl:col-span-3">
             <GameStrip
@@ -85,19 +76,13 @@ export default function DraftTab() {
             />
             <PoolTable key={draft.dayKey} draft={draft} gameFilter={selectedGame} tr={tr} />
           </div>
-          <aside className="contents xl:col-span-2 xl:block xl:space-y-4">
-            <div className="order-1 space-y-4">
-              <LineupPanel draft={draft} tr={tr} />
-              {errorText && (
-                <p role="alert" className="text-sm text-status-error-text">
-                  {errorText}
-                </p>
-              )}
-            </div>
-            <div className="order-3 space-y-4">
-              <StandingsCard draft={draft} tr={tr} />
-              <RulesCard tr={tr} />
-            </div>
+          <aside className="order-1 space-y-4 xl:sticky xl:top-20 xl:order-none xl:col-span-2">
+            <LineupPanel draft={draft} tr={tr} />
+            {errorText && (
+              <p role="alert" className="text-sm text-status-error-text">
+                {errorText}
+              </p>
+            )}
           </aside>
         </div>
       )}

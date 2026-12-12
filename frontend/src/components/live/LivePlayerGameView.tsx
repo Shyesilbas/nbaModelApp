@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
-import { Button, Card, Select, Tabs } from "../common";
+import { Button, Card, EmptyState, Select, Tabs } from "../common";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import { useLanguage } from "../../context/useLanguage";
@@ -23,6 +23,7 @@ interface Photo {
   src: string | null;
 }
 
+type ViewTab = "overview" | "breakdown" | "log";
 type LogFilter = "all" | "scoring" | "shots";
 
 const ZONE_TR: Record<ShotZoneKey, string> = {
@@ -40,6 +41,7 @@ const ZONE_EN: Record<ShotZoneKey, string> = {
 };
 
 const pctText = (made: number, att: number): string => (att > 0 ? `${((made / att) * 100).toFixed(1)}%` : "—");
+const pctNum = (made: number, att: number): number => (att > 0 ? Math.min(100, (made / att) * 100) : 0);
 const ratioPct = (value: number | null): string => (value != null ? `${(value * 100).toFixed(1)}%` : "—");
 const signed = (n: number | null): string => (n == null ? "—" : n > 0 ? `+${n}` : String(n));
 
@@ -88,6 +90,29 @@ const roleLabel = (role: PlayerEntryRole, tr: boolean): string => {
   }
 };
 
+function MetricBarRow({ label, made, att }: { label: string; made: number; att: number }) {
+  const width = pctNum(made, att);
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-baseline justify-between gap-2 text-sm">
+        <span className="text-text-secondary">{label}</span>
+        <span className="tabular-nums">
+          <span className="font-semibold text-text-primary">
+            {made}/{att}
+          </span>
+          <span className="ml-2 text-xs text-text-tertiary">{pctText(made, att)}</span>
+        </span>
+      </div>
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-background-tertiary" aria-hidden="true">
+        <div
+          className="h-full rounded-full bg-accent-blue transition-all duration-300"
+          style={{ width: `${width}%` }}
+        />
+      </div>
+    </div>
+  );
+}
+
 export function LivePlayerGameView({
   game,
   entries,
@@ -107,8 +132,8 @@ export function LivePlayerGameView({
 }) {
   const { language } = useLanguage();
   const tr = language === "tr";
+  const [viewTab, setViewTab] = useState<ViewTab>("overview");
   const [logFilter, setLogFilter] = useState<LogFilter>("all");
-  const [selectedStintIdx, setSelectedStintIdx] = useState<number | null>(null);
 
   const stats = useMemo(() => computeLivePlayerStats(game, athleteId, entries), [game, athleteId, entries]);
   const espnFloor = Object.values(game.athletes).some((a) => a.onCourt);
@@ -188,19 +213,25 @@ export function LivePlayerGameView({
     );
   };
 
-  const headlineStats: { label: string; value: string; sub?: string; tone?: "accent" | "success" | "error" }[] = [
-    { label: tr ? "SAYI" : "PTS", value: String(counts.pts), tone: counts.pts > 0 ? "accent" : undefined },
+  const primaryStats = [
+    { label: tr ? "SAYI" : "PTS", value: String(counts.pts), accent: counts.pts > 0 },
     {
       label: tr ? "RİB" : "REB",
       value: String(reb),
-      sub: reb > 0 ? `${counts.oreb} ${tr ? "H" : "O"} / ${counts.dreb} ${tr ? "S" : "D"}` : undefined,
+      sub: reb > 0 ? `${counts.oreb}${tr ? "H" : "O"}/${counts.dreb}${tr ? "S" : "D"}` : undefined,
+      accent: false,
     },
-    { label: "AST", value: String(counts.ast) },
+    { label: "AST", value: String(counts.ast), accent: false },
+  ];
+
+  const secondaryStats: { label: string; value: string; tone?: "success" | "error" }[] = [
+    { label: tr ? "DK" : "MIN", value: stats.minutesDisplay },
+    { label: "FG", value: `${counts.fgm}/${counts.fga}` },
+    { label: "3P", value: `${counts.fg3m}/${counts.fg3a}` },
     { label: tr ? "TÇ" : "STL", value: String(counts.stl) },
     { label: "BLK", value: String(counts.blk) },
     { label: tr ? "TK" : "TOV", value: String(counts.tov) },
     { label: tr ? "FAUL" : "PF", value: String(counts.pf) },
-    { label: tr ? "DK" : "MIN", value: stats.minutesDisplay },
     {
       label: "+/-",
       value: signed(stats.plusMinus),
@@ -213,7 +244,7 @@ export function LivePlayerGameView({
     },
   ];
 
-  const shootingRows: { label: string; made: number; att: number }[] = [
+  const shootingRows = [
     { label: tr ? "Saha içi (FG)" : "Field goals (FG)", made: counts.fgm, att: counts.fga },
     { label: tr ? "İki sayılık (2P)" : "Two-pointers (2P)", made: fg2m, att: fg2a },
     { label: tr ? "Üç sayılık (3P)" : "Three-pointers (3P)", made: counts.fg3m, att: counts.fg3a },
@@ -331,6 +362,9 @@ export function LivePlayerGameView({
     if (photo.playerId > 0) updateUrlRoute({ tab: "player-profile", playerId: photo.playerId });
   };
 
+  const hasAssistSection =
+    stats.assists.totalAssists > 0 || stats.assists.assistedFgm > 0 || stats.assists.unassistedFgm > 0;
+
   return (
     <div className="space-y-4">
       {/* Top navigation bar */}
@@ -351,7 +385,6 @@ export function LivePlayerGameView({
                 value={athleteId}
                 options={teammateOptions}
                 onChange={(ev) => {
-                  setSelectedStintIdx(null);
                   onSelectAthlete(ev.target.value);
                 }}
               />
@@ -370,533 +403,454 @@ export function LivePlayerGameView({
         </div>
       </div>
 
-      {/* Player header + headline stat strip */}
-      <Card padding="none">
-        <div className="flex flex-wrap items-center gap-4 px-4 py-4 sm:px-5">
-          {photo.playerId > 0 ? (
-            <button
-              type="button"
-              onClick={openProfile}
-              aria-label={`${athlete.name} ${tr ? "profilini aç" : "open profile"}`}
-              className="shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
-            >
+      {/* Player hero card with strong typographic hierarchy + section tabs */}
+      <Card padding="none" className="overflow-hidden">
+        <div className="flex flex-col gap-4 px-4 py-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3.5">
+            {photo.playerId > 0 ? (
+              <button
+                type="button"
+                onClick={openProfile}
+                aria-label={`${athlete.name} ${tr ? "profilini aç" : "open profile"}`}
+                className="shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+              >
+                <PlayerPhoto playerId={photo.playerId} src={photo.src} name={athlete.name} size={56} />
+              </button>
+            ) : (
               <PlayerPhoto playerId={photo.playerId} src={photo.src} name={athlete.name} size={56} />
-            </button>
-          ) : (
-            <PlayerPhoto playerId={photo.playerId} src={photo.src} name={athlete.name} size={56} />
-          )}
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-base font-semibold text-text-primary">
-                {photo.playerId > 0 ? (
-                  <button
-                    type="button"
-                    onClick={openProfile}
-                    className="cursor-pointer text-left underline-offset-2 transition-colors hover:text-accent-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
-                  >
-                    {athlete.name}
-                  </button>
-                ) : (
-                  athlete.name
+            )}
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate text-xl font-semibold text-text-primary">
+                  {photo.playerId > 0 ? (
+                    <button
+                      type="button"
+                      onClick={openProfile}
+                      className="cursor-pointer text-left underline-offset-2 transition-colors hover:text-accent-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+                    >
+                      {athlete.name}
+                    </button>
+                  ) : (
+                    athlete.name
+                  )}
+                  {athlete.jersey ? (
+                    <span className="ml-2 text-base font-normal tabular-nums text-text-tertiary">#{athlete.jersey}</span>
+                  ) : null}
+                </h2>
+                {game.status.state === "in" && (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${onFloor ? "bg-status-success" : "bg-text-muted"}`}
+                      aria-hidden="true"
+                    />
+                    {onFloor ? (tr ? "Sahada" : "On court") : tr ? "Kenarda" : "On bench"}
+                  </span>
                 )}
-                {athlete.jersey ? (
-                  <span className="ml-1.5 font-normal tabular-nums text-text-tertiary">#{athlete.jersey}</span>
-                ) : null}
-              </h2>
-              {game.status.state === "in" && (
-                <span className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
-                  {/* ESPN's on-floor flag when the feed has one (same as the team table), else the play log. */}
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${onFloor ? "bg-status-success-text" : "bg-text-muted"}`}
-                    aria-hidden="true"
-                  />
-                  {onFloor ? (tr ? "Sahada" : "On court") : tr ? "Kenarda" : "On bench"}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-secondary">
+                <span className="inline-flex items-center gap-1.5 font-medium text-text-primary">
+                  <TeamLogo abbr={team.abbr} size={16} />
+                  {teamShort}
                 </span>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
-              <span className="inline-flex items-center gap-1.5 font-medium text-text-primary">
-                <TeamLogo abbr={team.abbr} size={16} />
-                {teamShort}
-              </span>
-              <span className="text-text-tertiary">·</span>
-              <span>{athlete.starter ? (tr ? "İlk 5" : "Starter") : tr ? "Yedek" : "Bench"}</span>
-              <span className="text-text-tertiary">·</span>
-              <span className="tabular-nums">
-                {tr ? `${oppShort} karşısında` : `vs ${oppShort}`} ({game.away.abbr} {game.away.score}-{game.home.score} {game.home.abbr} · {statusText(game.status, tr)})
-              </span>
+                <span className="text-text-tertiary">·</span>
+                <span>{athlete.starter ? (tr ? "İlk 5" : "Starter") : tr ? "Yedek" : "Bench"}</span>
+                <span className="text-text-tertiary">·</span>
+                <span className="tabular-nums">
+                  {tr ? `${oppShort} karşısında` : `vs ${oppShort}`} ({game.away.abbr} {game.away.score}-{game.home.score} {game.home.abbr} · {statusText(game.status, tr)})
+                </span>
+              </div>
             </div>
           </div>
+
+          {/* Primary triad (PTS / REB / AST) prominently sized */}
+          <dl className="grid shrink-0 grid-cols-3 divide-x divide-border-light border-t border-border-light pt-3 lg:border-t-0 lg:pt-0">
+            {primaryStats.map((item) => (
+              <div key={item.label} className="px-4 text-center first:pl-0 last:pr-0 lg:px-5">
+                <dt className="text-xs font-medium text-text-tertiary">{item.label}</dt>
+                <dd className={`mt-0.5 text-2xl font-semibold tabular-nums ${item.accent ? "text-accent-blue" : "text-text-primary"}`}>
+                  {item.value}
+                </dd>
+                {item.sub && <p className="text-xs tabular-nums text-text-tertiary">{item.sub}</p>}
+              </div>
+            ))}
+          </dl>
         </div>
 
-        <div className="grid grid-cols-3 border-t border-border-light sm:grid-cols-9 sm:divide-x sm:divide-border-light">
-          {headlineStats.map((item) => {
+        {/* Secondary stat bar */}
+        <dl className="grid grid-cols-4 divide-border-light border-t border-border-light bg-background-secondary sm:grid-cols-8 sm:divide-x">
+          {secondaryStats.map((item) => {
             const valClass =
-              item.tone === "accent"
-                ? "text-accent-blue"
-                : item.tone === "success"
-                  ? "text-status-success-text"
-                  : item.tone === "error"
-                    ? "text-status-error-text"
-                    : "text-text-primary";
+              item.tone === "success"
+                ? "text-status-success-text"
+                : item.tone === "error"
+                  ? "text-status-error-text"
+                  : "text-text-primary";
             return (
-              <div key={item.label} className="border-b border-border-light px-3 py-3 text-center sm:border-b-0">
-                <p className="text-xs font-medium text-text-tertiary">{item.label}</p>
-                <p className={`mt-1 text-base font-semibold tabular-nums ${valClass}`}>{item.value}</p>
-                {item.sub && <p className="mt-0.5 text-xs tabular-nums text-text-tertiary">{item.sub}</p>}
+              <div key={item.label} className="px-2.5 py-2 text-center">
+                <dt className="text-xs text-text-tertiary">{item.label}</dt>
+                <dd className={`mt-0.5 text-sm font-semibold tabular-nums ${valClass}`}>{item.value}</dd>
               </div>
             );
           })}
-        </div>
+        </dl>
+
+        <Tabs<ViewTab>
+          variant="underline"
+          ariaLabel={tr ? "Oyuncu performans sekmeleri" : "Player performance sections"}
+          activeKey={viewTab}
+          onChange={setViewTab}
+          bordered={false}
+          className="border-t border-border-light px-4 sm:px-5"
+          items={[
+            { id: "overview", label: tr ? "Özet" : "Overview" },
+            { id: "breakdown", label: tr ? "Şut & Asist" : "Shooting & Assists" },
+            { id: "log", label: tr ? "Hareketler" : "Game log", count: stats.feedItems.length },
+          ]}
+        />
       </Card>
 
-      {/* Shooting & efficiency */}
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card padding="none">
-          <div className="px-4 py-3 sm:px-5">
-            <h3 className="text-sm font-semibold text-text-primary">
-              {tr ? "Şut ve verimlilik" : "Shooting & efficiency"}
-            </h3>
-          </div>
-          <div className="divide-y divide-border-light border-t border-border-light">
-            {shootingRows.map((row) => (
-              <div key={row.label} className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5">
-                <span className="text-text-secondary">{row.label}</span>
-                <span className="tabular-nums">
-                  <span className="font-medium text-text-primary">
-                    {row.made}/{row.att}
-                  </span>
-                  <span className="ml-2 text-xs text-text-tertiary">{pctText(row.made, row.att)}</span>
-                </span>
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-2 divide-x divide-border-light border-t border-border-light sm:grid-cols-4">
-            <div className="px-3 py-3 text-center">
-              <p className="text-xs text-text-tertiary">eFG%</p>
-              <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">{ratioPct(stats.efgPct)}</p>
-            </div>
-            <div className="px-3 py-3 text-center">
-              <p className="text-xs text-text-tertiary">TS%</p>
-              <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">{ratioPct(stats.tsPct)}</p>
-            </div>
-            <div className="border-t border-border-light px-3 py-3 text-center sm:border-t-0">
-              <p className="text-xs text-text-tertiary">GmSc</p>
-              <p
-                className={`mt-0.5 text-sm font-semibold tabular-nums ${
-                  stats.gameScore > 0 ? "text-status-success-text" : stats.gameScore < 0 ? "text-status-error-text" : "text-text-primary"
-                }`}
-              >
-                {stats.gameScore.toFixed(1)}
-              </p>
-            </div>
-            <div className="border-t border-border-light px-3 py-3 text-center sm:border-t-0">
-              <p className="text-xs text-text-tertiary">AST/TK</p>
-              <p className="mt-0.5 text-sm font-semibold tabular-nums text-text-primary">
-                {stats.astToRatio != null ? stats.astToRatio.toFixed(2) : "—"}
-              </p>
-            </div>
-          </div>
-        </Card>
+      {/* ── OVERVIEW TAB: Shot chart + Efficiency bars side-by-side, Quarter table, Compact timeline ── */}
+      {viewTab === "overview" && (
+        <div className="space-y-4">
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+            <LiveShotChart
+              title={tr ? "Şut haritası" : "Shot chart"}
+              shots={stats.shots}
+            />
 
-        {/* Shot profile: by type and by distance */}
-        <Card padding="none">
-          <div className="px-4 py-3 sm:px-5">
-            <h3 className="text-sm font-semibold text-text-primary">
-              {tr ? "Şut dağılımı" : "Shot breakdown"}
-            </h3>
-          </div>
-          {stats.shotTypes.length === 0 ? (
-            <p className="border-t border-border-light px-4 py-6 text-sm text-text-secondary sm:px-5">
-              {tr ? "Henüz saha içi şut denemesi yok." : "No field goal attempts yet."}
-            </p>
-          ) : (
-            <div className="divide-y divide-border-light border-t border-border-light">
-              <div className="px-4 py-2.5 sm:px-5">
-                <p className="mb-2 text-xs font-medium text-text-tertiary">{tr ? "Şut türüne göre" : "By shot type"}</p>
-                <div className="space-y-1.5">
-                  {stats.shotTypes.map((st) => (
-                    <div key={st.shot} className="flex items-center justify-between gap-2 text-sm">
-                      <span className="text-text-secondary">{(tr ? SHOT_TR : SHOT_EN)[st.shot]}</span>
-                      <span className="tabular-nums">
-                        <span className="font-medium text-text-primary">
-                          {st.made}/{st.attempts}
-                        </span>
-                        <span className="ml-2 text-xs text-text-tertiary">{pctText(st.made, st.attempts)}</span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
+            <Card padding="none">
+              <div className="px-4 py-3 sm:px-5">
+                <h3 className="text-sm font-semibold text-text-primary">
+                  {tr ? "Şut ve verimlilik" : "Shooting & efficiency"}
+                </h3>
               </div>
-              {stats.zones.length > 0 && (
-                <div className="px-4 py-2.5 sm:px-5">
-                  <p className="mb-2 text-xs font-medium text-text-tertiary">{tr ? "Mesafeye göre" : "By distance"}</p>
-                  <div className="space-y-1.5">
-                    {stats.zones.map((z) => (
-                      <div key={z.zone} className="flex items-center justify-between gap-2 text-sm">
-                        <span className="text-text-secondary">{(tr ? ZONE_TR : ZONE_EN)[z.zone]}</span>
-                        <span className="tabular-nums">
-                          <span className="font-medium text-text-primary">
-                            {z.made}/{z.attempts}
-                          </span>
-                          <span className="ml-2 text-xs text-text-tertiary">{pctText(z.made, z.attempts)}</span>
-                        </span>
-                      </div>
+              <div className="space-y-3.5 border-t border-border-light px-4 py-4 sm:px-5">
+                {shootingRows.map((row) => (
+                  <MetricBarRow key={row.label} label={row.label} made={row.made} att={row.att} />
+                ))}
+              </div>
+              <dl className="grid grid-cols-2 divide-x divide-border-light border-t border-border-light sm:grid-cols-4">
+                <div className="px-3 py-3 text-center">
+                  <dt className="text-xs text-text-tertiary">eFG%</dt>
+                  <dd className="mt-0.5 text-base font-semibold tabular-nums text-text-primary">{ratioPct(stats.efgPct)}</dd>
+                </div>
+                <div className="px-3 py-3 text-center">
+                  <dt className="text-xs text-text-tertiary">TS%</dt>
+                  <dd className="mt-0.5 text-base font-semibold tabular-nums text-text-primary">{ratioPct(stats.tsPct)}</dd>
+                </div>
+                <div className="border-t border-border-light px-3 py-3 text-center sm:border-t-0">
+                  <dt className="text-xs text-text-tertiary">GmSc</dt>
+                  <dd
+                    className={`mt-0.5 text-base font-semibold tabular-nums ${
+                      stats.gameScore > 0 ? "text-status-success-text" : stats.gameScore < 0 ? "text-status-error-text" : "text-text-primary"
+                    }`}
+                  >
+                    {stats.gameScore.toFixed(1)}
+                  </dd>
+                </div>
+                <div className="border-t border-border-light px-3 py-3 text-center sm:border-t-0">
+                  <dt className="text-xs text-text-tertiary">AST/TK</dt>
+                  <dd className="mt-0.5 text-base font-semibold tabular-nums text-text-primary">
+                    {stats.astToRatio != null ? stats.astToRatio.toFixed(2) : "—"}
+                  </dd>
+                </div>
+              </dl>
+            </Card>
+          </div>
+
+          {/* Quarter-by-quarter breakdown */}
+          {stats.periods.length > 0 && (
+            <Card padding="none">
+              <div className="px-4 py-3 sm:px-5">
+                <h3 className="text-sm font-semibold text-text-primary">
+                  {tr ? "Çeyrek bazlı performans" : "Quarter-by-quarter"}
+                </h3>
+              </div>
+              <div className="overflow-x-auto border-t border-border-light">
+                <table className="w-full min-w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border-light bg-background-secondary text-text-tertiary">
+                      <th className="px-4 py-2 font-medium sm:px-5">{tr ? "Periyot" : "Period"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "SAYI" : "PTS"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "ŞUT" : "FG"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">3PT</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "SA" : "FT"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "RİB" : "REB"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">AST</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "TÇ" : "STL"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">BLK</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "TK" : "TOV"}</th>
+                      <th className="px-4 py-2 text-right font-medium sm:px-5">{tr ? "FAUL" : "PF"}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-light tabular-nums">
+                    {stats.periods.map(({ period, counts: pc }) => (
+                      <tr key={period} className="text-text-secondary">
+                        <td className="px-4 py-2 font-medium text-text-primary sm:px-5">{periodShort(period, tr)}</td>
+                        <td className={`px-2.5 py-2 text-right font-semibold ${pc.pts > 0 ? "text-accent-blue" : "text-text-primary"}`}>
+                          {pc.pts}
+                        </td>
+                        <td className="px-2.5 py-2 text-right">{pc.fgm}/{pc.fga}</td>
+                        <td className="px-2.5 py-2 text-right">{pc.fg3m}/{pc.fg3a}</td>
+                        <td className="px-2.5 py-2 text-right">{pc.ftm}/{pc.fta}</td>
+                        <td className="px-2.5 py-2 text-right">{pc.oreb + pc.dreb}</td>
+                        <td className="px-2.5 py-2 text-right">{pc.ast}</td>
+                        <td className="px-2.5 py-2 text-right">{pc.stl}</td>
+                        <td className="px-2.5 py-2 text-right">{pc.blk}</td>
+                        <td className="px-2.5 py-2 text-right">{pc.tov}</td>
+                        <td className="px-4 py-2 text-right sm:px-5">{pc.pf}</td>
+                      </tr>
                     ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-        </Card>
-      </div>
-
-      {/* Assist breakdown */}
-      {(stats.assists.totalAssists > 0 || stats.assists.assistedFgm > 0 || stats.assists.unassistedFgm > 0) && (
-        <Card padding="none">
-          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
-            <h3 className="text-sm font-semibold text-text-primary">
-              {tr ? "Asist dağılımı" : "Assist breakdown"}
-            </h3>
-            {stats.assists.totalAssists > 0 && (
-              <span className="text-xs tabular-nums text-text-tertiary">
-                {stats.assists.totalAssists} {tr ? "asist" : "ast"} ·{" "}
-                <span className="font-medium text-accent-blue">
-                  +{stats.assists.pointsCreated} {tr ? "sayı üretti" : "pts created"}
-                </span>{" "}
-                ({stats.assists.twoPtAssists} 2P / {stats.assists.threePtAssists} 3P)
-              </span>
-            )}
-          </div>
-          <div className="grid divide-y divide-border-light border-t border-border-light lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-            {/* Assists given */}
-            <div className="px-4 py-3 sm:px-5">
-              <p className="mb-2 text-xs font-medium text-text-tertiary">
-                {tr ? "Kime asist yaptı" : "Assisted teammates"}
-              </p>
-              {stats.assists.byRecipient.length === 0 ? (
-                <p className="text-xs text-text-secondary">
-                  {tr ? "Henüz asist kaydı yok." : "No assists recorded yet."}
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {stats.assists.byRecipient.map((row) => {
-                    const targetAthlete = game.athletes[row.athleteId];
-                    const targetPhoto = photoFor(targetAthlete);
-                    return (
-                      <div key={row.athleteId} className="flex items-center justify-between gap-2 text-sm">
-                        <span className="flex min-w-0 items-center gap-2">
-                          <PlayerPhoto
-                            playerId={targetPhoto.playerId}
-                            src={targetPhoto.src}
-                            name={targetAthlete?.name ?? row.name}
-                            size={20}
-                          />
-                          {playerLink(row.athleteId)}
-                        </span>
-                        <span className="shrink-0 tabular-nums text-xs">
-                          <span className="font-medium text-text-primary">
-                            {row.assists} {tr ? "asist" : "ast"}
-                          </span>
-                          <span className="ml-2 text-text-tertiary">
-                            +{row.points} {tr ? "sayı" : "pts"}
-                            {row.threes > 0 ? ` · ${row.threes} 3P` : ""}
-                          </span>
-                        </span>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Assists received + self-created FGM */}
-            <div className="px-4 py-3 sm:px-5">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-medium text-text-tertiary">
-                  {tr ? "Kimden asist aldı" : "Assisted by"}
-                </p>
-                {stats.assists.assistedFgm + stats.assists.unassistedFgm > 0 && (
-                  <span className="text-xs tabular-nums text-text-tertiary">
-                    {stats.assists.assistedFgm} {tr ? "asistli" : "ast'd"} · {stats.assists.unassistedFgm}{" "}
-                    {tr ? "kendi ürettiği" : "unassisted"}
-                  </span>
-                )}
+                    <tr className="bg-background-secondary font-semibold text-text-primary">
+                      <td className="px-4 py-2 sm:px-5">{tr ? "Toplam" : "Total"}</td>
+                      <td className="px-2.5 py-2 text-right text-accent-blue">{counts.pts}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.fgm}/{counts.fga}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.fg3m}/{counts.fg3a}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.ftm}/{counts.fta}</td>
+                      <td className="px-2.5 py-2 text-right">{reb}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.ast}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.stl}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.blk}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.tov}</td>
+                      <td className="px-4 py-2 text-right sm:px-5">{counts.pf}</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
-              {stats.assists.byPasser.length === 0 ? (
-                <p className="text-xs text-text-secondary">
-                  {tr ? "Asist üzerinden isabet yok." : "No assisted field goals yet."}
-                </p>
-              ) : (
-                <div className="space-y-2">
-                  {stats.assists.byPasser.map((row) => {
-                    const passerAthlete = game.athletes[row.athleteId];
-                    const passerPhoto = photoFor(passerAthlete);
-                    return (
-                      <div key={row.athleteId} className="flex items-center justify-between gap-2 text-sm">
-                        <span className="flex min-w-0 items-center gap-2">
-                          <PlayerPhoto
-                            playerId={passerPhoto.playerId}
-                            src={passerPhoto.src}
-                            name={passerAthlete?.name ?? row.name}
-                            size={20}
-                          />
-                          {playerLink(row.athleteId)}
-                        </span>
-                        <span className="shrink-0 tabular-nums text-xs">
-                          <span className="font-medium text-text-primary">
-                            {row.assists} {tr ? "isabet" : "FGM"}
-                          </span>
-                          <span className="ml-2 text-text-tertiary">
-                            {row.points} {tr ? "sayı" : "pts"}
-                            {row.threes > 0 ? ` · ${row.threes} 3P` : ""}
-                          </span>
-                        </span>
-                      </div>
-                    );
-                  })}
+            </Card>
+          )}
+
+          {/* Direct rotation stint list */}
+          {stats.stints.length > 0 && (() => {
+            const formatDur = (sec: number) => {
+              const s = Math.max(0, Math.round(sec));
+              const m = Math.floor(s / 60);
+              return `${m}:${String(s % 60).padStart(2, "0")}`;
+            };
+            return (
+              <Card padding="none">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
+                  <h3 className="text-sm font-semibold text-text-primary">
+                    {tr ? "Sahada kalma süreleri" : "Rotation stints"}
+                  </h3>
+                  <span className="text-xs tabular-nums text-text-tertiary">
+                    {stats.stints.length} {tr ? "dönem" : stats.stints.length === 1 ? "stint" : "stints"} · {stats.minutesDisplay}
+                  </span>
                 </div>
-              )}
-            </div>
-          </div>
-        </Card>
+                <div className="overflow-x-auto border-t border-border-light">
+                  <table className="w-full text-left text-xs tabular-nums">
+                    <thead>
+                      <tr className="border-b border-border-light bg-background-secondary text-text-tertiary">
+                        <th className="px-4 py-2 font-medium sm:px-5">#</th>
+                        <th className="px-3 py-2 font-medium">{tr ? "Giriş" : "In"}</th>
+                        <th className="px-3 py-2 font-medium">{tr ? "Çıkış" : "Out"}</th>
+                        <th className="px-3 py-2 text-right font-medium">{tr ? "Süre" : "Duration"}</th>
+                        <th className="px-4 py-2 text-right font-medium sm:px-5">+/-</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border-light">
+                      {stats.stints.map((st, idx) => {
+                        const pmClass =
+                          st.plusMinus > 0
+                            ? "text-status-success-text"
+                            : st.plusMinus < 0
+                              ? "text-status-error-text"
+                              : "text-text-secondary";
+                        return (
+                          <tr key={`${st.startElapsed}-${st.endElapsed}`}>
+                            <td className="px-4 py-2 text-text-tertiary sm:px-5">{idx + 1}</td>
+                            <td className="px-3 py-2 font-medium text-text-primary">{formatElapsedStamp(st.startElapsed, tr)}</td>
+                            <td className="px-3 py-2 font-medium text-text-primary">{formatElapsedStamp(st.endElapsed, tr)}</td>
+                            <td className="px-3 py-2 text-right text-text-secondary">{formatDur(st.endElapsed - st.startElapsed)}</td>
+                            <td className={`px-4 py-2 text-right font-semibold sm:px-5 ${pmClass}`}>{signed(st.plusMinus)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            );
+          })()}
+        </div>
       )}
 
-      {/* Player shot chart + rotation timeline */}
-      <LiveShotChart
-        title={tr ? "Şut haritası" : "Shot chart"}
-        shots={stats.shots}
-      />
+      {/* ── BREAKDOWN TAB: Shot profile bars + Assist breakdown ── */}
+      {viewTab === "breakdown" && (
+        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+          <Card padding="none">
+            <div className="px-4 py-3 sm:px-5">
+              <h3 className="text-sm font-semibold text-text-primary">
+                {tr ? "Şut dağılımı" : "Shot breakdown"}
+              </h3>
+            </div>
+            {stats.shotTypes.length === 0 ? (
+              <div className="border-t border-border-light p-4">
+                <EmptyState compact title={tr ? "Henüz saha içi şut denemesi yok." : "No field goal attempts yet."} />
+              </div>
+            ) : (
+              <div className="divide-y divide-border-light border-t border-border-light">
+                <div className="space-y-3 px-4 py-4 sm:px-5">
+                  <p className="text-xs font-medium text-text-tertiary">{tr ? "Şut türüne göre" : "By shot type"}</p>
+                  {stats.shotTypes.map((st) => (
+                    <MetricBarRow key={st.shot} label={(tr ? SHOT_TR : SHOT_EN)[st.shot]} made={st.made} att={st.attempts} />
+                  ))}
+                </div>
+                {stats.zones.length > 0 && (
+                  <div className="space-y-3 px-4 py-4 sm:px-5">
+                    <p className="text-xs font-medium text-text-tertiary">{tr ? "Mesafeye göre" : "By distance"}</p>
+                    {stats.zones.map((z) => (
+                      <MetricBarRow key={z.zone} label={(tr ? ZONE_TR : ZONE_EN)[z.zone]} made={z.made} att={z.attempts} />
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </Card>
 
-      {stats.stints.length > 0 && (() => {
-        const otCount = stats.gameElapsed > 2880 ? Math.ceil((stats.gameElapsed - 2880) / 300) : 0;
-        const totalSec = 2880 + otCount * 300;
-        const periodMarks = [
-          { label: periodShort(1, tr), start: 0, dur: 720 },
-          { label: periodShort(2, tr), start: 720, dur: 720 },
-          { label: periodShort(3, tr), start: 1440, dur: 720 },
-          { label: periodShort(4, tr), start: 2160, dur: 720 },
-          ...Array.from({ length: otCount }, (_, k) => ({
-            label: periodShort(5 + k, tr),
-            start: 2880 + k * 300,
-            dur: 300,
-          })),
-        ];
-        const shortClock = (sec: number) => {
-          const stamp = formatElapsedStamp(sec, tr);
-          return stamp.split(" ")[1] ?? stamp;
-        };
-        const formatDur = (sec: number) => {
-          const s = Math.max(0, Math.round(sec));
-          const m = Math.floor(s / 60);
-          return `${m}:${String(s % 60).padStart(2, "0")}`;
-        };
-        return (
           <Card padding="none">
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
               <h3 className="text-sm font-semibold text-text-primary">
-                {tr ? "Sahada kalma çizelgesi" : "Rotation timeline"}
+                {tr ? "Asist dağılımı" : "Assist breakdown"}
               </h3>
-              <span className="text-xs tabular-nums text-text-tertiary">
-                {stats.stints.length} {tr ? "dönem" : stats.stints.length === 1 ? "stint" : "stints"} · {stats.minutesDisplay}
-              </span>
-            </div>
-            <div className="border-t border-border-light px-4 py-4 sm:px-5">
-              {/* Sharp timeline track with entry/exit labels directly on the bar */}
-              <div className="relative h-9 w-full overflow-hidden rounded-none border border-border bg-background-secondary">
-                {periodMarks.slice(1).map((pm) => (
-                  <div
-                    key={pm.label}
-                    className="pointer-events-none absolute inset-y-0 border-l border-border"
-                    style={{ left: `${(pm.start / totalSec) * 100}%` }}
-                  />
-                ))}
-                {stats.stints.map((st, idx) => {
-                  const leftPct = (st.startElapsed / totalSec) * 100;
-                  const widthPct = Math.max(0.8, ((st.endElapsed - st.startElapsed) / totalSec) * 100);
-                  const tone =
-                    st.plusMinus > 0
-                      ? "bg-status-success-text"
-                      : st.plusMinus < 0
-                        ? "bg-status-error-text"
-                        : "bg-accent-blue";
-                  const isSel = selectedStintIdx === idx;
-                  const inStamp = shortClock(st.startElapsed);
-                  const outStamp = shortClock(st.endElapsed);
-                  return (
-                    <button
-                      key={`${st.startElapsed}-${st.endElapsed}`}
-                      type="button"
-                      onClick={() => setSelectedStintIdx((cur) => (cur === idx ? null : idx))}
-                      aria-label={`${formatElapsedStamp(st.startElapsed, tr)} - ${formatElapsedStamp(st.endElapsed, tr)} (${signed(st.plusMinus)})`}
-                      className={`absolute inset-y-0 flex cursor-pointer items-center justify-center overflow-hidden rounded-none border-x border-background-primary px-1 transition-colors ${tone} ${isSel ? "ring-2 ring-inset ring-border-focus" : ""}`}
-                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                    >
-                      {widthPct >= 14 ? (
-                        <span className="truncate text-xs font-medium tabular-nums text-text-on-primary">
-                          {inStamp}–{outStamp}
-                        </span>
-                      ) : widthPct >= 6 ? (
-                        <span className="truncate text-xs font-medium tabular-nums text-text-on-primary">
-                          {signed(st.plusMinus)}
-                        </span>
-                      ) : null}
-                    </button>
-                  );
-                })}
-                {game.status.state === "in" && stats.gameElapsed > 0 && stats.gameElapsed < totalSec && (
-                  <div
-                    className="pointer-events-none absolute inset-y-0 border-l-2 border-text-primary"
-                    style={{ left: `${(stats.gameElapsed / totalSec) * 100}%` }}
-                  />
-                )}
-              </div>
-
-              {/* Quarter axis */}
-              <div className="flex border-x border-b border-border-light text-xs tabular-nums text-text-tertiary">
-                {periodMarks.map((pm, idx) => (
-                  <span
-                    key={pm.label}
-                    className={`py-1 text-center ${idx > 0 ? "border-l border-border-light" : ""}`}
-                    style={{ width: `${(pm.dur / totalSec) * 100}%` }}
-                  >
-                    {pm.label}
+              {stats.assists.totalAssists > 0 && (
+                <span className="text-xs tabular-nums text-text-tertiary">
+                  {stats.assists.totalAssists} {tr ? "asist" : "ast"} ·{" "}
+                  <span className="font-semibold text-accent-blue">
+                    +{stats.assists.pointsCreated} {tr ? "sayı" : "pts"}
                   </span>
-                ))}
-              </div>
-
-              {/* Exact entry/exit list for every stint */}
-              <div className="mt-3 divide-y divide-border-light border-t border-border-light">
-                {stats.stints.map((st, idx) => {
-                  const isSel = selectedStintIdx === idx;
-                  const pmClass =
-                    st.plusMinus > 0
-                      ? "text-status-success-text"
-                      : st.plusMinus < 0
-                        ? "text-status-error-text"
-                        : "text-text-secondary";
-                  const dotClass =
-                    st.plusMinus > 0
-                      ? "bg-status-success-text"
-                      : st.plusMinus < 0
-                        ? "bg-status-error-text"
-                        : "bg-accent-blue";
-                  return (
-                    <button
-                      key={`row-${st.startElapsed}-${st.endElapsed}`}
-                      type="button"
-                      onClick={() => setSelectedStintIdx((cur) => (cur === idx ? null : idx))}
-                      className={`flex w-full cursor-pointer items-center justify-between gap-3 py-1.5 text-left text-xs tabular-nums transition-colors ${
-                        isSel ? "text-text-primary font-medium" : "text-text-secondary hover:text-text-primary"
-                      }`}
-                    >
-                      <span className="inline-flex items-center gap-2">
-                        <span className={`h-2 w-2 shrink-0 rounded-none ${dotClass}`} aria-hidden="true" />
-                        <span>
-                          {formatElapsedStamp(st.startElapsed, tr)} → {formatElapsedStamp(st.endElapsed, tr)}
-                        </span>
-                      </span>
-                      <span className="inline-flex items-center gap-3">
-                        <span className="text-text-tertiary">{formatDur(st.endElapsed - st.startElapsed)}</span>
-                        <span className={`w-7 text-right font-semibold ${pmClass}`}>{signed(st.plusMinus)}</span>
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+                </span>
+              )}
             </div>
-          </Card>
-        );
-      })()}
+            {!hasAssistSection ? (
+              <div className="border-t border-border-light p-4">
+                <EmptyState compact title={tr ? "Asist kaydı yok." : "No assist data yet."} />
+              </div>
+            ) : (
+              <div className="divide-y divide-border-light border-t border-border-light">
+                <div className="px-4 py-3.5 sm:px-5">
+                  <p className="mb-2.5 text-xs font-medium text-text-tertiary">
+                    {tr ? "Kime asist yaptı" : "Assisted teammates"}
+                  </p>
+                  {stats.assists.byRecipient.length === 0 ? (
+                    <p className="text-xs text-text-secondary">
+                      {tr ? "Henüz asist kaydı yok." : "No assists recorded yet."}
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {stats.assists.byRecipient.map((row) => {
+                        const targetAthlete = game.athletes[row.athleteId];
+                        const targetPhoto = photoFor(targetAthlete);
+                        return (
+                          <div key={row.athleteId} className="flex items-center justify-between gap-2 text-sm">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <PlayerPhoto
+                                playerId={targetPhoto.playerId}
+                                src={targetPhoto.src}
+                                name={targetAthlete?.name ?? row.name}
+                                size={24}
+                              />
+                              {playerLink(row.athleteId)}
+                            </span>
+                            <span className="shrink-0 tabular-nums text-xs">
+                              <span className="font-semibold text-text-primary">
+                                {row.assists} {tr ? "asist" : "ast"}
+                              </span>
+                              <span className="ml-2 text-text-tertiary">
+                                +{row.points} {tr ? "sayı" : "pts"}
+                                {row.threes > 0 ? ` · ${row.threes} 3P` : ""}
+                              </span>
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
 
-      {/* Quarter-by-quarter breakdown */}
-      {stats.periods.length > 0 && (
-        <Card padding="none">
-          <div className="px-4 py-3 sm:px-5">
-            <h3 className="text-sm font-semibold text-text-primary">
-              {tr ? "Çeyrek bazlı performans" : "Quarter-by-quarter"}
-            </h3>
-          </div>
-          <div className="overflow-x-auto border-t border-border-light">
-            <table className="w-full min-w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-border-light bg-background-secondary text-text-tertiary">
-                  <th className="px-4 py-2 font-medium sm:px-5">{tr ? "Periyot" : "Period"}</th>
-                  <th className="px-2.5 py-2 text-right font-medium">{tr ? "SAYI" : "PTS"}</th>
-                  <th className="px-2.5 py-2 text-right font-medium">{tr ? "ŞUT" : "FG"}</th>
-                  <th className="px-2.5 py-2 text-right font-medium">3PT</th>
-                  <th className="px-2.5 py-2 text-right font-medium">{tr ? "SA" : "FT"}</th>
-                  <th className="px-2.5 py-2 text-right font-medium">{tr ? "RİB" : "REB"}</th>
-                  <th className="px-2.5 py-2 text-right font-medium">AST</th>
-                  <th className="px-2.5 py-2 text-right font-medium">{tr ? "TÇ" : "STL"}</th>
-                  <th className="px-2.5 py-2 text-right font-medium">BLK</th>
-                  <th className="px-2.5 py-2 text-right font-medium">{tr ? "TK" : "TOV"}</th>
-                  <th className="px-4 py-2 text-right font-medium sm:px-5">{tr ? "FAUL" : "PF"}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border-light tabular-nums">
-                {stats.periods.map(({ period, counts: pc }) => (
-                  <tr key={period} className="text-text-secondary">
-                    <td className="px-4 py-2 font-medium text-text-primary sm:px-5">{periodShort(period, tr)}</td>
-                    <td className={`px-2.5 py-2 text-right font-medium ${pc.pts > 0 ? "text-accent-blue" : "text-text-primary"}`}>
-                      {pc.pts}
-                    </td>
-                    <td className="px-2.5 py-2 text-right">{pc.fgm}/{pc.fga}</td>
-                    <td className="px-2.5 py-2 text-right">{pc.fg3m}/{pc.fg3a}</td>
-                    <td className="px-2.5 py-2 text-right">{pc.ftm}/{pc.fta}</td>
-                    <td className="px-2.5 py-2 text-right">{pc.oreb + pc.dreb}</td>
-                    <td className="px-2.5 py-2 text-right">{pc.ast}</td>
-                    <td className="px-2.5 py-2 text-right">{pc.stl}</td>
-                    <td className="px-2.5 py-2 text-right">{pc.blk}</td>
-                    <td className="px-2.5 py-2 text-right">{pc.tov}</td>
-                    <td className="px-4 py-2 text-right sm:px-5">{pc.pf}</td>
-                  </tr>
-                ))}
-                <tr className="bg-background-secondary font-semibold text-text-primary">
-                  <td className="px-4 py-2 sm:px-5">{tr ? "Toplam" : "Total"}</td>
-                  <td className="px-2.5 py-2 text-right text-accent-blue">{counts.pts}</td>
-                  <td className="px-2.5 py-2 text-right">{counts.fgm}/{counts.fga}</td>
-                  <td className="px-2.5 py-2 text-right">{counts.fg3m}/{counts.fg3a}</td>
-                  <td className="px-2.5 py-2 text-right">{counts.ftm}/{counts.fta}</td>
-                  <td className="px-2.5 py-2 text-right">{reb}</td>
-                  <td className="px-2.5 py-2 text-right">{counts.ast}</td>
-                  <td className="px-2.5 py-2 text-right">{counts.stl}</td>
-                  <td className="px-2.5 py-2 text-right">{counts.blk}</td>
-                  <td className="px-2.5 py-2 text-right">{counts.tov}</td>
-                  <td className="px-4 py-2 text-right sm:px-5">{counts.pf}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </Card>
+                <div className="px-4 py-3.5 sm:px-5">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-text-tertiary">
+                      {tr ? "Kimden asist aldı" : "Assisted by"}
+                    </p>
+                    {stats.assists.assistedFgm + stats.assists.unassistedFgm > 0 && (
+                      <span className="text-xs tabular-nums text-text-tertiary">
+                        {stats.assists.assistedFgm} {tr ? "asistli" : "ast'd"} · {stats.assists.unassistedFgm}{" "}
+                        {tr ? "kendi ürettiği" : "unassisted"}
+                      </span>
+                    )}
+                  </div>
+                  {stats.assists.byPasser.length === 0 ? (
+                    <p className="text-xs text-text-secondary">
+                      {tr ? "Asist üzerinden isabet yok." : "No assisted field goals yet."}
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {stats.assists.byPasser.map((row) => {
+                        const passerAthlete = game.athletes[row.athleteId];
+                        const passerPhoto = photoFor(passerAthlete);
+                        return (
+                          <div key={row.athleteId} className="flex items-center justify-between gap-2 text-sm">
+                            <span className="flex min-w-0 items-center gap-2">
+                              <PlayerPhoto
+                                playerId={passerPhoto.playerId}
+                                src={passerPhoto.src}
+                                name={passerAthlete?.name ?? row.name}
+                                size={24}
+                              />
+                              {playerLink(row.athleteId)}
+                            </span>
+                            <span className="shrink-0 tabular-nums text-xs">
+                              <span className="font-semibold text-text-primary">
+                                {row.assists} {tr ? "isabet" : "FGM"}
+                              </span>
+                              <span className="ml-2 text-text-tertiary">
+                                {row.points} {tr ? "sayı" : "pts"}
+                                {row.threes > 0 ? ` · ${row.threes} 3P` : ""}
+                              </span>
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </Card>
+        </div>
       )}
 
-      {/* Player's game log */}
-      <Card padding="none">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-5">
-          <h3 className="text-sm font-semibold text-text-primary">
-            {tr ? `Maç içi hareketleri (${stats.feedItems.length})` : `Game log (${stats.feedItems.length})`}
-          </h3>
-          <Tabs<LogFilter>
-            variant="segmented"
-            ariaLabel={tr ? "Oyuncu hareket filtresi" : "Player log filter"}
-            activeKey={logFilter}
-            onChange={setLogFilter}
-            items={[
-              { id: "all", label: tr ? "Tümü" : "All" },
-              { id: "scoring", label: tr ? "Sayı & Asist" : "Scoring & Ast" },
-              { id: "shots", label: tr ? "Şutlar" : "Shots" },
-            ]}
-          />
-        </div>
-        {filteredItems.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-text-secondary sm:px-5">
-            {tr ? "Bu filtrede kayıtlı hareket yok." : "No plays match this filter."}
-          </p>
-        ) : (
-          <ol className="mt-3 border-t border-border-light">{filteredItems.map(renderLogRow)}</ol>
-        )}
-      </Card>
+      {/* ── GAME LOG TAB: Scrollable filtered action feed ── */}
+      {viewTab === "log" && (
+        <Card padding="none" className="overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-light px-4 py-3 sm:px-5">
+            <h3 className="text-sm font-semibold text-text-primary">
+              {tr ? `Maç içi hareketleri (${filteredItems.length})` : `Game log (${filteredItems.length})`}
+            </h3>
+            <Tabs<LogFilter>
+              variant="segmented"
+              ariaLabel={tr ? "Oyuncu hareket filtresi" : "Player log filter"}
+              activeKey={logFilter}
+              onChange={setLogFilter}
+              items={[
+                { id: "all", label: tr ? "Tümü" : "All" },
+                { id: "scoring", label: tr ? "Sayı & Asist" : "Scoring & Ast" },
+                { id: "shots", label: tr ? "Şutlar" : "Shots" },
+              ]}
+            />
+          </div>
+          {filteredItems.length === 0 ? (
+            <div className="p-4">
+              <EmptyState compact title={tr ? "Bu filtrede kayıtlı hareket yok." : "No plays match this filter."} />
+            </div>
+          ) : (
+            <ol className="overflow-y-auto" style={{ maxHeight: "min(70vh, 42rem)" }}>
+              {filteredItems.map(renderLogRow)}
+            </ol>
+          )}
+        </Card>
+      )}
     </div>
   );
 }

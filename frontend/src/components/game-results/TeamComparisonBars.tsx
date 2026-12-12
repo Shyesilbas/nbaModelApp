@@ -1,5 +1,5 @@
 import type { TeamBoxScore, PlayerBoxScore } from "./types";
-import { fmtInt, fmtPct } from "./utils";
+import { fmtInt } from "./utils";
 import TeamLogo from "../TeamLogo";
 import { useLanguage } from "../../context/useLanguage";
 
@@ -39,10 +39,6 @@ export function TeamComparisonBars({
   };
 
   const rows: BarRow[] = [
-    { label: language === "tr" ? "Sayı (PTS)" : "Points (PTS)", aVal: away.PTS, hVal: home.PTS, higherIsBetter: true, fmt: fmtInt },
-    { label: language === "tr" ? "Saha İçi (FG%)" : "Field Goals (FG%)", aVal: away.FG_PCT, hVal: home.FG_PCT, higherIsBetter: true, fmt: fmtPct },
-    { label: language === "tr" ? "3 Sayılık (3PT%)" : "3-Pointers (3PT%)", aVal: away.FG3_PCT, hVal: home.FG3_PCT, higherIsBetter: true, fmt: fmtPct },
-    { label: language === "tr" ? "Serbest Atış (FT%)" : "Free Throws (FT%)", aVal: away.FT_PCT, hVal: home.FT_PCT, higherIsBetter: true, fmt: fmtPct },
     { label: language === "tr" ? "Ribaund (REB)" : "Rebounds (REB)", aVal: away.REB, hVal: home.REB, higherIsBetter: true, fmt: fmtInt },
     { label: language === "tr" ? "Asist (AST)" : "Assists (AST)", aVal: away.AST, hVal: home.AST, higherIsBetter: true, fmt: fmtInt },
     ...(awayStl != null || homeStl != null

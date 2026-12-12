@@ -14,6 +14,7 @@ export { LiveHub } from "./hub.js";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const CACHE_SECONDS = 3;
+const FINAL_CACHE_SECONDS = 604800; // 7 days for immutable finished-game ESPN payloads (?final=1)
 const ALLOWED_ORIGINS = [
   "https://nbamodel.app",
   "https://www.nbamodel.app",
@@ -73,14 +74,19 @@ export default {
     if (url.pathname !== "/espn/scoreboard" && url.pathname !== "/espn/summary") {
       return new Response("Not found", { status: 404, headers });
     }
-    const upstream = ESPN + url.pathname.slice("/espn".length) + url.search;
+    const isFinal = url.searchParams.get("final") === "1";
+    const upstreamParams = new URLSearchParams(url.searchParams);
+    upstreamParams.delete("final");
+    const qs = upstreamParams.toString();
+    const upstream = ESPN + url.pathname.slice("/espn".length) + (qs ? `?${qs}` : "");
+    const ttl = isFinal ? FINAL_CACHE_SECONDS : CACHE_SECONDS;
 
     const res = await fetch(upstream, {
-      cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": CACHE_SECONDS, "400-599": 0 } },
+      cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": ttl, "400-599": 0 } },
     });
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(headers)) out.headers.set(k, v);
-    out.headers.set("Cache-Control", res.ok ? `public, max-age=${CACHE_SECONDS}` : "no-store");
+    out.headers.set("Cache-Control", res.ok ? `public, max-age=${ttl}` : "no-store");
     out.headers.set("X-Upstream-Status", String(res.status));
     return out;
   },
