@@ -125,6 +125,7 @@ const BET_ERRORS: [RegExp, string][] = [
   [/closed at tip-off/i, "closed"],
   [/unknown game/i, "unknown"],
   [/no odds/i, "no-odds"],
+  [/maximum stake/i, "max-stake"],
   [/not enough coins/i, "coins"],
   [/duplicate key/i, "exists"],
 ];

@@ -70,6 +70,7 @@ const en = {
     draft: "Daily Draft",
     statPick: "Stat Picks",
     leaderboard: "Leaderboard",
+    docs: "Docs",
   },
   fixtures: {
     boxscoresLoading: "Loading box scores...",

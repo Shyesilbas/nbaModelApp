@@ -8,12 +8,13 @@ const ERRORS: Record<string, [string, string]> = {
   closed: ["Maç başladı, tahminler kapandı.", "The game has started; picks are closed."],
   unknown: ["Bu maç oyuna henüz eklenmedi.", "This game is not in the game yet."],
   "no-odds": ["Bu maç için henüz oran yok.", "No odds for this game yet."],
+  "max-stake": ["Maç başı en fazla 200 coin oynanabilir.", "Maximum stake is 200 coins per pick."],
   coins: ["Yeterli coin yok.", "Not enough coins."],
   exists: ["Bu maça zaten tahmin yaptın.", "You already picked this game."],
 };
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
-const QUICK_STAKES = [10, 50, 100, 500];
+const QUICK_STAKES = [10, 25, 50, 100, 200];
 
 function useFmt() {
   const { language } = useLanguage();
@@ -169,7 +170,7 @@ export function PickPanel({ gp, showSplit = true, inline = false }: { gp: GamePi
                       : "border-border text-text-secondary hover:border-accent-blue hover:text-text-primary"
                   }`}
                 >
-                  {f.tr ? "Tümü" : "Max"}
+                  {gp.balance > gp.maxStake ? (f.tr ? "Maks" : "Max") : f.tr ? "Tümü" : "Max"}
                 </button>
               )}
             </div>

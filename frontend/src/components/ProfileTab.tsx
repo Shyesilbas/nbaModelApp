@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, LogOut, Pencil, Star, Target, Trophy, UserCircle } from "lucide-react";
+import { ChevronRight, ListChecks, LogOut, Pencil, Star, Target, Trophy, UserCircle } from "lucide-react";
 import { Button, Card, EmptyState, InlineError, Input, PageHeader, Skeleton } from "./common";
 import PlayerPhoto from "./PlayerPhoto";
 import TeamLogo from "./TeamLogo";
@@ -8,8 +8,11 @@ import { openSignIn, saveDisplayName, signOut, useAuth } from "../lib/auth";
 import { toggleFavorite, useFavorites, type Favorite } from "../lib/favorites";
 import { fetchMyHistory, fmtLine, historyKey, pickStatusOf, type BetHistoryRow, type PickStatus } from "../api/pickem";
 import { fetchMyDraftHistory, type DraftDayResult } from "../api/draft";
+import { fetchMyStatPickHistory, type StatPickDaySummary } from "../api/statPick";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../lib/nbaTeams";
 import { useNextGames } from "./profile/useNextGames";
+import { DraftDayModal } from "./profile/DraftDayModal";
+import { StatPickDayModal } from "./profile/StatPickDayModal";
 import type { UpcomingGame } from "../api/draft";
 
 interface Props {
@@ -32,10 +35,13 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
   const next = useNextGames();
   const userId = auth.session?.user.id ?? null;
   const [reloadKey, setReloadKey] = useState(0);
+  const [selectedDraft, setSelectedDraft] = useState<DraftDayResult | null>(null);
+  const [selectedStatDay, setSelectedStatDay] = useState<StatPickDaySummary | null>(null);
   const [data, setData] = useState<{
     key: string;
     picks: BetHistoryRow[];
     drafts: DraftDayResult[];
+    statDays: StatPickDaySummary[];
     error: string | null;
     at: number;
   } | null>(null);
@@ -44,10 +50,11 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
   useEffect(() => {
     if (!userId) return;
     let cancelled = false;
-    Promise.all([fetchMyHistory(userId, 200), fetchMyDraftHistory(userId)]).then(
-      ([picks, drafts]) => !cancelled && setData({ key, picks, drafts, error: null, at: Date.now() }),
+    Promise.all([fetchMyHistory(userId, 200), fetchMyDraftHistory(userId), fetchMyStatPickHistory(userId)]).then(
+      ([picks, drafts, statDays]) => !cancelled && setData({ key, picks, drafts, statDays, error: null, at: Date.now() }),
       (err) =>
-        !cancelled && setData({ key, picks: [], drafts: [], error: err instanceof Error ? err.message : String(err), at: Date.now() }),
+        !cancelled &&
+        setData({ key, picks: [], drafts: [], statDays: [], error: err instanceof Error ? err.message : String(err), at: Date.now() }),
     );
     return () => {
       cancelled = true;
@@ -89,6 +96,7 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
   const settled = won.length + lost.length;
   const net = won.reduce((s, r) => s + Math.floor(r.stake * r.odds) - r.stake, 0) - lost.reduce((s, r) => s + r.stake, 0);
   const drafts = current?.drafts ?? [];
+  const statDays = current?.statDays ?? [];
   const ranked = drafts.filter((d) => d.rank != null);
   const bestRank = ranked.length ? Math.min(...ranked.map((d) => d.rank as number)) : null;
   const teams = fav.items.filter((f) => f.kind === "team");
@@ -258,31 +266,38 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
             ) : (
               <ul className="divide-y divide-border-light">
                 {drafts.map((d) => (
-                  <li key={d.game_date} className="flex items-center gap-3 px-4 py-3">
-                    <div className="w-12 shrink-0 text-center">
-                      <p className={`text-lg font-semibold tabular-nums ${d.rank === 1 ? "text-accent-blue" : "text-text-primary"}`}>
-                        {d.rank != null ? `${d.rank}.` : "-"}
+                  <li key={d.game_date}>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDraft(d)}
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
+                    >
+                      <div className="w-12 shrink-0 text-center">
+                        <p className={`text-lg font-semibold tabular-nums ${d.rank === 1 ? "text-accent-blue" : "text-text-primary"}`}>
+                          {d.rank != null ? `${d.rank}.` : "-"}
+                        </p>
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-text-primary">{dateFmt.format(new Date(`${d.game_date}T12:00:00Z`))}</p>
+                        <p className="text-xs tabular-nums text-text-tertiary">
+                          {d.rank != null
+                            ? tr
+                              ? `${int(d.entrants)} kadro arasında · ${d.scored}/${d.players} oyuncu puanlandı`
+                              : `of ${int(d.entrants)} lineups · ${d.scored}/${d.players} players scored`
+                            : tr
+                              ? `${d.players}/5 oyuncu · maçlar başlamadı`
+                              : `${d.players}/5 players · games not started`}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-right">
+                        <span className="block text-base font-semibold tabular-nums text-text-primary">{dec(d.points)}</span>
+                        <span className="text-xs text-text-tertiary">{tr ? "puan" : "pts"}</span>
+                        {d.prize != null && (
+                          <span className="block text-xs tabular-nums text-status-success-text">+{int(d.prize)} coin</span>
+                        )}
                       </p>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium text-text-primary">{dateFmt.format(new Date(`${d.game_date}T12:00:00Z`))}</p>
-                      <p className="text-xs tabular-nums text-text-tertiary">
-                        {d.rank != null
-                          ? tr
-                            ? `${int(d.entrants)} kadro arasında · ${d.scored}/${d.players} oyuncu puanlandı`
-                            : `of ${int(d.entrants)} lineups · ${d.scored}/${d.players} players scored`
-                          : tr
-                            ? `${d.players}/5 oyuncu · maçlar başlamadı`
-                            : `${d.players}/5 players · games not started`}
-                      </p>
-                    </div>
-                    <p className="shrink-0 text-right">
-                      <span className="block text-base font-semibold tabular-nums text-text-primary">{dec(d.points)}</span>
-                      <span className="text-xs text-text-tertiary">{tr ? "puan" : "pts"}</span>
-                      {d.prize != null && (
-                        <span className="block text-xs tabular-nums text-status-success-text">+{int(d.prize)} coin</span>
-                      )}
-                    </p>
+                      <ChevronRight size={16} strokeWidth={1.5} className="shrink-0 text-text-tertiary" aria-hidden />
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -290,6 +305,82 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
           </Card>
         </section>
       </div>
+
+      <section className="space-y-3">
+        <SectionTitle
+          icon={<ListChecks size={16} strokeWidth={1.5} />}
+          title={tr ? "İstatistik tahminleri" : "Stat picks"}
+          action={{ label: tr ? "İstatistik Tahmini'ne git" : "Open stat picks", onClick: () => onOpenTab("stat-pick") }}
+        />
+        <Card padding="none">
+          {!current ? (
+            <ListSkeleton />
+          ) : statDays.length === 0 ? (
+            <EmptyLine
+              text={tr ? "Henüz istatistik tahmini yapmadın." : "You have not made any stat picks yet."}
+              action={tr ? "Hedef seç" : "Pick targets"}
+              onAction={() => onOpenTab("stat-pick")}
+            />
+          ) : (
+            <ul className="divide-y divide-border-light">
+              {statDays.slice(0, RECENT).map((s) => (
+                <li key={s.game_date}>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedStatDay(s)}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium text-text-primary">{dateFmt.format(new Date(`${s.game_date}T12:00:00Z`))}</p>
+                      <p className="text-xs tabular-nums text-text-tertiary">
+                        {s.hits != null
+                          ? tr
+                            ? `${s.hits}/${s.picks} hedef tuttu`
+                            : `${s.hits}/${s.picks} targets hit`
+                          : tr
+                            ? `${s.picks}/4 hedef seçildi · sonuç bekleniyor`
+                            : `${s.picks}/4 targets picked · pending`}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums">
+                      {s.hits != null ? (
+                        <>
+                          <span className="block text-sm font-semibold text-text-primary">
+                            {s.hits}/{s.picks}
+                          </span>
+                          {s.coins != null && s.coins > 0 ? (
+                            <span className="block text-xs text-status-success-text">+{int(s.coins)} coin</span>
+                          ) : (
+                            <span className="block text-xs text-text-tertiary">0 coin</span>
+                          )}
+                        </>
+                      ) : (
+                        <span className="text-xs text-text-tertiary">{tr ? "Bekliyor" : "Pending"}</span>
+                      )}
+                    </div>
+                    <ChevronRight size={16} strokeWidth={1.5} className="shrink-0 text-text-tertiary" aria-hidden />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      </section>
+
+      <DraftDayModal
+        userId={userId}
+        draft={selectedDraft}
+        tr={tr}
+        onClose={() => setSelectedDraft(null)}
+        onOpenPlayer={onOpenPlayer}
+      />
+      <StatPickDayModal
+        userId={userId}
+        daySummary={selectedStatDay}
+        tr={tr}
+        onClose={() => setSelectedStatDay(null)}
+        onOpenPlayer={onOpenPlayer}
+      />
     </div>
   );
 }

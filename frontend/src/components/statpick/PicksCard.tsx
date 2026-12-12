@@ -35,11 +35,11 @@ export default function PicksCard({ sp, active, onSelect, tr }: Props) {
       : `${result.hits}/${result.picks} hit${result.coins > 0 ? `, you won ${result.coins} coins.` : "; 3 were needed for a prize."}`
     : started
       ? tr
-        ? `Şu ana kadar ${hits} tuttu. 3 tutarsa 10, 4 tutarsa 30 coin.`
-        : `${hits} hit so far. 3 hits pay 10 coins, 4 pay 30.`
+        ? `Şu ana kadar ${hits} tuttu. 3 tutarsa 15, 4 tutarsa 50 coin.`
+        : `${hits} hit so far. 3 hits pay 15 coins, 4 pay 50.`
       : tr
-        ? "3 tutarsa 10, 4 tutarsa 30 coin. Katılım ücretsiz."
-        : "3 hits pay 10 coins, 4 pay 30. Free to play.";
+        ? "3 tutarsa 15, 4 tutarsa 50 coin. Katılım ücretsiz."
+        : "3 hits pay 15 coins, 4 pay 50. Free to play.";
 
   return (
     <Card padding="none">
@@ -60,8 +60,8 @@ export default function PicksCard({ sp, active, onSelect, tr }: Props) {
           <div className="mt-1 space-y-3">
             <p className="text-sm text-text-secondary">
               {tr
-                ? "Her hedef için bir oyuncu seç. Katılım ücretsiz; 3 tutarsa 10, 4 tutarsa 30 coin."
-                : "Pick one player per target. Free to play; 3 hits pay 10 coins, 4 pay 30."}
+                ? "Her hedef için bir oyuncu seç. Katılım ücretsiz; 3 tutarsa 15, 4 tutarsa 50 coin."
+                : "Pick one player per target. Free to play; 3 hits pay 15 coins, 4 pay 50."}
             </p>
             {authReady && (
               <Button variant="primary" leftIcon={<UserPlus size={16} strokeWidth={1.5} />} onClick={() => openSignIn()}>

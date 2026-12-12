@@ -189,6 +189,66 @@ export interface UpcomingGame {
   away: string;
 }
 
+export interface DraftDayPlayer {
+  player_id: number;
+  name: string;
+  team: string;
+  game_id: string;
+  home: string | null;
+  away: string | null;
+  game_finished: boolean;
+  multiplier: number;
+  fp: number | null;
+  weighted: number | null;
+  final: boolean;
+}
+
+/** One user's 5-player lineup for a specific draft day, joined with player info, game and scores. */
+export async function fetchMyDraftDayDetail(userId: string, day: string): Promise<DraftDayPlayer[]> {
+  const entries = await fetchMyLineup(userId, day);
+  if (entries.length === 0) return [];
+  const playerIds = entries.map((e) => e.player_id);
+  const gameIds = [...new Set(entries.map((e) => e.game_id))];
+
+  const [pool, games, scores] = await Promise.all([
+    supabase.from("draft_pool").select("player_id, name, team, game_id").eq("game_date", day).in("player_id", playerIds),
+    supabase.from("games").select("game_id, home, away, winner").in("game_id", gameIds),
+    supabase.from("draft_scores").select("game_id, player_id, fp, final").in("game_id", gameIds).in("player_id", playerIds),
+  ]);
+  fail(pool.error);
+  fail(games.error);
+  fail(scores.error);
+
+  const poolById = new Map((pool.data ?? []).map((p) => [Number(p.player_id), p]));
+  const gameById = new Map((games.data ?? []).map((g) => [String(g.game_id), g]));
+  const scoreByKey = new Map(
+    (scores.data ?? []).map((s) => [scoreKey(String(s.game_id), Number(s.player_id)), { fp: Number(s.fp), final: Boolean(s.final) }]),
+  );
+
+  return entries
+    .map((e) => {
+      const p = poolById.get(e.player_id);
+      const g = gameById.get(e.game_id);
+      const sc = scoreByKey.get(scoreKey(e.game_id, e.player_id));
+      const fp = sc ? sc.fp : null;
+      const weighted = fp != null ? Math.round(fp * e.multiplier * 10) / 10 : null;
+      return {
+        player_id: e.player_id,
+        name: p ? String(p.name) : `#${e.player_id}`,
+        team: p ? String(p.team) : "",
+        game_id: e.game_id,
+        home: g ? String(g.home) : null,
+        away: g ? String(g.away) : null,
+        game_finished: Boolean(g?.winner),
+        multiplier: e.multiplier,
+        fp,
+        weighted,
+        final: sc?.final ?? false,
+      };
+    })
+    .sort((a, b) => (b.weighted ?? -Infinity) - (a.weighted ?? -Infinity) || b.multiplier - a.multiplier);
+}
+
 /** Games from now on (the cloud copy holds about a week ahead), earliest first. */
 export async function fetchUpcomingGames(): Promise<UpcomingGame[]> {
   const { data, error } = await supabase

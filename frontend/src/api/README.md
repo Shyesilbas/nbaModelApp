@@ -17,4 +17,5 @@ Typed client and response normalizer for live matchup ML predictions served by t
 - **Daily draft (`draft.ts`):** the day's pool and games, the signed-in user's lineup (add, remove), fantasy points and the day's table, in Supabase directly; the database freezes the multiplier and refuses full lineups and started games with short codes.
 - **Coin leaderboard (`pickem.ts`, `fetchCoinLeaderboard`):** coins won per user from `coin_leaderboard_weekly`, summed from a given week.
 - **Stat picks (`statPick.ts`):** the day's pool with per-target averages, the user's four picks (set, replace, remove), stored stat lines and past results; targets and prizes match `supabase/migrations/0007_stat_picks.sql`.
+- **Notifications (`notifications.ts`):** merges settled picks (`picks`, `spread_picks`), `draft_prizes`, and `stat_pick_results` into a chronological feed with per-user `localStorage` seen-ID tracking.
 - **Change rule:** Any field change on FastAPI `GameFullRequest` or `GameFullResponse` in [`src/api/schemas.py`](../../../src/api/schemas.py) must be mirrored in [`predictions.ts`](predictions.ts) and verified with `python3 scripts/check_api_endpoints.py`.

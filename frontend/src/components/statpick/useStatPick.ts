@@ -5,6 +5,7 @@ import {
   STAT_TARGET,
   fetchMyStatPicks,
   fetchMyStatResults,
+  fetchRecentStatPickPlayerIds,
   fetchStatLines,
   fetchStatPickDay,
   removeStatPick,
@@ -60,6 +61,7 @@ export function useStatPick() {
   const [espnTick, setEspnTick] = useState(0);
   const [data, setData] = useState<DayData | null>(null);
   const [picks, setPicks] = useState<{ key: string; list: StatPick[] } | null>(null);
+  const [cooldown, setCooldown] = useState<{ key: string; map: Map<number, string> } | null>(null);
   const [stored, setStored] = useState<{ key: string; lines: StatLineMap; at: number } | null>(null);
   const [espn, setEspn] = useState<{ day: string; lines: StatLineMap; at: number } | null>(null);
   const [results, setResults] = useState<{ key: string; list: StatResult[] } | null>(null);
@@ -93,6 +95,10 @@ export function useStatPick() {
     fetchMyStatPicks(userId, day).then(
       (list) => !cancelled && setPicks({ key: picksKey, list }),
       () => !cancelled && setPicks({ key: picksKey, list: [] }),
+    );
+    fetchRecentStatPickPlayerIds(userId, day).then(
+      (map) => !cancelled && setCooldown({ key: picksKey, map }),
+      () => !cancelled && setCooldown({ key: picksKey, map: new Map() }),
     );
     return () => {
       cancelled = true;
@@ -268,6 +274,8 @@ export function useStatPick() {
     rows,
     /** Player id -> the target he is picked for. */
     pickedFor: new Map(myPicks.map((p) => [p.player_id, p.stat] as const)),
+    /** Player id -> last date picked within the 3-day cooldown window. */
+    cooldownByPlayer: cooldown?.key === picksKey ? cooldown.map : new Map<number, string>(),
     /** The day's settled result (null until every picked game is over and the settle job has run). */
     result: resultList.find((r) => r.game_date === day) ?? null,
     history: resultList,

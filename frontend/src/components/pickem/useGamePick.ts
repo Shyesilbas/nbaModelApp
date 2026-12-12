@@ -5,7 +5,7 @@ import type { GameFeedRow } from "../../types/gameFeed";
 import type { LiveGame } from "../../api/liveGame";
 import { slotKey, type PicksState } from "./usePicks";
 
-export const MAX_STAKE = 10000;
+export const MAX_STAKE = 200;
 
 export interface GamePick {
   gameId: string;

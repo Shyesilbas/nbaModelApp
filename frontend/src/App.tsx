@@ -9,6 +9,7 @@ import {
   Trophy,
   PanelLeftClose,
   PanelLeft,
+  BookOpen,
   ListChecks, Medal, Radio, Target, Users } from "lucide-react";
 import GameResults from "./components/GameResults";
 import { parseUrlRoute, updateUrlRoute } from "./lib/router";
@@ -34,8 +35,10 @@ const PickemTab = lazy(() => import("./components/PickemTab"));
 const DraftTab = lazy(() => import("./components/DraftTab"));
 const StatPickTab = lazy(() => import("./components/StatPickTab"));
 const LeaderboardTab = lazy(() => import("./components/LeaderboardTab"));
+const DocsTab = lazy(() => import("./components/DocsTab"));
 const ProfileTab = lazy(() => import("./components/ProfileTab"));
 import { AccountButton } from "./components/pickem/AccountButton";
+import { NotificationBell } from "./components/notifications/NotificationBell";
 const PlayerCompare = lazy(() =>
   import("./components/PlayerCompare").then((m) => ({ default: m.PlayerCompare }))
 );
@@ -55,6 +58,7 @@ const MENU_ITEMS = [
   { id: "draft", labelKey: "draft", icon: <Users size={16} strokeWidth={1.5} />, sectionKey: null },
   { id: "stat-pick", labelKey: "statPick", icon: <ListChecks size={16} strokeWidth={1.5} />, sectionKey: null },
   { id: "leaderboard", labelKey: "leaderboard", icon: <Medal size={16} strokeWidth={1.5} />, sectionKey: null },
+  { id: "docs", labelKey: "docs", icon: <BookOpen size={16} strokeWidth={1.5} />, sectionKey: null },
 ] as const;
 
 // Pages opened from inside another page (a button on the player or team page); the sidebar marks the parent.
@@ -349,6 +353,7 @@ export default function App() {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              <NotificationBell onNavigate={handleTabChange} />
               <AccountButton onNavigate={handleTabChange} />
               <LanguageToggle />
               <ThemeToggle />
@@ -429,6 +434,7 @@ export default function App() {
                       {activeTab === "draft" && <DraftTab />}
                       {activeTab === "stat-pick" && <StatPickTab />}
                       {activeTab === "leaderboard" && <LeaderboardTab />}
+                      {activeTab === "docs" && <DocsTab onOpenTab={handleTabChange} />}
                       {activeTab === "profile" && (
                         <ProfileTab
                           onOpenTab={handleTabChange}

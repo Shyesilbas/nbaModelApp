@@ -22,7 +22,7 @@ const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,
 
 /** Players of the day's games that have not started, best average for the chosen target first. */
 const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, active, onActive, tr }, ref) {
-  const { pool, gameById, gameState, pickedFor, rows, pending, choose } = sp;
+  const { pool, gameById, gameState, pickedFor, cooldownByPlayer, rows, pending, choose } = sp;
   const [query, setQuery] = useState("");
   const deferred = useDeferredValue(query);
   const [shown, setShown] = useState(PAGE);
@@ -77,6 +77,8 @@ const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, 
             const game = gameById.get(p.game_id);
             const usedFor = pickedFor.get(p.player_id);
             const isPick = usedFor === active;
+            const cooldownDate = !isPick ? cooldownByPlayer.get(p.player_id) : undefined;
+            const onCooldown = Boolean(cooldownDate);
             const avg = p.avg[active];
             return (
               <li key={p.player_id} className={`flex items-center gap-3 px-4 py-2.5 transition-colors ${isPick ? "bg-accent-blue-50" : ""}`}>
@@ -94,6 +96,9 @@ const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, 
                   <p className="text-xs tabular-nums text-text-tertiary">
                     {p.team} {matchup(p.team, game)} · {game ? tipTime(game.start_utc, tr) : ""}
                     {usedFor && !isPick && <span className="text-accent-blue"> · {TARGET_LABEL[usedFor][tr ? 0 : 1]}</span>}
+                    {onCooldown && !usedFor && (
+                      <span className="text-text-secondary"> · {tr ? "Son 3 günde seçildi" : "Used in last 3 days"}</span>
+                    )}
                   </p>
                 </div>
                 <span
@@ -108,10 +113,20 @@ const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, 
                 ) : (
                   <button
                     type="button"
-                    disabled={pending != null || Boolean(usedFor)}
+                    disabled={pending != null || Boolean(usedFor) || onCooldown}
                     onClick={() => choose(active, p)}
                     aria-label={tr ? `${p.name}: ${TARGET_LABEL[active][0]} için seç` : `Pick ${p.name} for ${TARGET_LABEL[active][1]}`}
-                    title={usedFor ? (tr ? "Başka hedefte seçili" : "Picked for another target") : undefined}
+                    title={
+                      usedFor
+                        ? tr
+                          ? "Başka hedefte seçili"
+                          : "Picked for another target"
+                        : onCooldown
+                          ? tr
+                            ? "Son 3 günde seçildi"
+                            : "Used in the last 3 days"
+                          : undefined
+                    }
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-border bg-background-primary text-text-secondary transition-colors hover:border-accent-blue hover:text-accent-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-not-allowed disabled:opacity-50 sm:h-8 sm:w-8"
                   >
                     <Plus size={16} strokeWidth={1.5} />

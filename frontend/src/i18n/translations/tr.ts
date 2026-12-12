@@ -70,6 +70,7 @@ const tr = {
     draft: "Günlük Draft",
     statPick: "İstatistik Tahmini",
     leaderboard: "Sıralama",
+    docs: "Docs",
   },
   fixtures: {
     boxscoresLoading: "Kutu puanları yükleniyor...",
