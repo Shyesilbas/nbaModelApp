@@ -1,5 +1,5 @@
 import { supabase } from "../lib/supabase";
-import { fetchMyHistory, pickWon, type BetHistoryRow, type Market } from "./pickem";
+import { fetchMyHistory, pickPayout, pickWon, type BetHistoryRow, type Market } from "./pickem";
 import { fetchMyStatResults, type StatResult } from "./statPick";
 
 /**
@@ -114,7 +114,7 @@ async function fetchMyStatResultsWithTime(userId: string, limit = 20): Promise<S
 function fromPick(row: BetHistoryRow): GameNotification | null {
   const won = pickWon(row);
   if (won === null) return null;
-  const payout = Math.floor(row.stake * row.odds);
+  const payout = pickPayout(row.stake, row.odds);
   const coins = won ? payout - row.stake : -row.stake;
   return {
     id: `pick:${row.market}:${row.game_id}`,

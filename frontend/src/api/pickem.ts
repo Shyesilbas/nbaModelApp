@@ -170,6 +170,13 @@ export const pickStatusOf = (r: BetHistoryRow, now: number): PickStatus => {
   return Date.parse(r.start_utc) <= now ? "settling" : "open";
 };
 
+/**
+ * Coins a winning pick pays back (stake included): floor(stake x odds) as the database computes it in
+ * numeric. Odds have 3 decimals, so the product is rounded to thousandths first; plain floating point
+ * gives 112.99999 for 100 x 1.13 and would pay one coin less than the balance does.
+ */
+export const pickPayout = (stake: number, odds: number) => Math.floor(Math.round(stake * odds * 1000) / 1000);
+
 /** Stable key of a history row: a game can hold one winner pick and one handicap pick. */
 export const historyKey = (r: BetHistoryRow) => `${r.market}:${r.game_id}`;
 

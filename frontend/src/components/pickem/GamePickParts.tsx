@@ -1,7 +1,7 @@
 import { X } from "lucide-react";
 import { Button } from "../common";
 import { useLanguage } from "../../context/useLanguage";
-import { fmtLine } from "../../api/pickem";
+import { fmtLine, pickPayout } from "../../api/pickem";
 import type { GamePick } from "./useGamePick";
 
 const ERRORS: Record<string, [string, string]> = {
@@ -53,7 +53,7 @@ export function PickPanel({ gp, showSplit = true, inline = false }: { gp: GamePi
   const label = (team: string, line: number | null | undefined) => (line == null ? team : `${team} ${fmtLine(line)}`);
 
   if (bet) {
-    const payout = Math.floor(bet.stake * bet.odds);
+    const payout = pickPayout(bet.stake, bet.odds);
     const right = gp.betWon;
     const pickedAt = f.pickedAt(bet.created_at);
     return (

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Card } from "../common";
-import { fetchMyBets, fetchOdds, fmtLine, spreadWon, type Bet, type GameOdds } from "../../api/pickem";
+import { fetchMyBets, fetchOdds, fmtLine, pickPayout, spreadWon, type Bet, type GameOdds } from "../../api/pickem";
 import { useAuth } from "../../lib/auth";
 import { useLanguage } from "../../context/useLanguage";
 
@@ -71,7 +71,7 @@ export function FinishedModelSummary({ gameId, homeAbbr, awayAbbr, homeScore, aw
   const fmtInt = (n: number) => n.toLocaleString(locale);
 
   const renderBet = (label: string, bet: Bet, won: boolean | null) => {
-    const payout = Math.floor(bet.stake * bet.odds);
+    const payout = pickPayout(bet.stake, bet.odds);
     const delta = won === true ? `+${fmtInt(payout - bet.stake)}` : won === false ? `-${fmtInt(bet.stake)}` : null;
     const tone = won === true ? "text-status-success-text" : won === false ? "text-status-error-text" : "text-text-tertiary";
     return (

@@ -182,6 +182,26 @@ export async function fetchMyDraftHistory(userId: string, days = 30): Promise<Dr
   });
 }
 
+/** One draft day of the user over all time, with the coins it paid (null: none, or not settled yet). */
+export interface DraftDayPrize {
+  game_date: string;
+  prize: number | null;
+}
+
+/** Every day the user drafted a lineup, newest first, with its prize (for all-time totals and streaks). */
+export async function fetchMyDraftDays(userId: string): Promise<DraftDayPrize[]> {
+  const [entries, prizes] = await Promise.all([
+    // At most 5 rows a day, so 1000 rows cover about 200 days, a whole season.
+    supabase.from("draft_entries").select("game_date").eq("user_id", userId).order("game_date", { ascending: false }).limit(1000),
+    supabase.from("draft_prizes").select("game_date, coins").eq("user_id", userId).limit(1000),
+  ]);
+  fail(entries.error);
+  fail(prizes.error);
+  const prizeByDay = new Map((prizes.data ?? []).map((p) => [String(p.game_date), Number(p.coins)]));
+  const days = [...new Set((entries.data ?? []).map((r) => String(r.game_date)))];
+  return days.map((d) => ({ game_date: d, prize: prizeByDay.get(d) ?? null }));
+}
+
 export interface UpcomingGame {
   game_id: string;
   start_utc: string;

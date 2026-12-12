@@ -1,25 +1,26 @@
 import type { ReactNode } from "react";
 import { Card, Skeleton } from "../common";
 import type { BetHistoryRow } from "../../api/pickem";
-import type { DraftDayResult } from "../../api/draft";
-import type { StatPickDaySummary, StatPickHit } from "../../api/statPick";
+import type { DraftDayPrize } from "../../api/draft";
+import type { StatPickHit, StatResult } from "../../api/statPick";
 import { STAT_NAME } from "../statpick/labels";
 import { usWeekStart } from "../../lib/usWeek";
-import {
-  draftStreak,
-  draftWeek,
-  hitRate,
-  pickStreak,
-  pickWeek,
-  statStreak,
-  statWeek,
-  usToday,
-  type Streak,
-} from "./personalForm";
+import { dayIn, draftForm, hitRate, pickForm, statForm, type Streak } from "./personalForm";
+
+export interface FormData {
+  /** All winner and handicap picks. */
+  picks: BetHistoryRow[];
+  /** Every draft day with its prize. */
+  draftDays: DraftDayPrize[];
+  /** Every settled stat pick day. */
+  statResults: StatResult[];
+  bestHit: StatPickHit | null;
+  at: number;
+}
 
 interface Props {
   /** null while loading. */
-  data: { picks: BetHistoryRow[]; drafts: DraftDayResult[]; statDays: StatPickDaySummary[]; bestHit: StatPickHit | null; at: number } | null;
+  data: FormData | null;
   tr: boolean;
   onOpenPlayer: (playerId: number) => void;
 }
@@ -27,28 +28,24 @@ interface Props {
 const SUCCESS = "text-status-success-text";
 const ERROR = "text-status-error-text";
 
-/** One block per game (predictions, daily draft, stat picks) with the same rows: streak, this week, last week, coins. */
+type Cell = ReactNode;
+/** A row of a block's table: label, then this week, last week, all time. */
+type Row = [string, Cell, Cell, Cell];
+
+/** One block per game (predictions, daily draft, stat picks): the streak, then this week, last week and all time side by side. */
 export function FormCard({ data, tr, onOpenPlayer }: Props) {
   const locale = tr ? "tr-TR" : "en-US";
   const int = (n: number) => n.toLocaleString(locale);
-  const pct = (n: number | null) => (n == null ? "" : tr ? ` · %${n}` : ` · ${n}%`);
-  const coins = (n: number) => (
-    <span className={n > 0 ? SUCCESS : n < 0 ? ERROR : undefined}>
-      {n > 0 ? "+" : ""}
-      {int(n)} coin
-    </span>
-  );
-  const streakText = (s: Streak, unit: [string, string]): ReactNode =>
-    s.settled === 0 ? (
-      "-"
+  const coins = (n: number, any: boolean): Cell =>
+    any ? (
+      <span className={n > 0 ? SUCCESS : n < 0 ? ERROR : undefined}>
+        {n > 0 ? "+" : ""}
+        {int(n)}
+      </span>
     ) : (
-      <>
-        <span className={s.current > 0 ? `font-semibold ${SUCCESS}` : "font-semibold"}>
-          {int(s.current)} {unit[tr ? 0 : 1]}
-        </span>
-        <span className="text-text-tertiary"> · {tr ? `en uzun ${int(s.best)}` : `best ${int(s.best)}`}</span>
-      </>
+      "-"
     );
+  const count = (n: number, any: boolean): Cell => (any ? int(n) : "-");
 
   if (!data) {
     return (
@@ -70,55 +67,64 @@ export function FormCard({ data, tr, onOpenPlayer }: Props) {
   const now = new Date(data.at);
   const thisMonday = usWeekStart(0, now);
   const lastMonday = usWeekStart(1, now);
-
-  const pick = { streak: pickStreak(data.picks), week: pickWeek(thisMonday, data.picks), last: pickWeek(lastMonday, data.picks) };
-  const draft = {
-    streak: draftStreak(data.drafts, usToday(now)),
-    week: draftWeek(thisMonday, data.drafts),
-    last: draftWeek(lastMonday, data.drafts),
-  };
-  const stat = { streak: statStreak(data.statDays), week: statWeek(thisMonday, data.statDays), last: statWeek(lastMonday, data.statDays) };
-
-  const pickRecord = (w: { won: number; lost: number }) => (w.won + w.lost > 0 ? `${w.won}-${w.lost}${pct(hitRate(w.won, w.lost))}` : "-");
-  const draftDays = (w: { days: number; bestRank: number | null }) =>
-    w.days === 0
-      ? "-"
-      : tr
-        ? `${w.days} gün${w.bestRank ? ` · en iyi ${w.bestRank}.` : ""}`
-        : `${w.days} ${w.days === 1 ? "day" : "days"}${w.bestRank ? ` · best #${w.bestRank}` : ""}`;
-  const statHits = (w: { hits: number; picks: number }) =>
-    w.picks === 0 ? "-" : tr ? `${w.hits}/${w.picks} hedef tuttu` : `${w.hits}/${w.picks} targets hit`;
+  const pick = pickForm(data.picks, thisMonday, lastMonday);
+  const draft = draftForm(data.draftDays, dayIn(now), thisMonday, lastMonday);
+  const stat = statForm(data.statResults, thisMonday, lastMonday);
   const best = data.bestHit;
+
+  const pickRows = (): Row[] => {
+    const cols = [pick.week, pick.last, pick.all];
+    const any = (r: (typeof cols)[number]) => r.won + r.lost > 0;
+    const rate = (r: (typeof cols)[number]) => {
+      const h = hitRate(r.won, r.lost);
+      return h == null ? "-" : tr ? `%${h}` : `${h}%`;
+    };
+    return [
+      [tr ? "Doğru-yanlış" : "Won-lost", ...cols.map((r) => (any(r) ? `${r.won}-${r.lost}` : "-"))] as Row,
+      [tr ? "İsabet" : "Hit rate", ...cols.map(rate)] as Row,
+      ["Coin", ...cols.map((r) => coins(r.coins, any(r)))] as Row,
+    ];
+  };
+
+  const draftRows = (): Row[] => {
+    const cols = [draft.week, draft.last, draft.all];
+    return [
+      [tr ? "Oynanan gün" : "Days played", ...cols.map((r) => count(r.days, r.days > 0))] as Row,
+      [tr ? "Ödül alınan gün" : "Prize days", ...cols.map((r) => count(r.prizeDays, r.days > 0))] as Row,
+      ["Coin", ...cols.map((r) => coins(r.coins, r.days > 0))] as Row,
+    ];
+  };
+
+  const statRows = (): Row[] => {
+    const cols = [stat.week, stat.last, stat.all];
+    return [
+      ...[4, 3, 2, 1, 0].map(
+        (h) => [tr ? `${h}/4 hedef` : `${h}/4 targets`, ...cols.map((r) => count(r.byHits[h], r.days > 0))] as Row,
+      ),
+      ["Coin", ...cols.map((r) => coins(r.coins, r.days > 0))] as Row,
+    ];
+  };
 
   return (
     <Card padding="none">
       <div className="grid divide-y divide-border-light lg:grid-cols-3 lg:divide-x lg:divide-y-0">
         <GameBlock
           title={tr ? "Tahmin Oyunu" : "Predictions"}
-          rows={[
-            [tr ? "Doğru serisi" : "Correct streak", streakText(pick.streak, ["tahmin", "picks"])],
-            [tr ? "Bu hafta" : "This week", pickRecord(pick.week)],
-            [tr ? "Geçen hafta" : "Last week", pickRecord(pick.last)],
-            [tr ? "Haftalık coin" : "Coins this week", pick.week.won + pick.week.lost > 0 ? coins(pick.week.coins) : "-"],
-          ]}
+          streak={<StreakLine s={pick.streak} label={tr ? "doğru tahmin üst üste" : "correct picks in a row"} tr={tr} />}
+          rows={pickRows()}
+          tr={tr}
         />
         <GameBlock
           title={tr ? "Günlük Draft" : "Daily Draft"}
-          rows={[
-            [tr ? "Ödül serisi" : "Prize streak", streakText(draft.streak, ["gün", "days"])],
-            [tr ? "Bu hafta" : "This week", draftDays(draft.week)],
-            [tr ? "Geçen hafta" : "Last week", draftDays(draft.last)],
-            [tr ? "Haftalık coin" : "Coins this week", draft.week.days > 0 ? coins(draft.week.coins) : "-"],
-          ]}
+          streak={<StreakLine s={draft.streak} label={tr ? "gün üst üste ödül" : "prize days in a row"} tr={tr} />}
+          rows={draftRows()}
+          tr={tr}
         />
         <GameBlock
           title={tr ? "İstatistik Tahmini" : "Stat Picks"}
-          rows={[
-            [tr ? "Ödül serisi" : "Prize streak", streakText(stat.streak, ["gün", "days"])],
-            [tr ? "Bu hafta" : "This week", statHits(stat.week)],
-            [tr ? "Geçen hafta" : "Last week", statHits(stat.last)],
-            [tr ? "Haftalık coin" : "Coins this week", stat.week.picks > 0 ? coins(stat.week.coins) : "-"],
-          ]}
+          streak={<StreakLine s={stat.streak} label={tr ? "gün üst üste ödül" : "prize days in a row"} tr={tr} />}
+          rows={statRows()}
+          tr={tr}
           footer={
             <>
               <p className="text-text-tertiary">{tr ? "En yüksek çarpanla tutan hedef" : "Hit with the highest multiplier"}</p>
@@ -151,18 +157,61 @@ export function FormCard({ data, tr, onOpenPlayer }: Props) {
   );
 }
 
-function GameBlock({ title, rows, footer }: { title: string; rows: [string, ReactNode][]; footer?: ReactNode }) {
+function StreakLine({ s, label, tr }: { s: Streak; label: string; tr: boolean }) {
+  if (s.settled === 0) return <p className="text-sm text-text-tertiary">{tr ? "Henüz sonuçlanan oyun yok." : "Nothing settled yet."}</p>;
+  return (
+    <p className="text-sm tabular-nums">
+      <span className={`font-semibold ${s.current > 0 ? SUCCESS : "text-text-primary"}`}>{s.current}</span>{" "}
+      <span className="text-text-secondary">{label}</span>
+      <span className="text-text-tertiary">
+        {" · "}
+        {tr ? `en uzun ${s.best}` : `best ${s.best}`}
+      </span>
+    </p>
+  );
+}
+
+function GameBlock({
+  title,
+  streak,
+  rows,
+  tr,
+  footer,
+}: {
+  title: string;
+  streak: ReactNode;
+  rows: Row[];
+  tr: boolean;
+  footer?: ReactNode;
+}) {
   return (
     <div className="px-5 py-4">
       <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
-      <dl className="mt-3 space-y-2">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex items-baseline justify-between gap-3 text-sm">
-            <dt className="shrink-0 text-text-tertiary">{label}</dt>
-            <dd className="min-w-0 text-right tabular-nums text-text-primary">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      <div className="mt-1">{streak}</div>
+      <table className="mt-3 w-full text-sm tabular-nums">
+        <thead>
+          <tr className="text-xs text-text-tertiary">
+            <th className="pb-1 text-left font-normal" />
+            <th className="pb-1 text-right font-normal">{tr ? "Bu hafta" : "This week"}</th>
+            <th className="pb-1 text-right font-normal">{tr ? "Geçen hafta" : "Last week"}</th>
+            <th className="pb-1 text-right font-normal">{tr ? "Tümü" : "All time"}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border-light">
+          {rows.map(([label, ...cells]) => (
+            <tr key={label}>
+              <th scope="row" className="py-1.5 pr-2 text-left font-normal text-text-tertiary">
+                {label}
+              </th>
+              {cells.map((c, i) => (
+                <td key={i} className={`py-1.5 pl-2 text-right ${i === 2 ? "font-medium text-text-primary" : "text-text-secondary"}`}>
+                  {c}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
       {footer && <div className="mt-3 border-t border-border-light pt-3 text-sm">{footer}</div>}
     </div>
   );

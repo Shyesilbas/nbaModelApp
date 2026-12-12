@@ -1,17 +1,17 @@
-import { pickWon, type BetHistoryRow } from "../../api/pickem";
-import type { DraftDayResult } from "../../api/draft";
-import type { StatPickDaySummary } from "../../api/statPick";
+import { pickPayout, pickWon, type BetHistoryRow } from "../../api/pickem";
+import type { DraftDayPrize } from "../../api/draft";
+import type { StatResult } from "../../api/statPick";
 import { nextWeekStart } from "../../lib/usWeek";
 
 /**
- * Personal form on the profile, one block per game, computed in the browser from the records the
- * page already loads (winner and handicap picks, draft days, stat pick days). No extra table.
+ * Personal form on the profile, one block per game, computed in the browser from records Supabase
+ * already holds (winner and handicap picks, draft days and prizes, settled stat pick days). No extra table.
  */
 
 export interface Streak {
   /** Successes in a row up to the latest settled entry (0 when the latest one failed). */
   current: number;
-  /** Longest run among the loaded history. */
+  /** Longest run over all time. */
   best: number;
   /** Settled entries the streak was counted over. */
   settled: number;
@@ -29,9 +29,12 @@ function streakOf(results: boolean[]): Streak {
 }
 
 const inWeek = (day: string, monday: string) => day >= monday && day < nextWeekStart(monday);
+const byDate = <T extends { game_date: string }>(a: T, b: T) => a.game_date.localeCompare(b.game_date);
 
-/** Coins a settled pick won (net of the stake) or lost. */
-const pickCoins = (r: BetHistoryRow, won: boolean) => (won ? Math.floor(r.stake * r.odds) - r.stake : -r.stake);
+// ---------------------------------------------------------------- predictions
+
+/** Coins a settled pick won (net of the stake) or lost, as the balance counts them. */
+const pickCoins = (r: BetHistoryRow, won: boolean) => (won ? pickPayout(r.stake, r.odds) - r.stake : -r.stake);
 
 /** Settled picks in tip-off order; a game's winner pick comes before its handicap pick. */
 function settledPicks(picks: BetHistoryRow[]) {
@@ -41,74 +44,103 @@ function settledPicks(picks: BetHistoryRow[]) {
     .sort((a, b) => a.r.start_utc.localeCompare(b.r.start_utc) || a.r.market.localeCompare(b.r.market));
 }
 
-export interface PickWeek {
+export interface PickRecord {
   won: number;
   lost: number;
   coins: number;
 }
 
-/** Correct picks in a row. */
-export const pickStreak = (picks: BetHistoryRow[]) => streakOf(settledPicks(picks).map((x) => x.won));
-
-export function pickWeek(monday: string, picks: BetHistoryRow[]): PickWeek {
-  const week = settledPicks(picks).filter((x) => inWeek(x.r.game_date, monday));
+function pickRecord(list: { r: BetHistoryRow; won: boolean }[]): PickRecord {
   return {
-    won: week.filter((x) => x.won).length,
-    lost: week.filter((x) => !x.won).length,
-    coins: week.reduce((s, x) => s + pickCoins(x.r, x.won), 0),
+    won: list.filter((x) => x.won).length,
+    lost: list.filter((x) => !x.won).length,
+    coins: list.reduce((s, x) => s + pickCoins(x.r, x.won), 0),
   };
 }
 
-export interface DraftWeek {
+export function pickForm(picks: BetHistoryRow[], thisMonday: string, lastMonday: string) {
+  const settled = settledPicks(picks);
+  return {
+    streak: streakOf(settled.map((x) => x.won)),
+    week: pickRecord(settled.filter((x) => inWeek(x.r.game_date, thisMonday))),
+    last: pickRecord(settled.filter((x) => inWeek(x.r.game_date, lastMonday))),
+    all: pickRecord(settled),
+  };
+}
+
+// ---------------------------------------------------------------- daily draft
+
+export interface DraftRecord {
   days: number;
-  bestRank: number | null;
+  /** Days that paid a prize. */
+  prizeDays: number;
   coins: number;
+}
+
+function draftRecord(days: DraftDayPrize[]): DraftRecord {
+  return {
+    days: days.length,
+    prizeDays: days.filter((d) => (d.prize ?? 0) > 0).length,
+    coins: days.reduce((s, d) => s + (d.prize ?? 0), 0),
+  };
 }
 
 /**
- * Draft days with a prize in a row. A day counts once it is over (before `today`, a US date): its
- * prize is written when the day settles, and no prize then means the lineup finished outside the top half.
+ * Draft streak counts prize days in a row. A day counts once it is over (before `today`, a US date):
+ * its prize is written when the day settles, and no prize then means the lineup finished outside the top half.
  */
-export function draftStreak(drafts: DraftDayResult[], today: string): Streak {
-  const done = drafts.filter((d) => d.game_date < today).sort((a, b) => a.game_date.localeCompare(b.game_date));
-  return streakOf(done.map((d) => (d.prize ?? 0) > 0));
-}
-
-export function draftWeek(monday: string, drafts: DraftDayResult[]): DraftWeek {
-  const week = drafts.filter((d) => inWeek(d.game_date, monday));
-  const ranks = week.map((d) => d.rank).filter((n): n is number => n != null);
+export function draftForm(days: DraftDayPrize[], today: string, thisMonday: string, lastMonday: string) {
+  const done = days.filter((d) => d.game_date < today).sort(byDate);
   return {
-    days: week.length,
-    bestRank: ranks.length ? Math.min(...ranks) : null,
-    coins: week.reduce((s, d) => s + (d.prize ?? 0), 0),
+    streak: streakOf(done.map((d) => (d.prize ?? 0) > 0)),
+    week: draftRecord(days.filter((d) => inWeek(d.game_date, thisMonday))),
+    last: draftRecord(days.filter((d) => inWeek(d.game_date, lastMonday))),
+    all: draftRecord(days),
   };
 }
 
-export interface StatWeek {
-  hits: number;
-  picks: number;
+// ---------------------------------------------------------------- stat picks
+
+export interface StatRecord {
+  /** Settled days by targets hit: index 0..4. */
+  byHits: number[];
+  days: number;
   coins: number;
 }
 
-/** Settled stat pick days in a row that paid coins (3 or 4 targets hit). */
-export function statStreak(days: StatPickDaySummary[]): Streak {
-  const done = days.filter((d) => d.hits != null).sort((a, b) => a.game_date.localeCompare(b.game_date));
-  return streakOf(done.map((d) => (d.coins ?? 0) > 0));
+function statRecord(results: StatResult[]): StatRecord {
+  const byHits = [0, 0, 0, 0, 0];
+  for (const r of results) byHits[Math.max(0, Math.min(4, r.hits))] += 1;
+  return { byHits, days: results.length, coins: results.reduce((s, r) => s + r.coins, 0) };
 }
 
-export function statWeek(monday: string, days: StatPickDaySummary[]): StatWeek {
-  const week = days.filter((d) => inWeek(d.game_date, monday) && d.hits != null);
+/** Stat streak counts settled days in a row that paid coins (3 or 4 targets hit). */
+export function statForm(results: StatResult[], thisMonday: string, lastMonday: string) {
+  const done = [...results].sort(byDate);
   return {
-    hits: week.reduce((s, d) => s + (d.hits ?? 0), 0),
-    picks: week.reduce((s, d) => s + d.picks, 0),
-    coins: week.reduce((s, d) => s + (d.coins ?? 0), 0),
+    streak: streakOf(done.map((r) => r.coins > 0)),
+    week: statRecord(results.filter((r) => inWeek(r.game_date, thisMonday))),
+    last: statRecord(results.filter((r) => inWeek(r.game_date, lastMonday))),
+    all: statRecord(results),
   };
 }
+
+// ---------------------------------------------------------------- shared
 
 /** Hit rate in whole percent, or null with nothing settled. */
 export const hitRate = (won: number, lost: number) => (won + lost > 0 ? Math.round((won / (won + lost)) * 100) : null);
 
-/** Today's US (New York) date as YYYY-MM-DD; game dates use it. */
-export function usToday(now: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(now);
+/** Today's date in `timeZone` as YYYY-MM-DD (game dates use New York). */
+export function dayIn(now: Date, timeZone = "America/New_York"): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
+}
+
+/**
+ * Coins won or lost in all games: the balance minus the 100 start coins and the 10 daily coins
+ * (Istanbul days since sign-up, as `coin_balance` in supabase/migrations/0010), plus the stakes held
+ * by picks not settled yet (the balance takes them out until the game ends).
+ */
+export function netGameCoins(balance: number, signedUp: Date, now: Date, openStakes: number): number {
+  const days = Math.max(0, Math.round((Date.parse(dayIn(now, "Europe/Istanbul")) - Date.parse(dayIn(signedUp, "Europe/Istanbul"))) / 86_400_000));
+  return balance - 100 - 10 * days + openStakes;
 }

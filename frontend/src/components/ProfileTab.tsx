@@ -6,14 +6,22 @@ import TeamLogo from "./TeamLogo";
 import { useLanguage } from "../context/useLanguage";
 import { openSignIn, saveDisplayName, signOut, useAuth } from "../lib/auth";
 import { toggleFavorite, useFavorites, type Favorite } from "../lib/favorites";
-import { fetchMyHistory, fmtLine, historyKey, pickStatusOf, type BetHistoryRow, type PickStatus } from "../api/pickem";
-import { fetchMyDraftHistory, type DraftDayResult } from "../api/draft";
-import { fetchMyBestStatHit, fetchMyStatPickHistory, type StatPickDaySummary, type StatPickHit } from "../api/statPick";
+import { fetchMyHistory, fmtLine, historyKey, pickPayout, pickStatusOf, type BetHistoryRow, type PickStatus } from "../api/pickem";
+import { fetchMyDraftDays, fetchMyDraftHistory, type DraftDayPrize, type DraftDayResult } from "../api/draft";
+import {
+  fetchMyBestStatHit,
+  fetchMyStatPickHistory,
+  fetchMyStatResults,
+  type StatPickDaySummary,
+  type StatPickHit,
+  type StatResult,
+} from "../api/statPick";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../lib/nbaTeams";
 import { useNextGames } from "./profile/useNextGames";
 import { DraftDayModal } from "./profile/DraftDayModal";
 import { StatPickDayModal } from "./profile/StatPickDayModal";
 import { FormCard } from "./profile/FormCard";
+import { netGameCoins } from "./profile/personalForm";
 import type { UpcomingGame } from "../api/draft";
 
 interface Props {
@@ -43,6 +51,8 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
     picks: BetHistoryRow[];
     drafts: DraftDayResult[];
     statDays: StatPickDaySummary[];
+    draftDays: DraftDayPrize[];
+    statResults: StatResult[];
     bestHit: StatPickHit | null;
     error: string | null;
     at: number;
@@ -54,9 +64,17 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
     let cancelled = false;
     // The best stat hit is extra: when it fails the rest of the profile still loads.
     const bestHit = fetchMyBestStatHit(userId).catch(() => null);
-    Promise.all([fetchMyHistory(userId, 200), fetchMyDraftHistory(userId), fetchMyStatPickHistory(userId), bestHit]).then(
-      ([picks, drafts, statDays, best]) =>
-        !cancelled && setData({ key, picks, drafts, statDays, bestHit: best, error: null, at: Date.now() }),
+    // Picks, draft days and stat results over all time (1000 rows each, more than a season holds).
+    Promise.all([
+      fetchMyHistory(userId, 1000),
+      fetchMyDraftHistory(userId),
+      fetchMyStatPickHistory(userId),
+      fetchMyDraftDays(userId),
+      fetchMyStatResults(userId, 1000),
+      bestHit,
+    ]).then(
+      ([picks, drafts, statDays, draftDays, statResults, best]) =>
+        !cancelled && setData({ key, picks, drafts, statDays, draftDays, statResults, bestHit: best, error: null, at: Date.now() }),
       (err) =>
         !cancelled &&
         setData({
@@ -64,6 +82,8 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
           picks: [],
           drafts: [],
           statDays: [],
+          draftDays: [],
+          statResults: [],
           bestHit: null,
           error: err instanceof Error ? err.message : String(err),
           at: Date.now(),
@@ -107,7 +127,11 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
   const won = picks.filter((r) => statusOf(r, now) === "won");
   const lost = picks.filter((r) => statusOf(r, now) === "lost");
   const settled = won.length + lost.length;
-  const net = won.reduce((s, r) => s + Math.floor(r.stake * r.odds) - r.stake, 0) - lost.reduce((s, r) => s + r.stake, 0);
+  // All games together, from the balance itself, so it always agrees with it (see netGameCoins).
+  const openStakes = picks.filter((r) => !r.winner).reduce((s, r) => s + r.stake, 0);
+  const createdAt = auth.session?.user.created_at;
+  const net = current && auth.balance != null && createdAt ? netGameCoins(auth.balance, new Date(createdAt), new Date(now), openStakes) : null;
+  const draftDayCount = current?.draftDays.length ?? 0;
   const drafts = current?.drafts ?? [];
   const statDays = current?.statDays ?? [];
   const ranked = drafts.filter((d) => d.rank != null);
@@ -124,11 +148,11 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
     },
     { label: tr ? "İsabet" : "Hit rate", value: settled ? `%${Math.round((won.length / settled) * 100)}` : "-" },
     {
-      label: tr ? "Net coin" : "Net coins",
-      value: settled ? `${net > 0 ? "+" : ""}${int(net)}` : "-",
-      tone: net > 0 ? "text-status-success-text" : net < 0 ? "text-status-error-text" : undefined,
+      label: tr ? "Oyunlardan net" : "Net from games",
+      value: net != null ? `${net > 0 ? "+" : ""}${int(net)}` : "-",
+      tone: net != null && net > 0 ? "text-status-success-text" : net != null && net < 0 ? "text-status-error-text" : undefined,
     },
-    { label: tr ? "Draft günü" : "Draft days", value: drafts.length ? int(drafts.length) : "-" },
+    { label: tr ? "Draft günü" : "Draft days", value: draftDayCount ? int(draftDayCount) : "-" },
     { label: tr ? "En iyi sıra" : "Best finish", value: bestRank ? `${bestRank}.` : "-" },
   ];
 
@@ -243,7 +267,7 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
               <ul className="divide-y divide-border-light">
                 {picks.slice(0, RECENT).map((r) => {
                   const st = statusOf(r, now);
-                  const payout = Math.floor(r.stake * r.odds);
+                  const payout = pickPayout(r.stake, r.odds);
                   const opp = r.pick === r.home ? r.away : r.home;
                   return (
                     <li key={historyKey(r)} className="flex items-center gap-3 px-4 py-3">
