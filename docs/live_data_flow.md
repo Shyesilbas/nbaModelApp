@@ -1,8 +1,8 @@
 # Canlı Veri Akışı (Push Hub)
 
-Bu rapor, sitedeki bütün canlı verinin (maç sayfası, fikstür listesi, Günlük Draft, İstatistik Tahmini) ESPN'den tarayıcıya nasıl geldiğini anlatır: neden bu yapıya geçildi, parçalar nasıl çalışıyor, ne kadar kaynak harcıyor, bir şey bozulursa nereye bakılır. Worker'ın diğer işleri (sonuç yazma, GitHub zamanlayıcısı) ve Supabase için [cloud_services.md](cloud_services.md) geçerlidir.
+Bu rapor, sitedeki bütün canlı verinin (maç sayfası, fikstür listesi, Günlük Draft, İstatistik Tahmini) ve biten maçların ESPN detayının (play-by-play, şut haritası, kazanma olasılığı) tarayıcıya nasıl geldiğini anlatır: neden bu yapıya geçildi, parçalar nasıl çalışıyor, ne kadar kaynak harcıyor, bir şey bozulursa nereye bakılır. Worker'ın diğer işleri (sonuç yazma, GitHub zamanlayıcısı) ve Supabase için [cloud_services.md](cloud_services.md) geçerlidir.
 
-Kod: [`cloudflare/live-relay/src/hub.js`](../cloudflare/live-relay/src/hub.js) (sunucu), [`frontend/src/components/live/useLive.ts`](../frontend/src/components/live/useLive.ts) (tarayıcı kancaları), [`frontend/src/api/livePush.ts`](../frontend/src/api/livePush.ts) (anahtar ve yama uygulama).
+Kod: [`cloudflare/live-relay/src/hub.js`](../cloudflare/live-relay/src/hub.js) (sunucu), [`frontend/src/components/live/useLive.ts`](../frontend/src/components/live/useLive.ts) (tarayıcı kancaları), [`frontend/src/api/livePush.ts`](../frontend/src/api/livePush.ts) (anahtar ve yama uygulama), [`frontend/src/lib/finishedEspn.ts`](../frontend/src/lib/finishedEspn.ts) ve [`cloudflare/live-relay/src/index.js`](../cloudflare/live-relay/src/index.js) (biten maç önbelleği).
 
 ---
 
@@ -115,7 +115,31 @@ Hub, her veriyi ne sıklıkla değişebiliyorsa o sıklıkla sorar (`delayFor`):
   - `?push=ws://127.0.0.1:8787` yerel `wrangler dev` hub'ına bağlar.
   - Seçim sekmenin `sessionStorage`'ında (`nba-live-push`) tutulur ve uygulama başlamadan okunur, çünkü yönlendirici bilmediği parametreleri adresten siler.
 
-## 8. Maliyet
+## 8. Biten maçlar: 7 günlük önbellek
+
+Push hub yalnızca süren maçlar içindir. Biten bir maçın detayı açılınca (Maç Sonuçları ve fikstürdeki biten maç kartı) sayfa ESPN'in tam maç verisini hub'dan değil, relay Worker'ın normal `/espn/*` yolundan bir kez ister. Bu veriyle biten maçta da canlı maçtaki parçalar gösterilir: kazanma olasılığı grafiği, şut haritası, "Maç Akışı" sekmesindeki tam play-by-play ve oyuncu fotoğrafları için ESPN oyuncu numarası eşleştirmesi (`matchEspnAthleteId`). ESPN'de bulunmayan eski maçlarda bu parçalar gizlenir; Maç Akışı sekmesi "Tam maç akışı bulunamadı" der.
+
+**Akış** (`loadFinishedEspnGame`):
+1. Sayfanın veri deposunda maç bitmiş görünüyorsa ve canlı değilse yükleme başlar. Depo maçları sabah senkronundan sonra, yani o gecenin son maçı bittikten sonra bitmiş sayar.
+2. `/espn/scoreboard?dates=YYYYMMDD&final=1` ile o günün listesi alınır ve ESPN maç numarası takım kısaltmalarıyla bulunur.
+3. `/espn/summary?event=<id>&final=1` ile tam özet (150-430 KB) alınır ve canlı maçla aynı ayrıştırıcıdan geçer (`parseLiveGame`).
+
+**Üç katmanlı önbellek:**
+
+| Katman | Süre | Ne sağlar |
+| :--- | :--- | :--- |
+| Cloudflare kenar önbelleği | 7 gün (`FINAL_CACHE_SECONDS = 604800`) | ESPN'e her veri merkezi için haftada en fazla bir istek gider |
+| Tarayıcı HTTP önbelleği | 7 gün (`Cache-Control: public, max-age=604800`) | Aynı kullanıcı sayfayı yenilese de Worker'a yeniden istek gitmez |
+| Sayfa hafızası | Sekme açık kaldıkça | Aynı maç tekrar açılınca ya da detay ile Maç Akışı sekmesi aynı anda isteyince tek istek yapılır |
+
+- **Relay'deki değişiklik:** `final=1` parametresi ESPN'e gönderilmeden adresten silinir; yalnızca önbellek süresini 3 saniyeden 7 güne çıkarır. Hata cevapları (400-599) hiç önbelleğe alınmaz.
+- **Neden güvenli:** Biten maçın verisi değişmez; 7 gün boyunca aynı cevabı vermek doğru sonucu verir.
+- **Maliyet:** Detayı ilk kez açan her tarayıcı 2 Worker isteği harcar (liste ve özet), sonra 7 gün boyunca hiç harcamaz. Hub'ın alarm ve süre kotasına dokunmaz. Kenar önbelleği çalıştığı için ESPN'e giden istek izleyici sayısıyla artmaz.
+- **Doğrulandı (2026-12-12):** Aynı `final=1` isteği ikinci kez gönderildiğinde Cloudflare `cf-cache-status: HIT` döndü.
+
+**Dikkat: önbellek anahtarı canlı yolla ortak.** Cloudflare kenar önbelleği ESPN adresine göre tutulur ve `final` parametresi bu adresten silindiği için `final=1` istek canlı istekle (relay'in 3 saniyelik yolu, hub'ın 1 saniyelik yolu) aynı kaydı kullanır. Deneyle doğrulandı: `final=1` ile önbelleğe giren bir gün listesi, sonradan `final` olmadan istendiğinde 10 saniyelik eski kayıttan (`HIT`, `age: 10`) geldi. Bu yüzden `final=1` istek yalnızca o günün bütün maçları bittikten sonra yapılmalıdır. Bugünkü kurallarla bu sağlanıyor, çünkü depo maçı sabah senkronundan sonra bitmiş sayar. Ancak gün henüz sürerken `final=1` ile istenirse o günün listesi canlı skor, push ve sonuç yazma için 7 gün donar. Kalıcı çözüm, `final=1` isteklerin ayrı bir önbellek anahtarı kullanmasıdır (bkz. Açık işler).
+
+## 9. Maliyet
 
 **Ücretsiz plan sınırları** ([Durable Objects fiyatlandırması](https://developers.cloudflare.com/durable-objects/platform/pricing/), [limitler](https://developers.cloudflare.com/durable-objects/platform/limits/)):
 
@@ -142,7 +166,7 @@ Hub, her veriyi ne sıklıkla değişebiliyorsa o sıklıkla sorar (`delayFor`):
 - Alarm ve süre izleyici sayısından bağımsızdır; artan tek kalem bağlantılardır (kişi başı ~5-10: sayfa değiştirme, sekmeye dönme).
 - Karşılaştırma: aynı 2.000 kişi eski yapıda yalnızca liste ve Draft için 700.000'in üzerinde istek ederdi.
 
-## 9. Sınırlar ve büyüme adımları
+## 10. Sınırlar ve büyüme adımları
 
 - **Tek nesnenin kapasitesi:** Durable Object tek iş parçacığında çalışır. Her güncellemeyi bütün bağlantılara tek tek yazar. Güncellemeler ~1 KB olduğu için birkaç bin eşzamanlı bağlantı rahattır. Cloudflare kesin bir bağlantı sayısı vermiyor; on binlerde ölçmek gerekir.
 - **Bağlanınca inen tam veri:** Maç yayınında 150-195 KB, kutu skorunda maç başına ~6 KB, listede ~7 KB. Kullanıcı sekmeye her dönüşünde bir kez iner. Asıl veri yükü artık budur.
@@ -152,7 +176,7 @@ Hub, her veriyi ne sıklıkla değişebiliyorsa o sıklıkla sorar (`delayFor`):
   2. Hub'ı bölmek: ESPN'i tek nesne çeker, bağlantılar 10-20 dağıtıcı nesneye yayılır. Alarm sayısı dağıtıcı sayısıyla artar, izleyiciyle değil.
   3. Bağlanınca inen tam maç verisini küçültmek (ör. yalnızca son oyunlar, gerisi istenince).
 
-## 10. İşletim
+## 11. İşletim
 
 **Kurulum:** Worker GitHub'a bağlıdır (Workers Builds); main'e her push'ta Cloudflare kendisi kurar. Sunucu kurulumu genelde siteden (Pages) önce biter. Yeni bir mesaj biçimi eklerken eski hub'ın onu reddetmesi sayfayı polling'e düşürmelidir, dondurmamalıdır: yeni parametreler bu yüzden eski hub'da 400 alır ve sayfa polling'e geçer.
 
@@ -173,14 +197,17 @@ Hub, her veriyi ne sıklıkla değişebiliyorsa o sıklıkla sorar (`delayFor`):
 | Her güncellemede büyük mesaj | Hub hafızayı kaybediyor ve anlık görüntüyü okuyamıyor; panelde "Storage operations" sıfırsa yazma hatası vardır (Worker loglarında `hub: snapshot`). |
 | Devre arasından sonra ikinci yarı geç geliyor | `half:<id>` kaydı; 10 dakikalık sessizlik ilk görülen andan sayılır. |
 | Kotaya yaklaşılıyor | Panelde HTTP (bağlantı) sayısına bakın; alarm sayısı izleyiciyle artmaz. |
+| Biten maçta grafik, şut haritası ya da Maç Akışı yok | Maç ESPN'de bulunamadı (eski arşiv maçı ya da takım kısaltması eşleşmedi). Tarayıcıda `/espn/scoreboard?dates=...&final=1` cevabına bakın. |
+| Bir günün canlı skoru eski kalıyor, `age` değeri saniyeleri aşıyor | O gün için `final=1` istek gün bitmeden yapılmış olabilir (bölüm 8). Cevaptaki `age` ve `cache-control` başlıklarına bakın. |
 | Push'u herkes için kapatmak | `livePush.ts` içinde `PUSH_DEFAULT = false` yapıp main'e gönderin; sayfalar polling'e döner. |
 
-## 11. Açık işler
+## 12. Açık işler
 
 - İlk dolu maç gecesinden sonra panel sayılarını bu rapordaki tahminle karşılaştırmak.
 - Eski `delta` yolunu (`legacyMessage`, `FULL_EVERY`) yama öncesi sekmeler kapandıktan sonra silmek.
+- `final=1` istekleri canlı yoldan ayırmak: relay `final` parametresini ESPN adresinde bırakırsa (ESPN bilinmeyen parametreyi yok sayar) iki yol ayrı önbellek kaydı kullanır ve gün sürerken yapılan bir `final=1` istek canlı veriyi donduramaz.
 
-## 12. Değişiklik geçmişi
+## 13. Değişiklik geçmişi
 
 | Commit | Tarih | Değişiklik |
 | :--- | :--- | :--- |
@@ -193,3 +220,4 @@ Hub, her veriyi ne sıklıkla değişebiliyorsa o sıklıkla sorar (`delayFor`):
 | `f732fc2` | 2026-12-11 | Aynı anda bağlanan ikinci sayfanın ilk mesajı alamaması düzeltildi |
 | `74241a3` | 2026-12-12 | Fikstür listesi skor tablosu yayınına geçti |
 | `63b8c32` | 2026-12-12 | Draft ve İstatistik Tahmini kutu skoru yayınına geçti; uzun beklemeler öncesi anlık görüntü |
+| `5b97d06` | 2026-12-12 | Biten maçlar ESPN detayını relay'den `final=1` ile alır; 7 günlük kenar ve tarayıcı önbelleği; biten maçta Maç Akışı sekmesi |
