@@ -50,7 +50,7 @@ Against simple pregame baselines over 5 walk-forward seasons the WIN Brier gain 
 - **Interactive Visualizations**: Dynamic win probability gauges, expected score margins, head-to-head signal breakdown cards, roster depth charts, and detailed player projection cards.
 
 ### 4. Serverless Cloud Layer (free tiers)
-- **Public static demo**: [nbamodel.app](https://nbamodel.app/) on GitHub Pages (custom domain), rebuilt by GitHub Actions (`pages.yml`); every API answer is exported as JSON, so no server runs.
+- **Public static demo**: [nbamodel.app](https://nbamodel.app/) on Cloudflare Pages (DNS on Cloudflare since 2026-12-12, site moved from GitHub Pages on 2026-12-13), rebuilt and uploaded by GitHub Actions (`pages.yml`); every API answer is exported as JSON, so no server runs, and closed seasons' per-game files are packed into bundles before upload.
 - **Live scores (Cloudflare Worker)**: `cloudflare/live-relay/` relays ESPN's scoreboard and play-by-play to the browser with a 3-second edge cache and an origin allowlist; the fixture list and live game page poll it every 5 seconds without a commit or rebuild. Its 5-minute cron also settles pick'em results in Supabase and starts the GitHub workflows around tip-offs (snapshot 25-30 minutes before each game, morning sync after the night's last final).
 - **Sign-in and pick'em (Supabase)**: Google or e-mail link sign-in and the "Beat the Model" coin game (picks on the winner at the model's odds, 100 coins plus 10 a day). Rules, odds and balances live in Postgres (`supabase/migrations/`); Actions jobs sync games and odds and pay out results within 10 minutes.
 - Setup, code wiring and troubleshooting: [docs/cloud_services.md](docs/cloud_services.md).
@@ -137,5 +137,5 @@ PYTHONPATH=. python3 scripts/predict_daily_schedule.py --date 2026-10-08 --seaso
 - [docs/project_status.md](docs/project_status.md) — Current development phase, active production configurations, and backlog.
 - [reports/README.md](reports/README.md) — Which reports are generated (and by which script) and which are hand-written records.
 - [reports/production/model_performance_and_architecture_report.md](reports/production/model_performance_and_architecture_report.md) — Active model architecture, the 2026-10-20 review changes and walk-forward benchmarks.
-- [docs/cloud_services.md](docs/cloud_services.md) — Cloudflare Worker (live scores, settle job, workflow scheduler) and Supabase (sign-in, pick'em coins): what was set up and how the code connects to it.
+- [docs/cloud_services.md](docs/cloud_services.md) — Cloudflare Pages and DNS (site hosting, domain, records, deploy token), Cloudflare Worker (live scores, share links, settle job, workflow scheduler), Supabase (sign-in, pick'em coins) and the GitHub Actions workflows: what was set up in each dashboard and how the code connects to it.
 - [docs/season_onboarding_guide.md](docs/season_onboarding_guide.md) — Step-by-step workflow for ingesting new NBA seasons.

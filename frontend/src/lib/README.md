@@ -9,7 +9,7 @@ Centralizes frontend configuration constants, private SQLite data-API caching, U
 
 ## Business Rules & Invariants
 - **Single Data Gateway (`dataCache.ts`, `archiveData.ts`):** All `/frontend-data-api/*` requests attach `X-Data-Token` (`API_DATA_TOKEN`) via `loadPrivateApi` (in-memory deduplicated promise cache that evicts on error), `loadPrivateApiFresh` (`no-store` for live-updating fixtures/box scores), or `postPrivateApi`.
-- **Static Demo Mode (`staticData.ts`):** with `VITE_STATIC_DATA=1` (GitHub Pages build) `dataCache.ts` and `api/predictions.ts` read JSON files exported by `scripts/ops/build_static_site.py` instead of the API (`staticPath` must match `static_file` there); writes throw, and `STATIC_DATA` hides the refresh and publish buttons.
+- **Static Demo Mode (`staticData.ts`):** with `VITE_STATIC_DATA=1` (public site build, Cloudflare Pages) `dataCache.ts` and `api/predictions.ts` read JSON files exported by `scripts/ops/build_static_site.py` instead of the API (`staticPath` must match `static_file` there); writes throw, and `STATIC_DATA` hides the refresh and publish buttons.
 - **Revalidated Fresh Loads:** `loadPrivateApiFresh` sends `cache: "no-cache"`, so the browser revalidates with the server ETag and an unchanged document returns 304 instead of a new download.
 - **League Ranks (`leagueRanks.ts`):** `loadTeamRanks` / `loadPlayerRanks` read `/frontend-data-api/{team,player}-ranks?season=` (closed seasons cached once, the current season revalidated); `formatRank` renders 1st / 1. and a dash for unqualified rows.
 - **Game ID Normalization:** `archiveData.ts` normalizes `GAME_ID` strings to 10-digit zero-padded form and caches play-by-play promises by `${season}:${gameId}` with `invalidateGameIndexCache` on manual refresh.

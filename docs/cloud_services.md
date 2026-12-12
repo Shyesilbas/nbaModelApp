@@ -1,6 +1,9 @@
-# Bulut Servisleri: Cloudflare Worker ve Supabase
+# Bulut Servisleri: Cloudflare (Pages, DNS, Worker) ve Supabase
 
-Bu rapor, sunucusuz (GitHub Pages) siteye eklenen iki ücretsiz bulut servisini anlatır: canlı skor ve play-by-play, oyun sonuçlarının işlenmesi ve GitHub iş akışlarının zamanlaması için **Cloudflare Worker**, giriş ve coin'li tahmin oyunu ("Modeli Yen") için **Supabase**. Her bölüm üç soruyu cevaplar: panelde ne kuruldu, kod onu nasıl kullanıyor, bir şey bozulursa nereye bakılır.
+Bu rapor, sunucusuz sitenin dayandığı ücretsiz bulut servislerini anlatır: sitenin barındırılması ve alan adı için **Cloudflare Pages ve DNS**, canlı skor ve play-by-play, oyun sonuçlarının işlenmesi, paylaşım linkleri ve GitHub iş akışlarının zamanlaması için **Cloudflare Worker**, giriş ve coin'li tahmin oyunu ("Modeli Yen") için **Supabase**. Siteyi kuran iş **GitHub Actions**'ta çalışır. Her bölüm üç soruyu cevaplar: panelde ne kuruldu, kod onu nasıl kullanıyor, bir şey bozulursa nereye bakılır.
+
+> [!IMPORTANT]
+> Bu dosya panellerde yapılan ayarların tek kaydıdır. Bir iş akışı, secret, DNS kaydı, alan adı, Worker yolu ya da bağlaması, Supabase tablosu ya da yönlendirme adresi değiştiğinde bu dosya aynı commit'te güncellenir.
 
 > [!NOTE]
 > Genel veri akışı [`pipeline_overview.md`](pipeline_overview.md) (madde 5 ve 6), frontend kuralları [`frontend/src/api/README.md`](../frontend/src/api/README.md) ve [`frontend/src/components/README.md`](../frontend/src/components/README.md), veritabanı şeması [`supabase/README.md`](../supabase/README.md) içindedir.
@@ -20,14 +23,83 @@ Bu rapor, sunucusuz (GitHub Pages) siteye eklenen iki ücretsiz bulut servisini 
                  |        v
                  |   GitHub Actions: snapshot.yml, morning-sync.yml (Worker cron başlatır)
                  |        |
-                 +--------+-- pages.yml (statik siteyi kurar)
+                 +--------+-- pages.yml (statik siteyi kurar, Cloudflare Pages'e yükler)
 ```
 
-- Site hâlâ sunucusuz: maç, oyuncu ve tahmin verisi statik JSON dosyalarından gelir.
+Adresler:
+
+| Adres | Ne | Nerede |
+| :--- | :--- | :--- |
+| `https://nbamodel.app` | Site | Cloudflare Pages projesi `nbamodel` |
+| `https://www.nbamodel.app` | 301 ile `https://nbamodel.app`'e yönlenir (yol ve sorgu korunur) | Cloudflare Redirect Rule |
+| `https://s.nbamodel.app/<kod>` | Paylaşım linki önizlemesi | Worker `nba-live` (Custom Domain) |
+| `https://nba-live.shyesilbas.workers.dev` | Canlı skor relay'i, canlı push hub'ı, paylaşım API'si | Worker `nba-live` |
+| `https://nbamodel.pages.dev` | Pages projesinin kendi adresi; kullanılmaz | Cloudflare Pages |
+| `https://ajxbgonnqdthlfuvaecq.supabase.co` | Giriş ve oyun veritabanı | Supabase |
+
+- Site hâlâ sunucusuz: maç, oyuncu ve tahmin verisi statik JSON dosyalarından gelir. Dosyaları GitHub Actions üretir, Cloudflare Pages sunar (2026-12-13'e kadar GitHub Pages sunuyordu).
 - Canlı skor ve play-by-play maç sırasında Worker üzerinden okunur. Repoya commit yapılmaz, site yeniden kurulmaz.
 - Worker'ın 5 dakikalık cron'u iki iş yapar: oyun sonuçlarını Supabase'e yazar (coin ödemesi) ve GitHub iş akışlarını maç saatlerine göre başlatır. Dışarıda başka bir cron servisi kullanılmaz.
 - Kullanıcıya ait her şey Supabase'de durur: hesap, görünen isim, tahminler, bakiye. Tarayıcı Supabase'e doğrudan bağlanır.
 - İkisi de ücretsiz katmanda kalır. Ücretli tek seçenek (Supabase özel alan adı) kullanılmadı.
+
+## Site Barındırma ve Alan Adı (Cloudflare Pages, DNS)
+
+### Alan adı ve DNS
+
+- **Kayıt firması:** `nbamodel.app` name.com'da kayıtlı; 2026-12-10'da GitHub Student Pack ile ilk yılı ücretsiz alındı. Yenileme 2027 sonunda. Yeni kayıtlar 60 gün başka firmaya taşınamaz. Yenilemeden önce name.com'un `.app` fiyatı Cloudflare Registrar'ınkiyle (maliyet fiyatı) karşılaştırılmalı; Cloudflare'e transfer süreye 1 yıl ekler ve yenileme yerine geçer.
+- **DNS Cloudflare'de (2026-12-12'den beri):** name.com'da nameserver'lar `donovan.ns.cloudflare.com` ve `sofia.ns.cloudflare.com` yapıldı. DNSSEC kapalı (name.com'da DS kaydı yok). Cloudflare'de alan adı ücretsiz planda; kurulumdaki "Share site and page insights" seçeneği kapatıldı.
+- **Kayıtlar** (Cloudflare → nbamodel.app → DNS → Records); üçü de proxy'li (turuncu bulut):
+
+| Ad | Tür | Hedef | Nasıl oluştu |
+| :--- | :--- | :--- | :--- |
+| `nbamodel.app` | CNAME | `nbamodel.pages.dev` | Pages → Custom domains'e eklenince Cloudflare kendisi yazdı; eski 4 GitHub A kaydının yerine geçti |
+| `www` | CNAME | `nbamodel.pages.dev` | Aynı şekilde; eski `shyesilbas.github.io` CNAME'inin yerine geçti |
+| `s` | Worker | `nba-live` | Worker → Domains → Add Domain; `wrangler.toml` içindeki `routes` ile de tanımlı |
+
+- **Yönlendirme kuralı:** Rules → Redirect Rules → "Redirect from WWW to root [Template]": `https://www.*` → `https://${1}`, 301, sorgu dizesi korunur (`?gameId=...` linkleri bozulmasın). Ücretsiz planda 10 kuraldan 1'i kullanılıyor.
+- **SSL:** Cloudflare kendisi sertifika verir ve yeniler; elle bir ayar yok.
+- **Web Analytics:** `frontend/index.html` içinde Cloudflare Web Analytics betiği var (çerezsiz). Localhost'ta konsola CORS hatası yazar; bu beklenir.
+- **E-posta:** `@nbamodel.app` adresine posta kaydı (MX) yok. İleride Cloudflare Email Routing ile ücretsiz yönlendirme kurulabilir.
+- **Geri dönüş:** Site Pages'te sorun çıkarırsa Pages → Custom domains'den `nbamodel.app` ve `www` kaldırılır, DNS'e GitHub Pages kayıtları geri yazılır: `nbamodel.app` için 4 A kaydı (185.199.108.153, 185.199.109.153, 185.199.110.153, 185.199.111.153), `www` için `shyesilbas.github.io` CNAME'i, ikisi de "DNS only". GitHub Pages yayını `pages.yml`'da durduğu sürece site orada da günceldir.
+
+### Cloudflare Pages (site)
+
+- **Proje:** `nbamodel`, "Direct Upload" türünde: Cloudflare repoyu kendisi kurmaz, dosyaları GitHub Actions yükler. Bu yüzden Cloudflare'in ayda 500 kurulum sınırı bizi etkilemez (günde ~30 yayın var). Custom domains: `nbamodel.app` ve `www.nbamodel.app`.
+- **Yayın:** `pages.yml`'daki "Deploy to Cloudflare Pages" adımı `wrangler pages deploy dist --project-name nbamodel --branch main` çalıştırır. Proje yoksa önce oluşturur. Cloudflare yalnızca içeriği değişen dosyaları yükler: ilk yayın 2.926 dosya ve 15 saniye sürdü, sonrakiler genelde birkaç düzine dosya ve 1-2 saniye.
+- **GitHub tarafındaki anahtarlar:**
+  - `CLOUDFLARE_API_TOKEN` (repository **secret**): Cloudflare → My Profile → API Tokens → Create Custom Token. İzin yalnızca `Account` → `Cloudflare Pages` → `Edit`; Account Resources: bu hesap; IP filtresi yok (Actions her çalışmada farklı IP'den gelir); süresiz. Değeri yalnızca token'ın kendisidir (`Bearer` ya da `curl` komutu değil); yanlış yapıştırılırsa yayın `Authentication failed [code: 9106]` verir. Girmek için: `gh secret set CLOUDFLARE_API_TOKEN` (değeri sorar).
+  - `CLOUDFLARE_ACCOUNT_ID` (repository **variable**, gizli değil): `84c5cc367a5ffe4c2ebca4d08887ba41`.
+  - İkisinden biri yoksa adım "skipped" yazıp geçer.
+- **Dosya sınırları:** Ücretsiz planda bir yayında en fazla 20.000 dosya ve dosya başına 25 MB. Bunun için kapanmış sezonların maç başına dosyaları yayından önce paketlenir (aşağıda). Sitede yaklaşık 2.900 dosya var; sezon sonunda ~6.500'e çıkar, sezon kapanınca paketlenip yeniden düşer.
+- **Önbellek:** [`frontend/public/_headers`](../frontend/public/_headers) derlenmiş kod dosyalarını (`/assets/*`, adları içerik özetli) bir yıl önbelleğe aldırır. Diğer her dosya (sayfa, JSON) `max-age=0, must-revalidate` ile gelir; frontend de `cache: "no-cache"` ile ETag'e göre tazeler, böylece yeni bir tahmin yayınlandığı anda görünür.
+- **404:** [`frontend/public/404.html`](../frontend/public/404.html) olmasa Pages olmayan her adrese ana sayfayı 200 ile döndürür ve uygulama eksik veri yerine JSON hatası görür. Dosya varken olmayan dosya 404 döner ve uygulama "Bu veri demo sürümünde yok" der. Uygulamanın yolları sorgu parametresiyle çalıştığı için başka yönlendirme gerekmez.
+- **pages.dev erişimi:** Türkiye'deki bazı internet sağlayıcıları `*.pages.dev` adreslerini engelliyor (bağlantı TLS'de zaman aşımına uğrar). Site `nbamodel.app` üzerinden açıldığı için kullanıcılar etkilenmez; yayın adresini (`<hash>.nbamodel.pages.dev`) test için açmak gerekirse geçici bir alt alan adı (ör. `preview.nbamodel.app`) Custom domains'e eklenip iş bitince kaldırılır.
+
+### Kapanmış sezon paketleri
+
+- Statik dışa aktarım her biten maç için üç küçük dosya yazar: detay, play-by-play ve çeyrekler (`frontend-data-api/<tür>/<GAME_ID>/season_<sezon>.json`, ~10 KB). Kapanmış sezonlar (2020-21'den 2025-26'ya) bunlardan 10.356 dosya tutuyordu.
+- [`scripts/ops/bundle_static_site.py`](../scripts/ops/bundle_static_site.py) yayına giden kopyada (`frontend/dist/api`) bu dosyaları GAME_ID'nin son iki hanesi atılarak 100'erli paketlere toplar: `frontend-data-api/bundles/<tür>/<sezon>/<GAME_ID[:-2]>.json`, içinde `{"<GAME_ID>": ...}`. Toplam 170 paket; bir paket ~1 MB JSON, sıkıştırılmış ~130 KB. `bundles/index.json` paketlenen sezonları listeler.
+- `demo-data` release'indeki `static-api.tar.gz` paketlenmez; artımlı dışa aktarım ve ESPN tamamlama tek dosyalarla çalışmaya devam eder.
+- Frontend ([`staticData.ts`](../frontend/src/lib/staticData.ts), `bundleFor`) kapanmış bir sezonun maç dosyası istendiğinde paketi bir kez indirir, sayfa açık kaldıkça önbellekte tutar. [`tests/test_static_site.py`](../tests/test_static_site.py) iki tarafın aynı adı ürettiğini kontrol eder.
+- Yeni sezon başladığında `get_default_season()` değişir, biten sezon bir sonraki yayında kendiliğinden paketlenir.
+
+### GitHub Pages (geçiş dönemi)
+
+- `pages.yml` aynı işte siteyi hâlâ GitHub Pages'e de yayınlar. Nameserver değişikliğinden önce sorgulanan DNS önbellekleri (bazı internet sağlayıcıları 48 saate kadar tutuyor) bir süre daha name.com'un eski kayıtlarını, yani GitHub Pages'i gösterir; bu ziyaretçiler de güncel siteyi görsün diye.
+- Bu süre içinde Cloudflare adımı `continue-on-error` ile işaretli: Cloudflare'e yükleme düşse bile GitHub Pages yayını yapılır.
+- **2026-12-15'ten sonra kaldırılacaklar:** `pages.yml`'dan `upload-pages-artifact` ve iki `deploy-pages` adımı, `environment: github-pages`, `pages: write` ve `id-token: write` izinleri ve Cloudflare adımındaki `continue-on-error`; `frontend/public/CNAME`; repo ayarlarında GitHub Pages (Settings → Pages); Worker'ın `ALLOWED_ORIGINS` listesinden ve `share.js`'den `shyesilbas.github.io`. Bu bölüm de o zaman güncellenir.
+
+### Sorun giderme
+
+| Belirti | Bakılacak yer |
+| :--- | :--- |
+| Site güncellenmedi | Actions'ta son `pages demo` çalışması ve "Deploy to Cloudflare Pages" adımı. Cloudflare → Workers & Pages → `nbamodel` → Deployments'ta son yayının commit'i ve saati. |
+| Yayın `Authentication failed [code: 9106]` ya da `[code: 10000]` | `CLOUDFLARE_API_TOKEN` yanlış ya da izni eksik; yeni token oluşturup `gh secret set CLOUDFLARE_API_TOKEN` ile yeniden girin. |
+| Yayın "No Cloudflare token or account id: skipped" | Secret ya da `CLOUDFLARE_ACCOUNT_ID` değişkeni eksik (`gh secret list`, `gh variable list`). |
+| Eski bir maç "Bu veri demo sürümünde yok" | `bundles/index.json` o sezonu listeliyor mu, paket dosyası var mı? Yayın kaydındaki "Bundled ... into ... bundles" satırı. |
+| Yeni bir alt alan adı kendi bilgisayarında açılmıyor | Önce `dig +short <ad> @1.1.1.1` ile Cloudflare'in cevabına bakın. Orada varsa sorun yerel DNS önbelleğidir (modem ya da internet sağlayıcısı "yok" cevabını 30 dakikaya kadar tutar); test için `curl --resolve <ad>:443:<ip>` kullanılır. |
+| `www` yönlenmiyor | Rules → Redirect Rules'ta kural açık mı; `www` kaydı proxy'li mi? |
 
 ## Cloudflare Worker (canlı skor, sonuçlar, zamanlayıcı)
 
@@ -51,9 +123,9 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 - Tarayıcıya iki yol cevaplanır: `/espn/scoreboard` (bir günün maçları, `?dates=YYYYMMDD`) ve `/espn/summary` (tek maçın play-by-play, kutu skoru ve kazanma olasılığı, `?event=`). Ayrıca iki durum yolu vardır: `/settle/status` ve `/dispatch/status` (secret'ları göstermeden `ok`, `missing` ya da `rejected <kod>`). Cevapları 5 dakika önbellekte tutulur: her kontrol secret'la bir Supabase ya da GitHub isteği harcar ve yoğun istek GitHub token'ının saatlik limitini bitirip zamanlayıcıyı durdurmamalıdır. Secret değiştirildikten sonra yeni durum en geç 5 dakikada görünür. Başka her yol 404 döner, yani Worker genel amaçlı bir proxy olarak kullanılamaz.
 - `scheduled` işleyicisi cron'da [`settle.js`](../cloudflare/live-relay/src/settle.js) ve [`dispatch.js`](../cloudflare/live-relay/src/dispatch.js) çalıştırır. GitHub API 5xx dönerse başlatma 3 saniye sonra bir kez daha denenir.
 - **Önbellek:** Her cevap Cloudflare'in kenar sunucusunda 3 saniye tutulur (`CACHE_SECONDS`). Maçı kaç kişi izlerse izlesin, ESPN her adres için 3 saniyede en fazla bir istek görür. Biten maç detayı `&final=1` ile istenir ve 7 gün tutulur (`FINAL_CACHE_SECONDS`); canlı yoldan ayrı önbellek kaydı kullanır; ayrıntı: [live_data_flow.md](live_data_flow.md) bölüm 8.
-- **Kim kullanabilir:** Sadece `https://nbamodel.app`, `https://www.nbamodel.app`, `https://shyesilbas.github.io` ve localhost/127.0.0.1 kaynaklı tarayıcılar cevap alır. Başka bir siteden gelen istek, ESPN'e gidilmeden 403 alır; böylece başkası günlük kotayı harcayamaz. Origin başlığı olmayan istekler (curl, adresi doğrudan açmak) test için cevaplanır.
+- **Kim kullanabilir:** Sadece `https://nbamodel.app`, `https://www.nbamodel.app`, `https://shyesilbas.github.io` (geçiş dönemi), Pages projesinin kendi adresleri (`nbamodel.pages.dev` ve `<hash>.nbamodel.pages.dev`) ve localhost/127.0.0.1 kaynaklı tarayıcılar cevap alır. Başka bir siteden gelen istek, ESPN'e gidilmeden 403 alır; böylece başkası günlük kotayı harcayamaz. Origin başlığı olmayan istekler (curl, adresi doğrudan açmak) test için cevaplanır.
 - Cevaplara `X-Upstream-Status` başlığı eklenir; ESPN'in verdiği durum kodunu gösterir.
-- **Paylaşım linkleri ([`share.js`](../cloudflare/live-relay/src/share.js)):** Paylaşım penceresi yatay kartı JPEG olarak `POST /share`'e yükler. Link `https://s.nbamodel.app/<kod>` olur; bu adres önizleme etiketli (Open Graph) küçük bir sayfa döndürür, bu yüzden WhatsApp, X, Telegram ve Reddit kartın görselini gösterir. Linki açan kişi kartın paylaşıldığı sayfaya `?share=<kod>` ile yönlendirilir ve uygulama "X bu kartı paylaştı" penceresini açar (`SharedCardModal`). Kartlar ikinci bir SQLite Durable Object'te (`ShareStore`) 30 gün tutulur; giriş gerekmez, ama görsel en fazla 600 KB, IP başına saatte 30 ve günde toplam 2000 paylaşım sınırı vardır (IP'ler özetlenerek saklanır). `s.nbamodel.app` Worker'a Custom Domain olarak bağlıdır; bunun için `nbamodel.app` DNS'i Cloudflare'dedir (kayıtlar "DNS only", site GitHub Pages'te kalır).
+- **Paylaşım linkleri ([`share.js`](../cloudflare/live-relay/src/share.js)):** Paylaşım penceresi yatay kartı JPEG olarak `POST /share`'e yükler. Link `https://s.nbamodel.app/<kod>` olur; bu adres önizleme etiketli (Open Graph) küçük bir sayfa döndürür, bu yüzden WhatsApp, X, Telegram ve Reddit kartın görselini gösterir. Linki açan kişi kartın paylaşıldığı sayfaya `?share=<kod>` ile yönlendirilir ve uygulama "X bu kartı paylaştı" penceresini açar (`SharedCardModal`). Kartlar ikinci bir SQLite Durable Object'te (`ShareStore`) 30 gün tutulur; giriş gerekmez, ama görsel en fazla 600 KB, IP başına saatte 30 ve günde toplam 2000 paylaşım sınırı vardır (IP'ler özetlenerek saklanır). `s.nbamodel.app` Worker'a Custom Domain olarak bağlıdır (Worker → Domains ve `wrangler.toml` içindeki `routes`); DNS ayrıntısı yukarıda, "Alan adı ve DNS" bölümünde. Cloudflare → Workers & Pages → Durable Objects listesinde `ShareStore` (bağlı Worker `nba-live`) olarak görünür.
 - **Canlı push (`/live/ws`, [`hub.js`](../cloudflare/live-relay/src/hub.js)):** Maç sayfası, fikstür listesi, Draft ve İstatistik Tahmini canlı veriyi tek bir Durable Object'ten (`LiveHub`) WebSocket ile alır; polling yalnızca yedektir. Yayınlar, mesaj biçimi, zamanlama, maliyet ve sorun giderme: [live_data_flow.md](live_data_flow.md).
 
 ### Frontend bağlantısı
@@ -91,6 +163,7 @@ Site statik olduğu için kullanıcıya ait veriyi yazacak bir sunucusu yok. Sup
 - **Authentication → URL Configuration:**
   - Site URL: `https://nbamodel.app/`
   - Redirect URLs: `https://nbamodel.app/**` ve `http://localhost:5173/**`
+  - Site 2026-12-13'te GitHub Pages'ten Cloudflare Pages'e taşındığında adres değişmediği için burada ve Google Cloud'da bir şey değiştirilmedi. `www.nbamodel.app` ana adrese yönlendiği, `*.pages.dev` adresleri de listede olmadığı için giriş yalnızca `https://nbamodel.app` üzerinde çalışır.
   - Giriş bağlantısı ve Google dönüşü bu adreslere izin verir.
 - **Authentication → Sign In / Providers:**
   - E-posta açık.
@@ -222,6 +295,16 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 | Morning sync Pages'i yalnızca veri yayınladığında ya da site o gün kurulmadıysa başlatır | Boş sabah çalışmaları kurulum başlatmaz |
 | Pages ve morning sync'in GitHub cron'ları kaldırıldı | Gecikmeli ve boş çalışmalar kalktı |
 
+2026-12-12/13 değişiklikleri: kapanmış sezon dosyaları yayından önce paketlenir (13.100 dosya yerine ~2.900) ve site Cloudflare Pages'e yüklenir (yalnızca değişen dosyalar, 1-2 saniye). GitHub Pages yayını geçiş dönemi boyunca aynı işte sürer.
+
+İş akışları ve secret'ları:
+
+| İş akışı | Ne zaman | Ne yapar | Kullandığı secret / değişken |
+| :--- | :--- | :--- | :--- |
+| `pages.yml` ("pages demo") | Worker'ın başlattığı snapshot ve morning sync'ten sonra, siteyi etkileyen bir push'ta (`frontend/`, `src/`, `scripts/ops/`, `config/`, iş akışının kendisi) ve elle | `demo-data` release'ini indirir; güncel sezonun kutu skorlarını ve store'unu kurar; ESPN'den yeni maçların play-by-play'ini çeker; statik API'yi dışa aktarır; Supabase'e maçları ve oranları yazar; dışa aktarımı release'e geri yükler; frontend'i derler; kapanmış sezonları paketler; Cloudflare Pages'e ve (geçiş dönemi) GitHub Pages'e yayınlar; hata olursa Telegram'a yazar | `SUPABASE_SECRET_KEY`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` (değişken), `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` |
+| `snapshot.yml` | Worker: maç öncesi iki pencere ve maç günlerinde saat başı | Maç öncesi tahminleri deftere dondurur, commit'ler; gerekirse `pages.yml`'ı başlatır (`pages_stale.py`, `https://nbamodel.app/api/site.json`'u okur) | `TELEGRAM_*` |
+| `morning-sync.yml` | Worker: gecenin son maçından 30-35 dk sonra ve 07:45 UTC | Veriyi günceller, defteri notlar, gerekirse `pages.yml`'ı başlatır (siteyi `https://nbamodel.app/api/site.json` ile kontrol eder) | `TELEGRAM_*` |
+
 Bir iş düşerse nasıl toparlanır:
 
 | Düşen | Toparlanma |
@@ -229,7 +312,7 @@ Bir iş düşerse nasıl toparlanır:
 | Worker'ın GitHub'a başlatma isteği (GitHub 5xx) | 3 saniye sonra bir kez daha denenir; maç öncesi için 10–15 dakika kala ikinci pencere de vardır. |
 | Maç öncesi snapshot | İkinci pencerede yeniden çalışır; dondurulmuş maçlar atlanır. Hata Telegram'a bildirilir. |
 | Sonuçlandırma (Worker) | Her 5 dakikada yeniden çalışır; yazılmamış sonuçlar bir sonraki çalışmada yazılır. |
-| Pages yayını | Aynı işte 30 saniye sonra bir kez daha denenir. Kurulum yine de düşerse bir sonraki snapshot çalışması (en geç saat başı ya da bir sonraki maç öncesi) siteyi defterin ya da sakatlık raporunun gerisinde görür (`site.json` içindeki `ledger_games` ve rapor özeti) ve yeni kurulum başlatır. Hata Telegram'a bildirilir. |
+| Pages yayını | Cloudflare Pages yüklemesi tek denemedir; düşerse aşağıdaki toparlanma devreye girer. GitHub Pages yayını (geçiş dönemi) aynı işte 30 saniye sonra bir kez daha denenir. Kurulum yine de düşerse bir sonraki snapshot çalışması (en geç saat başı ya da bir sonraki maç öncesi) siteyi defterin ya da sakatlık raporunun gerisinde görür (`site.json` içindeki `ledger_games` ve rapor özeti) ve yeni kurulum başlatır. Hata Telegram'a bildirilir. |
 | Gece morning sync | 07:45 UTC'deki yedek çalışma; site o gün kurulmadıysa kurulumu da başlatır. Hata Telegram'a bildirilir. |
 
 Beklenen kullanım 13 maçlı bir günde ~45–65 dakikadır (ayda ~1.500–2.000). Bu bir tahmindir; kesin değer yeni düzenle bir günlük ölçümle doğrulanmalıdır. En büyük belirsizlik, sakatlık durumlarının gün içinde kaç kez değiştiğidir.

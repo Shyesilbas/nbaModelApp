@@ -4,7 +4,7 @@ compatibility_date = "2026-12-01"
 workers_dev = true
 # Keep variables set in the dashboard across deploys (secrets are always kept).
 keep_vars = true
-# Short share links (src/share.js). nbamodel.app's DNS is on Cloudflare for this; the site itself stays on GitHub Pages.
+# Short share links (src/share.js). nbamodel.app's DNS is on Cloudflare; the site is the Pages project "nbamodel" (docs/cloud_services.md).
 routes = [{ pattern = "s.nbamodel.app", custom_domain = true }]
 
 # Every 5 minutes: GitHub workflow scheduler (src/dispatch.js, secret GITHUB_DISPATCH_TOKEN) and the

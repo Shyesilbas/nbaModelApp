@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export every read the frontend makes into static JSON files for the GitHub Pages demo.
+"""Export every read the frontend makes into static JSON files for the public static site (Cloudflare Pages).
 
 The public demo has no server: each GET the frontend sends to ``/frontend-data-api/*`` is answered
 once here, through the real FastAPI app (in-process, no network), and written to a file whose path
