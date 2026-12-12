@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, ChevronDown, Search, Stethoscope } from "lucide-react";
+import { ArrowRight, Search, Stethoscope } from "lucide-react";
 import { Card, DatePicker, EmptyState, InlineError, Input, Select, Skeleton, PageHeader, SegmentedControl } from "./common";
 import TeamLogo from "./TeamLogo";
 import PlayerPhoto from "./PlayerPhoto";
@@ -66,7 +66,6 @@ const STATUS_DOT: Record<string, string> = {
   Available: "bg-status-success",
 };
 
-const CHANGES_PREVIEW = 6;
 
 const isUncertain = (status: string) => status === "Questionable" || status === "Doubtful";
 
@@ -139,7 +138,6 @@ export default function InjuriesTab() {
   const [date, setDate] = useState<string>(todayStr);
   const [storedDays, setStoredDays] = useState<string[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
-  const [showAllChanges, setShowAllChanges] = useState(false);
   const [result, setResult] = useState<{ key: string; data?: Payload; error?: string } | null>(null);
   const [team, setTeam] = useState("");
   const [query, setQuery] = useState("");
@@ -207,6 +205,14 @@ export default function InjuriesTab() {
       return fromSt !== toSt;
     });
   }, [data]);
+
+  const changesByTeam = useMemo(() => {
+    const map: Record<string, Change[]> = {};
+    realChanges.forEach((c) => {
+      (map[c.team] ??= []).push(c);
+    });
+    return map;
+  }, [realChanges]);
 
   const all = useMemo(() => data?.players ?? [], [data]);
   const outCount = useMemo(() => all.filter((p) => p.status === "Out").length, [all]);
@@ -283,34 +289,6 @@ export default function InjuriesTab() {
         />
       ) : (
         <>
-          {/* Compact KPI Strip */}
-          {all.length > 0 && (
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <Card padding="sm" className="flex flex-col justify-between">
-                <dt className="text-xs font-medium text-text-secondary">{tr ? "Toplam kayıt" : "Total listed"}</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums text-text-primary">{all.length}</dd>
-                <p className="mt-1 text-xs tabular-nums text-text-muted">
-                  {teams.length} {tr ? "takım" : "teams"}
-                </p>
-              </Card>
-              <Card padding="sm" className="flex flex-col justify-between">
-                <dt className="text-xs font-medium text-text-secondary">{tr ? "Oynamayacak" : "Out"}</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums text-status-error-text">{outCount}</dd>
-                <p className="mt-1 text-xs text-text-muted">{tr ? "Maçta yok" : "Ruled out"}</p>
-              </Card>
-              <Card padding="sm" className="flex flex-col justify-between">
-                <dt className="text-xs font-medium text-text-secondary">{tr ? "Belirsiz" : "Uncertain"}</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums text-status-warning-text">{uncertainCount}</dd>
-                <p className="mt-1 text-xs text-text-muted">{tr ? "Belirsiz · Zayıf ihtimal" : "Questionable · Doubtful"}</p>
-              </Card>
-              <Card padding="sm" className="flex flex-col justify-between">
-                <dt className="text-xs font-medium text-text-secondary">{tr ? "Rotasyon oyuncusu" : "Rotation players"}</dt>
-                <dd className="mt-1 text-xl font-semibold tabular-nums text-text-primary">{rotationCount}</dd>
-                <p className="mt-1 text-xs text-text-muted">{tr ? "Düzenli dakika alanlar" : "Core rotation minutes"}</p>
-              </Card>
-            </dl>
-          )}
-
           {data.not_filed.length > 0 && (
             <p className="text-sm text-text-tertiary">
               <span className="text-text-secondary">
@@ -318,69 +296,6 @@ export default function InjuriesTab() {
               </span>
               <span className="tabular-nums">{data.not_filed.join(", ")}</span>
             </p>
-          )}
-
-          {realChanges.length > 0 && (
-            <Card padding="none" aria-labelledby="injury-changes">
-              <div className="flex items-baseline justify-between gap-3 px-4 pb-2 pt-4">
-                <h2 id="injury-changes" className="text-sm font-semibold text-text-primary">
-                  {t.injuries.changesTitle}
-                </h2>
-                <span className="text-xs tabular-nums text-text-tertiary">{realChanges.length}</span>
-              </div>
-              <ul className="divide-y divide-border-light">
-                {(showAllChanges ? realChanges : realChanges.slice(0, CHANGES_PREVIEW)).map((c, i) => {
-                  const pid = idFor(c.player_name);
-                  const fromSt = c.from ?? (c.steps?.[0]?.status ?? "Available");
-                  const toSt = c.to ?? (c.steps?.[c.steps.length - 1]?.status ?? "Available");
-                  return (
-                    <li
-                      key={`${c.team}-${c.player_name}-${i}`}
-                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2.5"
-                    >
-                      <button
-                        type="button"
-                        disabled={!pid}
-                        onClick={() => openPlayer(pid)}
-                        className="group flex min-w-0 cursor-pointer items-center gap-2.5 text-left disabled:cursor-default"
-                      >
-                        <PlayerPhoto playerId={pid} name={c.player_name} size={28} className="shrink-0" />
-                        <span className="min-w-0">
-                          <span className="block truncate text-sm font-medium text-text-primary group-hover:underline">
-                            {c.player_name}
-                          </span>
-                          <span className="block truncate text-xs tabular-nums text-text-tertiary">
-                            {c.matchup ? c.matchup.replace("@", " @ ") : c.team}
-                          </span>
-                        </span>
-                      </button>
-                      <span className="flex shrink-0 items-center gap-2">
-                        <StatusLabel status={fromSt} />
-                        <ArrowRight size={14} strokeWidth={1.5} className="text-text-tertiary" aria-label={t.injuries.changedTo} />
-                        <StatusLabel status={toSt} />
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-              {realChanges.length > CHANGES_PREVIEW && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllChanges((v) => !v)}
-                  className="flex w-full cursor-pointer items-center justify-center gap-1.5 border-t border-border-light px-4 py-2.5 text-sm font-medium text-text-link transition-colors duration-150 hover:text-text-linkHover"
-                >
-                  {showAllChanges
-                    ? (tr ? "Daha az göster" : "Show less")
-                    : (tr ? `Tümünü göster (${realChanges.length})` : `Show all (${realChanges.length})`)}
-                  <ChevronDown
-                    size={16}
-                    strokeWidth={1.5}
-                    className={`transition-transform ${showAllChanges ? "rotate-180" : ""}`}
-                    aria-hidden="true"
-                  />
-                </button>
-              )}
-            </Card>
           )}
 
           {/* Filter Toolbar */}
@@ -526,6 +441,41 @@ export default function InjuriesTab() {
                         );
                       })}
                     </ul>
+
+                    {(changesByTeam[teamAbbr]?.length ?? 0) > 0 && (
+                      <div className="border-t border-border-light px-4 py-3">
+                        <p className="mb-2 text-xs font-medium text-text-tertiary">
+                          {tr ? "Son rapordan beri değişiklik" : "Status changes"}
+                        </p>
+                        <ul className="space-y-1.5">
+                          {changesByTeam[teamAbbr].map((c, i) => {
+                            const pid = idFor(c.player_name);
+                            const fromSt = c.from ?? (c.steps?.[0]?.status ?? "Available");
+                            const toSt = c.to ?? (c.steps?.[c.steps.length - 1]?.status ?? "Available");
+                            return (
+                              <li
+                                key={`${c.team}-${c.player_name}-${i}`}
+                                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs"
+                              >
+                                <button
+                                  type="button"
+                                  disabled={!pid}
+                                  onClick={() => openPlayer(pid)}
+                                  className="min-w-0 truncate font-medium text-text-primary hover:underline disabled:cursor-default"
+                                >
+                                  {c.player_name}
+                                </button>
+                                <span className="flex shrink-0 items-center gap-1.5">
+                                  <StatusLabel status={fromSt} />
+                                  <ArrowRight size={12} strokeWidth={1.5} className="text-text-tertiary" aria-label={t.injuries.changedTo} />
+                                  <StatusLabel status={toSt} />
+                                </span>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </div>
+                    )}
                   </Card>
                 );
               })}

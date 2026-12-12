@@ -169,7 +169,7 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
         title={openDef ? openDef.long[tr ? 0 : 1] : ""}
         description={
           openDef
-            ? `${season} · ${tr ? "yüksek olan önde" : "highest first"}${
+            ? `${season}${
                 openDef.key === "G"
                   ? ""
                   : tr

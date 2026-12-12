@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   AlertTriangle,
   Activity,
+  ArrowLeft,
   ChevronDown,
   ChevronUp,
   Calendar,
@@ -259,9 +260,32 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
   const winnerAbbr = result?.win_probability?.predicted_winner || result?.predicted_winner;
   const winnerInfo = winnerAbbr ? getTeamInfo(winnerAbbr) : null;
 
+  const handleBackToGames = () => {
+    setHome("");
+    setAway("");
+    setDate("");
+    setResult(null);
+    setError(null);
+    setSelectorOpen(true);
+  };
+
   return (
     <div className="space-y-4">
-      <PageHeader title={t.menu.predictions} />
+      <PageHeader
+        title={t.menu.predictions}
+        actions={
+          home && away && date ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleBackToGames}
+              leftIcon={<ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />}
+            >
+              {tr ? "Maçlara dön" : "Back to games"}
+            </Button>
+          ) : undefined
+        }
+      />
 
       {loadingData ? (
         <div className="space-y-5" aria-busy="true" aria-label={t.predictions.loadingEngine}>

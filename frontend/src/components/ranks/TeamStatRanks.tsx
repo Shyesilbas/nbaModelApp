@@ -54,7 +54,6 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
   const ranks = useTeamRanks(season);
   const { data } = ranks;
   const row = data?.teams.find((t) => t.team === team) ?? null;
-  const lowerBetter = useMemo(() => new Set(data?.lower_is_better ?? []), [data]);
 
   const groups: StatRankGroup[] = useMemo(() => {
     const items = (defs: StatDef[]) =>
@@ -152,15 +151,7 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
         isOpen={openDef != null}
         onClose={() => setOpenStat(null)}
         title={openDef ? openDef.long[tr ? 0 : 1] : ""}
-        description={
-          openDef
-            ? `${season} · ${
-                lowerBetter.has(openDef.key)
-                  ? tr ? "düşük olan önde" : "lower is better"
-                  : tr ? "yüksek olan önde" : "higher is better"
-              }`
-            : ""
-        }
+        description={openDef ? season : ""}
         entries={entries}
         highlight={entries.find((e) => e.id === team) ?? null}
         onSelect={(id) => {

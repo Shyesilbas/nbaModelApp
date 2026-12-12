@@ -370,13 +370,11 @@ function CompareRow({
   s1,
   s2,
   lead,
-  lowerIsBetterHint,
 }: {
   metric: Metric;
   s1: SeasonAverages | null;
   s2: SeasonAverages | null;
   lead: 1 | 2 | null;
-  lowerIsBetterHint?: string;
 }) {
   const v1 = s1?.[metric.key] ?? null;
   const v2 = s2?.[metric.key] ?? null;
@@ -412,7 +410,7 @@ function CompareRow({
       </div>
 
       {/* Center Metric Label */}
-      <div className="text-center" title={!metric.higherIsBetter ? lowerIsBetterHint : undefined}>
+      <div className="text-center">
         <span className="inline-block text-xs font-medium text-text-secondary">
           <span className={metric.mobileLabel ? "hidden sm:inline" : undefined}>{metric.label}</span>
           {metric.mobileLabel && <span className="sm:hidden">{metric.mobileLabel}</span>}
@@ -709,7 +707,6 @@ export const PlayerCompare: React.FC<PlayerCompareProps> = ({
     { id: "shooting", label: tr ? "Şut" : "Shooting" },
   ];
 
-  const lowerIsBetterHint = tr ? "Düşük değer daha iyidir" : "Lower is better";
   const leadTooltip = tr
     ? `${LEAD_KEYS.length} ana kategoride üstünlük (PTS, REB, AST, STL, BLK, TOV, FG%, 3P%, FT%)`
     : `Lead across ${LEAD_KEYS.length} core categories (PTS, REB, AST, STL, BLK, TOV, FG%, 3P%, FT%)`;
@@ -895,7 +892,6 @@ export const PlayerCompare: React.FC<PlayerCompareProps> = ({
                           s1={s1}
                           s2={s2}
                           lead={leader(m, s1?.[m.key], s2?.[m.key])}
-                          lowerIsBetterHint={lowerIsBetterHint}
                         />
                       ))}
                     </div>

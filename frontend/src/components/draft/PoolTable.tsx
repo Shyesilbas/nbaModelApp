@@ -1,6 +1,6 @@
 import { startTransition, useDeferredValue, useMemo, useState } from "react";
 import { ArrowDown, Check, Lock, Plus, Search } from "lucide-react";
-import { Button, Card, Input, SegmentedControl } from "../common";
+import { Button, Card, Input } from "../common";
 import InjuryTag from "./InjuryTag";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
@@ -9,16 +9,8 @@ import type { DraftState } from "./useDraft";
 import { matchup, mult, multTone, num, tipTime } from "./format";
 
 type SortKey = "projected" | "avg" | "multiplier";
-type Band = "all" | "stars" | "mid" | "value";
 
 const PAGE = 30;
-
-const BANDS: Record<Band, (m: number) => boolean> = {
-  all: () => true,
-  stars: (m) => m < 1.5,
-  mid: (m) => m >= 1.5 && m < 2.2,
-  value: (m) => m >= 2.2,
-};
 
 interface Props {
   draft: DraftState;
@@ -31,7 +23,6 @@ export default function PoolTable({ draft, gameFilter, tr }: Props) {
   const { pool, gameById, gameState, inLineup, full, userId, pendingId, add } = draft;
   const [query, setQuery] = useState("");
   const deferredQuery = useDeferredValue(query);
-  const [band, setBand] = useState<Band>("all");
   const [sort, setSort] = useState<SortKey>("projected");
   const [shown, setShown] = useState(PAGE);
 
@@ -56,12 +47,11 @@ export default function PoolTable({ draft, gameFilter, tr }: Props) {
       .filter(
         ({ p, nameFold, teamLow }) =>
           (!gameFilter || p.game_id === gameFilter) &&
-          BANDS[band](p.multiplier) &&
           (!q || nameFold.includes(q) || teamLow === q),
       )
       .map(({ p }) => p)
       .sort((a, b) => value(b) - value(a) || b.avg_fp - a.avg_fp);
-  }, [indexedPool, gameFilter, band, deferredQuery, sort]);
+  }, [indexedPool, gameFilter, deferredQuery, sort]);
 
   const maxProjected = useMemo(
     () => Math.max(1, ...pool.map((p) => p.avg_fp * p.multiplier)),
@@ -85,27 +75,6 @@ export default function PoolTable({ draft, gameFilter, tr }: Props) {
 
   return (
     <section className="space-y-3">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h2 className="text-lg font-semibold text-text-primary">
-          {tr ? "Oyuncu havuzu" : "Player pool"} <span className="text-sm font-normal tabular-nums text-text-tertiary">{rows.length}</span>
-        </h2>
-        <SegmentedControl
-          ariaLabel={tr ? "Çarpan aralığı" : "Multiplier range"}
-          value={band}
-          onChange={(b) => {
-            startTransition(() => {
-              setBand(b);
-              setShown(PAGE);
-            });
-          }}
-          items={[
-            { id: "all", label: tr ? "Tümü" : "All" },
-            { id: "stars", label: tr ? "Yıldızlar" : "Stars" },
-            { id: "mid", label: tr ? "Orta" : "Mid" },
-            { id: "value", label: tr ? "Değer 2,2x+" : "Value 2.2x+" },
-          ]}
-        />
-      </div>
       <Input
         placeholder={tr ? "Oyuncu veya takım ara" : "Search player or team"}
         value={query}
