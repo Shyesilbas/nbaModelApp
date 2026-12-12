@@ -86,7 +86,10 @@ function loadBundle(path: string): Promise<Record<string, unknown>> {
 async function fetchFile<T>(relativePath: string, kind: "data" | "prediction"): Promise<T> {
   const response = await fetch(`${import.meta.env.BASE_URL}api/${relativePath}`, { cache: "no-cache" });
   if (!response.ok) throw new Error(staticUnavailableMessage(kind));
-  return (await response.json()) as T;
+  // A host that answers a missing file with an HTML page must not surface as a JSON parse error.
+  return (await response.json().catch(() => {
+    throw new Error(staticUnavailableMessage(kind));
+  })) as T;
 }
 
 export async function fetchStatic<T>(relativePath: string, kind: "data" | "prediction" = "data"): Promise<T> {
