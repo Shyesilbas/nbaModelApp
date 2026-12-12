@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { Camera, Check, Copy, Download, Link2, MessageCircle, Share2 } from "lucide-react";
+import { Check, Copy, Download, Link2, Share2 } from "lucide-react";
 import { useLanguage } from "../../context/useLanguage";
 import { useTheme } from "../../context/useTheme";
 import {
   buildRedditSubmitUrl,
   buildShareMeta,
   buildTwitterIntentUrl,
+  buildTelegramShareUrl,
   buildWhatsAppShareUrl,
   renderShareCardBlob,
   type ShareCardPayload,
   type ShareFormat,
 } from "../../lib/shareCard";
+import { BrandIcon } from "./BrandIcon";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
 import { Skeleton } from "./Skeleton";
@@ -204,21 +206,22 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
         </div>
 
         {/* Social share channels */}
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           <Button
             variant="secondary"
             size="sm"
             onClick={() => meta && openExternal(buildTwitterIntentUrl(meta))}
             disabled={!meta}
+            leftIcon={<BrandIcon name="x" />}
           >
-            X (Twitter)
+            X
           </Button>
           <Button
             variant="secondary"
             size="sm"
             onClick={handleInstagram}
             disabled={!active}
-            leftIcon={<Camera size={14} strokeWidth={1.75} />}
+            leftIcon={<BrandIcon name="instagram" />}
           >
             Instagram
           </Button>
@@ -227,6 +230,7 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
             size="sm"
             onClick={() => meta && openExternal(buildRedditSubmitUrl(meta))}
             disabled={!meta}
+            leftIcon={<BrandIcon name="reddit" />}
           >
             Reddit
           </Button>
@@ -235,9 +239,18 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
             size="sm"
             onClick={() => meta && openExternal(buildWhatsAppShareUrl(meta))}
             disabled={!meta}
-            leftIcon={<MessageCircle size={14} strokeWidth={1.75} />}
+            leftIcon={<BrandIcon name="whatsapp" />}
           >
             WhatsApp
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => meta && openExternal(buildTelegramShareUrl(meta))}
+            disabled={!meta}
+            leftIcon={<BrandIcon name="telegram" />}
+          >
+            Telegram
           </Button>
         </div>
 

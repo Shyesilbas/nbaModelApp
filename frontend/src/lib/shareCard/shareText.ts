@@ -138,6 +138,11 @@ export function buildRedditSubmitUrl(meta: ShareMeta): string {
   return `https://www.reddit.com/submit?${params.toString()}`;
 }
 
+export function buildTelegramShareUrl(meta: ShareMeta): string {
+  const params = new URLSearchParams({ url: meta.url, text: meta.text });
+  return `https://t.me/share/url?${params.toString()}`;
+}
+
 export function buildWhatsAppShareUrl(meta: ShareMeta): string {
   const params = new URLSearchParams({
     text: `${meta.text}\n${meta.url}`,
