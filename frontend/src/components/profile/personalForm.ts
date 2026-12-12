@@ -48,13 +48,20 @@ export interface PickRecord {
   won: number;
   lost: number;
   coins: number;
+  /** Average odds of the picks that won and of those that lost (null when there are none). */
+  wonOdds: number | null;
+  lostOdds: number | null;
 }
+
+const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
 
 function pickRecord(list: { r: BetHistoryRow; won: boolean }[]): PickRecord {
   return {
     won: list.filter((x) => x.won).length,
     lost: list.filter((x) => !x.won).length,
     coins: list.reduce((s, x) => s + pickCoins(x.r, x.won), 0),
+    wonOdds: avg(list.filter((x) => x.won).map((x) => x.r.odds)),
+    lostOdds: avg(list.filter((x) => !x.won).map((x) => x.r.odds)),
   };
 }
 

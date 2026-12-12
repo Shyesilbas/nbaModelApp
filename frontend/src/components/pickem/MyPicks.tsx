@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronUp, ListChecks } from "lucide-react";
 import { Button, Card, EmptyState, InlineError, SegmentedControl, Skeleton } from "../common";
 import TeamLogo from "../TeamLogo";
-import { fmtLine, historyKey, pickStatusOf, type BetHistoryRow, type PickStatus } from "../../api/pickem";
+import { fmtLine, historyKey, pickPayout, pickStatusOf, type BetHistoryRow, type PickStatus } from "../../api/pickem";
 import { getTeamShortName, TEAM_NAME_BY_ABBR } from "../../lib/nbaTeams";
 import { useLanguage } from "../../context/useLanguage";
 
@@ -201,7 +201,7 @@ export function MyPicks({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {visible.map(({ row: r, status: st }) => {
-          const payout = Math.floor(r.stake * r.odds);
+          const payout = pickPayout(r.stake, r.odds);
           const scored = r.home_score != null && r.away_score != null;
           const awayWon = r.winner === r.away;
           const homeWon = r.winner === r.home;

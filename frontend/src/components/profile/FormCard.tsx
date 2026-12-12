@@ -46,6 +46,7 @@ export function FormCard({ data, tr, onOpenPlayer }: Props) {
       "-"
     );
   const count = (n: number, any: boolean): Cell => (any ? int(n) : "-");
+  const odds = (n: number | null): Cell => (n == null ? "-" : n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
   if (!data) {
     return (
@@ -82,6 +83,8 @@ export function FormCard({ data, tr, onOpenPlayer }: Props) {
     return [
       [tr ? "Doğru-yanlış" : "Won-lost", ...cols.map((r) => (any(r) ? `${r.won}-${r.lost}` : "-"))] as Row,
       [tr ? "İsabet" : "Hit rate", ...cols.map(rate)] as Row,
+      [tr ? "Ort. oran, tutan" : "Avg odds, won", ...cols.map((r) => odds(r.wonOdds))] as Row,
+      [tr ? "Ort. oran, yatan" : "Avg odds, lost", ...cols.map((r) => odds(r.lostOdds))] as Row,
       ["Coin", ...cols.map((r) => coins(r.coins, any(r)))] as Row,
     ];
   };
