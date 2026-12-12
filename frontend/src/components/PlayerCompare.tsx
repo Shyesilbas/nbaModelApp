@@ -104,7 +104,15 @@ const foldText = (s: string): string =>
     .toLowerCase()
     .trim();
 
-const getPlayerTeamAbbr = (p?: PlayerProfile, avgs?: SeasonAverages | null): string | null => {
+const getPlayerTeamAbbr = (
+  p?: PlayerProfile,
+  avgs?: SeasonAverages | null,
+  season?: string
+): string | null => {
+  if (season === CURRENT_SEASON) {
+    const cur = p?.CURRENT_TEAM || p?.CURRENT_TEAM_ABBREVIATION;
+    if (cur) return cur;
+  }
   if (avgs?.teams && avgs.teams.length > 0) return avgs.teams[avgs.teams.length - 1];
   return p?.CURRENT_TEAM || p?.CURRENT_TEAM_ABBREVIATION || null;
 };
@@ -198,9 +206,15 @@ function PlayerCompareCard({
     setQuery("");
   };
 
-  const teamAbbr = getPlayerTeamAbbr(player, avgs);
+  const teamAbbr = getPlayerTeamAbbr(player, avgs, season);
   const teamName = teamAbbr && isKnownTeamAbbr(teamAbbr) ? TEAM_NAME_BY_ABBR[teamAbbr] : teamAbbr;
-  const multiTeamLabel = avgs?.teams && avgs.teams.length > 1 ? avgs.teams.join(" / ") : null;
+  const seasonTeams =
+    avgs?.teams && avgs.teams.length > 0
+      ? teamAbbr && avgs.teams[avgs.teams.length - 1] !== teamAbbr
+        ? [...avgs.teams, teamAbbr]
+        : avgs.teams
+      : [];
+  const multiTeamLabel = seasonTeams.length > 1 ? seasonTeams.join(" / ") : null;
 
   return (
     <Card
@@ -323,7 +337,7 @@ function PlayerCompareCard({
             ) : (
               results.map((p) => {
                 const pAvg = seasonAverages[String(p.PLAYER_ID)]?.[season];
-                const pTeam = getPlayerTeamAbbr(p, pAvg);
+                const pTeam = getPlayerTeamAbbr(p, pAvg, season);
                 const pPos = p.OFFICIAL_POSITION || p.POSITION_GROUP;
                 const subMeta = [
                   pPos,

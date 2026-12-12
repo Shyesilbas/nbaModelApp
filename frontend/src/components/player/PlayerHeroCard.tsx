@@ -136,7 +136,18 @@ export default function PlayerHeroCard({
 }: PlayerHeroCardProps) {
   const { language } = useLanguage();
   const tr = language === "tr";
-  const teams = avgs?.teams && avgs.teams.length > 0 ? avgs.teams : player.CURRENT_TEAM ? [player.CURRENT_TEAM] : [];
+  const playedTeams = avgs?.teams ?? [];
+  const seasonTeam = teamFor(season);
+  const teams =
+    playedTeams.length > 0
+      ? seasonTeam && playedTeams[playedTeams.length - 1] !== seasonTeam
+        ? [...playedTeams, seasonTeam]
+        : playedTeams
+      : seasonTeam
+        ? [seasonTeam]
+        : player.CURRENT_TEAM
+          ? [player.CURRENT_TEAM]
+          : [];
   const bio = [
     { label: tr ? "Boy" : "Height", value: formatHeight(player.HEIGHT) || null },
     { label: tr ? "Kilo" : "Weight", value: player.WEIGHT ? `${player.WEIGHT} lbs` : null },

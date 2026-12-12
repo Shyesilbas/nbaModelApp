@@ -11,6 +11,7 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { loadPrivateApi } from "../lib/dataCache";
+import { CURRENT_SEASON } from "../lib/constants";
 import { TEAM_NAME_BY_ABBR, getTeamShortName, isKnownTeamAbbr } from "../lib/nbaTeams";
 import { updateUrlRoute, parseUrlRoute } from "../lib/router";
 import PlayerPhoto from "./PlayerPhoto";
@@ -771,7 +772,11 @@ function DiscoveryGrid({
       profiles.flatMap((p) => {
         const a = averagesData[String(p.PLAYER_ID)]?.[season];
         if (!qualifiesForLeaders(a)) return [];
-        return [{ p, a, team: a.teams?.[a.teams.length - 1] ?? p.CURRENT_TEAM ?? null }];
+        const rowTeam =
+          season === CURRENT_SEASON && p.CURRENT_TEAM
+            ? p.CURRENT_TEAM
+            : a.teams?.[a.teams.length - 1] ?? p.CURRENT_TEAM ?? null;
+        return [{ p, a, team: rowTeam }];
       }),
     [profiles, averagesData, season]
   );

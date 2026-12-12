@@ -3,6 +3,7 @@ import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import { InlineError, Skeleton, Tabs } from "../common";
 import { loadPrivateApi } from "../../lib/dataCache";
+import { CURRENT_SEASON } from "../../lib/constants";
 import { useLanguage } from "../../context/useLanguage";
 import type { PlayerProfile, SeasonAverages } from "../player/types";
 
@@ -62,7 +63,11 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
         if (!a || a.games_total <= 0 || a.games_played < Math.ceil(MIN_GP_RATIO * a.games_total)) return [];
         const value = a[stat];
         if (value == null) return [];
-        return [{ p, value, team: a.teams?.[a.teams.length - 1] ?? p.CURRENT_TEAM ?? null }];
+        const leaderTeam =
+          season === CURRENT_SEASON && p.CURRENT_TEAM
+            ? p.CURRENT_TEAM
+            : a.teams?.[a.teams.length - 1] ?? p.CURRENT_TEAM ?? null;
+        return [{ p, value, team: leaderTeam }];
       })
       .sort((x, y) => y.value - x.value)
       .slice(0, TOP_N);
