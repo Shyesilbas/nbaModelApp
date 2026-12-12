@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ListChecks } from "lucide-react";
-import { EmptyState, InlineError, Modal, Skeleton } from "../common";
+import { EmptyState, InlineError, Modal, ShareButton, Skeleton } from "../common";
 import PlayerPhoto from "../PlayerPhoto";
 import { fetchMyStatPickDayDetail, type StatPickDayPlayer, type StatPickDaySummary } from "../../api/statPick";
 import { TARGET_LABEL } from "../statpick/labels";
@@ -150,19 +150,44 @@ export function StatPickDayModal({ userId, daySummary, tr, onClose, onOpenPlayer
             })}
           </ul>
 
-          {daySummary && daySummary.hits != null && (
-            <div className="mt-2 flex items-center justify-between border-t border-border-light pt-3 text-sm tabular-nums">
-              <span className="font-medium text-text-secondary">{tr ? "Gün sonucu" : "Day result"}</span>
-              <div className="flex items-baseline gap-3">
-                <span className="text-text-primary">
-                  {daySummary.hits}/{daySummary.picks} {tr ? "tuttu" : "hit"}
-                </span>
-                {daySummary.coins != null && daySummary.coins > 0 && (
-                  <span className="text-xs font-semibold text-status-success-text">
-                    +{daySummary.coins.toLocaleString(locale)} coin
-                  </span>
+          {daySummary && (
+            <div className="mt-2 flex items-center justify-between gap-3 border-t border-border-light pt-3 text-sm tabular-nums">
+              <div className="flex items-center gap-3">
+                <ShareButton
+                  getPayload={() => ({
+                    kind: "stat-pick",
+                    dateLabel,
+                    picks: current.players.map((p) => ({
+                      statLabel: TARGET_LABEL[p.stat][tr ? 0 : 1],
+                      playerId: p.player_id,
+                      playerName: p.name,
+                      team: p.team,
+                      target: p.target,
+                      multiplier: p.multiplier,
+                      actual: p.value,
+                      hit: p.hit,
+                    })),
+                    hits: daySummary.hits,
+                    totalPicks: daySummary.picks,
+                    coins: daySummary.coins,
+                  })}
+                />
+                {daySummary.hits != null && (
+                  <span className="font-medium text-text-secondary">{tr ? "Gün sonucu" : "Day result"}</span>
                 )}
               </div>
+              {daySummary.hits != null && (
+                <div className="flex items-baseline gap-3">
+                  <span className="text-text-primary">
+                    {daySummary.hits}/{daySummary.picks} {tr ? "tuttu" : "hit"}
+                  </span>
+                  {daySummary.coins != null && daySummary.coins > 0 && (
+                    <span className="text-xs font-semibold text-status-success-text">
+                      +{daySummary.coins.toLocaleString(locale)} coin
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

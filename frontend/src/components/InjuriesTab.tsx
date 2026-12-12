@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Search, Stethoscope } from "lucide-react";
-import { Card, DatePicker, EmptyState, InlineError, Input, Select, Skeleton, PageHeader, SegmentedControl } from "./common";
+import { Card, DatePicker, EmptyState, InlineError, Input, Select, Skeleton, PageHeader } from "./common";
 import TeamLogo from "./TeamLogo";
 import PlayerPhoto from "./PlayerPhoto";
 import { loadPrivateApi, loadPrivateApiFresh } from "../lib/dataCache";
@@ -34,15 +34,6 @@ type Change = {
   steps?: { status: string | null; at: string }[];
 };
 
-type Returned = {
-  team: string;
-  player_name: string;
-  listed_from: string;
-  listed_to: string;
-  returned_on: string;
-  games_missed: number;
-};
-
 type Payload = {
   season: string;
   date: string;
@@ -51,11 +42,8 @@ type Payload = {
   not_filed: string[];
   players: InjuredPlayer[];
   changes: Change[];
-  recent_returns: Returned[];
   stored_days: string[];
 };
-
-type StatusFilter = "all" | "out" | "uncertain";
 
 // Status reads as a small colored dot plus plain text; the dot carries the color, not a box.
 const STATUS_DOT: Record<string, string> = {
@@ -141,8 +129,6 @@ export default function InjuriesTab() {
   const [result, setResult] = useState<{ key: string; data?: Payload; error?: string } | null>(null);
   const [team, setTeam] = useState("");
   const [query, setQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
-  const [rotationOnly, setRotationOnly] = useState(false);
 
   const requestKey = `${date}|${reloadKey}`;
 
@@ -215,21 +201,15 @@ export default function InjuriesTab() {
   }, [realChanges]);
 
   const all = useMemo(() => data?.players ?? [], [data]);
-  const outCount = useMemo(() => all.filter((p) => p.status === "Out").length, [all]);
-  const uncertainCount = useMemo(() => all.filter((p) => isUncertain(p.status)).length, [all]);
-  const rotationCount = useMemo(() => all.filter((p) => p.rotation).length, [all]);
 
   const players = useMemo(() => {
     const q = query.trim().toLowerCase();
     return all.filter((p) => {
       if (team && p.team !== team) return false;
-      if (rotationOnly && !p.rotation) return false;
-      if (statusFilter === "out" && p.status !== "Out") return false;
-      if (statusFilter === "uncertain" && !isUncertain(p.status)) return false;
       if (q && !p.player_name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [all, team, query, statusFilter, rotationOnly]);
+  }, [all, team, query]);
 
   const teams = useMemo(() => Array.from(new Set(all.map((p) => p.team))).sort(), [all]);
 
@@ -244,15 +224,7 @@ export default function InjuriesTab() {
   const resetFilters = () => {
     setQuery("");
     setTeam("");
-    setStatusFilter("all");
-    setRotationOnly(false);
   };
-
-  const filters: { id: StatusFilter; label: string; count: number }[] = [
-    { id: "all", label: t.common.all, count: all.length },
-    { id: "out", label: tr ? "Oynamayacak" : "Out", count: outCount },
-    { id: "uncertain", label: tr ? "Belirsiz" : "Uncertain", count: uncertainCount },
-  ];
 
   return (
     <div className="space-y-4">
@@ -324,24 +296,6 @@ export default function InjuriesTab() {
                 ))}
               </Select>
             </div>
-            <SegmentedControl
-              ariaLabel={tr ? "Durum filtresi" : "Status filter"}
-              value={statusFilter}
-              onChange={setStatusFilter}
-              items={filters}
-            />
-            <button
-              type="button"
-              aria-pressed={rotationOnly}
-              onClick={() => setRotationOnly((v) => !v)}
-              className={`h-9 cursor-pointer rounded border px-3 text-sm font-medium tabular-nums transition-colors duration-150 ${
-                rotationOnly
-                  ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
-                  : "border-border bg-background-primary text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              {tr ? "Sadece rotasyon" : "Rotation only"} <span className={rotationOnly ? "" : "text-text-tertiary"}>{rotationCount}</span>
-            </button>
           </div>
 
           {all.length === 0 ? (
@@ -480,55 +434,6 @@ export default function InjuriesTab() {
                 );
               })}
             </div>
-          )}
-
-          {data.recent_returns.length > 0 && (
-            <Card padding="none" className="overflow-hidden">
-              <div className="border-b border-border-light px-4 py-2.5" title={t.injuries.returnsSubtitle}>
-                <h2 className="text-sm font-semibold text-text-primary">{t.injuries.returnsTitle}</h2>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-background-secondary text-xs text-text-secondary">
-                    <tr>
-                      <th scope="col" className="px-3 py-2 sm:px-4 font-medium">{t.common.player}</th>
-                      <th scope="col" className="px-3 py-2 sm:px-4 font-medium">{tr ? "Dönüş tarihi" : "Return date"}</th>
-                      <th scope="col" className="hidden px-3 py-2 sm:px-4 font-medium sm:table-cell">{tr ? "Sakatlık dönemi" : "Injury period"}</th>
-                      <th scope="col" className="px-3 py-2 sm:px-4 text-right font-medium">{tr ? "Kaçırılan" : "Missed"}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-light">
-                    {data.recent_returns.map((r) => {
-                      const pid = idFor(r.player_name);
-                      return (
-                        <tr key={`${r.team}-${r.player_name}`} className="transition-colors hover:bg-background-tertiary">
-                          <td className="px-3 py-2 sm:whitespace-nowrap sm:px-4">
-                            <button
-                              type="button"
-                              disabled={!pid}
-                              onClick={() => openPlayer(pid)}
-                              className="group inline-flex cursor-pointer items-center gap-2.5 text-left disabled:cursor-default"
-                            >
-                              <PlayerPhoto playerId={pid} name={r.player_name} size={28} className="hidden shrink-0 sm:block" />
-                              <span className="font-medium leading-tight text-text-primary group-hover:underline">{r.player_name} <span className="text-xs font-normal text-text-muted">{r.team}</span></span>
-                            </button>
-                          </td>
-                          <td className="px-3 py-2 tabular-nums text-text-secondary sm:whitespace-nowrap sm:px-4">
-                            {formatDate(r.returned_on)}
-                          </td>
-                          <td className="hidden whitespace-nowrap px-3 py-2 sm:px-4 tabular-nums text-text-secondary sm:table-cell">
-                            {formatDate(r.listed_from)} – {formatDate(r.listed_to)}
-                          </td>
-                          <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-text-secondary sm:px-4">
-                            {r.games_missed}<span className="hidden sm:inline"> {tr ? "maç" : "games"}</span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
           )}
         </>
       )}

@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 import TeamLogo from "./TeamLogo";
-import { Button, DatePicker, EmptyState, InlineError, Input, Skeleton, PageHeader, Tabs } from "./common";
+import { Button, DatePicker, EmptyState, InlineError, Input, Skeleton, PageHeader, ShareButton, Tabs } from "./common";
 import {
   normalizeGameFullPrediction,
   predictGameFull,
@@ -275,14 +275,32 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
         title={t.menu.predictions}
         actions={
           home && away && date ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleBackToGames}
-              leftIcon={<ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />}
-            >
-              {tr ? "Maçlara dön" : "Back to games"}
-            </Button>
+            <div className="flex items-center gap-2">
+              {result && result.win_probability && !result.win_probability.error && (
+                <ShareButton
+                  getPayload={() => ({
+                    kind: "model-prediction",
+                    dateLabel: formatDate(date),
+                    awayTeam: away,
+                    homeTeam: home,
+                    awayName: awayInfo.name,
+                    homeName: homeInfo.name,
+                    homeWinProb: result.win_probability?.home_win_probability ?? 0.5,
+                    awayWinProb: result.win_probability?.away_win_probability ?? 0.5,
+                    predHomeScore: result.score_prediction?.predicted_home_score ?? 110,
+                    predAwayScore: result.score_prediction?.predicted_away_score ?? 108,
+                  })}
+                />
+              )}
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={handleBackToGames}
+                leftIcon={<ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />}
+              >
+                {tr ? "Maçlara dön" : "Back to games"}
+              </Button>
+            </div>
           ) : undefined
         }
       />

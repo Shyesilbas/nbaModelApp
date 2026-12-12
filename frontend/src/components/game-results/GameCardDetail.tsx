@@ -26,7 +26,7 @@ import { HighlightsTab, type PbpData } from "./HighlightsTab";
 import { PlayByPlayTab } from "./PlayByPlayTab";
 import { FinishedModelSummary } from "./FinishedModelSummary";
 import { loadFinishedEspnGame, matchEspnAthleteId } from "../../lib/finishedEspn";
-import { Button, Badge, Card, EmptyState, InlineError, LiveScore, Skeleton, Tabs } from "../common";
+import { Button, Badge, Card, EmptyState, InlineError, LiveScore, ShareButton, Skeleton, Tabs } from "../common";
 import { loadPrivateApi, loadPrivateApiFresh } from "../../lib/dataCache";
 import { updateUrlRoute } from "../../lib/router";
 import PlayerPhoto from "../PlayerPhoto";
@@ -40,6 +40,7 @@ import { LiveShotChart } from "../live/LiveShotChart";
 import { LiveStatusLabel } from "../live/LiveStatusLabel";
 import { WinProbabilityChart } from "../live/WinProbabilityChart";
 import { buildFeed } from "../live/feed";
+import { statusText } from "../live/playText";
 import { GamePredictionPanel } from "../prediction/GamePredictionPanel";
 import { GamePickTab } from "../pickem/GamePickTab";
 import { buildLiveBox, nbaIdResolver } from "../live/liveBox";
@@ -640,6 +641,41 @@ export function GameCardDetail({
           </div>
           <div className="flex items-center gap-2">
             {live && <span className="text-xs text-text-tertiary">{live.note}</span>}
+            {(isCompleted || isLive) && (
+              <ShareButton
+                className="h-7 px-2.5 text-xs"
+                getPayload={() => {
+                  const awayAbbr = game.AWAY_TEAM_ABBREVIATION ?? "";
+                  const homeAbbr = game.HOME_TEAM_ABBREVIATION ?? "";
+                  const qs =
+                    awayQS && homeQS && awayQS.length > 0 && homeQS.length > 0
+                      ? Array.from({ length: Math.min(awayQS.length, homeQS.length) }, (_, idx) => ({
+                          label: idx < 4 ? `Q${idx + 1}` : `OT${idx - 3}`,
+                          away: awayQS[idx],
+                          home: homeQS[idx],
+                        }))
+                      : undefined;
+                  return {
+                    kind: "game-score",
+                    dateLabel: formatDate(game.GAME_DATE),
+                    statusLabel: isLive && lv
+                      ? statusText(lv.status, language === "tr")
+                      : language === "tr"
+                        ? "Maç Sonu"
+                        : "Final",
+                    awayTeam: awayAbbr,
+                    homeTeam: homeAbbr,
+                    awayName: teamFull(awayAbbr, game.AWAY_TEAM_NAME),
+                    homeName: teamFull(homeAbbr, game.HOME_TEAM_NAME),
+                    awayScore: Number(awayScore) || 0,
+                    homeScore: Number(homeScore) || 0,
+                    awayRecord: awayRecord ?? null,
+                    homeRecord: homeRecord ?? null,
+                    quarters: qs,
+                  };
+                }}
+              />
+            )}
             {canRefresh && !isLive && (
               <Button
                 variant="secondary"

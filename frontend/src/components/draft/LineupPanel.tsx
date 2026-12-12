@@ -1,5 +1,5 @@
 import { Lock, Plus, UserPlus, X } from "lucide-react";
-import { Button, Card } from "../common";
+import { Button, Card, ShareButton } from "../common";
 import InjuryTag from "./InjuryTag";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
@@ -45,11 +45,45 @@ export default function LineupPanel({ draft, tr }: Props) {
   return (
     <Card padding="none">
       <div className="p-5">
-        <div className="flex items-baseline justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-text-primary">{tr ? "Kadrom" : "My lineup"}</h2>
-          <span className="text-sm tabular-nums text-text-secondary">
-            {slots.length}/{LINEUP_SIZE}
-          </span>
+          <div className="flex items-center gap-2">
+            {slots.length > 0 && (
+              <ShareButton
+                compact
+                getPayload={() => {
+                  const dayStr = draft.days[draft.dayKey];
+                  const locale = tr ? "tr-TR" : "en-US";
+                  const dateLabel = new Intl.DateTimeFormat(locale, {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                    timeZone: "UTC",
+                  }).format(new Date(`${dayStr}T12:00:00Z`));
+                  const myBoardIdx = draft.board.findIndex((b) => b.user_id === userId);
+                  return {
+                    kind: "draft",
+                    dateLabel,
+                    players: slots.map((s) => ({
+                      playerId: s.entry.player_id,
+                      name: s.player?.name ?? String(s.entry.player_id),
+                      team: s.player?.team ?? "",
+                      matchup: s.player ? matchup(s.player.team, gameById.get(s.entry.game_id)) : undefined,
+                      multiplier: s.entry.multiplier,
+                      weighted: started ? s.points : null,
+                      fp: started ? (s.entry.multiplier > 0 ? s.points / s.entry.multiplier : s.points) : null,
+                    })),
+                    totalPoints: started ? total : null,
+                    rank: myBoardIdx >= 0 ? myBoardIdx + 1 : null,
+                    entrants: draft.board.length > 0 ? draft.board.length : null,
+                  };
+                }}
+              />
+            )}
+            <span className="text-sm tabular-nums text-text-secondary">
+              {slots.length}/{LINEUP_SIZE}
+            </span>
+          </div>
         </div>
         <div className="mt-3 flex items-end justify-between gap-4">
           <div>

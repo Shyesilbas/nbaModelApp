@@ -1,5 +1,5 @@
 import { Check, Lock, Plus, UserPlus, X } from "lucide-react";
-import { Button, Card } from "../common";
+import { Button, Card, ShareButton } from "../common";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import InjuryTag from "../draft/InjuryTag";
@@ -50,14 +50,48 @@ export default function PicksCard({ sp, active, onSelect, tr }: Props) {
   return (
     <Card padding="none">
       <div className="p-5">
-        <div className="flex items-baseline justify-between gap-3">
+        <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-text-primary">{tr ? "Seçimlerim" : "My picks"}</h2>
           {userId && (
-            <span className="text-sm tabular-nums text-text-secondary">
-              {started || result
-                ? `${result?.hits ?? hits}/${result?.picks ?? picked} ${tr ? "tuttu" : "hit"}`
-                : `${picked}/4 ${tr ? "seçildi" : "picked"}`}
-            </span>
+            <div className="flex items-center gap-2">
+              {picked > 0 && (
+                <ShareButton
+                  compact
+                  getPayload={() => {
+                    const dayStr = sp.days[sp.dayKey];
+                    const locale = tr ? "tr-TR" : "en-US";
+                    const dateLabel = new Intl.DateTimeFormat(locale, {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                      timeZone: "UTC",
+                    }).format(new Date(`${dayStr}T12:00:00Z`));
+                    return {
+                      kind: "stat-pick",
+                      dateLabel,
+                      picks: pickedRows.map((r) => ({
+                        statLabel: TARGET_LABEL[r.stat][tr ? 0 : 1],
+                        playerId: r.pick!.player_id,
+                        playerName: r.player?.name ?? String(r.pick!.player_id),
+                        team: r.player?.team ?? "",
+                        target: r.target,
+                        multiplier: r.multiplier,
+                        actual: r.value,
+                        hit: r.status === "hit" ? true : r.status === "miss" ? false : null,
+                      })),
+                      hits: result?.hits ?? (started ? hits : null),
+                      totalPicks: result?.picks ?? picked,
+                      coins: result?.coins ?? null,
+                    };
+                  }}
+                />
+              )}
+              <span className="text-sm tabular-nums text-text-secondary">
+                {started || result
+                  ? `${result?.hits ?? hits}/${result?.picks ?? picked} ${tr ? "tuttu" : "hit"}`
+                  : `${picked}/4 ${tr ? "seçildi" : "picked"}`}
+              </span>
+            </div>
           )}
         </div>
         {userId ? (

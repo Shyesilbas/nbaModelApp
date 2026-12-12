@@ -13,6 +13,7 @@ import { keyStatus, settle } from "./settle.js";
 export { LiveHub } from "./hub.js";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
+const IMAGE_HOSTS = new Set(["a.espncdn.com", "cdn.nba.com", "ak-static.cms.nba.com"]);
 const CACHE_SECONDS = 3;
 const FINAL_CACHE_SECONDS = 604800; // 7 days for finished-game ESPN payloads (?final=1), cached apart from live ones
 const ALLOWED_ORIGINS = [
@@ -70,6 +71,25 @@ export default {
       }
       const hub = env.LIVE_HUB.get(env.LIVE_HUB.idFromName("hub"));
       return hub.fetch(request);
+    }
+    if (url.pathname === "/img") {
+      const target = url.searchParams.get("url");
+      let parsed;
+      try {
+        parsed = target ? new URL(target) : null;
+      } catch {
+        parsed = null;
+      }
+      if (!parsed || parsed.protocol !== "https:" || !IMAGE_HOSTS.has(parsed.hostname)) {
+        return new Response("Invalid image host", { status: 400, headers });
+      }
+      const res = await fetch(parsed.toString(), {
+        cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": FINAL_CACHE_SECONDS, "400-599": 0 } },
+      });
+      const out = new Response(res.body, res);
+      for (const [k, v] of Object.entries(headers)) out.headers.set(k, v);
+      out.headers.set("Cache-Control", res.ok ? `public, max-age=${FINAL_CACHE_SECONDS}` : "no-store");
+      return out;
     }
     if (url.pathname !== "/espn/scoreboard" && url.pathname !== "/espn/summary") {
       return new Response("Not found", { status: 404, headers });

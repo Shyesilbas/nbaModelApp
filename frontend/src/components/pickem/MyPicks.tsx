@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronUp, ListChecks } from "lucide-react";
-import { Button, Card, EmptyState, InlineError, SegmentedControl, Skeleton } from "../common";
+import { Button, Card, EmptyState, InlineError, SegmentedControl, ShareButton, Skeleton } from "../common";
 import TeamLogo from "../TeamLogo";
 import { fmtLine, historyKey, pickPayout, pickStatusOf, type BetHistoryRow, type PickStatus } from "../../api/pickem";
 import { getTeamShortName, TEAM_NAME_BY_ABBR } from "../../lib/nbaTeams";
@@ -214,10 +214,33 @@ export function MyPicks({
 
               <div className="flex items-center justify-between gap-2 border-b border-border-light px-3.5 py-2 text-xs">
                 <span className="tabular-nums text-text-tertiary">{dateFmt.format(new Date(r.start_utc))}</span>
-                <span className={`inline-flex items-center gap-1.5 font-medium ${STATUS_TEXT[st]}`}>
-                  <span className={`h-1.5 w-1.5 rounded-full ${DOT[st]}`} aria-hidden="true" />
-                  {statusLabel[st]}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className={`inline-flex items-center gap-1.5 font-medium ${STATUS_TEXT[st]}`}>
+                    <span className={`h-1.5 w-1.5 rounded-full ${DOT[st]}`} aria-hidden="true" />
+                    {statusLabel[st]}
+                  </span>
+                  <ShareButton
+                    compact
+                    className="!h-6 !px-1.5"
+                    getPayload={() => ({
+                      kind: "pickem",
+                      dateLabel: dateFmt.format(new Date(r.start_utc)),
+                      awayTeam: r.away,
+                      homeTeam: r.home,
+                      awayName: fullTeamName(r.away),
+                      homeName: fullTeamName(r.home),
+                      market: r.market === "spread" ? "spread" : "winner",
+                      pickedTeamAbbr: r.pick,
+                      pickedTeamName: fullTeamName(r.pick),
+                      line: r.line ?? null,
+                      odds: r.odds,
+                      stake: r.stake,
+                      payout: st === "won" ? payout : null,
+                      status: st === "won" ? "won" : st === "lost" ? "lost" : "pending",
+                      finalScore: scored ? `${r.away_score} - ${r.home_score}` : null,
+                    })}
+                  />
+                </div>
               </div>
 
               <div className="flex items-center justify-between gap-2 px-3.5 py-3">

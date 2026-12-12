@@ -15,3 +15,4 @@ export * from "./ErrorBoundary";
 export * from "./DatePicker";
 export * from "./LanguageToggle";
 export * from "./LiveScore";
+export * from "./ShareModal";

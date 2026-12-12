@@ -6,7 +6,7 @@ import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../lib/nbaTeams";
 import { updateUrlRoute } from "../lib/router";
 import PlayerPhoto from "./PlayerPhoto";
 import TeamLogo from "./TeamLogo";
-import { Button, Card, EmptyState, InlineError, Select, Skeleton, PageHeader, SegmentedControl } from "./common";
+import { Button, Card, EmptyState, InlineError, Select, Skeleton, PageHeader, SegmentedControl, ShareButton } from "./common";
 import { useLanguage } from "../context/useLanguage";
 
 interface PlayerProfile {
@@ -731,6 +731,45 @@ export const PlayerCompare: React.FC<PlayerCompareProps> = ({
         <PageHeader title={t.compare.title} subtitle={t.compare.subtitle} />
 
         <div className="flex shrink-0 items-center gap-2">
+          {p1 && p2 && bothHaveData && (
+            <ShareButton
+              className="h-9"
+              getPayload={() => {
+                const shareKeys: MetricKey[] = ["PTS", "REB", "AST", "STL", "BLK", "FG_PCT", "FG3_PCT", "MIN"];
+                const rows = shareKeys
+                  .map((k) => metricByKey.get(k))
+                  .filter((m): m is Metric => Boolean(m))
+                  .map((m) => {
+                    const v1 = s1?.[m.key];
+                    const v2 = s2?.[m.key];
+                    const w = leader(m, v1, v2);
+                    return {
+                      label: m.label,
+                      v1: v1 != null ? m.format(v1) : "—",
+                      v2: v2 != null ? m.format(v2) : "—",
+                      winner: (w === 1 ? 1 : w === 2 ? 2 : 0) as 0 | 1 | 2,
+                    };
+                  });
+                return {
+                  kind: "player-compare",
+                  season,
+                  p1: {
+                    playerId: p1.PLAYER_ID,
+                    name: p1.PLAYER_NAME,
+                    team: getPlayerTeamAbbr(p1, s1, season) ?? "",
+                    wins: lead.a,
+                  },
+                  p2: {
+                    playerId: p2.PLAYER_ID,
+                    name: p2.PLAYER_NAME,
+                    team: getPlayerTeamAbbr(p2, s2, season) ?? "",
+                    wins: lead.b,
+                  },
+                  rows,
+                };
+              }}
+            />
+          )}
           {p1 && p2 && (
             <Button
               variant="secondary"

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Users } from "lucide-react";
-import { EmptyState, InlineError, Modal, Skeleton } from "../common";
+import { EmptyState, InlineError, Modal, ShareButton, Skeleton } from "../common";
 import PlayerPhoto from "../PlayerPhoto";
 import { fetchMyDraftDayDetail, type DraftDayPlayer, type DraftDayResult } from "../../api/draft";
 import { mult, multTone, num } from "../draft/format";
@@ -130,8 +130,29 @@ export function DraftDayModal({ userId, draft, tr, onClose, onOpenPlayer }: Prop
           </ul>
 
           {draft && (
-            <div className="mt-2 flex items-center justify-between border-t border-border-light pt-3 text-sm tabular-nums">
-              <span className="font-medium text-text-secondary">{tr ? "Toplam puan" : "Total points"}</span>
+            <div className="mt-2 flex items-center justify-between gap-3 border-t border-border-light pt-3 text-sm tabular-nums">
+              <div className="flex items-center gap-3">
+                <ShareButton
+                  getPayload={() => ({
+                    kind: "draft",
+                    dateLabel,
+                    players: current.players.map((p) => ({
+                      playerId: p.player_id,
+                      name: p.name,
+                      team: p.team,
+                      matchup: matchupText(p),
+                      multiplier: p.multiplier,
+                      weighted: p.weighted,
+                      fp: p.fp,
+                    })),
+                    totalPoints: draft.points,
+                    rank: draft.rank,
+                    entrants: draft.entrants,
+                    prize: draft.prize,
+                  })}
+                />
+                <span className="font-medium text-text-secondary">{tr ? "Toplam puan" : "Total points"}</span>
+              </div>
               <div className="flex items-baseline gap-3">
                 {draft.prize != null && (
                   <span className="text-xs font-semibold text-status-success-text">
