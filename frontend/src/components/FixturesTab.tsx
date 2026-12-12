@@ -10,9 +10,8 @@ import {
 import type { GameDetail, GameFeedRow } from "../types/gameFeed";
 import { loadPrivateApi, loadPrivateApiFresh, postPrivateApi } from "../lib/dataCache";
 import { STATIC_DATA } from "../lib/staticData";
-import { fixtureMockOn, liveBase, liveOverlay, matchupKey } from "../api/liveGame";
-import { POLL_ONCE, SCOREBOARD_BACKGROUND_MS, useLiveScoreboard } from "./live/useLive";
-import { pushUrl } from "../api/livePush";
+import { fixtureMockOn, liveOverlay, matchupKey } from "../api/liveGame";
+import { SCOREBOARD_BACKGROUND_MS, useLiveScoreboard } from "./live/useLive";
 import { useDataSync } from "../lib/dataSync";
 import {
   loadArchivedGameBoxscores,
@@ -395,12 +394,9 @@ export default function FixturesTab({
     });
     return active ? day : null;
   }, [selectedGame, activeView, selectedDate, todayStr, sortedResults, nowMs]);
-  // With a game open the list is only background; under push the game's socket reports its status,
-  // so the list stops polling (it resumes at once on the way back).
-  const liveGames = useLiveScoreboard(
-    liveDate,
-    selectedGame ? (pushUrl(liveBase()) ? POLL_ONCE : SCOREBOARD_BACKGROUND_MS) : undefined,
-  );
+  // Under push the list follows the hub's scoreboard socket and these intervals apply only while it
+  // is down; with a game open the list is background, needed only to notice the game has ended.
+  const liveGames = useLiveScoreboard(liveDate, selectedGame ? SCOREBOARD_BACKGROUND_MS : undefined);
 
   const selectedDetail = selectedGameId
     ? gameDetailCache[normGid(selectedGameId)] ?? gameDetailCache[selectedGameId] ?? null

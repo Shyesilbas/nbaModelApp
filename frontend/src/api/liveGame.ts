@@ -183,6 +183,11 @@ function normalizeCompetition(id: string, comp: Json, fallbackStatus?: Json): Li
 /** Games of one US calendar day (`YYYY-MM-DD`, the same day the schedule uses). */
 export async function fetchLiveScoreboard(date: string, signal?: AbortSignal, base = liveBase()): Promise<LiveGame[]> {
   const body = await getJson(`${base}/espn/scoreboard?dates=${date.replace(/-/g, "")}`, signal);
+  return parseScoreboard(body);
+}
+
+/** ESPN scoreboard (or the push hub's trimmed copy of it, same shape) into the list's games. */
+export function parseScoreboard(body: Json): LiveGame[] {
   return ((body.events ?? []) as Json[]).map((e) =>
     normalizeCompetition(String(e.id), (e.competitions ?? [])[0] ?? {}, e.status),
   );

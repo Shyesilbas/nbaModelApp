@@ -14,6 +14,9 @@
 // - Each game is checked as often as it can change (`delayFor`): every 2 s in play, every 10 s in the
 //   short breaks, not at all for the first 10 minutes of halftime (it lasts 15), every 30 s before
 //   tip-off and after the final. The alarm sleeps until the next game is due or a heartbeat is.
+// - The fixture list subscribes to a day's scoreboard the same way (`?board=YYYYMMDD&v=2`, tag
+//   `sb:YYYYMMDD`): fetched once for every viewer, trimmed to what the list reads, every 5 s while a
+//   game is on, 10 s when one is about to start, 60 s otherwise.
 // - With no socket left the alarm is not set again and the object goes to sleep.
 
 const POLL_MS = 2_000;
@@ -23,6 +26,11 @@ const BREAK_POLL_MS = 10_000;
 const HALFTIME_QUIET_MS = 10 * 60_000;
 /** Pre-game and finished games change rarely. */
 const IDLE_POLL_MS = 30_000;
+/** Scoreboard while a game is on, while one is due within BOARD_SOON_MS, and otherwise. */
+const BOARD_LIVE_MS = 5_000;
+const BOARD_SOON_MS = 10_000;
+const BOARD_IDLE_MS = 60_000;
+const BOARD_PREFIX = "sb:";
 /** Keeps idle sockets (halftime) from being closed by proxies; clients ignore it. */
 const HEARTBEAT_MS = 30_000;
 const FULL_EVERY = 20;
@@ -40,6 +48,30 @@ function trim(body) {
   };
 }
 
+/** A scoreboard event cut to what the list reads (frontend/src/api/liveGame.ts parseScoreboard). */
+function trimEvent(e) {
+  const c = e.competitions?.[0] ?? {};
+  return {
+    id: e.id,
+    status: e.status ?? null,
+    competitions: [
+      {
+        date: c.date ?? null,
+        status: c.status ?? null,
+        competitors: (c.competitors ?? []).map((t) => ({
+          id: t.id,
+          homeAway: t.homeAway,
+          score: t.score,
+          linescores: (t.linescores ?? []).map((l) => ({ value: l.value, displayValue: l.displayValue })),
+          records: (t.records ?? t.record ?? []).filter((r) => r.type === "total").map((r) => ({ type: r.type, summary: r.summary })),
+          team: { id: t.team?.id, abbreviation: t.team?.abbreviation, displayName: t.team?.displayName },
+        })),
+      },
+    ],
+  };
+}
+
+const isBoard = (key) => key.startsWith(BOARD_PREFIX);
 const statusOf = (game) => game.header?.competitions?.[0]?.status?.type ?? {};
 
 const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -91,6 +123,14 @@ export function diff(a, b) {
 
 /** Milliseconds until a game is worth fetching again, from its status (and when halftime began). */
 function delayFor(entry, now) {
+  if (entry.board) {
+    const events = entry.game.events ?? [];
+    if (events.some((e) => e.status?.type?.state === "in")) return BOARD_LIVE_MS;
+    const soon = events.some(
+      (e) => e.status?.type?.state === "pre" && Date.parse(e.competitions?.[0]?.date ?? "") <= now + 15 * 60_000,
+    );
+    return soon ? BOARD_SOON_MS : BOARD_IDLE_MS;
+  }
   const { state, name } = statusOf(entry.game);
   if (state !== "in") return IDLE_POLL_MS;
   if (name === "STATUS_HALFTIME") return Math.max(BREAK_POLL_MS, entry.breakSince + HALFTIME_QUIET_MS - now);
@@ -108,11 +148,20 @@ export class LiveHub {
   }
 
   async fetch(request) {
-    const eventId = new URL(request.url).searchParams.get("event") ?? "";
-    if (!/^\d{1,12}$/.test(eventId)) return new Response("Bad event id", { status: 400 });
+    const params = new URL(request.url).searchParams;
+    const board = params.get("board");
+    const patches = params.get("v") === "2";
+    // Key of what this socket follows: an ESPN event id, or "sb:" + a scoreboard day (patches only).
+    let eventId;
+    if (board !== null) {
+      if (!/^\d{8}$/.test(board) || !patches) return new Response("Bad board day", { status: 400 });
+      eventId = BOARD_PREFIX + board;
+    } else {
+      eventId = params.get("event") ?? "";
+      if (!/^\d{1,12}$/.test(eventId)) return new Response("Bad event id", { status: 400 });
+    }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    const patches = new URL(request.url).searchParams.get("v") === "2";
     this.ctx.acceptWebSocket(server, patches ? [eventId, PATCH_TAG] : [eventId]);
 
     // Answer at once: from memory when another page already follows this game, else fetched now.
@@ -136,15 +185,20 @@ export class LiveHub {
   /** Fetch one game, remember it, and return what changed (null when nothing did). */
   async refresh(eventId) {
     const base = this.env.ESPN_BASE || ESPN;
-    const res = await fetch(`${base}/summary?event=${eventId}`, {
+    const board = isBoard(eventId);
+    const url = board
+      ? `${base}/scoreboard?dates=${eventId.slice(BOARD_PREFIX.length)}`
+      : `${base}/summary?event=${eventId}`;
+    const res = await fetch(url, {
       cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 1, "400-599": 0 } },
     });
     if (!res.ok) throw new Error(`ESPN answered ${res.status}`);
-    const game = trim(await res.json());
+    const body = await res.json();
+    const game = board ? { events: (body.events ?? []).map(trimEvent) } : trim(body);
     const text = JSON.stringify(game);
     const before = this.games.get(eventId);
     const now = Date.now();
-    const halftime = statusOf(game).name === "STATUS_HALFTIME";
+    const halftime = !board && statusOf(game).name === "STATUS_HALFTIME";
     // Halftime start is kept in storage too: the object may sleep between checks and lose memory,
     // and restarting the quiet stretch would miss the start of the second half.
     const halfKey = `half:${eventId}`;
@@ -158,7 +212,8 @@ export class LiveHub {
     const entry = {
       game,
       text,
-      playIds: game.plays.map((p) => String(p.id)),
+      board,
+      playIds: board ? [] : game.plays.map((p) => String(p.id)),
       updates: before ? before.updates : 0,
       seq: before ? before.seq + (before.text === text ? 0 : 1) : 1,
       checkedAt: now,

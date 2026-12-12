@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   fetchLiveGame,
   fetchLiveScoreboard,
   liveBase,
   matchupKey,
   parseLiveGame,
+  parseScoreboard,
   type Json,
   type LiveGame,
   type LiveGameDetail,
@@ -15,11 +16,6 @@ import { applyPatch, pushUrl } from "../../api/livePush";
 export const SCOREBOARD_MS = 5_000;
 /** List refresh while a game detail is open: only needed to notice that the game has ended. */
 export const SCOREBOARD_BACKGROUND_MS = 30_000;
-/**
- * Interval for "load once, do not repeat": with push on, an open game learns its own status from the
- * socket, so the list behind it keeps its last answer instead of polling (FixturesTab).
- */
-export const POLL_ONCE = 0;
 /**
  * Open game refresh. ESPN caches its answer for 7 seconds and the relay adds nothing measurable, so
  * this interval is the only delay the app adds: 3 s keeps it small without doubling relay requests.
@@ -89,10 +85,24 @@ const loadGame = (key: string, signal: AbortSignal) => {
   return fetchLiveGame(eventId, signal, base);
 };
 
-/** ESPN games of `date` (`""` = whatever the feed has) with the last error; `date` null pauses it. */
+/**
+ * ESPN games of `date` (`""` = whatever the feed has) with the last error; `date` null pauses it.
+ * With push on, a dated list follows the hub's scoreboard socket (one connection however long the
+ * list stays open) and polls only while that socket is down.
+ */
 export function useLiveScoreboardState(date: string | null, interval = SCOREBOARD_MS, base = liveBase(), reloadKey = 0) {
-  const result = usePoll<LiveGame[]>(date === null ? null : `${base} ${date}`, loadScoreboard, interval, reloadKey);
-  return { games: result?.data, error: result?.error ?? null };
+  const board = date ? `board=${date.replace(/-/g, "")}` : null;
+  const push = useHubFeed(pushUrl(base), board, parseScoreboard, reloadKey);
+  const pushing = Boolean(push?.open && push.data);
+  const result = usePoll<LiveGame[]>(
+    date === null || pushing ? null : `${base} ${date}`,
+    loadScoreboard,
+    interval,
+    reloadKey,
+  );
+  // While the socket reconnects, keep its last copy rather than a blank list.
+  const games = pushing ? push?.data : result?.data ?? push?.data;
+  return { games, error: pushing ? null : result?.error ?? null, pushing };
 }
 
 /** ESPN games of `date` keyed by `matchupKey`; `date` null pauses it. */
@@ -101,10 +111,10 @@ export function useLiveScoreboard(date: string | null, interval = SCOREBOARD_MS)
   return useMemo(() => new Map((games ?? []).map((g) => [matchupKey(g.away.abbr, g.home.abbr), g])), [games]);
 }
 
-interface PushState {
+interface PushState<T> {
   key: string;
-  data?: LiveGameDetail;
-  prev?: LiveGameDetail;
+  data?: T;
+  prev?: T;
   open: boolean;
 }
 
@@ -112,15 +122,22 @@ interface PushState {
 const PUSH_RETRY_MAX_MS = 30_000;
 
 /**
- * One game over the push hub's WebSocket (api/livePush.ts): "full" replaces the game, "delta" adds
- * new plays and the latest header, box score and win probability. Reconnects with a growing pause;
- * a hidden tab closes the socket like polling stops. `open` is true while the socket delivers.
+ * One feed over the push hub's WebSocket (api/livePush.ts, cloudflare/live-relay/src/hub.js):
+ * `query` picks it (`event=<id>` for a game, `board=YYYYMMDD` for a day's scoreboard). "full"
+ * replaces the raw feed, "patch" changes only what changed; a gap in sequence numbers reconnects.
+ * Reconnects with a growing pause; a hidden tab closes the socket like polling stops. `open` is true
+ * while the socket delivers.
  */
-function usePush(url: string | null, eventId: string | null, reloadKey: number): PushState | null {
-  const key = url && eventId ? `${url} ${eventId} ${reloadKey}` : null;
-  const [state, setState] = useState<PushState | null>(null);
+function useHubFeed<T>(
+  url: string | null,
+  query: string | null,
+  parse: (raw: Json) => T,
+  reloadKey: number,
+): PushState<T> | null {
+  const key = url && query ? `${url} ${query} ${reloadKey}` : null;
+  const [state, setState] = useState<PushState<T> | null>(null);
   useEffect(() => {
-    if (!url || !eventId || !key) return;
+    if (!url || !query || !key) return;
     let ws: WebSocket | null = null;
     let raw: Json | null = null;
     let seq = 0;
@@ -134,32 +151,32 @@ function usePush(url: string | null, eventId: string | null, reloadKey: number):
         seq = msg.seq;
       } else if (msg.type === "patch" && raw) {
         if (msg.from !== seq) {
-          // a missed update: reconnect, the hub starts every connection with the whole game
+          // a missed update: reconnect, the hub starts every connection with the whole feed
           ws?.close(4000, "gap");
           return;
         }
         raw = applyPatch(raw, msg.patch) as Json;
         seq = msg.seq;
       } else return;
-      const data = parseLiveGame(eventId, raw as Json);
+      const data = parse(raw as Json);
       setState((s) => ({ key, data, prev: s?.key === key ? s.data : undefined, open: true }));
     };
 
     const connect = () => {
       if (stopped || document.visibilityState === "hidden") return;
       // v=2: this page applies "patch" messages (only the changed fields).
-      ws = new WebSocket(`${url}?event=${encodeURIComponent(eventId)}&v=2`);
+      ws = new WebSocket(`${url}?${query}&v=2`);
       ws.onmessage = (ev) => {
         retry = 0;
         try {
           apply(JSON.parse(String(ev.data)));
         } catch {
-          // a malformed message: the next full update repairs the game
+          // a malformed message: the next connection's full update repairs the feed
         }
       };
       ws.onclose = () => {
         ws = null;
-        raw = null; // a delta after a reconnect needs the full game first; the hub sends it on connect
+        raw = null; // a patch after a reconnect needs the full feed first; the hub sends it on connect
         setState((s) => (s?.key === key ? { ...s, open: false } : s));
         if (stopped) return;
         const wait = Math.min(PUSH_RETRY_MAX_MS, 2_000 * 2 ** retry);
@@ -185,7 +202,9 @@ function usePush(url: string | null, eventId: string | null, reloadKey: number):
       document.removeEventListener("visibilitychange", onVisibility);
       ws?.close(1000, "leave");
     };
-  }, [url, eventId, key]);
+    // parse is chosen by query; keeping it out of the deps keeps a new closure from reconnecting
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [url, query, key]);
   return state && state.key === key ? state : null;
 }
 
@@ -194,7 +213,8 @@ function usePush(url: string | null, eventId: string | null, reloadKey: number):
  * push socket when it is on and delivering, polling otherwise (and while the socket reconnects).
  */
 export function useLiveGame(eventId: string | null, reloadKey: number, base = liveBase()) {
-  const push = usePush(pushUrl(base), eventId, reloadKey);
+  const parse = useCallback((raw: Json) => parseLiveGame(eventId ?? "", raw), [eventId]);
+  const push = useHubFeed(pushUrl(base), eventId ? `event=${encodeURIComponent(eventId)}` : null, parse, reloadKey);
   const pushing = Boolean(push?.open && push.data);
   const polled = usePoll<LiveGameDetail>(
     eventId === null || pushing ? null : `${base} ${eventId}`,
