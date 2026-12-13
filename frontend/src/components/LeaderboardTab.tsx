@@ -5,7 +5,7 @@ import { fetchCoinLeaderboard, type CoinRow } from "../api/pickem";
 import { SEASON_START_DATE } from "../lib/constants";
 import { useAuth } from "../lib/auth";
 import { useLanguage } from "../context/useLanguage";
-import { usWeekStart } from "../lib/usWeek";
+import { usWeekStart } from "../lib/dates";
 
 type Scope = "week" | "season";
 type GameFilter = "all" | "picks" | "draft" | "stat";

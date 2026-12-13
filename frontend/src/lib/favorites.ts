@@ -46,10 +46,6 @@ async function load(userId: string): Promise<void> {
   set({ loaded: true, error: error?.message ?? null, items: (data ?? []) as Favorite[] });
 }
 
-export function reloadFavorites(): void {
-  if (state.userId) void load(state.userId);
-}
-
 export function useFavorites() {
   const auth = useAuth();
   const userId = auth.session?.user.id ?? null;

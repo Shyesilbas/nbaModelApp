@@ -6,7 +6,7 @@ import { useStatPick } from "./statpick/useStatPick";
 import PicksCard from "./statpick/PicksCard";
 import PlayerPicker from "./statpick/PlayerPicker";
 import { PICK_ERRORS } from "./statpick/labels";
-import { dayLabel } from "./draft/format";
+import { dayLabel } from "../lib/dates";
 import type { StatKey } from "../api/statPick";
 
 /** Stat picks: one player per target (25+ points, 7+ rebounds, 7+ assists, 3+ threes), coins for 3 or 4 hits. */

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   fetchLiveGame,
   fetchLiveScoreboard,
@@ -11,16 +11,9 @@ import {
   type LiveGameDetail,
 } from "../../api/liveGame";
 import { applyPatch, pushUrl } from "../../api/livePush";
-
-/** List refresh while the fixture list is on screen; ESPN itself refreshes about every 9 seconds. */
-export const SCOREBOARD_MS = 5_000;
-/** List refresh while a game detail is open: only needed to notice that the game has ended. */
-export const SCOREBOARD_BACKGROUND_MS = 30_000;
-/**
- * Open game refresh. ESPN caches its answer for 7 seconds and the relay adds nothing measurable, so
- * this interval is the only delay the app adds: 3 s keeps it small without doubling relay requests.
- */
-export const GAME_MS = 3_000;
+import type { DraftGame } from "../../api/draft";
+import { fetchLiveBoxes } from "./liveLines";
+import { DAY_BOXES_MS, GAME_MS, PUSH_RETRY_MAX_MS, SCOREBOARD_MS } from "../../lib/refresh";
 
 interface PollResult<T> {
   key: string;
@@ -118,8 +111,6 @@ interface PushState<T> {
   open: boolean;
 }
 
-/** Longest wait before reconnecting a dropped push socket (doubles from 2 s). */
-const PUSH_RETRY_MAX_MS = 30_000;
 
 /**
  * One feed over the push hub's WebSocket (api/livePush.ts, cloudflare/live-relay/src/hub.js):
@@ -257,4 +248,42 @@ const parseBoxes = (raw: Json): LiveBoxes => ({
 export function useLiveBoxes(day: string | null, base = liveBase()): LiveBoxes | null {
   const feed = useHubFeed(pushUrl(base), day ? `box=${day.replace(/-/g, "")}` : null, parseBoxes, 0);
   return feed?.open && feed.data ? feed.data : null;
+}
+
+
+/**
+ * Box scores of `games` (the caller's games on now) for live lines: the hub's day box feed, or the
+ * relay every 30 s while the socket is down (only while the tab is visible). Null with no game on.
+ */
+export function useDayBoxes(day: string | null, games: DraftGame[]): { details: LiveGameDetail[]; at: number } | null {
+  const key = day && games.length ? `${day}|${games.map((g) => g.game_id).sort().join(",")}` : null;
+  const boxes = useLiveBoxes(key ? day : null);
+  const [fetched, setFetched] = useState<{ key: string; details: LiveGameDetail[]; at: number } | null>(null);
+  const boxesOn = boxes !== null;
+  const gamesRef = useRef(games);
+  useEffect(() => {
+    gamesRef.current = games;
+  });
+
+  useEffect(() => {
+    if (!key || !day || boxesOn) return;
+    const ctrl = new AbortController();
+    const read = () => {
+      if (document.hidden) return;
+      fetchLiveBoxes(day, gamesRef.current, ctrl.signal).then(
+        (details) => setFetched({ key, details, at: Date.now() }),
+        () => undefined,
+      );
+    };
+    read();
+    const timer = window.setInterval(read, DAY_BOXES_MS);
+    return () => {
+      ctrl.abort();
+      window.clearInterval(timer);
+    };
+  }, [key, day, boxesOn]);
+
+  if (!key) return null;
+  if (boxes) return { details: boxes.games, at: boxes.at };
+  return fetched?.key === key ? fetched : null;
 }

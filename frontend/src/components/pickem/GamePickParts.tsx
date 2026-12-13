@@ -3,6 +3,7 @@ import { Button } from "../common";
 import { useLanguage } from "../../context/useLanguage";
 import { fmtLine, pickPayout } from "../../api/pickem";
 import type { GamePick } from "./useGamePick";
+import { TR_TZ } from "../../lib/dates";
 
 const ERRORS: Record<string, [string, string]> = {
   closed: ["Maç başladı, tahminler kapandı.", "The game has started; picks are closed."],
@@ -21,7 +22,7 @@ function useFmt() {
   const tr = language === "tr";
   const locale = tr ? "tr-TR" : "en-US";
   const dateTimeFmt = new Intl.DateTimeFormat(locale, {
-    timeZone: "Europe/Istanbul",
+    timeZone: TR_TZ,
     day: "numeric",
     month: "short",
     hour: "2-digit",

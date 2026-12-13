@@ -10,6 +10,9 @@ import { formatInjuryReason, statusLabel } from "../lib/injuryReason";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../lib/nbaTeams";
 import { updateUrlRoute } from "../lib/router";
 import { useLanguage } from "../context/useLanguage";
+import { usDate } from "../lib/dates";
+import { normName } from "../lib/names";
+
 
 type InjuredPlayer = {
   team: string;
@@ -57,13 +60,7 @@ const STATUS_DOT: Record<string, string> = {
 
 const isUncertain = (status: string) => status === "Questionable" || status === "Doubtful";
 
-const normName = (s: string) =>
-  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z ]/g, "").replace(/\s+/g, " ").trim();
 
-const etDateOffset = (offsetDays = 0) => {
-  const dt = new Date(Date.now() + offsetDays * 86_400_000);
-  return dt.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
-};
 
 function StatusLabel({ status }: { status: string | null }) {
   const { language } = useLanguage();
@@ -120,8 +117,8 @@ function InjuriesSkeleton() {
 export default function InjuriesTab() {
   const { t, language, formatDate } = useLanguage();
   const tr = language === "tr";
-  const todayStr = etDateOffset(0);
-  const tomorrowStr = etDateOffset(1);
+  const todayStr = usDate(0);
+  const tomorrowStr = usDate(1);
 
   const [date, setDate] = useState<string>(todayStr);
   const [storedDays, setStoredDays] = useState<string[]>([]);

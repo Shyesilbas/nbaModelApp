@@ -5,6 +5,7 @@ import { useLanguage } from "../context/useLanguage";
 import { MOCK_BASE, fixtureMockOn, mockControl, newMockGame, setFixtureMock, type MockState } from "../api/liveGame";
 import { LiveGameCardDetail, useLiveScoreboardState } from "./live";
 import type { GameFeedRow } from "../types/gameFeed";
+import { US_TZ } from "../lib/dates";
 
 /**
  * Local-only test page (shown on localhost, never on the public site): the replay mock that
@@ -62,7 +63,7 @@ export default function MockLiveTab({ onOpenFixtures }: { onOpenFixtures: () => 
   };
 
   // The game's US calendar day, which the schedule uses.
-  const day = game?.date ? new Date(game.date).toLocaleDateString("en-CA", { timeZone: "America/New_York" }) : "";
+  const day = game?.date ? new Date(game.date).toLocaleDateString("en-CA", { timeZone: US_TZ }) : "";
   // A schedule row for the detail page, built from the feed (the page only needs teams and date).
   const row: GameFeedRow | null = game
     ? {

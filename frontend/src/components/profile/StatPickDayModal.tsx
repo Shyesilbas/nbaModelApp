@@ -5,9 +5,10 @@ import PlayerPhoto from "../PlayerPhoto";
 import { fetchMyStatPickDayDetail, type StatPickDayPlayer, type StatPickDaySummary } from "../../api/statPick";
 import { TARGET_LABEL } from "../statpick/labels";
 import { mult } from "../draft/format";
-import { liveStatLinesFrom } from "../statpick/liveStats";
+import { liveStatLinesFrom } from "../live/liveLines";
 import { scoreKey } from "../../api/draft";
 import { useLiveDay } from "./useLiveDay";
+import { longDayLabel, matchupText } from "../../lib/dates";
 
 interface Props {
   userId: string;
@@ -48,14 +49,7 @@ export function StatPickDayModal({ userId, daySummary, tr, onClose, onOpenPlayer
   const current = useMemo(() => {
     if (!stored) return null;
     if (!liveDay) return { ...stored, players: stored.players.map((p) => ({ ...p, live: false })) };
-    const pool = stored.players.map((p) => ({
-      player_id: p.player_id,
-      name: p.name,
-      team: p.team,
-      game_id: p.game_id,
-      avg: { pts: null, reb: null, ast: null, fg3m: null },
-    }));
-    const live = liveStatLinesFrom(liveDay.details, liveDay.games, pool);
+    const live = liveStatLinesFrom(liveDay.details, liveDay.games, stored.players);
     const players = stored.players.map((p) => {
       const l = p.game_finished ? undefined : live[scoreKey(p.game_id, p.player_id)];
       if (!l) return { ...p, live: false };
@@ -67,11 +61,7 @@ export function StatPickDayModal({ userId, daySummary, tr, onClose, onOpenPlayer
   const liveOn = Boolean(liveDay);
   const liveHits = current ? current.players.filter((p) => p.hit === true).length : 0;
   const locale = tr ? "tr-TR" : "en-US";
-  const dateLabel = day
-    ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
-        new Date(`${day}T12:00:00Z`),
-      )
-    : "";
+  const dateLabel = day ? longDayLabel(day, tr) : "";
 
   const subtitle = daySummary
     ? liveOn && daySummary.hits == null
@@ -87,11 +77,7 @@ export function StatPickDayModal({ userId, daySummary, tr, onClose, onOpenPlayer
         : `${daySummary.picks}/4 targets picked · pending`
     : undefined;
 
-  const matchupText = (p: StatPickDayPlayer) => {
-    if (!p.home || !p.away || !p.team) return p.team;
-    const opp = p.home === p.team ? `vs ${p.away}` : `@ ${p.home}`;
-    return `${p.team} · ${opp}`;
-  };
+  const rowMatchup = (p: StatPickDayPlayer) => (p.team && p.home && p.away ? `${p.team} · ${matchupText(p.team, p.home, p.away)}` : p.team);
 
   return (
     <Modal
@@ -166,7 +152,7 @@ export function StatPickDayModal({ userId, daySummary, tr, onClose, onOpenPlayer
                         {TARGET_LABEL[p.stat][tr ? 0 : 1]}
                         {p.multiplier > 1.0 && <span className="ml-1 font-semibold text-accent-blue">{mult(p.multiplier, tr)}</span>}
                         {" · "}
-                        {matchupText(p)}
+                        {rowMatchup(p)}
                       </span>
                     </span>
                   </button>

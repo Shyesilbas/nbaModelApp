@@ -23,6 +23,7 @@ import { StatPickDayModal } from "./profile/StatPickDayModal";
 import { FormCard } from "./profile/FormCard";
 import { netGameCoins } from "./profile/personalForm";
 import type { UpcomingGame } from "../api/draft";
+import { TR_TZ } from "../lib/dates";
 
 interface Props {
   onOpenTeam: (abbr: string) => void;
@@ -544,7 +545,7 @@ function SectionTitle({
 function NextGameLine({ game, team, tr }: { game: UpcomingGame | null; team: string | undefined; tr: boolean }) {
   if (!game || !team) return null;
   const opp = game.home === team ? `${tr ? "-" : "vs"} ${game.away}` : `@ ${game.home}`;
-  const tz = "Europe/Istanbul";
+  const tz = TR_TZ;
   const locale = tr ? "tr-TR" : "en-US";
   const dayOf = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: tz });
   const start = new Date(game.start_utc);

@@ -11,6 +11,7 @@ import {
 import { fmtLine } from "../../api/pickem";
 import { refreshBalance, useAuth } from "../../lib/auth";
 import { useLanguage } from "../../context/useLanguage";
+import { NOTIFICATIONS_THROTTLE_MS } from "../../lib/refresh";
 
 interface LoadedState {
   key: string;
@@ -19,7 +20,6 @@ interface LoadedState {
   at: number;
 }
 
-const REFRESH_THROTTLE_MS = 60_000;
 
 /**
  * Header notification bell for signed-in users: shows settled coin outcomes from
@@ -102,7 +102,7 @@ export function NotificationBell({ onNavigate }: { onNavigate?: (tab: Notificati
   const toggleOpen = () => {
     const next = !open;
     setOpen(next);
-    if (next && current && Date.now() - current.at > REFRESH_THROTTLE_MS) {
+    if (next && current && Date.now() - current.at > NOTIFICATIONS_THROTTLE_MS) {
       setReloadKey((k) => k + 1);
     }
   };

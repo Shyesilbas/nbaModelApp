@@ -31,7 +31,6 @@ export function liveBase(): string {
   return fixtureMockOn() ? MOCK_BASE : BUILD_BASE;
 }
 
-export const isMockBase = (base: string) => base !== RELAY_BASE;
 
 const ESPN_ABBR: Record<string, string> = { NY: "NYK", SA: "SAS", GS: "GSW", NO: "NOP", UTAH: "UTA", WSH: "WAS" };
 const normalizeAbbr = (abbr: string) => ESPN_ABBR[abbr.toUpperCase()] ?? abbr.toUpperCase();
@@ -197,12 +196,6 @@ export function parseScoreboard(body: Json): LiveGame[] {
   return ((body.events ?? []) as Json[]).map((e) =>
     normalizeCompetition(String(e.id), (e.competitions ?? [])[0] ?? {}, e.status),
   );
-}
-
-/** Local replay mock only: start the game again from tip-off. */
-export async function restartMockReplay(base = liveBase()): Promise<void> {
-  const res = await fetch(`${base}/mock/restart`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`Mock answered ${res.status}`);
 }
 
 export interface MockState {

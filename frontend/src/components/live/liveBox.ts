@@ -2,6 +2,7 @@ import type { LiveAthlete, LiveGameDetail } from "../../api/liveGame";
 import type { PlayerBoxScore, TeamBoxScore } from "../game-results/types";
 import type { TeamRosterEntry } from "../../types/gameFeed";
 import { Tally } from "./tally";
+import { matchByName } from "../../lib/names";
 
 /**
  * Box score of a game in progress, in the same shape as a finished game's so the same tables and
@@ -9,34 +10,18 @@ import { Tally } from "./tally";
  * mock blanks it) the numbers are counted from the plays and minutes follow the substitutions.
  */
 
-const normName = (name: string) =>
-  name
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/\b(jr|sr|ii|iii|iv)\b\.?/g, "")
-    .replace(/[^a-z]/g, "");
-
 /** ESPN athlete id to NBA player id (for photos and profile links), matched by name within the team. */
 export function nbaIdResolver(game: LiveGameDetail, roster: TeamRosterEntry[]) {
   const abbrOf = (teamId: string) => (teamId === game.home.id ? game.home.abbr : teamId === game.away.id ? game.away.abbr : "");
-  const byName = new Map<string, number>();
-  const byTeamLast = new Map<string, number[]>();
-  for (const r of roster) {
-    if (!r.PLAYER_NAME) continue;
-    byName.set(`${r.TEAM_ABBREVIATION}|${normName(r.PLAYER_NAME)}`, r.PLAYER_ID);
-    const parts = r.PLAYER_NAME.split(/\s+/);
-    const key = `${r.TEAM_ABBREVIATION}|${normName(parts[0] ?? "")[0] ?? ""}|${normName(parts.slice(1).join(" "))}`;
-    byTeamLast.set(key, [...(byTeamLast.get(key) ?? []), r.PLAYER_ID]);
-  }
   return (a: LiveAthlete | undefined): number | null => {
     if (!a) return null;
     const team = abbrOf(a.teamId);
-    const exact = byName.get(`${team}|${normName(a.name)}`);
-    if (exact != null) return exact;
-    const parts = a.name.split(/\s+/);
-    const loose = byTeamLast.get(`${team}|${normName(parts[0] ?? "")[0] ?? ""}|${normName(parts.slice(1).join(" "))}`);
-    return loose && loose.length === 1 ? loose[0] : null;
+    const r = matchByName(
+      roster.filter((x) => x.PLAYER_NAME && x.TEAM_ABBREVIATION === team),
+      a.name,
+      (x) => x.PLAYER_NAME ?? "",
+    );
+    return r ? r.PLAYER_ID : null;
   };
 }
 

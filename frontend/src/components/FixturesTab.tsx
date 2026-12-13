@@ -11,7 +11,8 @@ import type { GameDetail, GameFeedRow } from "../types/gameFeed";
 import { loadPrivateApi, loadPrivateApiFresh, postPrivateApi } from "../lib/dataCache";
 import { STATIC_DATA } from "../lib/staticData";
 import { fixtureMockOn, liveOverlay, matchupKey } from "../api/liveGame";
-import { SCOREBOARD_BACKGROUND_MS, useLiveScoreboard } from "./live/useLive";
+import { useLiveScoreboard } from "./live/useLive";
+import { SCOREBOARD_BACKGROUND_MS } from "../lib/refresh";
 import { useDataSync } from "../lib/dataSync";
 import {
   loadArchivedGameBoxscores,

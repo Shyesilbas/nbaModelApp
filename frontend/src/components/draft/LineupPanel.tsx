@@ -5,7 +5,8 @@ import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import { openSignIn } from "../../lib/auth";
 import { LINEUP_SIZE, type DraftState } from "./useDraft";
-import { matchup, mult, multTone, num, tipTime } from "./format";
+import { mult, multTone, num } from "./format";
+import { longDayLabel, matchupText, tipTime } from "../../lib/dates";
 
 interface Props {
   draft: DraftState;
@@ -53,13 +54,7 @@ export default function LineupPanel({ draft, tr }: Props) {
                 compact
                 getPayload={() => {
                   const dayStr = draft.days[draft.dayKey];
-                  const locale = tr ? "tr-TR" : "en-US";
-                  const dateLabel = new Intl.DateTimeFormat(locale, {
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
-                    timeZone: "UTC",
-                  }).format(new Date(`${dayStr}T12:00:00Z`));
+                  const dateLabel = longDayLabel(dayStr, tr);
                   const myBoardIdx = draft.board.findIndex((b) => b.user_id === userId);
                   return {
                     kind: "draft",
@@ -68,7 +63,7 @@ export default function LineupPanel({ draft, tr }: Props) {
                       playerId: s.entry.player_id,
                       name: s.player?.name ?? String(s.entry.player_id),
                       team: s.player?.team ?? "",
-                      matchup: s.player ? matchup(s.player.team, gameById.get(s.entry.game_id)) : undefined,
+                      matchup: s.player ? matchupText(s.player.team, gameById.get(s.entry.game_id)?.home, gameById.get(s.entry.game_id)?.away) : undefined,
                       multiplier: s.entry.multiplier,
                       weighted: started ? s.points : null,
                       fp: started ? (s.entry.multiplier > 0 ? s.points / s.entry.multiplier : s.points) : null,
@@ -145,7 +140,7 @@ export default function LineupPanel({ draft, tr }: Props) {
                 <p className="flex items-center gap-1 text-xs tabular-nums text-text-tertiary">
                   {state === "live" && <span className="h-1.5 w-1.5 rounded-full bg-status-success" aria-hidden />}
                   <span>
-                    {player ? matchup(player.team, game) : ""} ·{" "}
+                    {player ? matchupText(player.team, game?.home, game?.away) : ""} ·{" "}
                     {state === "live" ? (tr ? "Canlı" : "Live") : state === "final" ? (tr ? "Bitti" : "Final") : game ? tipTime(game.start_utc, tr) : ""}
                   </span>
                 </p>

@@ -6,7 +6,8 @@ import { useDraft, type DayKey } from "./draft/useDraft";
 import GameStrip from "./draft/GameStrip";
 import LineupPanel from "./draft/LineupPanel";
 import PoolTable from "./draft/PoolTable";
-import { DRAFT_ERRORS, dayLabel } from "./draft/format";
+import { DRAFT_ERRORS } from "./draft/format";
+import { dayLabel } from "../lib/dates";
 
 /** Daily draft: 5 players, ESPN fantasy points times a frozen multiplier, each locked at his tip-off. */
 export default function DraftTab() {

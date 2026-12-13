@@ -5,9 +5,11 @@ import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import InjuryTag from "../draft/InjuryTag";
 import { STAT_KEYS, STAT_TARGET, statPickMultiplier, type StatKey, type StatPoolPlayer } from "../../api/statPick";
-import { matchup, mult, num, tipTime } from "../draft/format";
+import { mult, num } from "../draft/format";
+import { matchupText, tipTime } from "../../lib/dates";
 import { STAT_NAME, TARGET_LABEL } from "./labels";
 import type { StatPickState } from "./useStatPick";
+import { foldText } from "../../lib/names";
 
 const PAGE = 30;
 
@@ -21,7 +23,7 @@ interface Props {
 type SortKey = "avg" | "mult";
 type SortDir = "desc" | "asc";
 
-const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const fold = foldText;
 
 /** Players of the day's games that have not started, sortable by average or rarity multiplier. */
 const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, active, onActive, tr }, ref) {
@@ -135,7 +137,7 @@ const PlayerPicker = forwardRef<HTMLElement, Props>(function PlayerPicker({ sp, 
                     <InjuryTag injury={sp.injuryOf(p)} tr={tr} />
                   </p>
                   <p className="text-xs tabular-nums text-text-tertiary">
-                    {p.team} {matchup(p.team, game)} · {game ? tipTime(game.start_utc, tr) : ""}
+                    {p.team} {matchupText(p.team, game?.home, game?.away)} · {game ? tipTime(game.start_utc, tr) : ""}
                     {usedFor && !isPick && <span className="text-accent-blue"> · {TARGET_LABEL[usedFor][tr ? 0 : 1]}</span>}
                   </p>
                 </div>

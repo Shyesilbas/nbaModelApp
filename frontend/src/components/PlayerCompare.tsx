@@ -8,6 +8,7 @@ import PlayerPhoto from "./PlayerPhoto";
 import TeamLogo from "./TeamLogo";
 import { Button, Card, EmptyState, InlineError, Select, Skeleton, PageHeader, SegmentedControl, ShareButton } from "./common";
 import { useLanguage } from "../context/useLanguage";
+import { foldText } from "../lib/names";
 
 interface PlayerProfile {
   PLAYER_ID: number;
@@ -95,14 +96,6 @@ const signed = (v: number) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1));
 const shotSub = (made?: number | null, att?: number | null) =>
   made != null && att != null ? `${made.toFixed(1)}/${att.toFixed(1)}` : null;
 
-const foldText = (s: string): string =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/ı/g, "i")
-    .replace(/İ/g, "i")
-    .toLowerCase()
-    .trim();
 
 const getPlayerTeamAbbr = (
   p?: PlayerProfile,

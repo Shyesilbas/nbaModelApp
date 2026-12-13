@@ -17,14 +17,13 @@ import {
   type StatResult,
 } from "../../api/statPick";
 import { openSignIn, useAuth } from "../../lib/auth";
-import { usDate, type DayKey, type GameState } from "../draft/useDraft";
+import { type DayKey, type GameState } from "../draft/useDraft";
+import { usDate } from "../../lib/dates";
+import { GAME_DAY_MS } from "../../lib/refresh";
 import { useDayInjuries } from "../draft/useDayInjuries";
-import { fetchLiveStatLines, liveStatLinesFrom } from "./liveStats";
-import { useLiveBoxes } from "../live/useLive";
+import { liveStatLinesFrom } from "../live/liveLines";
+import { useDayBoxes } from "../live/useLive";
 
-const REFRESH_MS = 120_000;
-/** Box scores of games on now, read straight from ESPN for live values (never stored from here). */
-const LIVE_MS = 30_000;
 
 export type PickStatus = "empty" | "upcoming" | "live" | "hit" | "miss";
 
@@ -59,11 +58,9 @@ export function useStatPick() {
   const day = days[dayKey];
   const [reloadKey, setReloadKey] = useState(0);
   const [tick, setTick] = useState(0);
-  const [espnTick, setEspnTick] = useState(0);
   const [data, setData] = useState<DayData | null>(null);
   const [picks, setPicks] = useState<{ key: string; list: StatPick[] } | null>(null);
   const [stored, setStored] = useState<{ key: string; lines: StatLineMap; at: number } | null>(null);
-  const [espn, setEspn] = useState<{ day: string; lines: StatLineMap; at: number } | null>(null);
   const [results, setResults] = useState<{ key: string; list: StatResult[] } | null>(null);
   const [pending, setPending] = useState<StatKey | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -131,43 +128,27 @@ export function useStatPick() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (!document.hidden) setTick((t) => t + 1);
-    }, REFRESH_MS);
-    const espnTimer = window.setInterval(() => {
-      if (!document.hidden) setEspnTick((t) => t + 1);
-    }, LIVE_MS);
-    return () => {
-      window.clearInterval(timer);
-      window.clearInterval(espnTimer);
-    };
+    }, GAME_DAY_MS);
+    return () => window.clearInterval(timer);
   }, []);
 
-  // Push on: the hub's day box feed replaces the 30 s fetch below while its socket is up.
-  // Only while a picked game has tipped off and is not stored as final (time from the last stored
-  // refresh, so the socket is not open all day before tip-off).
+  // Live values: picked games that have tipped off (by the last stored refresh, so nothing is read
+  // all day before tip-off) and are not stored as final.
   const storedAt = stored?.at ?? 0;
-  const storedFinal = new Set(
-    Object.entries(stored?.key === storedKey ? stored.lines : {}).filter(([, v]) => v.final).map(([k]) => k.split(":")[0]),
-  );
-  const pickedOn = Boolean(
-    current &&
-      pickedGameIds &&
-      current.games.some(
-        (g) =>
-          pickedGameIds.split(",").includes(g.game_id) &&
-          !g.winner &&
-          !storedFinal.has(g.game_id) &&
-          Date.parse(g.start_utc) <= storedAt,
-      ),
-  );
-  const boxes = useLiveBoxes(pickedOn ? day : null);
-  const boxesOn = boxes !== null;
-  const pushed = useMemo(() => {
-    if (!boxes || !current || !pickedGameIds) return null;
+  const storedLines = stored?.key === storedKey ? stored.lines : null;
+  const onGames = useMemo(() => {
+    if (!current || !pickedGameIds) return [];
     const picked = new Set(pickedGameIds.split(","));
-    const games = current.games.filter((g) => picked.has(g.game_id) && !g.winner);
-    return { day, lines: liveStatLinesFrom(boxes.games, games, current.pool), at: boxes.at };
-  }, [boxes, current, pickedGameIds, day]);
-  const espnNow = pushed ?? espn;
+    const done = new Set(Object.entries(storedLines ?? {}).filter(([, v]) => v.final).map(([k]) => k.split(":")[0]));
+    return current.games.filter(
+      (g) => picked.has(g.game_id) && !g.winner && !done.has(g.game_id) && Date.parse(g.start_utc) <= storedAt,
+    );
+  }, [current, pickedGameIds, storedLines, storedAt]);
+  const dayBoxes = useDayBoxes(day, onGames);
+  const espnNow = useMemo(
+    () => (dayBoxes && current ? { day, lines: liveStatLinesFrom(dayBoxes.details, onGames, current.pool), at: dayBoxes.at } : null),
+    [dayBoxes, current, onGames, day],
+  );
 
   const now = Math.max(stored?.at ?? 0, espnNow?.at ?? 0);
   const lines: StatLineMap = { ...(stored?.key === storedKey ? stored.lines : {}) };
@@ -184,19 +165,6 @@ export function useStatPick() {
     return g.winner || finalGames.has(gameId) ? "final" : "live";
   };
 
-  // ESPN: picked games that have tipped off and are not stored as final.
-  const liveGames = games.filter((g) => pickedGameIds.includes(g.game_id) && gameState(g.game_id) === "live");
-  const liveIds = liveGames.map((g) => g.game_id).join(",");
-  useEffect(() => {
-    if (!current || !liveIds || boxesOn) return;
-    const ctrl = new AbortController();
-    const wanted = current.games.filter((g) => liveIds.split(",").includes(g.game_id));
-    fetchLiveStatLines(day, wanted, current.pool, ctrl.signal).then(
-      (l) => setEspn({ day, lines: l, at: Date.now() }),
-      () => undefined,
-    );
-    return () => ctrl.abort();
-  }, [espnTick, current, liveIds, day, boxesOn]);
 
   const poolById = new Map((current?.pool ?? []).map((p) => [p.player_id, p]));
   const rows: TargetRow[] = STAT_KEYS.map((stat) => {
@@ -275,7 +243,7 @@ export function useStatPick() {
     /** The day's settled result (null until every picked game is over and the settle job has run). */
     result: resultList.find((r) => r.game_date === day) ?? null,
     history: resultList,
-    liveAt: espn?.day === day && liveIds ? espn.at : null,
+    liveAt: espnNow?.at ?? null,
     choose,
     remove,
     pending,

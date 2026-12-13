@@ -1,7 +1,7 @@
 import TeamLogo from "../TeamLogo";
 import type { DraftGame } from "../../api/draft";
 import type { GameState } from "./useDraft";
-import { tipTime } from "./format";
+import { tipTime } from "../../lib/dates";
 
 interface Props {
   games: DraftGame[];

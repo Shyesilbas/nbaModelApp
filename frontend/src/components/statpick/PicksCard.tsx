@@ -5,7 +5,8 @@ import TeamLogo from "../TeamLogo";
 import InjuryTag from "../draft/InjuryTag";
 import { openSignIn } from "../../lib/auth";
 import { STAT_PRIZES, statPickPayout, type StatKey } from "../../api/statPick";
-import { matchup, mult, tipTime } from "../draft/format";
+import { mult } from "../draft/format";
+import { longDayLabel, matchupText, tipTime } from "../../lib/dates";
 import { TARGET_LABEL } from "./labels";
 import type { PickStatus, StatPickState } from "./useStatPick";
 
@@ -59,13 +60,7 @@ export default function PicksCard({ sp, active, onSelect, tr }: Props) {
                   compact
                   getPayload={() => {
                     const dayStr = sp.days[sp.dayKey];
-                    const locale = tr ? "tr-TR" : "en-US";
-                    const dateLabel = new Intl.DateTimeFormat(locale, {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                      timeZone: "UTC",
-                    }).format(new Date(`${dayStr}T12:00:00Z`));
+                    const dateLabel = longDayLabel(dayStr, tr);
                     return {
                       kind: "stat-pick",
                       dateLabel,
@@ -155,7 +150,7 @@ export default function PicksCard({ sp, active, onSelect, tr }: Props) {
                       <span className="line-clamp-2 text-sm font-medium text-text-primary">{name}</span>
                       {state === "upcoming" && <InjuryTag injury={sp.injuryOf(r.player)} tr={tr} />}
                       <span className="block text-xs tabular-nums text-text-tertiary">
-                        {r.player ? `${r.player.team} ${matchup(r.player.team, game)}` : ""}
+                        {r.player ? `${r.player.team} ${matchupText(r.player.team, game?.home, game?.away)}` : ""}
                         {state === "upcoming" && game ? ` · ${tipTime(game.start_utc, tr)}` : ""}
                       </span>
                     </>

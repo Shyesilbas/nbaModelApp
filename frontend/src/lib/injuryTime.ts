@@ -1,3 +1,5 @@
+import { TR_TZ, US_TZ } from "./dates";
+
 const PUBLISHED = /(\d{2})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}) (AM|PM)/;
 
 /**
@@ -11,7 +13,7 @@ export function reportLocalClock(published: string): string | null {
   const hour = (Number(h) % 12) + (ap === "PM" ? 12 : 0);
   const asUtc = Date.UTC(2000 + Number(y), Number(mo) - 1, Number(d), hour, Number(mi));
   const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
+    timeZone: US_TZ,
     hourCycle: "h23",
     year: "numeric",
     month: "2-digit",
@@ -23,7 +25,7 @@ export function reportLocalClock(published: string): string | null {
   const newYorkAsUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
   const real = new Date(asUtc - (newYorkAsUtc - asUtc));
   return new Intl.DateTimeFormat("tr-TR", {
-    timeZone: "Europe/Istanbul",
+    timeZone: TR_TZ,
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,

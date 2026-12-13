@@ -3,6 +3,7 @@ import { Card } from "../common";
 import TeamLogo from "../TeamLogo";
 import { TEAM_NAME_BY_ABBR, getTeamShortName } from "../../lib/nbaTeams";
 import type { GameFeedRow } from "../../types/gameFeed";
+import { TR_TZ } from "../../lib/dates";
 
 interface Props {
   team: string;
@@ -41,7 +42,7 @@ export default function TeamGamesCard({ team, upcoming, results, tr, onSelectGam
   const at = (iso: string, opts: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat(locale, { ...opts, timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T12:00:00Z`));
   const clock = (utc?: string | null) =>
-    utc ? new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" }).format(new Date(utc)) : "";
+    utc ? new Intl.DateTimeFormat("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: TR_TZ }).format(new Date(utc)) : "";
   const num = (v: number | null) =>
     v == null ? "-" : v.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 

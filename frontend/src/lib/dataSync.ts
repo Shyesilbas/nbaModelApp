@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { loadPrivateApiFresh } from "./dataCache";
+import { STORE_SYNC_IDLE_MS, STORE_SYNC_RUNNING_MS } from "./refresh";
 
 // The API pulls the cloud morning sync and rebuilds the frontend store in the background
 // (src/api/services/data_sync.py). Pages reload their data when `storeBuiltAt` changes.
@@ -10,8 +11,6 @@ interface DataSyncStatus {
   store_built_at: string | null;
 }
 
-const RUNNING_POLL_MS = 4_000;
-const IDLE_POLL_MS = 60_000;
 
 export function useDataSync(season: string | null | undefined) {
   const [state, setState] = useState<{ running: boolean; storeBuiltAt: string | null }>({
@@ -38,7 +37,7 @@ export function useDataSync(season: string | null | undefined) {
       } catch {
         // status is a convenience; the page keeps working without it
       }
-      if (!cancelled) timer = window.setTimeout(poll, running ? RUNNING_POLL_MS : IDLE_POLL_MS);
+      if (!cancelled) timer = window.setTimeout(poll, running ? STORE_SYNC_RUNNING_MS : STORE_SYNC_IDLE_MS);
     };
     poll();
     return () => {

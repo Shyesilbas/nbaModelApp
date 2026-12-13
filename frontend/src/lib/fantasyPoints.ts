@@ -69,3 +69,36 @@ export function boxFantasyPoints(s: UppercaseBoxStats): number | null {
     tov: s.TOV,
   });
 }
+
+const madeAtt = (v: string | undefined): [number, number] => {
+  const [m, a] = String(v ?? "0-0").split("-");
+  const made = Number(m);
+  const att = Number(a);
+  return [Number.isFinite(made) ? made : 0, Number.isFinite(att) ? att : 0];
+};
+
+const count = (v: string | undefined) => {
+  const x = Number(v);
+  return Number.isFinite(x) ? x : 0;
+};
+
+/** ESPN fantasy points from one ESPN box score line ("FG": "7-15", ...); null when the player has no line. */
+export function espnLineFantasyPoints(stats: Record<string, string> | null): number | null {
+  if (!stats) return null;
+  const [fgm, fga] = madeAtt(stats.FG);
+  const [fg3m] = madeAtt(stats["3PT"]);
+  const [ftm, fta] = madeAtt(stats.FT);
+  return calcFantasyPoints({
+    pts: count(stats.PTS),
+    fgm,
+    fga,
+    fg3m,
+    ftm,
+    fta,
+    reb: count(stats.REB),
+    ast: count(stats.AST),
+    stl: count(stats.STL),
+    blk: count(stats.BLK),
+    tov: count(stats.TO),
+  });
+}

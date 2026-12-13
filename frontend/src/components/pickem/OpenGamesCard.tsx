@@ -10,14 +10,8 @@ import { usePicks, type PicksState } from "./usePicks";
 import { useGamePick } from "./useGamePick";
 import { PickPanel } from "./GamePickParts";
 import { fmtLine } from "../../api/pickem";
+import { TR_TZ, usDate } from "../../lib/dates";
 
-/** YYYY-MM-DD of a US (Eastern) day, `offset` days from today: game dates are US dates. */
-function usDay(offset: number): string {
-  const us = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
-  us.setDate(us.getDate() + offset);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${us.getFullYear()}-${pad(us.getMonth() + 1)}-${pad(us.getDate())}`;
-}
 
 const isOver = (g: GameFeedRow) => Boolean(g.WINNER_TEAM_ABBREVIATION) || /final/i.test(g.GAME_STATUS ?? "");
 
@@ -41,8 +35,8 @@ export function OpenGamesCard({ tr, onOpenGame }: { tr: boolean; onOpenGame?: (g
   }, []);
 
   const open = useMemo(() => {
-    const from = usDay(0);
-    const to = usDay(1);
+    const from = usDate(0);
+    const to = usDate(1);
     const now = loaded?.at ?? 0;
     return (games ?? [])
       .filter((g) => g.GAME_DATE && g.GAME_DATE.slice(0, 10) >= from && g.GAME_DATE.slice(0, 10) <= to && !isOver(g))
@@ -74,7 +68,7 @@ export function OpenGamesCard({ tr, onOpenGame }: { tr: boolean; onOpenGame?: (g
   const locale = tr ? "tr-TR" : "en-US";
   const when = (utc?: string | null) =>
     utc
-      ? new Intl.DateTimeFormat(locale, { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Istanbul" }).format(
+      ? new Intl.DateTimeFormat(locale, { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TR_TZ }).format(
           new Date(utc),
         )
       : "";

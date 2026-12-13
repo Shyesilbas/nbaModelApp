@@ -1,4 +1,5 @@
 import type { PlayerBoxScore } from "./types";
+import { TR_TZ, US_TZ } from "../../lib/dates";
 
 export const normGid = (id: string | null | undefined): string =>
   id ? id.padStart(10, "0") : "";
@@ -138,8 +139,8 @@ export function parseOfficials(rawList: unknown): ParsedOfficial[] {
 }
 
 // toLocaleTimeString with options builds a new formatter on every call (~1 ms each).
-const TIPOFF_TR = new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", hour: "2-digit", minute: "2-digit", hour12: false });
-const TIPOFF_EN = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit", hour12: true });
+const TIPOFF_TR = new Intl.DateTimeFormat("tr-TR", { timeZone: TR_TZ, hour: "2-digit", minute: "2-digit", hour12: false });
+const TIPOFF_EN = new Intl.DateTimeFormat("en-US", { timeZone: US_TZ, hour: "numeric", minute: "2-digit", hour12: true });
 
 /** Scheduled tip-off in local or ET time, or null when the feed has no start time. */
 export function fmtTipoffTR(startUtc?: string | null, lang: string = "tr"): string | null {

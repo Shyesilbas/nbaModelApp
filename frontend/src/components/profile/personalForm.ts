@@ -1,7 +1,7 @@
 import { pickPayout, pickWon, type BetHistoryRow } from "../../api/pickem";
 import type { DraftDayPrize } from "../../api/draft";
 import type { StatResult } from "../../api/statPick";
-import { nextWeekStart } from "../../lib/usWeek";
+import { TR_TZ, dayIn, nextWeekStart } from "../../lib/dates";
 
 /**
  * Personal form on the profile, one block per game, computed in the browser from records Supabase
@@ -137,17 +137,12 @@ export function statForm(results: StatResult[], thisMonday: string, seasonFrom: 
 /** Hit rate in whole percent, or null with nothing settled. */
 export const hitRate = (won: number, lost: number) => (won + lost > 0 ? Math.round((won / (won + lost)) * 100) : null);
 
-/** Today's date in `timeZone` as YYYY-MM-DD (game dates use New York). */
-export function dayIn(now: Date, timeZone = "America/New_York"): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(now);
-}
-
 /**
  * Coins won or lost in all games: the balance minus the 100 start coins and the 10 daily coins
  * (Istanbul days since sign-up, as `coin_balance` in supabase/migrations/0010), plus the stakes held
  * by picks not settled yet (the balance takes them out until the game ends).
  */
 export function netGameCoins(balance: number, signedUp: Date, now: Date, openStakes: number): number {
-  const days = Math.max(0, Math.round((Date.parse(dayIn(now, "Europe/Istanbul")) - Date.parse(dayIn(signedUp, "Europe/Istanbul"))) / 86_400_000));
+  const days = Math.max(0, Math.round((Date.parse(dayIn(now, TR_TZ)) - Date.parse(dayIn(signedUp, TR_TZ))) / 86_400_000));
   return balance - 100 - 10 * days + openStakes;
 }

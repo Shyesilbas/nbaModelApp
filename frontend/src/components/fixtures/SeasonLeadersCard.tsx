@@ -6,6 +6,7 @@ import { loadPrivateApi } from "../../lib/dataCache";
 import { CURRENT_SEASON } from "../../lib/constants";
 import { useLanguage } from "../../context/useLanguage";
 import type { PlayerProfile, SeasonAverages } from "../player/types";
+import { qualifiesForLeaders } from "../player/format";
 
 type StatKey = "PTS" | "REB" | "AST";
 
@@ -15,7 +16,6 @@ const STATS: { key: StatKey; tr: string; en: string }[] = [
   { key: "AST", tr: "Asist", en: "Assists" },
 ];
 
-const MIN_GP_RATIO = 0.7;
 const TOP_N = 5;
 
 interface SeasonLeadersCardProps {
@@ -60,7 +60,7 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
     return data.profiles
       .flatMap((p) => {
         const a = data.averages[String(p.PLAYER_ID)]?.[season];
-        if (!a || a.games_total <= 0 || a.games_played < Math.ceil(MIN_GP_RATIO * a.games_total)) return [];
+        if (!qualifiesForLeaders(a)) return [];
         const value = a[stat];
         if (value == null) return [];
         const leaderTeam =

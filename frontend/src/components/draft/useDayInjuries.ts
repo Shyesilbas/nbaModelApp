@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { loadPrivateApiFresh } from "../../lib/dataCache";
 import { CURRENT_SEASON } from "../../lib/constants";
-import { normName } from "./liveScores";
+import { normName } from "../../lib/names";
 
 /** One player's line in the official injury report of a game day. */
 export interface PlayerInjury {

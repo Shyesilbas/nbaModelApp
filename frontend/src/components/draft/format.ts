@@ -1,26 +1,8 @@
-import type { DraftGame } from "../../api/draft";
 
 export const num = (n: number, tr: boolean, digits = 1) =>
   n.toLocaleString(tr ? "tr-TR" : "en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
 export const mult = (m: number, tr: boolean) => `${num(m, tr, 1)}x`;
-
-export const tipTime = (iso: string, tr: boolean) =>
-  new Intl.DateTimeFormat(tr ? "tr-TR" : "en-US", {
-    timeZone: "Europe/Istanbul",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(iso));
-
-export const dayLabel = (isoDay: string, tr: boolean) =>
-  new Intl.DateTimeFormat(tr ? "tr-TR" : "en-US", { day: "numeric", month: "short", timeZone: "UTC" }).format(
-    new Date(`${isoDay}T12:00:00Z`),
-  );
-
-/** "vs CHA" at home, "@ CHA" away. */
-export const matchup = (team: string, game: DraftGame | undefined) =>
-  !game ? "" : game.home === team ? `vs ${game.away}` : `@ ${game.home}`;
 
 /** High multipliers (2.0x and up) are the page's highlighted value. */
 export const multTone = (m: number) => (m >= 2 ? "text-accent-blue" : "text-text-primary");

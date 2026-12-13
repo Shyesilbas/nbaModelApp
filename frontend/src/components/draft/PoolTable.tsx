@@ -6,7 +6,9 @@ import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import type { PoolPlayer } from "../../api/draft";
 import type { DraftState } from "./useDraft";
-import { matchup, mult, multTone, num, tipTime } from "./format";
+import { mult, multTone, num } from "./format";
+import { matchupText, tipTime } from "../../lib/dates";
+import { foldText } from "../../lib/names";
 
 type SortKey = "projected" | "avg" | "multiplier";
 
@@ -30,18 +32,14 @@ export default function PoolTable({ draft, gameFilter, tr }: Props) {
     () =>
       pool.map((p) => ({
         p,
-        nameFold: p.name.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""),
+        nameFold: foldText(p.name),
         teamLow: p.team.toLowerCase(),
       })),
     [pool],
   );
 
   const rows = useMemo(() => {
-    const q = deferredQuery
-      .trim()
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "");
+    const q = foldText(deferredQuery);
     const value = (p: PoolPlayer) => (sort === "avg" ? p.avg_fp : sort === "multiplier" ? p.multiplier : p.avg_fp * p.multiplier);
     return indexedPool
       .filter(
@@ -122,7 +120,7 @@ export default function PoolTable({ draft, gameFilter, tr }: Props) {
                             <InjuryTag injury={draft.injuryOf(p)} tr={tr} />
                           </p>
                           <p className="text-xs tabular-nums text-text-tertiary">
-                            {p.team} {matchup(p.team, game)} · {game ? tipTime(game.start_utc, tr) : ""}
+                            {p.team} {matchupText(p.team, game?.home, game?.away)} · {game ? tipTime(game.start_utc, tr) : ""}
                             <span className="sm:hidden">
                               {" "}
                               · {tr ? "bekl." : "proj."} {num(projected, tr)}

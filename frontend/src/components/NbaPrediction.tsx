@@ -23,6 +23,7 @@ import { NBA_TEAMS, getTeamShortName } from "../lib/nbaTeams";
 import { CURRENT_SEASON, MIN_PREDICTION_DATE } from "../lib/constants";
 import { useLanguage } from "../context/useLanguage";
 import { fetchOdds, type OddsMap } from "../api/pickem";
+import { usDate } from "../lib/dates";
 
 import {
   MatchupHeroCard,
@@ -45,9 +46,6 @@ interface NbaPredictionProps {
   onClearInitialGame?: () => void;
 }
 
-/** Eastern-time calendar date (NBA schedule & injury reports follow America/New_York). */
-const etDate = (offsetDays: number) =>
-  new Date(Date.now() + offsetDays * 86400000).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 
 export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPredictionProps = {}) {
   const { t, language, formatDate } = useLanguage();
@@ -83,7 +81,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
         setSeasonGames(scheduleGames);
         setDataLoadFailed(false);
 
-        const nbaToday = etDate(0);
+        const nbaToday = usDate(0);
         const dates = Array.from(
           new Set(scheduleGames.map((g) => g.GAME_DATE?.slice(0, 10)).filter(Boolean))
         ).sort();
@@ -140,7 +138,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
   }, [selectedDate, seasonGames]);
 
   const injuryKey =
-    home && away && home !== away && date && date >= etDate(0) && date <= etDate(1)
+    home && away && home !== away && date && date >= usDate(0) && date <= usDate(1)
       ? `${home}|${away}|${date}`
       : null;
 
@@ -166,7 +164,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
   const injuryChanges = injuryKey && injuryState?.key === injuryKey ? injuryState.changes : [];
   const latestReport = injuryKey && injuryState?.key === injuryKey ? injuryState.report : null;
 
-  const todayStr = etDate(0);
+  const todayStr = usDate(0);
 
   const submitGame = useCallback(
     async (h: string, a: string, d: string) => {
@@ -466,7 +464,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
                   </div>
                 )}
 
-                {home && away && date && home !== away && date >= etDate(0) && date <= etDate(1) && (
+                {home && away && date && home !== away && date >= usDate(0) && date <= usDate(1) && (
                   <div className="space-y-2">
                     <InjuryReportStamp published={latestReport?.published_et} mode="latest" />
                     {latestReport && (

@@ -5,6 +5,7 @@ import TeamLogo from "../TeamLogo";
 import { fmtLine, historyKey, pickPayout, pickStatusOf, type BetHistoryRow, type PickStatus } from "../../api/pickem";
 import { getTeamShortName, TEAM_NAME_BY_ABBR } from "../../lib/nbaTeams";
 import { useLanguage } from "../../context/useLanguage";
+import { TR_TZ } from "../../lib/dates";
 
 type PickFilter = "all" | "pending" | "settled";
 
@@ -69,7 +70,7 @@ export function MyPicks({
   const dateFmt = useMemo(
     () =>
       new Intl.DateTimeFormat(tr ? "tr-TR" : "en-US", {
-        timeZone: "Europe/Istanbul",
+        timeZone: TR_TZ,
         day: "numeric",
         month: "short",
         hour: "2-digit",

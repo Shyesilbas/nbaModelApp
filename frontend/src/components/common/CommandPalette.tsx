@@ -5,6 +5,7 @@ import { NBA_TEAMS } from "../../lib/nbaTeams";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import { useLanguage } from "../../context/useLanguage";
+import { foldText } from "../../lib/names";
 
 interface PlayerProfile {
   PLAYER_ID: number;
@@ -24,14 +25,6 @@ interface CommandPaletteProps {
   onSelectTeam: (teamAbbr: string) => void;
 }
 
-const foldText = (s: string): string =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/ı/g, "i")
-    .replace(/İ/g, "i")
-    .toLowerCase()
-    .trim();
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
   isOpen,

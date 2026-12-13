@@ -4,9 +4,9 @@ import type { BetHistoryRow } from "../../api/pickem";
 import type { DraftDayPrize } from "../../api/draft";
 import type { StatPickHit, StatResult } from "../../api/statPick";
 import { STAT_NAME } from "../statpick/labels";
-import { usWeekStart } from "../../lib/usWeek";
+import { dayIn, usWeekStart } from "../../lib/dates";
 import { SEASON_START_DATE } from "../../lib/constants";
-import { dayIn, draftForm, hitRate, pickForm, statForm, type Streak } from "./personalForm";
+import { draftForm, hitRate, pickForm, statForm, type Streak } from "./personalForm";
 
 export interface FormData {
   /** All winner and handicap picks. */

@@ -4,9 +4,10 @@ import { EmptyState, InlineError, Modal, ShareButton, Skeleton } from "../common
 import PlayerPhoto from "../PlayerPhoto";
 import { fetchMyDraftDayDetail, type DraftDayPlayer, type DraftDayResult } from "../../api/draft";
 import { mult, multTone, num } from "../draft/format";
-import { liveFantasyFrom } from "../draft/liveScores";
+import { liveScoresFrom } from "../live/liveLines";
 import { scoreKey } from "../../api/draft";
 import { useLiveDay } from "./useLiveDay";
+import { longDayLabel, matchupText } from "../../lib/dates";
 
 interface Props {
   userId: string;
@@ -46,8 +47,7 @@ export function DraftDayModal({ userId, draft, tr, onClose, onOpenPlayer }: Prop
   // Games still on take their points from the live box scores; stored final lines always win.
   const current = useMemo(() => {
     if (!stored || !liveDay) return stored;
-    const pool = stored.players.map((p) => ({ player_id: p.player_id, name: p.name, team: p.team, game_id: p.game_id, avg_fp: 0, games: 0, multiplier: p.multiplier }));
-    const live = liveFantasyFrom(liveDay.details, liveDay.games, pool);
+    const live = liveScoresFrom(liveDay.details, liveDay.games, stored.players);
     const players = stored.players
       .map((p) => {
         const l = p.final ? undefined : live[scoreKey(p.game_id, p.player_id)];
@@ -61,11 +61,7 @@ export function DraftDayModal({ userId, draft, tr, onClose, onOpenPlayer }: Prop
     ? Math.round(current.players.reduce((sum, p) => sum + (p.weighted ?? 0), 0) * 10) / 10
     : (draft?.points ?? 0);
   const locale = tr ? "tr-TR" : "en-US";
-  const dateLabel = day
-    ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
-        new Date(`${day}T12:00:00Z`),
-      )
-    : "";
+  const dateLabel = day ? longDayLabel(day, tr) : "";
 
   const subtitle = draft
     ? liveOn
@@ -81,11 +77,7 @@ export function DraftDayModal({ userId, draft, tr, onClose, onOpenPlayer }: Prop
         : `${draft.players}/5 players · games have not started yet`
     : undefined;
 
-  const matchupText = (p: DraftDayPlayer) => {
-    if (!p.home || !p.away || !p.team) return p.team;
-    const opp = p.home === p.team ? `vs ${p.away}` : `@ ${p.home}`;
-    return `${p.team} · ${opp}`;
-  };
+  const rowMatchup = (p: DraftDayPlayer) => (p.team && p.home && p.away ? `${p.team} · ${matchupText(p.team, p.home, p.away)}` : p.team);
 
   return (
     <Modal
@@ -130,7 +122,7 @@ export function DraftDayModal({ userId, draft, tr, onClose, onOpenPlayer }: Prop
                   <PlayerPhoto playerId={p.player_id} name={p.name} size={36} className="shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-text-primary">{p.name}</span>
-                    <span className="block text-xs tabular-nums text-text-tertiary">{matchupText(p)}</span>
+                    <span className="block text-xs tabular-nums text-text-tertiary">{rowMatchup(p)}</span>
                   </span>
                 </button>
                 <span className={`shrink-0 text-xs font-medium tabular-nums ${multTone(p.multiplier)}`}>
@@ -165,7 +157,7 @@ export function DraftDayModal({ userId, draft, tr, onClose, onOpenPlayer }: Prop
                       playerId: p.player_id,
                       name: p.name,
                       team: p.team,
-                      matchup: matchupText(p),
+                      matchup: rowMatchup(p),
                       multiplier: p.multiplier,
                       weighted: p.weighted,
                       fp: p.fp,

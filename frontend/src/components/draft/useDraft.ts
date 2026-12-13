@@ -15,25 +15,16 @@ import {
   type ScoreMap,
 } from "../../api/draft";
 import { openSignIn, useAuth } from "../../lib/auth";
-import { fetchLiveFantasy, liveFantasyFrom } from "./liveScores";
-import { useLiveBoxes } from "../live/useLive";
+import { usDate } from "../../lib/dates";
+import { GAME_DAY_MS } from "../../lib/refresh";
+import { liveScoresFrom } from "../live/liveLines";
+import { useDayBoxes } from "../live/useLive";
 import { useDayInjuries, type PlayerInjury } from "./useDayInjuries";
 
 export const LINEUP_SIZE = 5;
-const REFRESH_MS = 120_000;
-/** Box scores of games on now, read straight from ESPN for live points (never stored from here). */
-const LIVE_MS = 30_000;
 
 export type DayKey = "today" | "tomorrow";
 export type GameState = "upcoming" | "live" | "final";
-
-/** US Eastern game date, `offset` days from today, as YYYY-MM-DD. */
-export function usDate(offset: number): string {
-  const d = new Date(new Date().toLocaleString("en-US", { timeZone: "America/New_York" }));
-  d.setDate(d.getDate() + offset);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
 
 interface DayData {
   key: string;
@@ -79,8 +70,6 @@ export function useDraft() {
     entries: (DraftEntry & { user_id: string })[] | null;
     at: number;
   } | null>(null);
-  const [espnTick, setEspnTick] = useState(0);
-  const [espn, setEspn] = useState<{ day: string; scores: ScoreMap; at: number } | null>(null);
   const [pendingId, setPendingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -138,67 +127,32 @@ export function useDraft() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       if (!document.hidden) setTick((t) => t + 1);
-    }, REFRESH_MS);
-    const espnTimer = window.setInterval(() => {
-      if (!document.hidden) setEspnTick((t) => t + 1);
-    }, LIVE_MS);
-    return () => {
-      window.clearInterval(timer);
-      window.clearInterval(espnTimer);
-    };
+    }, GAME_DAY_MS);
+    return () => window.clearInterval(timer);
   }, []);
 
-  // Live points: only games that have tipped off, are not settled yet and have someone's player in them.
+  // Live points: only games that have tipped off (by the last server refresh, so nothing is read all
+  // day before tip-off), are not settled yet and have someone's player in them.
   const draftedGames = [...new Set([
     ...(live?.entries ?? []).map((e) => e.game_id),
     ...(lineup?.key === lineupKey ? lineup.entries : []).map((e) => e.game_id),
   ])].sort().join(",");
   const settled = Object.entries(live?.scores ?? {}).filter(([, v]) => v.final).map(([k]) => k.split(":")[0]);
   const settledKey = [...new Set(settled)].sort().join(",");
-
-  // Push on: the hub's day box feed replaces the 30 s fetch below while its socket is up.
-  // Only while a drafted game has tipped off and is not settled (time from the last server refresh,
-  // so the socket is not open all day before tip-off).
   const liveAt = live?.at ?? 0;
-  const draftedOn = Boolean(
-    current &&
-      draftedGames &&
-      current.games.some(
-        (g) =>
-          draftedGames.split(",").includes(g.game_id) &&
-          !g.winner &&
-          !(settledKey ? settledKey.split(",") : []).includes(g.game_id) &&
-          Date.parse(g.start_utc) <= liveAt,
-      ),
+  const onGames = useMemo(() => {
+    if (!current || !draftedGames) return [];
+    const drafted = new Set(draftedGames.split(","));
+    const done = new Set(settledKey ? settledKey.split(",") : []);
+    return current.games.filter(
+      (g) => drafted.has(g.game_id) && !g.winner && !done.has(g.game_id) && Date.parse(g.start_utc) <= liveAt,
+    );
+  }, [current, draftedGames, settledKey, liveAt]);
+  const dayBoxes = useDayBoxes(day, onGames);
+  const espnNow = useMemo(
+    () => (dayBoxes && current ? { day, scores: liveScoresFrom(dayBoxes.details, onGames, current.pool), at: dayBoxes.at } : null),
+    [dayBoxes, current, onGames, day],
   );
-  const boxes = useLiveBoxes(draftedOn ? day : null);
-  const boxesOn = boxes !== null;
-  const pushed = useMemo(() => {
-    if (!boxes || !current || !draftedGames) return null;
-    const drafted = new Set(draftedGames.split(","));
-    const done = new Set(settledKey ? settledKey.split(",") : []);
-    const games = current.games.filter((g) => drafted.has(g.game_id) && !g.winner && !done.has(g.game_id));
-    return { day, scores: liveFantasyFrom(boxes.games, games, current.pool), at: boxes.at };
-  }, [boxes, current, draftedGames, settledKey, day]);
-
-  useEffect(() => {
-    if (!current || !draftedGames || boxesOn) return;
-    const drafted = new Set(draftedGames.split(","));
-    const done = new Set(settledKey ? settledKey.split(",") : []);
-    const t = Date.now();
-    const onNow = current.games.filter(
-      (g) => drafted.has(g.game_id) && !g.winner && !done.has(g.game_id) && Date.parse(g.start_utc) <= t,
-    );
-    if (onNow.length === 0) return;
-    const ctrl = new AbortController();
-    fetchLiveFantasy(day, onNow, current.pool, ctrl.signal).then(
-      (scores) => setEspn({ day, scores, at: Date.now() }),
-      () => undefined,
-    );
-    return () => ctrl.abort();
-  }, [espnTick, current, draftedGames, settledKey, day, boxesOn]);
-
-  const espnNow = pushed ?? espn;
   const now = Math.max(live?.at ?? 0, espnNow?.at ?? 0);
   // Stored points win once final; until then the fresher ESPN reading wins.
   const scores: ScoreMap = { ...(live?.scores ?? {}) };
@@ -291,7 +245,7 @@ export function useDraft() {
       (a, b) => b.points - a.points || a.display_name.localeCompare(b.display_name),
     ),
     /** When ESPN points were last read (null when no game of the day is on). */
-    liveAt: espn?.day === day ? espn.at : null,
+    liveAt: espnNow?.at ?? null,
     boardLoaded: Boolean(live),
     add,
     remove,

@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { fetchMyBets, fetchOdds, placeBet, type Bet, type BetMap, type Market, type OddsMap } from "../../api/pickem";
 import { refreshBalance, useAuth } from "../../lib/auth";
+import { ODDS_MS } from "../../lib/refresh";
 
-const ODDS_REFRESH_MS = 120_000;
 
 /** Key of one pick slot: a game holds one winner pick and one handicap pick. */
 export const slotKey = (market: Market, gameId: string) => `${market}:${gameId}`;
@@ -42,7 +42,7 @@ export function usePicks(gameIds: string[]) {
       );
     };
     load(true);
-    const timer = window.setInterval(() => load(false), ODDS_REFRESH_MS);
+    const timer = window.setInterval(() => load(false), ODDS_MS);
     return () => {
       cancelled = true;
       window.clearInterval(timer);
