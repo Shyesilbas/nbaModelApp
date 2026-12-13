@@ -87,9 +87,12 @@ jobs:
         if: ${{ !inputs.dry_run }}
         env:
           DOCS_WRITE_KEY: ${{ secrets.DOCS_WRITE_KEY }}
+        # The answer is the last line: loading the models prints to stdout too. A failing script still
+        # fails the step (the assignment carries its exit status; a pipe would hide it).
         run: |
-          state=$(PYTHONPATH=. python3 scripts/ops/live_docs.py refresh --out "$RUNNER_TEMP/live")
-          echo "Live documents: $state"
+          out=$(PYTHONPATH=. python3 scripts/ops/live_docs.py refresh --out "$RUNNER_TEMP/live")
+          echo "$out"
+          state=$(printf '%s\n' "$out" | tail -n 1)
           echo "state=$state" >> "$GITHUB_OUTPUT"
       # Pick'em odds follow the new ledger record or prediction (the full sync runs in pages.yml).
       - name: Model odds for the pick'em game
