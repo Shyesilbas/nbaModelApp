@@ -28,8 +28,8 @@
 const POLL_MS = 2_000;
 /** Quarter breaks (about 2 minutes) and the last minutes of halftime. */
 const BREAK_POLL_MS = 10_000;
-/** Halftime is 15 minutes: nothing happens in the first 10. */
-const HALFTIME_QUIET_MS = 10 * 60_000;
+/** Halftime is 15 minutes: nothing happens in the first 13, the last 2 are polled every 10 s. */
+const HALFTIME_QUIET_MS = 13 * 60_000;
 /** Pre-game and finished games change rarely. */
 const IDLE_POLL_MS = 30_000;
 /** Scoreboard while a game is on, while one is due within BOARD_SOON_MS, and otherwise. */

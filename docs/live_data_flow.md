@@ -81,8 +81,8 @@ Hub, her veriyi ne sıklıkla değişebiliyorsa o sıklıkla sorar (`delayFor`):
 | :--- | :--- | :--- |
 | Maç | Oyun sürüyor | 2 sn |
 | Maç | Çeyrek arası (`STATUS_END_PERIOD`) | 10 sn |
-| Maç | Devre arasının ilk 10 dakikası (`STATUS_HALFTIME`) | hiç |
-| Maç | Devre arasının son 5 dakikası | 10 sn |
+| Maç | Devre arasının ilk 13 dakikası (`STATUS_HALFTIME`) | hiç |
+| Maç | Devre arasının son 2 dakikası | 10 sn |
 | Maç | Maç öncesi ve sonrası | 30 sn |
 | Skor tablosu | Bir maç sürüyor | 5 sn |
 | Skor tablosu | 15 dakika içinde başlayacak maç var | 10 sn |
@@ -99,7 +99,7 @@ Hub, her veriyi ne sıklıkla değişebiliyorsa o sıklıkla sorar (`delayFor`):
 
 - **Cloudflare boşta kalan nesneyi hafızadan atar:** Birkaç saniye iş yapmayan nesne hafızadan çıkarılır; WebSocket bağlantıları açık kalır (hibernation). Bu, faturalanan sürenin düşük kalmasını sağlar ama nesnenin değişkenleri kaybolur.
 - **Anlık görüntü:** 8 saniye ya da daha uzun bir beklemeden önce (çeyrek arası, devre arası, kutu skoru, sakin liste) son veri ve sıra numarası nesnenin deposuna yazılır (`snap:<etiket>`). Hafıza kaybolmuşsa sonraki kontrol oradan devam eder ve yine küçük bir yama gönderir. Bu olmadan, her uzun beklemeden sonra bütün izleyicilere tam veri gidiyordu (test sırasında bulundu ve düzeltildi).
-- **Devre arası başlangıcı:** Devre arasının ilk görüldüğü an `half:<id>` anahtarıyla depoya yazılır. Hafıza kaybolsa da 10 dakikalık sessizlik baştan sayılmaz; aksi halde ikinci yarının ilk dakikaları kaçabilirdi.
+- **Devre arası başlangıcı:** Devre arasının ilk görüldüğü an `half:<id>` anahtarıyla depoya yazılır. Hafıza kaybolsa da 13 dakikalık sessizlik baştan sayılmaz; aksi halde ikinci yarının ilk dakikaları kaçabilirdi.
 - **Temizlik:** Son bağlantı gidince bütün anlık görüntüler silinir. Devre arası kaydı devre arası bitince silinir.
 - **Yazma sayısı:** Anlık görüntü yalnızca veri değiştiyse ve uzun bekleme öncesinde yazılır; dolu bir gecede birkaç bin satır eder. Ücretsiz sınır günde 100.000 satır yazmadır.
 
@@ -197,7 +197,7 @@ Push hub yalnızca süren maçlar içindir. Biten bir maçın detayı açılınc
 | Sayfada "Canlı, anlık güncellenir" yerine "3 saniyede bir" yazıyor | Push kapalı ya da bağlantı kurulamadı. `sessionStorage` içindeki `nba-live-push` değerine ve konsoldaki WebSocket hatasına bakın; `/live/ws` Upgrade olmadan 426 dönmeli. |
 | Skor donuyor, polling de yok | Sayfa açık bir bağlantıda mesaj alamıyor. Sekmeyi yenilemek yeni bir `full` getirir. Panelde Alarm sayısının arttığını kontrol edin. |
 | Her güncellemede büyük mesaj | Hub hafızayı kaybediyor ve anlık görüntüyü okuyamıyor; panelde "Storage operations" sıfırsa yazma hatası vardır (Worker loglarında `hub: snapshot`). |
-| Devre arasından sonra ikinci yarı geç geliyor | `half:<id>` kaydı; 10 dakikalık sessizlik ilk görülen andan sayılır. |
+| Devre arasından sonra ikinci yarı geç geliyor | `half:<id>` kaydı; 13 dakikalık sessizlik ilk görülen andan sayılır. |
 | Kotaya yaklaşılıyor | Panelde HTTP (bağlantı) sayısına bakın; alarm sayısı izleyiciyle artmaz. |
 | Biten maçta grafik, şut haritası ya da Maç Akışı yok | Maç ESPN'de bulunamadı (eski arşiv maçı ya da takım kısaltması eşleşmedi). Tarayıcıda `/espn/scoreboard?dates=...&final=1` cevabına bakın. |
 | Push'u herkes için kapatmak | `livePush.ts` içinde `PUSH_DEFAULT = false` yapıp main'e gönderin; sayfalar polling'e döner. |
@@ -224,3 +224,4 @@ Push hub yalnızca süren maçlar içindir. Biten bir maçın detayı açılınc
 | 5b97d06 sonrası | 2026-12-12 | `final=1` ESPN adresinde kalır; biten maç önbelleği canlı yoldan ayrıldı |
 | `c2e7aac` | 2026-12-13 | Hub değişmedi; Worker'ın cron'u ikiye bölündü (sonuç işi ve zamanlayıcı ayrı çalışır), Bölüm 9'daki istek satırı buna göre |
 | `6259730` ve sonrası | 2026-12-13 | Hub değişmedi; draft ve stat pick puanları veritabanına maç sırasında değil, maç bitince bir kez yazılır, canlı puan yalnızca bu yayından gelir. Profildeki gün pencereleri de kutu skoru yayınına bağlanır (yeni tüketici, mesaj biçimi aynı). Ölçülen etki: sonuç işinin maç sırasındaki CPU'su 10-15 ms'den 6 ms'ye indi |
+| devre arası 13 dk | 2026-12-13 | Devre arası sessizliği 10 dakikadan 13 dakikaya çıktı (`HALFTIME_QUIET_MS`); son 2 dakika 10 saniyede bir sorgulanır |
