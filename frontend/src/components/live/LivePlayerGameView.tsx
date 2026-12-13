@@ -9,110 +9,13 @@ import { getTeamShortName } from "../../lib/nbaTeams";
 import { updateUrlRoute } from "../../lib/router";
 import { calcFantasyPoints } from "../../lib/fantasyPoints";
 import type { FeedEntry } from "./feed";
-import {
-  computeLivePlayerStats,
-  type PlayerEntryRole,
-  type PlayerFeedItem,
-  type ShotZoneKey,
-} from "./livePlayerStats";
+import { computeLivePlayerStats } from "./livePlayerStats";
 import { LiveShotChart } from "./LiveShotChart";
-import { periodLabel, playSentence, SHOT_EN, SHOT_TR, shotTitle, statusText, TURNOVER_TR } from "./playText";
-import { FeedScore } from "./FeedScore";
-
-interface Photo {
-  playerId: number;
-  src: string | null;
-}
-
-type ViewTab = "overview" | "breakdown" | "log";
-type LogFilter = "all" | "scoring" | "shots";
-
-const ZONE_TR: Record<ShotZoneKey, string> = {
-  rim: "Potaya yakın (0-1,5 m)",
-  paint: "Boyalı alan (1,5-4,5 m)",
-  midrange: "Orta mesafe (4,5-7 m)",
-  three: "Üçlük (7+ m)",
-};
-
-const ZONE_EN: Record<ShotZoneKey, string> = {
-  rim: "At the rim (0-4 ft)",
-  paint: "In the paint (5-14 ft)",
-  midrange: "Mid-range (15-22 ft)",
-  three: "Three-point",
-};
-
-const pctText = (made: number, att: number): string => (att > 0 ? `${((made / att) * 100).toFixed(1)}%` : "—");
-const pctNum = (made: number, att: number): number => (att > 0 ? Math.min(100, (made / att) * 100) : 0);
-const ratioPct = (value: number | null): string => (value != null ? `${(value * 100).toFixed(1)}%` : "—");
-const signed = (n: number | null): string => (n == null ? "—" : n > 0 ? `+${n}` : String(n));
-
-const periodShort = (p: number, tr: boolean): string =>
-  p <= 4 ? (tr ? `${p}.Ç` : `Q${p}`) : tr ? (p === 5 ? "UZ" : `${p - 4}.UZ`) : p === 5 ? "OT" : `${p - 4}OT`;
-
-const formatElapsedStamp = (sec: number, tr: boolean): string => {
-  const s = Math.max(0, Math.round(sec));
-  let period: number;
-  let rem: number;
-  if (s <= 2880) {
-    period = Math.min(4, Math.floor(s / 720) + 1);
-    if (s > 0 && s % 720 === 0) {
-      period = s / 720;
-      rem = 0;
-    } else {
-      rem = 720 - (s % 720);
-    }
-  } else {
-    const otSec = s - 2880;
-    period = 5 + Math.floor((otSec - 1) / 300);
-    const inOt = otSec - (period - 5) * 300;
-    rem = Math.max(0, 300 - inOt);
-  }
-  const m = Math.floor(rem / 60);
-  const r = rem % 60;
-  return `${periodShort(period, tr)} ${m}:${String(r).padStart(2, "0")}`;
-};
-
-const roleLabel = (role: PlayerEntryRole, tr: boolean): string => {
-  switch (role) {
-    case "assist":
-      return tr ? "Asist" : "Assist";
-    case "block":
-      return tr ? "Blok" : "Block";
-    case "rebound":
-      return tr ? "Ribaund" : "Rebound";
-    case "steal":
-      return tr ? "Top çalma" : "Steal";
-    case "subIn":
-      return tr ? "Oyuna girdi" : "Subbed in";
-    case "subOut":
-      return tr ? "Oyundan çıktı" : "Subbed out";
-    default:
-      return "";
-  }
-};
-
-function MetricBarRow({ label, made, att }: { label: string; made: number; att: number }) {
-  const width = pctNum(made, att);
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-2 text-sm">
-        <span className="text-text-secondary">{label}</span>
-        <span className="tabular-nums">
-          <span className="font-semibold text-text-primary">
-            {made}/{att}
-          </span>
-          <span className="ml-2 text-xs text-text-tertiary">{pctText(made, att)}</span>
-        </span>
-      </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-background-tertiary" aria-hidden="true">
-        <div
-          className="h-full rounded-full bg-accent-blue transition-all duration-300"
-          style={{ width: `${width}%` }}
-        />
-      </div>
-    </div>
-  );
-}
+import { statusText } from "./playText";
+import { PlayerLogRow } from "./PlayerLogRow";
+import { PlayerBreakdownTab } from "./PlayerBreakdownTab";
+import { MetricBarRow } from "./LivePlayerParts";
+import { formatElapsedStamp, periodShort, ratioPct, signed, type LogFilter, type Photo, type ViewTab } from "./livePlayerFormat";
 
 export function LivePlayerGameView({
   game,
@@ -205,28 +108,6 @@ export function LivePlayerGameView({
     tov: counts.tov,
   });
 
-  const teamName = (teamId: string | null) => {
-    const t = teamId === game.home.id ? game.home : teamId === game.away.id ? game.away : null;
-    return t ? getTeamShortName(t.abbr, t.name) : "";
-  };
-  const nameOf = (id: string | null | undefined) => (id ? game.athletes[id]?.shortName ?? "" : "");
-
-  const playerLink = (id: string | null | undefined) => {
-    if (!id) return null;
-    const label = nameOf(id);
-    if (!label) return null;
-    if (id === athleteId) return <span className="font-medium text-text-primary">{label}</span>;
-    return (
-      <button
-        type="button"
-        onClick={() => onSelectAthlete(id)}
-        className="cursor-pointer font-medium text-text-primary underline-offset-2 hover:text-accent-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
-      >
-        {label}
-      </button>
-    );
-  };
-
   const primaryStats = [
     { label: tr ? "SAYI" : "PTS", value: String(counts.pts), accent: counts.pts > 0 },
     {
@@ -266,119 +147,10 @@ export function LivePlayerGameView({
     { label: tr ? "Serbest atış (FT)" : "Free throws (FT)", made: counts.ftm, att: counts.fta },
   ];
 
-  const renderLogRow = ({ entry: e, roles }: PlayerFeedItem) => {
-    let title: string;
-    let detail: React.ReactNode = null;
-    let rightText = "";
-    let accent = false;
-
-    if (e.kind === "shot") {
-      title = shotTitle(e.shot, e.made, Boolean(e.block), e.distance, tr);
-      if (roles.includes("actor")) {
-        accent = e.made;
-        rightText = e.made ? `+${e.points}` : "";
-        if (e.assist) {
-          detail = (
-            <>
-              {tr ? "Asist: " : "Assist: "}
-              {playerLink(e.assist.athleteId)}
-            </>
-          );
-        } else if (e.block) {
-          detail = (
-            <>
-              {tr ? "Blok: " : "Blocked by: "}
-              {playerLink(e.block.athleteId)}
-            </>
-          );
-        } else if (e.andOne) {
-          detail = e.andOne.made
-            ? tr ? "Faulle birlikte serbest atış soktu" : "And-one free throw made"
-            : tr ? "Faulle birlikte serbest atış kaçırdı" : "And-one free throw missed";
-        }
-      } else {
-        const secondary = roles.filter((r) => r !== "actor").map((r) => roleLabel(r, tr)).join(", ");
-        title = `${secondary} · ${title}`;
-        accent = roles.includes("assist") || roles.includes("block");
-        detail = (
-          <>
-            {tr ? "Şutör: " : "Shooter: "}
-            {playerLink(e.actor.athleteId)}
-          </>
-        );
-      }
-    } else if (e.kind === "freeThrows") {
-      if (roles.includes("actor")) {
-        title = `${e.technical ? (tr ? "Teknik faul atışı" : "Technical free throw") : tr ? "Serbest atış" : "Free throws"} ${e.made}/${e.attempts}`;
-        accent = e.made > 0;
-        rightText = e.made > 0 ? `+${e.points}` : tr ? "Kaçtı" : "Missed";
-      } else {
-        title = `${tr ? "Ribaund" : "Rebound"} · ${tr ? "Serbest atış sonrası" : "Off missed FT"}`;
-        detail = (
-          <>
-            {tr ? "Atıcı: " : "Shooter: "}
-            {playerLink(e.actor.athleteId)}
-          </>
-        );
-      }
-    } else if (e.kind === "turnover") {
-      const reason = tr
-        ? TURNOVER_TR.find(([re]) => re.test(e.label))?.[1]
-        : e.label.replace(/\s*turnover\s*/i, " ").replace(/\s+/g, " ").trim().toLowerCase();
-      if (roles.includes("steal")) {
-        title = tr ? "Top çalma" : "Steal";
-        accent = true;
-        detail = e.actor?.athleteId ? (
-          <>
-            {tr ? "Top kaybı: " : "Turnover by: "}
-            {playerLink(e.actor.athleteId)}
-          </>
-        ) : null;
-      } else {
-        title = `${tr ? "Top kaybı" : "Turnover"}${reason ? ` · ${reason}` : ""}`;
-        detail = e.steal?.athleteId ? (
-          <>
-            {tr ? "Top çalma: " : "Stolen by: "}
-            {playerLink(e.steal.athleteId)}
-          </>
-        ) : null;
-      }
-    } else if (e.kind === "substitution") {
-      const subIn = roles.includes("subIn");
-      title = subIn ? (tr ? "Oyuna girdi" : "Entered the game") : tr ? "Oyundan çıktı" : "Left the game";
-    } else {
-      title = playSentence(e.play, game.athletes, teamName, tr);
-    }
-
-    return (
-      <li
-        key={`${e.id}-${roles.join("-")}`}
-        className="flex items-start justify-between gap-3 border-b border-border-light px-4 py-2.5 last:border-b-0 sm:px-5"
-      >
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="text-xs tabular-nums text-text-tertiary">
-            {periodLabel(e.period, tr)} {e.clock} · <FeedScore entry={e} away={game.away} home={game.home} />
-          </p>
-          <p className={`text-sm font-medium ${accent ? "text-accent-blue" : "text-text-primary"}`}>{title}</p>
-          {detail && <p className="text-xs text-text-secondary">{detail}</p>}
-        </div>
-        {rightText && (
-          <span
-            className={`shrink-0 text-sm tabular-nums ${accent ? "font-semibold text-accent-blue" : "text-text-tertiary"}`}
-          >
-            {rightText}
-          </span>
-        )}
-      </li>
-    );
-  };
 
   const openProfile = () => {
     if (photo.playerId > 0) updateUrlRoute({ tab: "player-profile", playerId: photo.playerId });
   };
-
-  const hasAssistSection =
-    stats.assists.totalAssists > 0 || stats.assists.assistedFgm > 0 || stats.assists.unassistedFgm > 0;
 
   return (
     <div className="space-y-4">
@@ -712,148 +484,7 @@ export function LivePlayerGameView({
 
       {/* ── BREAKDOWN TAB: Shot profile bars + Assist breakdown ── */}
       {viewTab === "breakdown" && (
-        <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-          <Card padding="none">
-            <div className="px-4 py-3 sm:px-5">
-              <h3 className="text-sm font-semibold text-text-primary">
-                {tr ? "Şut dağılımı" : "Shot breakdown"}
-              </h3>
-            </div>
-            {stats.shotTypes.length === 0 ? (
-              <div className="border-t border-border-light p-4">
-                <EmptyState compact title={tr ? "Henüz saha içi şut denemesi yok." : "No field goal attempts yet."} />
-              </div>
-            ) : (
-              <div className="divide-y divide-border-light border-t border-border-light">
-                <div className="space-y-3 px-4 py-4 sm:px-5">
-                  <p className="text-xs font-medium text-text-tertiary">{tr ? "Şut türüne göre" : "By shot type"}</p>
-                  {stats.shotTypes.map((st) => (
-                    <MetricBarRow key={st.shot} label={(tr ? SHOT_TR : SHOT_EN)[st.shot]} made={st.made} att={st.attempts} />
-                  ))}
-                </div>
-                {stats.zones.length > 0 && (
-                  <div className="space-y-3 px-4 py-4 sm:px-5">
-                    <p className="text-xs font-medium text-text-tertiary">{tr ? "Mesafeye göre" : "By distance"}</p>
-                    {stats.zones.map((z) => (
-                      <MetricBarRow key={z.zone} label={(tr ? ZONE_TR : ZONE_EN)[z.zone]} made={z.made} att={z.attempts} />
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-          </Card>
-
-          <Card padding="none">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
-              <h3 className="text-sm font-semibold text-text-primary">
-                {tr ? "Asist dağılımı" : "Assist breakdown"}
-              </h3>
-              {stats.assists.totalAssists > 0 && (
-                <span className="text-xs tabular-nums text-text-tertiary">
-                  {stats.assists.totalAssists} {tr ? "asist" : "ast"} ·{" "}
-                  <span className="font-semibold text-accent-blue">
-                    +{stats.assists.pointsCreated} {tr ? "sayı" : "pts"}
-                  </span>
-                </span>
-              )}
-            </div>
-            {!hasAssistSection ? (
-              <div className="border-t border-border-light p-4">
-                <EmptyState compact title={tr ? "Asist kaydı yok." : "No assist data yet."} />
-              </div>
-            ) : (
-              <div className="divide-y divide-border-light border-t border-border-light">
-                <div className="px-4 py-3.5 sm:px-5">
-                  <p className="mb-2.5 text-xs font-medium text-text-tertiary">
-                    {tr ? "Kime asist yaptı" : "Assisted teammates"}
-                  </p>
-                  {stats.assists.byRecipient.length === 0 ? (
-                    <p className="text-xs text-text-secondary">
-                      {tr ? "Henüz asist kaydı yok." : "No assists recorded yet."}
-                    </p>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {stats.assists.byRecipient.map((row) => {
-                        const targetAthlete = game.athletes[row.athleteId];
-                        const targetPhoto = photoFor(targetAthlete);
-                        return (
-                          <div key={row.athleteId} className="flex items-center justify-between gap-2 text-sm">
-                            <span className="flex min-w-0 items-center gap-2">
-                              <PlayerPhoto
-                                playerId={targetPhoto.playerId}
-                                src={targetPhoto.src}
-                                name={targetAthlete?.name ?? row.name}
-                                size={24}
-                              />
-                              {playerLink(row.athleteId)}
-                            </span>
-                            <span className="shrink-0 tabular-nums text-xs">
-                              <span className="font-semibold text-text-primary">
-                                {row.assists} {tr ? "asist" : "ast"}
-                              </span>
-                              <span className="ml-2 text-text-tertiary">
-                                +{row.points} {tr ? "sayı" : "pts"}
-                                {row.threes > 0 ? ` · ${row.threes} 3P` : ""}
-                              </span>
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-
-                <div className="px-4 py-3.5 sm:px-5">
-                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-medium text-text-tertiary">
-                      {tr ? "Kimden asist aldı" : "Assisted by"}
-                    </p>
-                    {stats.assists.assistedFgm + stats.assists.unassistedFgm > 0 && (
-                      <span className="text-xs tabular-nums text-text-tertiary">
-                        {stats.assists.assistedFgm} {tr ? "asistli" : "ast'd"} · {stats.assists.unassistedFgm}{" "}
-                        {tr ? "kendi ürettiği" : "unassisted"}
-                      </span>
-                    )}
-                  </div>
-                  {stats.assists.byPasser.length === 0 ? (
-                    <p className="text-xs text-text-secondary">
-                      {tr ? "Asist üzerinden isabet yok." : "No assisted field goals yet."}
-                    </p>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {stats.assists.byPasser.map((row) => {
-                        const passerAthlete = game.athletes[row.athleteId];
-                        const passerPhoto = photoFor(passerAthlete);
-                        return (
-                          <div key={row.athleteId} className="flex items-center justify-between gap-2 text-sm">
-                            <span className="flex min-w-0 items-center gap-2">
-                              <PlayerPhoto
-                                playerId={passerPhoto.playerId}
-                                src={passerPhoto.src}
-                                name={passerAthlete?.name ?? row.name}
-                                size={24}
-                              />
-                              {playerLink(row.athleteId)}
-                            </span>
-                            <span className="shrink-0 tabular-nums text-xs">
-                              <span className="font-semibold text-text-primary">
-                                {row.assists} {tr ? "isabet" : "FGM"}
-                              </span>
-                              <span className="ml-2 text-text-tertiary">
-                                {row.points} {tr ? "sayı" : "pts"}
-                                {row.threes > 0 ? ` · ${row.threes} 3P` : ""}
-                              </span>
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </Card>
-        </div>
+        <PlayerBreakdownTab stats={stats} game={game} athleteId={athleteId} tr={tr} onSelectAthlete={onSelectAthlete} photoFor={photoFor} />
       )}
 
       {/* ── GAME LOG TAB: Scrollable filtered action feed ── */}
@@ -881,7 +512,9 @@ export function LivePlayerGameView({
             </div>
           ) : (
             <ol className="overflow-y-auto" style={{ maxHeight: "min(70vh, 42rem)" }}>
-              {filteredItems.map(renderLogRow)}
+              {filteredItems.map((item) => (
+                <PlayerLogRow key={`${item.entry.id}-${item.roles.join("-")}`} item={item} game={game} athleteId={athleteId} tr={tr} onSelectAthlete={onSelectAthlete} />
+              ))}
             </ol>
           )}
         </Card>

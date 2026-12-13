@@ -174,3 +174,43 @@ export function computeSeasonTeamRecords(games: GameFeedRow[]): TeamRecordsMap {
 
   return resultMap;
 }
+
+/** Last `n` results (oldest first) of every team over all finished games given, playoffs included. */
+export function recentForm(games: GameFeedRow[], n = 5): Map<string, ("W" | "L")[]> {
+  const formMap = new Map<string, ("W" | "L")[]>();
+  const completedGames = [...games]
+    .filter(
+      (g) =>
+        g.GAME_STATUS === "Final" ||
+        g.GAME_STATUS === "FINAL" ||
+        ((Number(g.HOME_SCORE) || 0) > 0 && (Number(g.AWAY_SCORE) || 0) > 0)
+    )
+    .sort((a, b) => (a.GAME_DATE ?? "").localeCompare(b.GAME_DATE ?? ""));
+
+  for (const g of completedGames) {
+    const home = g.HOME_TEAM_ABBREVIATION;
+    const away = g.AWAY_TEAM_ABBREVIATION;
+    if (!home || !away) continue;
+
+    if (!formMap.has(home)) formMap.set(home, []);
+    if (!formMap.has(away)) formMap.set(away, []);
+
+    const hWon = g.WINNER_TEAM_ABBREVIATION
+      ? g.WINNER_TEAM_ABBREVIATION === home
+      : (Number(g.HOME_SCORE) || 0) > (Number(g.AWAY_SCORE) || 0);
+
+    if (hWon) {
+      formMap.get(home)!.push("W");
+      formMap.get(away)!.push("L");
+    } else {
+      formMap.get(home)!.push("L");
+      formMap.get(away)!.push("W");
+    }
+  }
+
+  for (const [team, history] of formMap.entries()) {
+    formMap.set(team, history.slice(-n));
+  }
+
+  return formMap;
+}

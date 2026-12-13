@@ -1,5 +1,5 @@
 import { lazy, startTransition, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { isGameEligibleForRefresh, normGid, playerTeamFilter } from "./game-results/utils";
+import { normGid, playerTeamFilter } from "./game-results/utils";
 import {
   LayoutGrid,
   List,
@@ -8,7 +8,7 @@ import {
   X,
 } from "lucide-react";
 import type { GameDetail, GameFeedRow } from "../types/gameFeed";
-import { loadPrivateApi, loadPrivateApiFresh, postPrivateApi } from "../lib/dataCache";
+import { loadPrivateApi } from "../lib/dataCache";
 import { STATIC_DATA } from "../lib/staticData";
 import { fixtureMockOn, liveOverlay, matchupKey } from "../api/liveGame";
 import { useLiveScoreboard } from "./live/useLive";
@@ -20,14 +20,14 @@ import {
   invalidateGameIndexCache,
 } from "../lib/archiveData";
 import type { PlayerBoxScore, TeamBoxScore } from "./game-results/types";
-import type { PbpData } from "./game-results/HighlightsTab";
 import { parseUrlRoute, updateUrlRoute } from "../lib/router";
 import type { ActiveView, DayGroup, DisplayMode } from "./fixtures/types";
 import { Button, DatePicker, InlineError, Select, Skeleton, SegmentedControl } from "./common";
 import { FixturesScheduleView } from "./fixtures/FixturesScheduleView";
 import { SeasonLeadersCard } from "./fixtures/SeasonLeadersCard";
 import { DraftShortcut, StatPickShortcut } from "./fixtures/DraftShortcut";
-import { computeSeasonTeamRecords } from "../lib/teamRecords";
+import { useGameRefresh, type RefreshStatus } from "./fixtures/useGameRefresh";
+import { computeSeasonTeamRecords, recentForm } from "../lib/teamRecords";
 import { useLanguage } from "../context/useLanguage";
 
 const GameCardDetail = lazy(() =>
@@ -122,11 +122,6 @@ export default function FixturesTab({
     >
   >({});
   const [detailStatus, setDetailStatus] = useState<{ key: string; done: boolean } | null>(null);
-  const [refreshingGameId, setRefreshingGameId] = useState<string | null>(null);
-  const [refreshState, setRefreshState] = useState<"idle" | "running" | "failed">("idle");
-  const [refreshError, setRefreshError] = useState<string | null>(null);
-  const [refreshDone, setRefreshDone] = useState<boolean>(false);
-  const [freshPlayByPlay, setFreshPlayByPlay] = useState<PbpData | null>(null);
   const [seasonReloadTick, setSeasonReloadTick] = useState(0);
   // Background catch-up with the cloud sync: reload games whenever the store is rebuilt.
   const { running: syncRunning, storeBuiltAt } = useDataSync(selectedSeason);
@@ -292,46 +287,7 @@ export default function FixturesTab({
       .filter((group) => group.games.length > 0);
   }, [sortedResults, selectedDate, uniqueDates, formatDate]);
 
-  // Compute team forms (Son 5 mac) across the whole season pool
-  const teamForms = useMemo(() => {
-    const formMap = new Map<string, ("W" | "L")[]>();
-    const completedGames = [...seasonPool]
-      .filter(
-        (g) =>
-          g.GAME_STATUS === "Final" ||
-          g.GAME_STATUS === "FINAL" ||
-          ((Number(g.HOME_SCORE) || 0) > 0 && (Number(g.AWAY_SCORE) || 0) > 0)
-      )
-      .sort((a, b) => (a.GAME_DATE ?? "").localeCompare(b.GAME_DATE ?? ""));
-
-    for (const g of completedGames) {
-      const home = g.HOME_TEAM_ABBREVIATION;
-      const away = g.AWAY_TEAM_ABBREVIATION;
-      if (!home || !away) continue;
-
-      if (!formMap.has(home)) formMap.set(home, []);
-      if (!formMap.has(away)) formMap.set(away, []);
-
-      const hWon = g.WINNER_TEAM_ABBREVIATION
-        ? g.WINNER_TEAM_ABBREVIATION === home
-        : (Number(g.HOME_SCORE) || 0) > (Number(g.AWAY_SCORE) || 0);
-
-      if (hWon) {
-        formMap.get(home)!.push("W");
-        formMap.get(away)!.push("L");
-      } else {
-        formMap.get(home)!.push("L");
-        formMap.get(away)!.push("W");
-      }
-    }
-
-    // Keep only last 5
-    for (const [team, history] of formMap.entries()) {
-      formMap.set(team, history.slice(-5));
-    }
-
-    return formMap;
-  }, [seasonPool]);
+  const teamForms = useMemo(() => recentForm(seasonPool), [seasonPool]);
 
   // Compute regular season team records (W-L) e.g. "4-0"
   const teamRecords = useMemo(() => {
@@ -347,12 +303,7 @@ export default function FixturesTab({
 
   const handleOpenGame = (gameId: string, startTab: "game" | "home" | "away" | "pbp" = "game") => {
     startTransition(() => {
-      if (gameId !== selectedGameId) {
-        setRefreshState("idle");
-        setRefreshError(null);
-        setRefreshDone(false);
-        setFreshPlayByPlay(null);
-      }
+      if (gameId !== selectedGameId) refresh.reset();
       setInitialDetailTab(startTab);
       setSelectedGameId(gameId);
     });
@@ -434,13 +385,6 @@ export default function FixturesTab({
     };
   }, [selectedGame, selectedGameId, selectedSeason, gameDetailCache]);
 
-  type RefreshStatus = {
-    status: string;
-    detail?: { team_boxscores?: { TEAM_ABBREVIATION: string; PTS: number; WL: string }[] };
-    play_by_play?: PbpData | null;
-    error?: string;
-  };
-
   const applyRefreshed = useCallback((targetGame: GameFeedRow, status: RefreshStatus) => {
     const gid = normGid(targetGame.GAME_ID);
     const detailObj = status.detail as unknown as {
@@ -453,8 +397,6 @@ export default function FixturesTab({
       [targetGame.GAME_ID]: detailObj,
       [gid]: detailObj,
     }));
-    setFreshPlayByPlay(status.play_by_play ?? null);
-    setRefreshDone(true);
     const home = status.detail?.team_boxscores?.find((row) => row.TEAM_ABBREVIATION === targetGame.HOME_TEAM_ABBREVIATION);
     const away = status.detail?.team_boxscores?.find((row) => row.TEAM_ABBREVIATION === targetGame.AWAY_TEAM_ABBREVIATION);
     const markFinal = (row: GameFeedRow): GameFeedRow =>
@@ -477,126 +419,28 @@ export default function FixturesTab({
     invalidateGameIndexCache();
   }, []);
 
-  const refreshGame = useCallback(
-    async (targetGame: GameFeedRow) => {
-      if (!targetGame || refreshingGameId === targetGame.GAME_ID) return;
-      setRefreshingGameId(targetGame.GAME_ID);
-      setRefreshState("running");
-      setRefreshError(null);
-      try {
-        const targetSeason = targetGame.SEASON || selectedSeason || "2026-27";
-        await postPrivateApi(`/frontend-data-api/games/${encodeURIComponent(targetGame.GAME_ID)}/refresh`, {
-          season: targetSeason,
-        });
-        const startTime = Date.now();
-        const timeoutMs = 5 * 60_000;
-        while (Date.now() - startTime < timeoutMs) {
-          await new Promise((resolve) => window.setTimeout(resolve, 800));
-          const status = await loadPrivateApiFresh<RefreshStatus>(`/frontend-data-api/games/${encodeURIComponent(targetGame.GAME_ID)}/refresh`);
-          if (status.status === "complete") {
-            applyRefreshed(targetGame, status);
-            setRefreshingGameId(null);
-            setRefreshState("idle");
-            return;
-          }
-          if (status.status === "failed") throw new Error(status.error || "Maç verileri alınamadı.");
-        }
-        throw new Error("Veri cekme islemi zaman asimina ugradi. Biraz sonra tekrar deneyin.");
-      } catch (err) {
-        setRefreshError(err instanceof Error ? err.message : "Maç verileri alınamadı.");
-        setRefreshState("failed");
-        setRefreshingGameId(null);
-      }
-    },
-    [refreshingGameId, selectedSeason, applyRefreshed]
-  );
-
-  // Candidates: the day has come; the backend says which have no box scores yet. One worker runs them in order.
-  const dueGames = useMemo(
-    () => (selectedDate && selectedDate <= todayStr ? sortedResults.filter((g) => g.GAME_DATE === selectedDate && isGameEligibleForRefresh(g)) : []),
-    [sortedResults, selectedDate, todayStr]
-  );
-  const [batchRunning, setBatchRunning] = useState(false);
-  const [batchMsg, setBatchMsg] = useState<string | null>(null);
-  const [batchProgress, setBatchProgress] = useState<{ current: number; total: number; done: number; failed: number } | null>(null);
-  const dueKey =
-    dueGames.length > 0 && !batchRunning && !syncRunning
-      ? `${selectedSeason}|${selectedDate}|${storeBuiltAt ?? ""}|${dueGames.map((g) => g.GAME_ID).join(",")}`
-      : null;
-  const [missingState, setMissingState] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
-  useEffect(() => {
-    if (!dueKey) return;
-    let active = true;
-    loadPrivateApiFresh<{ missing: string[] }>(
-      `/frontend-data-api/games/refresh-batch/pending?season=${encodeURIComponent(selectedSeason)}&ids=${dueGames
-        .map((g) => encodeURIComponent(g.GAME_ID))
-        .join(",")}`
-    )
-      .then((r) => active && setMissingState({ key: dueKey, ids: r.missing }))
-      .catch(() => active && setMissingState({ key: dueKey, ids: [] }));
-    return () => {
-      active = false;
-    };
-  }, [dueKey, dueGames, selectedSeason]);
-  const pendingDateGames =
-    dueKey && missingState.key === dueKey
-      ? dueGames.filter((g) => missingState.ids.includes(normGid(g.GAME_ID)))
-      : [];
-
-  const refreshDateGames = async () => {
-    const games = pendingDateGames;
-    if (games.length === 0 || batchRunning) return;
-    setBatchRunning(true);
-    setBatchProgress({ current: 0, total: games.length, done: 0, failed: 0 });
-    setBatchMsg(language === "tr" ? `0/${games.length} maç güncelleniyor...` : `Updating 0/${games.length} games...`);
-    const stateOf: Record<string, string> = {};
-    const ids = games.map((g) => g.GAME_ID);
-    const done = new Set<string>();
-    const failed = new Set<string>();
-    try {
-      await postPrivateApi("/frontend-data-api/games/refresh-batch", { season: selectedSeason, game_ids: ids });
-      const deadline = Date.now() + 15 * 60_000;
-      while (done.size + failed.size < games.length && Date.now() < deadline) {
-        await new Promise((resolve) => window.setTimeout(resolve, 1000));
-        const { games: st } = await loadPrivateApiFresh<{ games: Record<string, { status: string }> }>(
-          `/frontend-data-api/games/refresh-batch?ids=${ids.map(encodeURIComponent).join(",")}`
-        );
-        const newlyDone: GameFeedRow[] = [];
-        for (const g of games) {
-          const gid = normGid(g.GAME_ID);
-          stateOf[gid] = st[gid]?.status ?? stateOf[gid];
-          if (done.has(gid) || failed.has(gid)) continue;
-          if (stateOf[gid] === "complete") {
-            newlyDone.push(g);
-          } else if (stateOf[gid] === "failed") {
-            failed.add(gid);
-          }
-        }
-        if (newlyDone.length > 0) {
-          await Promise.all(
-            newlyDone.map(async (g) => {
-              const detail = await loadPrivateApiFresh<RefreshStatus>(`/frontend-data-api/games/${encodeURIComponent(g.GAME_ID)}/refresh`);
-              applyRefreshed(g, detail);
-              done.add(normGid(g.GAME_ID));
-            })
-          );
-        }
-        const finished = done.size + failed.size;
-        setBatchProgress({ current: finished, total: games.length, done: done.size, failed: failed.size });
-        setBatchMsg(language === "tr" ? `${finished}/${games.length} maç işlendi` : `${finished}/${games.length} games processed`);
-      }
-      setBatchMsg(failed.size
-        ? (language === "tr" ? `${done.size} alındı, ${failed.size} alınamadı` : `${done.size} fetched, ${failed.size} failed`)
-        : (language === "tr" ? `${done.size} maç güncellendi` : `${done.size} games updated`));
-    } catch (err) {
-      setBatchMsg(err instanceof Error ? err.message : t.fixtures.refreshFailed);
-    } finally {
-      setBatchRunning(false);
-      setTimeout(() => {
-        setBatchProgress(null);
-      }, 4000);
-    }
-  };
+  const refresh = useGameRefresh({
+    season: selectedSeason,
+    date: selectedDate,
+    today: todayStr,
+    games: sortedResults,
+    syncRunning,
+    storeBuiltAt,
+    apply: applyRefreshed,
+  });
+  const {
+    refreshingGameId,
+    refreshState,
+    refreshError,
+    refreshDone,
+    freshPlayByPlay,
+    refreshGame,
+    pendingDateGames,
+    batchRunning,
+    batchMsg,
+    batchProgress,
+    refreshDateGames,
+  } = refresh;
 
   // If a game detail is selected, show GameCardDetail
   if (selectedGame) {
