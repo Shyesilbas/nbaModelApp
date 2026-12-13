@@ -9,8 +9,8 @@
 //   carries only the fields that changed since the previous sequence number (`diff`): a new play and a
 //   few box score cells are 1-3 KB instead of the whole box score. A client that sees a gap in the
 //   numbers reconnects and gets "full" again, so a page cannot drift.
-// - Clients that connect without `v=2` (pages still running the code from before patches) get the
-//   older "delta" message instead (`legacyMessage`); drop it once no such page can be open.
+// - Every connection must say `v=2` (it understands patches); without it the upgrade is refused with
+//   400 and the page falls back to polling.
 // - Each game is checked as often as it can change (`delayFor`): every 2 s in play, every 10 s in the
 //   short breaks, not at all for the first 13 minutes of halftime (it lasts 15), every 30 s before
 //   tip-off and after the final. The alarm sleeps until the next game is due or a heartbeat is.
@@ -50,9 +50,6 @@ const SNAP_PREFIX = "snap:";
 const BOX_LIVE_MS = 15_000;
 /** Keeps idle sockets (halftime) from being closed by proxies; clients ignore it. */
 const HEARTBEAT_MS = 30_000;
-const FULL_EVERY = 20;
-/** Tag on sockets that understand "patch" messages. */
-const PATCH_TAG = "p2";
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 
 /** The parts of ESPN's summary the site reads (frontend/src/api/liveGame.ts parseLiveGame). */
@@ -185,7 +182,7 @@ export class LiveHub {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
-    /** eventId -> { game, text, playIds, updates, checkedAt } */
+    /** eventId -> { game, text, checkedAt } */
     this.games = new Map();
     this.lastBeat = 0;
   }
@@ -194,13 +191,13 @@ export class LiveHub {
     const params = new URL(request.url).searchParams;
     const board = params.get("board");
     const box = params.get("box");
-    const patches = params.get("v") === "2";
+    if (params.get("v") !== "2") return new Response("Needs v=2", { status: 400 });
     // Key of what this socket follows: an ESPN event id, "sb:" + a scoreboard day or "bx:" + a box
-    // score day (the day feeds need patches).
+    // score day.
     let eventId;
     if (board !== null || box !== null) {
       const day = board ?? box;
-      if (!/^\d{8}$/.test(day) || !patches) return new Response("Bad day", { status: 400 });
+      if (!/^\d{8}$/.test(day)) return new Response("Bad day", { status: 400 });
       eventId = (board !== null ? BOARD_PREFIX : BOX_PREFIX) + day;
     } else {
       eventId = params.get("event") ?? "";
@@ -208,7 +205,7 @@ export class LiveHub {
     }
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    this.ctx.acceptWebSocket(server, patches ? [eventId, PATCH_TAG] : [eventId]);
+    this.ctx.acceptWebSocket(server, [eventId]);
 
     // Answer at once: from memory when another page already follows this game, else fetched now.
     if (!this.games.has(eventId)) {
@@ -243,9 +240,7 @@ export class LiveHub {
           game: old,
           text: snap.text,
           seq: snap.seq,
-          updates: 0,
-          saved: true,
-          playIds: board || box ? [] : (old.plays ?? []).map((p) => String(p.id)),
+                    saved: true,
         };
       }
     }
@@ -305,8 +300,6 @@ export class LiveHub {
       text,
       board,
       box,
-      playIds: board || box ? [] : game.plays.map((p) => String(p.id)),
-      updates: before ? before.updates : 0,
       seq: before ? before.seq + (before.text === text ? 0 : 1) : 1,
       checkedAt: now,
       // When halftime was first seen, so its quiet stretch is measured from the buzzer.
@@ -329,35 +322,16 @@ export class LiveHub {
     return entry;
   }
 
-  /** Patch from the previous version to this one, for sockets tagged PATCH_TAG. */
+  /** Patch from the previous version to this one. */
   patchFor(entry) {
     const before = entry.changedFrom;
     if (!before) return { type: "full", seq: entry.seq, game: entry.game };
     return { type: "patch", from: before.seq, seq: entry.seq, patch: diff(before.game, entry.game) ?? {} };
   }
 
-  /** Older "delta" message for pages from before patches. */
-  legacyMessage(entry) {
-    const before = entry.changedFrom;
-    entry.updates += 1;
-    const old = before?.playIds ?? [];
-    // Plays only appended since last time: a delta is enough.
-    const appended = old.length <= entry.playIds.length && old.every((id, i) => entry.playIds[i] === id);
-    if (!before || !appended || entry.updates % FULL_EVERY === 0) return { type: "full", game: entry.game };
-    const lastWp = before.game.winprobability.length;
-    return {
-      type: "delta",
-      header: entry.game.header,
-      boxscore: entry.game.boxscore,
-      plays: entry.game.plays.slice(old.length),
-      winprobability: entry.game.winprobability.slice(lastWp),
-      winprobabilityFrom: lastWp,
-    };
-  }
-
   async alarm() {
     const sockets = this.ctx.getWebSockets();
-    const watched = new Set(sockets.flatMap((ws) => this.ctx.getTags(ws)).filter((t) => t !== PATCH_TAG));
+    const watched = new Set(sockets.flatMap((ws) => this.ctx.getTags(ws)));
     for (const id of this.games.keys()) if (!watched.has(id)) this.games.delete(id);
     if (watched.size === 0) {
       // nobody watching: drop snapshots, set no next alarm, and let the object sleep
@@ -375,16 +349,10 @@ export class LiveHub {
           const changed = await this.refresh(eventId);
           if (!changed) return;
           let patchText = null;
-          let legacyText = null;
           for (const ws of this.ctx.getWebSockets(eventId)) {
             try {
-              if (this.ctx.getTags(ws).includes(PATCH_TAG)) {
-                patchText ??= JSON.stringify(this.patchFor(changed));
-                ws.send(patchText);
-              } else {
-                legacyText ??= JSON.stringify(this.legacyMessage(changed));
-                ws.send(legacyText);
-              }
+              patchText ??= JSON.stringify(this.patchFor(changed));
+              ws.send(patchText);
             } catch {
               // a socket closing right now; its close handler cleans up
             }

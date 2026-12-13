@@ -50,8 +50,7 @@ Tarayıcı `wss://nba-live.shyesilbas.workers.dev/live/ws?...` adresine bağlan�
 
 - `YYYYMMDD`, ESPN'in ve programın kullandığı ABD (New York) günüdür.
 - Hub her veriyi sitenin okuduğu alanlara indirger. Ölçülen boyutlar: 8 maçlık skor tablosu ESPN'de 160 KB, yayında 7 KB; bir maçın kutu skoru tam özette 433 KB, yayında 6 KB.
-- `v=2`, sayfanın yama mesajlarını anladığını söyler. Skor tablosu ve kutu skoru yayınları yalnızca `v=2` ile açılır.
-- **Eski sayfalar:** `v=2` göndermeyen maç bağlantıları (yama öncesi koddan kalan açık sekmeler) eski `delta` mesajını alır (`legacyMessage`). Bu yol birkaç gün sonra silinebilir.
+- `v=2`, sayfanın yama mesajlarını anladığını söyler. Her yayın yalnızca `v=2` ile açılır; göndermeyen bağlantı 400 alır ve sayfa polling'e geçer.
 
 ## 4. Mesajlar
 
@@ -61,7 +60,6 @@ Tarayıcı `wss://nba-live.shyesilbas.workers.dev/live/ws?...` adresine bağlan�
 | `patch` | Veri her değiştiğinde | `from` (önceki sıra), `seq` (yeni sıra), `patch` (yalnızca değişen alanlar) |
 | `beat` | 30 saniyede bir | Boş; aradaki proxy'lerin sessiz bağlantıyı kapatmaması için |
 | `error` | Bağlanınca ESPN cevap vermezse | Hata metni; sayfa polling'e geçer |
-| `delta` | Yalnızca eski sayfalara | Yeni oyunlar, güncel başlık ve kutu skoru |
 
 **Yama biçimi** (`hub.js` `diff`, `livePush.ts` `applyPatch`):
 - `{"=": değer}` alanı tamamen değiştirir.
@@ -71,7 +69,7 @@ Tarayıcı `wss://nba-live.shyesilbas.workers.dev/live/ws?...` adresine bağlan�
 
 **Kayma olmaz:** Sayfa her yamada `from` değerinin elindeki sıra numarasıyla aynı olduğunu kontrol eder. Bir mesaj kaçmışsa bağlantıyı kapatır, yeniden bağlanır ve `full` ile baştan başlar. Tekrar oynatıcıda ve canlıda yeniden kurulan veri, ESPN'den doğrudan çekilenle karşılaştırıldı: birebir aynı.
 
-**Ölçülen güncelleme boyutları:** maç yayınında gerçek hızda ~0,9 KB (canlı maçta ortalama 1,3 KB, en büyüğü 2,3 KB; eski `delta` 34-47 KB); kutu skoru yayınında ~0,8 KB.
+**Ölçülen güncelleme boyutları:** maç yayınında gerçek hızda ~0,9 KB (canlı maçta ortalama 1,3 KB, en büyüğü 2,3 KB); kutu skoru yayınında ~0,8 KB.
 
 ## 5. Zamanlama
 
@@ -206,7 +204,7 @@ Push hub yalnızca süren maçlar içindir. Maçlar sayfasında biten bir maçı
 
 ## 12. Açık işler
 
-- Eski `delta` yolunu (`legacyMessage`, `FULL_EVERY`) yama öncesi sekmeler kapandıktan sonra silmek.
+Yok.
 
 ## 13. Değişiklik geçmişi
 
@@ -230,3 +228,4 @@ Push hub yalnızca süren maçlar içindir. Maçlar sayfasında biten bir maçı
 | `42ad1e3`, `515de40` | 2026-12-13 | Hub değişmedi; tarayıcı tarafı tek yerde toplandı (`useDayBoxes`, `liveLines.ts`, `lib/refresh.ts`), biten maç isteği hızlı bölüm değişiminde iptal edilmez |
 | Workers Builds izleme yolu | 2026-12-13 | Panelde Build watch paths "Include paths" `*` yerine `cloudflare/live-relay/*`. Her kurulum Durable Object'i yeniden başlatıp açık WebSocket'leri kapattığı için, Worker'a dokunmayan push'lar (frontend, snapshot ve morning sync bot commit'leri) artık canlı izleyenlerin bağlantısını düşürmez. |
 | canlı belgeler | 2026-12-13 | Hub değişmedi; Worker'a `/docs` yolları ve üçüncü Durable Object (`DocStore`) eklendi: sitenin kurulumlar arasında değişen dosyaları (defter, sakatlık raporu, tahminler). Ayrıntı ve maliyet: [cloud_services.md](cloud_services.md) "Canlı belgeler" |
+| eski `delta` yolu | 2026-12-13 | Silindi (`legacyMessage`, `FULL_EVERY`, `PATCH_TAG`): `v=2` olmayan bağlantı 400 alır, sayfa polling'e düşer. Yama biçimi ve sayfalar değişmedi |
