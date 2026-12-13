@@ -3,6 +3,7 @@
 Resumable: games already stored are skipped, and progress is saved every SAVE_EVERY games.
 Preseason games are skipped. Usage: python scripts/backfill_starters.py [season ...]
 """
+import argparse
 import sys
 import time
 from pathlib import Path
@@ -57,5 +58,7 @@ def backfill(season: str) -> None:
 
 
 if __name__ == "__main__":
-    for s in (sys.argv[1:] or SEASONS):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("seasons", nargs="*", default=SEASONS, help=f"Seasons, e.g. 2025-26 (default: {' '.join(SEASONS)}).")
+    for s in parser.parse_args().seasons:
         backfill(s)

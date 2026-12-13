@@ -6,19 +6,29 @@ from src.orchestration import PipelineOrchestrator
 def main():
     scripts_epilog = """standalone scripts (run with PYTHONPATH=. python3 <script> --help for details):
 
-daily operations
-  scripts/ops/morning.py [--skip-update] [--dry-run]
+local development
+  scripts/start_all.sh
+      Start the API (port 8001) and the built frontend (port 5173); the API catches up with the
+      cloud morning sync at startup and every 30 minutes (NBA_AUTO_CATCH_UP=1).
+  scripts/ops/local_catch_up.py [--season YYYY-YY] [--no-pull]
+      Pull the cloud morning sync's commits and rebuild the local store, box scores and play-by-play
+      when something is new (the cloud does the daily update; this machine only catches up).
+  scripts/verify.sh
+      Pre-commit checks: no emoji, docs, API endpoints, docs consistency test, frontend lint and build.
+
+daily operations (by hand; the cloud runs the same steps on its own)
+  scripts/ops/morning.py [--skip-update] [--dry-run] [--pbp-limit N]
       Morning routine in one command: refresh game data, publish the snapshot inputs, refresh reports.
-  scripts/update_all_game_data.py [--season YYYY-YY] [--pbp-limit N]
+  scripts/update_all_game_data.py [--season YYYY-YY] [--pbp-limit N] [--skip-post-update-rebuilds]
       One-shot data refresh: --update-data, box scores, play-by-play, then rebuild the
-      PBP situational table (data/training/) and the frontend store.
+      PBP lineup tables (data/training/) and the frontend store.
   scripts/ops/publish_snapshot_data.py [--season YYYY-YY] [--dry-run]
       Publish the small data subset the pre-tip snapshot needs (used by GitHub Actions).
   scripts/paper_trading_snapshot.py [--season YYYY-YY] [--date D] [--pre-tip MIN] [--backfill] [--dry-run]
       Freeze pre-tip WIN and SCORE predictions into the paper ledger (run by .github/workflows/snapshot.yml).
   scripts/refresh_reports.py [--walk-forward {auto,always,never}] [--season YYYY-YY]
       Rebuild the ledger report, the walk-forward report when the models changed, and the numbers
-      copied into README, PROJECT_STATUS and the model docs.
+      copied into README.md, docs/project_status.md and the model docs.
 
 data and features
   scripts/build_play_by_play.py --season YYYY-YY [--limit N] [--dry-run]
@@ -41,6 +51,8 @@ data and features
       ESPN transactions as per-player movement events (data/reference/player_movement.csv shape).
   scripts/ingest/build_observed_affiliation_events.py [--season YYYY-YY]
       Observed player-team stints and affiliation events.
+  scripts/backfill_season_highs.py
+      Add the season highs document to season stores built before it existed (no full rebuild).
   scripts/measure_status_factors.py [--season YYYY-YY]
       How often a player listed Questionable/Doubtful/Probable actually plays, from past reports.
 
@@ -61,7 +73,9 @@ models and evaluation
       Offline walk-forward backtest that retrains the WIN, SCORE and PLAYER trainers.
   scripts/backtest/compare.py base.parquet new.parquet [...]
       Compare live-replay results on the same games.
-  scripts/detect_drift_and_leakage.py --reference-season YYYY-YY --target-season YYYY-YY
+  scripts/win_learning_curve.py
+      Does more history help WIN? Fit on the k seasons before a test season, scored against pure Elo.
+  scripts/detect_drift_and_leakage.py --reference-season YYYY-YY --target-season YYYY-YY [--threshold X]
       Data drift and feature leakage detector.
 
 predictions and checks
@@ -73,8 +87,13 @@ predictions and checks
       File integrity, feature alignment and path checks.
   scripts/audit/validate_season_path_refactor.py
       Season path resolution checks.
-  scripts/start_all.sh
-      Start the API (port 8001) and the Vite frontend (port 5173).
+
+cloud (run by GitHub Actions, see docs/cloud_services.md; usable by hand)
+  scripts/ops/cloud_morning_sync.py [--date D] [--dry-run]       morning data sync (morning-sync.yml)
+  scripts/ops/build_static_site.py --out DIR                      export the site as JSON (pages.yml)
+  scripts/ops/live_docs.py refresh --out DIR                      refresh the live site documents (snapshot.yml)
+  scripts/ops/sync_supabase.py --site DIR [--odds-only]           games and model odds to Supabase
+  scripts/ops/settle_supabase.py                                  settle games (the Worker normally does this)
 """
     parser = argparse.ArgumentParser(
         description=(
@@ -141,7 +160,7 @@ predictions and checks
     parser.add_argument(
         "--build-schedule-context",
         action="store_true",
-        help="Combine raw schedule files, build upcoming games context, export frontend JSONs, and generate report"
+        help="Combine raw schedule files, build the upcoming games context, then rebuild the season's frontend store"
     )
     parser.add_argument(
         "--fetch-boxscores",
@@ -183,7 +202,7 @@ predictions and checks
     parser.add_argument(
         "--update-data",
         action="store_true",
-        help="Update NBA schedule and fetch/append missing completed game logs locally"
+        help="Fetch missing completed games, then rebuild features, results, rosters and the frontend store (the cloud morning sync does this daily; locally see scripts/ops/local_catch_up.py)"
     )
     parser.add_argument(
         "--skip-post-update-rebuilds",

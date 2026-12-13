@@ -18,13 +18,6 @@ WALK_FORWARD_JSON = "reports/evaluation/multi_season_walk_forward_backtest.json"
 LEDGER_SEASON = "2026-27"
 LEDGER_MIN_GAMES = 300  # below this the live sample cannot separate the model from Elo
 
-WIN_DESC = ("Logistic regression on 11 features (Elo diff, home, clean net rating diff, win-rate diff, rest diff, "
-            "back-to-backs, ABS_DIFF, missing rotation minutes, rotation continuity, active lineup Game Score), "
-            "early-season Elo blend")
-SCORE_DESC = ("Ridge pace (2 features) and offensive-rating models (4 features each), Ridge margin on the WIN inputs, "
-              "Ridge residual correction; actual-point targets")
-PLAYER_DESC = ("LightGBM per target (L1 median objectives), 24 features incl. opponent allowance to the player's "
-               "position and team rotation context")
 PLAYER_TARGETS = ("pts", "reb", "ast")
 
 
@@ -49,56 +42,63 @@ def _significant(ci: dict | None) -> bool:
     return bool(ci) and ci["ci_high"] < 0
 
 
+def _yes_no(ci: dict | None) -> str:
+    return "yes" if _significant(ci) else "no"
+
+
 def readme_table(wf: dict) -> str:
+    """Plain-language results table: model vs the simple baseline, seasons won, whether the gap is real."""
     version = wf["provenance"]["win"]["version"]
-    last = wf["folds"][-1]
-    w, s, p = last["win"]["production"], last["score"]["model"], last["player"]
+    folds = wf["folds"]
     aw, as_, ap = wf["aggregate_win"], wf["aggregate_score"], wf["aggregate_player"]
     sig = wf["significance_vs_baseline"]
-    train_to = last["train_seasons"][-1]
-    first_train = last["train_seasons"][0]
-    seasons = f"{wf['folds'][0]['test_season']}..{last['test_season']}"
-    total_sig = "significant" if _significant(sig.get("score_total")) else "not significant"
+    n = len(folds)
+    seasons = f"{folds[0]['test_season']} to {folds[-1]['test_season']}"
+
+    def won(better) -> str:
+        return f"{sum(bool(better(f)) for f in folds)} of {n}"
+
+    score = lambda f, key, side: f["score"][side][key]
+    player_won = won(lambda f: all(f["player"][t]["model_mae"] < f["player"][t]["baseline_mae"] for t in PLAYER_TARGETS))
+    player_real = "yes" if all(_significant(sig.get(f"player_{t}")) for t in PLAYER_TARGETS) else "no"
+    mae = lambda d, k: "`" + " / ".join(f"{d[t][k]:.2f}" for t in PLAYER_TARGETS) + "`"
     return "\n".join([
-        f"| Layer | Model | Walk-forward {last['test_season']} (trained on {first_train}..{train_to} only) | "
-        f"{len(wf['folds'])}-season walk-forward ({seasons}, {wf['total_unseen_games']:,} games) |",
-        "| :--- | :--- | :--- | :--- |",
-        f"| **WIN Probability ({version})** | {WIN_DESC} | ROC-AUC `{w['roc_auc']:.3f}`, Brier `{w['brier']:.3f}`, "
-        f"Log-loss `{w['log_loss']:.3f}`, Accuracy `{w['accuracy']:.1%}` ({w['samples']:,} games) | "
-        f"ROC-AUC `{aw['production_auc']:.3f}`, Brier `{aw['production_brier']:.4f}` (Elo `{aw['elo_brier']:.4f}`), "
-        f"Accuracy `{aw['production_accuracy']:.1%}` |",
-        f"| **SCORE Prediction ({version})** | {SCORE_DESC} | Total MAE `{s['total_mae']:.2f}`, "
-        f"Margin MAE `{s['margin_mae']:.2f}` | Total MAE `{as_['model_total_mae']:.2f}` "
-        f"(last-10 `{as_['baseline_total_mae']:.2f}`, {total_sig}), Margin MAE `{as_['model_margin_mae']:.2f}` "
-        f"(last-10 `{as_['baseline_margin_mae']:.2f}`) |",
-        f"| **PLAYER Projection ({version})** | {PLAYER_DESC} | MAE PTS `{p['pts']['model_mae']:.2f}`, "
-        f"REB `{p['reb']['model_mae']:.2f}`, AST `{p['ast']['model_mae']:.2f}` ({p['pts']['samples']:,} rows) | "
-        f"MAE PTS `{ap['pts']['model_mae']:.2f}`, REB `{ap['reb']['model_mae']:.2f}`, AST `{ap['ast']['model_mae']:.2f}` "
-        f"(EMA-10 `{ap['pts']['baseline_mae']:.2f}` / `{ap['reb']['baseline_mae']:.2f}` / `{ap['ast']['baseline_mae']:.2f}`) |",
+        f"Release `{version}`, {n} seasons ({seasons}, {wf['total_unseen_games']:,} games), each season predicted by "
+        "models trained only on the seasons before it. Lower is better for Brier and for the errors.",
+        "",
+        "| Prediction | Model | Simple baseline | Seasons better | Real difference? |",
+        "| :--- | :--- | :--- | :---: | :---: |",
+        f"| Game winner | Brier `{aw['production_brier']:.4f}`, right {aw['production_accuracy']:.1%} of the time | "
+        f"Elo + home court `{aw['elo_brier']:.4f}` | {won(lambda f: f['win']['production']['brier'] < f['win']['pregame_elo']['brier'])} "
+        f"| {_yes_no(sig.get('win_brier'))} |",
+        f"| Point margin | off by `{as_['model_margin_mae']:.2f}` points | last-10 averages `{as_['baseline_margin_mae']:.2f}` "
+        f"| {won(lambda f: score(f, 'margin_mae', 'model') < score(f, 'margin_mae', 'rolling_baseline'))} "
+        f"| {_yes_no(sig.get('score_margin'))} |",
+        f"| Total points | off by `{as_['model_total_mae']:.2f}` points | last-10 averages `{as_['baseline_total_mae']:.2f}` "
+        f"| {won(lambda f: score(f, 'total_mae', 'model') < score(f, 'total_mae', 'rolling_baseline'))} "
+        f"| {_yes_no(sig.get('score_total'))} |",
+        f"| Player points / rebounds / assists | off by {mae(ap, 'model_mae')} | recent form (EMA-10) "
+        f"{mae(ap, 'baseline_mae')} | {player_won} | {player_real} |",
     ])
 
 
 def readme_significance(wf: dict) -> str:
+    """Two plain sentences under the README table: how to read it and the live caveat."""
     sig = wf["significance_vs_baseline"]
-    n = len(wf["folds"])
-    live = wf.get("win_availability_audit", {})
+    live = sig.get("win_brier_live_like")
     live_text = ""
-    if "live_like_serve" in live and sig.get("win_brier_live_like"):
-        ci = sig["win_brier_live_like"]
+    if live and "live_like_serve" in wf.get("win_availability_audit", {}):
         live_text = (
-            f" Training and backtest take the four roster-availability features from each game's own box score, "
-            f"which live serving only approximates; with the live default (whoever played the previous game plays, "
-            f"no injury report) the WIN gain over Elo shrinks to `{ci['mean_diff']:+.4f}` "
-            f"(95% CI `[{ci['ci_low']:+.4f}, {ci['ci_high']:+.4f}]`)."
+            f" One caveat: in training the roster features come from each game's own box score, while live the "
+            f"model only knows the injury report, so the live winner gain over Elo is smaller "
+            f"(`{live['mean_diff']:+.4f}` instead of `{sig['win_brier']['mean_diff']:+.4f}`)."
         )
-    ci_w, ci_m, ci_t = sig["win_brier"], sig["score_margin"], sig["score_total"]
-    total_word = "is significant" if _significant(ci_t) else "is not significant (CI includes 0)"
+    tail = (" The model's edge is in the winner, the margin and player stats; for total points it is no better "
+            "than last-10 averages." if not _significant(sig.get("score_total")) else "")
     return (
-        f"Against simple pregame baselines over {n} walk-forward seasons the WIN Brier gain over Elo + home court "
-        f"(`{ci_w['mean_diff']:+.4f}`, 95% CI `[{ci_w['ci_low']:+.4f}, {ci_w['ci_high']:+.4f}]`) and the margin gain "
-        f"over last-10 points (`{ci_m['mean_diff']:+.2f}`) {'are' if _significant(ci_w) and _significant(ci_m) else 'are not both'} "
-        f"significant; the total-points gain (`{ci_t['mean_diff']:+.2f}`) {total_word}.{live_text} "
-        "The game-level models sit close to what pregame data allows; larger gains need new information."
+        "Brier is the squared error of the win probability (0.25 = coin flip). \"Real difference\" means the 95% "
+        "bootstrap interval of model minus baseline stays below zero." + live_text + tail +
+        " Per-season tables: `reports/evaluation/multi_season_walk_forward_backtest.md`."
     )
 
 

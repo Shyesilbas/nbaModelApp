@@ -131,6 +131,10 @@ Each season is predicted by models fitted only on earlier seasons. The per-seaso
 
 Calibration: the same report has the home-win reliability table and, per season, the predicted-winner confidence bands (50-60%, 60-70%, 70-80%, 80-100%) with ECE; pooled ECE is about 1 point, the weakest season (2022-23) about 3. The "Model takibi" page shows these bands next to the live ones.
 
+Raw vs served probability: the walk-forward scores the raw model. The served WIN probability also blends in pure Elo during each team's first 6 games (weight 0.40 fading to 0; `src/inference/win_blend.py`); on 95 early-season games this moved Brier from `0.2204` to `0.2185`, a small sample, so read it as "not harmful" rather than a proven gain (`docs/early_season_transitions.md`).
+
+Live replay of 2025-26: every game predicted through the API code path with features as of that morning, using models that never saw 2025-26: ROC-AUC `0.736`, Brier `0.206`, accuracy `68.1%`, total MAE `15.31`, margin MAE `11.33`, 0 failed games of 1,321 (`reports/backtests/2026-11-02_live_replay_v15/`; `NBA_MODEL_DIR=models/experimental/holdout_eval python -m scripts.backtest.live --season 2025-26 --out <path>`).
+
 Prospective results for the locked 2026-27 season: `reports/evaluation/paper_ledger_2026_27.md` (`scripts/paper_ledger_report.py`). All generated reports and the numbers in `README.md`, `docs/project_status.md` and the model docs are refreshed by `scripts/refresh_reports.py`.
 
 ---
