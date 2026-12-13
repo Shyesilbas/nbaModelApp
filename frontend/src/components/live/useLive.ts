@@ -95,7 +95,7 @@ export function useLiveScoreboardState(date: string | null, interval = SCOREBOAR
   );
   // While the socket reconnects, keep its last copy rather than a blank list.
   const games = pushing ? push?.data : result?.data ?? push?.data;
-  return { games, error: pushing ? null : result?.error ?? null, pushing };
+  return { games, error: pushing ? null : result?.error ?? null };
 }
 
 /** ESPN games of `date` keyed by `matchupKey`; `date` null pauses it. */
@@ -225,7 +225,7 @@ export function useLiveGame(eventId: string | null, reloadKey: number, base = li
     const before = new Set(previous.plays.map((p) => p.id));
     return new Set(game.plays.filter((p) => !before.has(p.id)).map((p) => p.id));
   }, [game, previous]);
-  return { game, error: pushing ? null : polled?.error ?? null, freshIds, pushing };
+  return { game, error: pushing ? null : polled?.error ?? null, freshIds };
 }
 
 export interface LiveBoxes {
