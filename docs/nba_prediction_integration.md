@@ -81,15 +81,17 @@ npm run dev
 
 ## 4. Production Hardening & Security
 
-The service includes built-in sliding-window rate limiting and CORS configuration:
+The service includes built-in sliding-window rate limiting and CORS configuration (`src/api/rate_limit.py`; values below are the defaults, per client and window):
 ```bash
 ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
-RATE_LIMIT_PREDICT_MAX=30
-RATE_LIMIT_DATA_API_MAX=120
-RATE_LIMIT_FRONTEND_DATA_MAX=300
+RATE_LIMIT_PREDICT_MAX=180          # /predict/*
+RATE_LIMIT_DATA_API_MAX=600         # /frontend-data-api/*
+RATE_LIMIT_DEFAULT_MAX=1200         # everything else
 RATE_LIMIT_WINDOW_SECONDS=60
-RATE_LIMIT_TRUST_X_FORWARDED_FOR=true
+RATE_LIMIT_TRUST_X_FORWARDED_FOR=false   # true only behind a trusted proxy
 ```
+
+The public site (nbamodel.app) runs no API: it reads the exported JSON, so these limits apply to local and self-hosted runs only.
 
 - Public endpoints (`/health`, `/docs`, `/openapi.json`) are exempt from rate limiting.
 - Prediction endpoints and data queries are bucketed separately to prevent denial-of-service.

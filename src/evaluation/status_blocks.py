@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 from src.core.season_utils import season_to_file_token
-from src.evaluation.bootstrap import verdict
+from src.evaluation.bootstrap import verdict_en
 
 WALK_FORWARD_JSON = "reports/evaluation/multi_season_walk_forward_backtest.json"
 LEDGER_SEASON = "2026-27"
@@ -158,7 +158,7 @@ def status_ledger(ledger: dict) -> str:
     if not cur.get("games"):
         return head + f" No graded live games for `{rel}` yet."
     ci = cur.get("brier_vs_elo")
-    verdict_text = verdict(ci) if ci else "no comparison"
+    verdict_text = verdict_en(ci) if ci else "no comparison"
     sample = ("Too few games to separate the model from Elo yet; "
               f"re-check after ~{LEDGER_MIN_GAMES} games." if cur["games"] < LEDGER_MIN_GAMES
               else "Enough games for a first read of the difference.")

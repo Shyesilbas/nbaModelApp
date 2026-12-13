@@ -22,5 +22,5 @@ Run-time outputs that are stale as soon as the next data update runs: `predictio
 
 - `backtests/<date>_<topic>/` — one experiment each: README with the question, method, numbers and decision; `code/` holds the exact script that produced it.
 - `audits/<date>_<topic>.md` — code and data audits.
-- `production/model_performance_and_architecture_report.md` — architecture of the active models (no metric tables; those are in the generated reports).
-- `operations/data_pipeline_architecture_report.md`, `operations/data_storage_and_delivery_analysis.md`, `operations/pbp_frontend_delivery.md` — pipeline and storage design notes.
+- `operations/data_pipeline_architecture_report.md` (2026-11), `operations/data_storage_and_delivery_analysis.md` (2026-10-21), `operations/pbp_frontend_delivery.md` (2026-10-21) — pipeline and storage design notes as of those dates. Some paths in them no longer exist (`frontend/public/data/`, `data/frontend.db`, `data/odds/`); the current layout is in `docs/pipeline_overview.md` and `docs/artifact_registry.md`.
+- `production/model_performance_and_architecture_report.md` is kept current by hand (it carries no metric tables); the other records are not.

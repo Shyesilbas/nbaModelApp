@@ -210,12 +210,15 @@ Site statik olduğu için kullanıcıya ait veriyi yazacak bir sunucusu yok. Sup
 | `0007_stat_picks.sql` | İstatistik tahmini: `draft_pool`'a hedef başına son 15 maç ortalaması, `draft_scores`'a sayı, ribaund, asist ve üçlük sütunları; `stat_picks` (kullanıcı, gün ve hedef başına bir oyuncu), `stat_pick_results` (günün isabet sayısı ve coin'i), sonucu yazan `settle_stat_picks()` ve bu coin'i bakiyeye katan yeni `coin_balance`. |
 | `0008_coin_leaderboard.sql` | Coin sıralaması: `coin_leaderboard_weekly` görünümü, kullanıcı ve hafta başına tahmin net kazancı, draft ödülü, istatistik ödülü ve toplam. |
 | `0009_my_balance_signed_in_only.sql` | `my_balance()` yalnızca giriş yapmış kullanıcılara açık; ziyaretçi çağırınca başlangıç bakiyesi olan 100'ü görüyordu. |
+| `0010_handicap_picks.sql` | Handikap tahmini: `games.spread_home_line` ve `spread_home_prob` (senkron, modelin kendi skor farkından yazar; geride kalan taraf farkın tam kısmı + 0,5 alır, piyasa verisi yok), `spread_picks` (kullanıcı ve maç başına bir tahmin, çizgi ve oran tahmin anında sabitlenir), `spread_won()`, bakiye ve haftalık sıralamaya eklenmesi. |
+| `0011_stat_pick_cooldown_and_stake_cap.sql` | Pick'em ve handikap tahmininde tahmin başına en fazla 200 coin (`check_pick`, `check_spread_pick`). Aynı dosyadaki istatistik tahmini ödül ayarı ve 3 günlük oyuncu bekleme süresi 0012'de değişti. |
+| `0012_stat_pick_rarity_multiplier.sql` | İstatistik tahmininde bekleme süresi yerine nadirlik çarpanı: her seçim, oyuncunun o hedefteki son 15 maç ortalamasından hesaplanan 1,0x-4,0x çarpanı sabitler (`stat_pick_multiplier`); ödül tutan seçimlerin ortalama çarpanıyla çarpılır. |
 
 **Kurallar veritabanında, tarayıcıda değil.** Tarayıcıdan gelen her tahmin, kaydedilmeden önce `check_pick` tetikleyicisinden geçer:
 
 - Seçilen takım maçtaki iki takımdan biri olmalı, maç başlamamış olmalı (`start_utc`).
 - Modelin olasılığı olmalı; yoksa o maça tahmin alınmaz.
-- Coin 1 ile 10.000 arasında olmalı ve bakiyeyi aşmamalı. Aynı kullanıcının iki eşzamanlı tahmini aynı coin'i harcayamaz (kullanıcı başına kilit).
+- Coin 1 ile 200 arasında olmalı (0011'den beri; tablo sütunu 10.000'e kadar izin verir, sınırı tetikleyici koyar) ve bakiyeyi aşmamalı. Aynı kullanıcının iki eşzamanlı tahmini aynı coin'i harcayamaz (kullanıcı başına kilit).
 - Oran tarayıcıdan alınmaz; tetikleyici, o andaki model olasılığından 1 / olasılık olarak hesaplayıp tahminle birlikte sabitler.
 - Tahmin bir kez kaydedilince değiştirilemez ve silinemez. Bunun için güncelleme ve silme izni hiç verilmez.
 
@@ -294,10 +297,11 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 
 ### İstatistik tahmini
 
-- **Kurallar:** Her gün dört hedef var: 25+ sayı, 7+ ribaund, 7+ asist, 3+ üçlük. Her hedefe günün draft havuzundan bir oyuncu seçilir; aynı oyuncu iki hedefe konamaz. Katılım ücretsiz.
+- **Kurallar:** Her gün dört hedef var: 25+ sayı, 7+ ribaund, 7+ asist, 3+ üçlük. Her hedefe günün draft havuzundan bir oyuncu seçilir; aynı oyuncu iki hedefe konamaz. Katılım ücretsiz. Aynı oyuncu her gün yeniden seçilebilir.
+- **Nadirlik çarpanı:** Seçim anında sabitlenir. Oyuncunun son 15 maçtaki ortalaması hedefin %80'i (sayıda 20, ribaund ve asistte 5,6, üçlükte 2,4) ya da üstündeyse 1,0x; altındaysa `(0,8 x hedef / ortalama)^2`, en fazla 4,0x, bir ondalık.
 - **Kilit:** Seçim, oyuncunun maçı başlayınca kilitlenir; o zamana kadar değiştirilebilir ya da çıkarılabilir. Maçta oynamayan oyuncunun hedefi tutmamış sayılır.
 - **Veri:** Havuz ve maçlar draft ile ortaktır. `sync_supabase.py` havuza oyuncunun son 15 maçtaki sayı, ribaund, asist ve üçlük ortalamasını da yazar; seçim listesi seçilen hedefe göre bu ortalamayla sıralanır. Sonuçlandırma işi, içinde draft ya da istatistik seçimi olan maçlar bitince ESPN'in final kutu skorundan fantezi puanıyla birlikte bu dört değeri de bir kez `draft_scores`'a yazar. Canlı değer, draft'taki gibi aynı kutu skoru yayınından (ya da yoksa relay'den) tarayıcıda okunur ([`liveLines.ts`](../frontend/src/components/live/liveLines.ts)).
-- **Ödül:** Seçilen maçların hepsi bitince sonuçlandırma işi, `settle_stat_picks()` fonksiyonunu çağırır. Her kullanıcının tutan hedefi sayılır ve bir kez yazılır: 4/4 30 coin, 3/4 10 coin, 2/4 ve altı ödülsüz. Sonuç `stat_pick_results` tablosuna yazılır ve bakiyeye eklenir.
+- **Ödül:** Seçilen maçların hepsi bitince sonuçlandırma işi, `settle_stat_picks()` fonksiyonunu çağırır. Her kullanıcının tutan hedefi sayılır ve bir kez yazılır: 4/4 50 coin, 3/4 15 coin, yalnızca tutan seçimlerin ortalama çarpanıyla çarpılıp yuvarlanır (4/4 50-200, 3/4 15-60); 2/4 ve altı ödülsüz. Sonuç `stat_pick_results` tablosuna yazılır ve bakiyeye eklenir.
 
 ## GitHub Actions Kullanımı
 

@@ -101,6 +101,8 @@ PYTHONPATH=. python3 scripts/build_play_by_play.py --season YYYY-YY --dry-run
 PYTHONPATH=. python3 scripts/build_play_by_play.py --season YYYY-YY --season-type "NBA Finals"
 ```
 - **What it does**: Writes source caches to `data/season=YYYY-YY/raw/play_by_play/{GAME_ID}.json`. The frontend store condenses them into PBP moments on its next build.
+- **Lineups from play-by-play**: `PYTHONPATH=. python3 scripts/build_pbp_lineups.py --season YYYY-YY [--limit N] [--dry-run]` (also `main.py --build-pbp-lineups`) builds stints and on-court player games from the cached play-by-play, with a box score quality check (`processed/pbp_stints.csv`, `pbp_player_games.csv`, `pbp_game_quality.csv`; no API calls).
+- **Season highs on built stores**: `PYTHONPATH=. python3 scripts/backfill_season_highs.py` adds the `season_highs` document to season stores built before it existed, without a full rebuild.
 
 ---
 

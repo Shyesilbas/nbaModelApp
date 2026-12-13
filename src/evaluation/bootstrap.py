@@ -85,6 +85,17 @@ def verdict(ci: Optional[dict]) -> str:
     return "fark anlamlı değil (CI sıfırı kapsıyor)"
 
 
+def verdict_en(ci: Optional[dict]) -> str:
+    """English ``verdict`` for the English generated blocks (project_status.md, README.md)."""
+    if not ci:
+        return "not enough data"
+    if ci["ci_high"] < 0:
+        return "model better (CI below zero)"
+    if ci["ci_low"] > 0:
+        return "baseline better (CI above zero)"
+    return "not significant (CI includes zero)"
+
+
 def paired_block_bootstrap_auc(
     y: np.ndarray,
     p_model: np.ndarray,

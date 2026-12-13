@@ -103,6 +103,14 @@ PYTHONPATH=. python3 scripts/detect_drift_and_leakage.py --reference-season 2024
 
 ---
 
+## 8. Backtest and Measurement Scripts
+
+- **Offline walk-forward of the trainers**: `python -m scripts.backtest.offline --out reports/backtests/<label> --test-seasons 2023-24 2024-25 2025-26` fits the production trainers on earlier seasons only and writes per-game predictions next to the metrics; `python -m scripts.backtest.compare base.parquet new.parquet` compares two runs on the same games.
+- **Live replay**: `python -m scripts.backtest.live --season 2025-26 --out <path>` predicts every game through the API code path with that morning's data (`reports/backtests/2026-11-02_live_replay_v15/`).
+- **Injury status factors**: `PYTHONPATH=. python3 scripts/measure_status_factors.py --season 2025-26` measures how often a player listed Doubtful, Questionable or Probable played, from the report published about 15 minutes before tip-off; the result is `STATUS_FACTOR` in `src/ingestion/nba_injury_report.py`.
+
+---
+
 ## Generated Performance Reports
 
 Two reports carry every headline metric in the docs; rebuild them instead of editing numbers by hand (`reports/README.md` lists every report and its writer).

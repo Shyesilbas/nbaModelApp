@@ -46,13 +46,13 @@ Against simple pregame baselines over 5 walk-forward seasons the WIN Brier gain 
 
 ### 3. Modern React 19 Dashboard
 - **Tech Stack**: React 19, TypeScript, Vite, Tailwind CSS, Recharts, and Lucide React.
-- **Week-by-week schedule**: the schedule loads one calendar week at a time instead of the full 1,274-game season.
+- **Fixtures by day**: the fixture list shows one US game day at a time (day picker), with live scores pushed during games.
 - **Interactive Visualizations**: Dynamic win probability gauges, expected score margins, head-to-head signal breakdown cards, roster depth charts, and detailed player projection cards.
 
 ### 4. Serverless Cloud Layer (free tiers)
-- **Public static demo**: [nbamodel.app](https://nbamodel.app/) on Cloudflare Pages (DNS on Cloudflare since 2026-12-12, site moved from GitHub Pages on 2026-12-13; GitHub Pages is no longer deployed), rebuilt and uploaded by GitHub Actions (`pages.yml`); every API answer is exported as JSON, so no server runs, and closed seasons' per-game files are packed into bundles before upload.
-- **Live scores (Cloudflare Worker)**: `cloudflare/live-relay/` relays ESPN's scoreboard and play-by-play to the browser with a 3-second edge cache and an origin allowlist; the fixture list and live game page poll it every 5 seconds without a commit or rebuild. Its 5-minute cron also settles pick'em results in Supabase and starts the GitHub workflows around tip-offs (snapshot 25-30 minutes before each game, morning sync after the night's last final).
-- **Sign-in and pick'em (Supabase)**: Google or e-mail link sign-in and the "Beat the Model" coin game (picks on the winner at the model's odds, 100 coins plus 10 a day). Rules, odds and balances live in Postgres (`supabase/migrations/`); Actions jobs sync games and odds and pay out results within 10 minutes.
+- **Public static demo**: [nbamodel.app](https://nbamodel.app/) on Cloudflare Pages (moved from GitHub Pages on 2026-12-13), built and uploaded by GitHub Actions (`pages.yml`) after the morning data sync; every API answer is exported as JSON, so no server runs, and closed seasons' per-game files are packed into bundles before upload. The few files that change between builds (paper ledger, today's injury report, today's and tomorrow's predictions) are refreshed in the Worker by `snapshot.yml` and read from there first.
+- **Cloudflare Worker `nba-live`** (`cloudflare/live-relay/`): relays ESPN's scoreboard and game summary (ESPN refuses browsers) with an edge cache and an origin allowlist; a Durable Object hub pushes live scores, play-by-play and box scores over one WebSocket per page, so ESPN is asked once for every viewer (polling is only the fallback); stores the site's live documents and share links. Two 5-minute crons start the GitHub workflows around tip-offs (snapshot 25-30 and 10-15 minutes before each game, hourly on game days, morning sync after the night's last final) and settle the games in Supabase.
+- **Sign-in and games (Supabase)**: Google or e-mail link sign-in, coins (100 at sign-up plus 10 a day), pick'em on the winner or the model's own handicap line at the model's odds (stake up to 200), the daily draft (5 players, fantasy points times a multiplier) and stat picks (four targets, rarity multiplier). Rules, odds and balances live in Postgres (`supabase/migrations/`); the Worker settles results minutes after the final buzzer.
 - Setup, code wiring and troubleshooting: [docs/cloud_services.md](docs/cloud_services.md).
 
 ---
@@ -65,7 +65,7 @@ Against simple pregame baselines over 5 walk-forward seasons the WIN Brier gain 
 │   ├── season=YYYY-YY/    # One season: raw/ (game logs, box scores, PBP), processed/, features/, analysis/
 │   ├── training/          # Model-ready datasets: team_model_ready_YYYY_YY.csv, player_model_ready.csv
 │   ├── frontend_store/    # Per-season SQLite store served by the API to the frontend
-│   ├── predictions/       # Shadow prediction log
+│   ├── predictions/       # Paper ledger (pre-tip frozen predictions) and the API prediction log
 │   └── experimental/      # Outputs of --output-scope experimental and --mock runs only
 ├── frontend/
 │   ├── src/components/    # React prediction, player, and roster explorer views
@@ -76,8 +76,8 @@ Against simple pregame baselines over 5 walk-forward seasons the WIN Brier gain 
 │   ├── api/services/      # Endpoint logic (win, score, player, frontend data, refresh)
 │   ├── core/              # Season, data path and artifact path resolution
 │   └── ...                # ingestion, features, processing, training, inference, evaluation
-├── cloudflare/live-relay/ # Cloudflare Worker: ESPN live relay, Supabase settle job, workflow scheduler
-├── supabase/migrations/   # Pick'em tables, row-level security, coin rules (Supabase Postgres)
+├── cloudflare/live-relay/ # Cloudflare Worker: ESPN relay, live push hub, live site documents, share links, settle job, workflow scheduler
+├── supabase/migrations/   # Pick'em, draft and stat pick tables, row-level security, coin rules (Supabase Postgres)
 ├── scripts/               # CLI entry points: ingest, retrain, predict, backtest, audit
 └── reports/               # Audits, empirical benchmark logs, and governance documents
 ```
@@ -137,5 +137,6 @@ PYTHONPATH=. python3 scripts/predict_daily_schedule.py --date 2026-10-08 --seaso
 - [docs/project_status.md](docs/project_status.md) — Current development phase, active production configurations, and backlog.
 - [reports/README.md](reports/README.md) — Which reports are generated (and by which script) and which are hand-written records.
 - [reports/production/model_performance_and_architecture_report.md](reports/production/model_performance_and_architecture_report.md) — Active model architecture, the 2026-10-20 review changes and walk-forward benchmarks.
-- [docs/cloud_services.md](docs/cloud_services.md) — Cloudflare Pages and DNS (site hosting, domain, records, deploy token), Cloudflare Worker (live scores, share links, settle job, workflow scheduler), Supabase (sign-in, pick'em coins) and the GitHub Actions workflows: what was set up in each dashboard and how the code connects to it.
+- [docs/cloud_services.md](docs/cloud_services.md) — Cloudflare Pages and DNS (site hosting, domain, records, deploy token), Cloudflare Worker (live scores, live site documents, share links, settle job, workflow scheduler), Supabase (sign-in, coin games) and the GitHub Actions workflows: what was set up in each dashboard and how the code connects to it.
+- [docs/live_data_flow.md](docs/live_data_flow.md) — The live push hub: broadcasts, message format, timing, measured cost and troubleshooting.
 - [docs/season_onboarding_guide.md](docs/season_onboarding_guide.md) — Step-by-step workflow for ingesting new NBA seasons.
