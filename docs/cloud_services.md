@@ -115,7 +115,7 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 ### Panelde yapılanlar
 
 - Cloudflare hesabında `nba-live` adlı bir Worker var, adresi `https://nba-live.shyesilbas.workers.dev`.
-- Worker GitHub reposuna bağlı (Workers Builds). Kök klasörü `cloudflare/live-relay`. Main'e her push'ta Cloudflare Worker'ı kendisi yeniden kurar, Worker'a dokunmayan push'larda bile (2026-12-12/13'te 24 saatte 52 sürüm). Her kurulum canlı hub bağlantılarını bir kez düşürür; build watch path ile yalnızca `cloudflare/live-relay/*` değişince kurmak açık iş olarak [live_data_flow.md](live_data_flow.md) bölüm 12'de. Elle `wrangler deploy` gerekmez.
+- Worker GitHub reposuna bağlı (Workers Builds). Kök klasörü `cloudflare/live-relay`. Cloudflare Worker'ı kendisi yeniden kurar, ama yalnızca main'e gelen push `cloudflare/live-relay/` altında bir dosyayı değiştirdiyse (Settings → Build → Build watch paths, "Include paths" `cloudflare/live-relay/*`, 2026-12-13'ten beri). Her kurulum canlı hub bağlantılarını bir kez düşürdüğü için site, veri ve doküman push'ları Worker'ı kurmaz. Önceden her push kuruluyordu: 2026-12-12/13'te 24 saatte 52 sürüm. Elle `wrangler deploy` gerekmez.
 - Ayar dosyası [`cloudflare/live-relay/wrangler.toml`](../cloudflare/live-relay/wrangler.toml): ad, giriş dosyası, `workers_dev = true`.
 - Ücretsiz katman günde 100.000 istek verir.
 - **Secret'lar:** `SUPABASE_SECRET_KEY` ve `GITHUB_DISPATCH_TOKEN`. İkisi de Worker > Settings > **Variables and secrets** bölümüne türü **Secret** seçilerek eklenir. Settings > **Build** altındaki aynı adlı bölüm yalnızca derleme sırasında kullanılır; oraya eklenen değeri çalışan Worker görmez (`/settle/status` bu durumda `missing` der).
@@ -156,7 +156,7 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 | Canlı skor gelmiyor | Tarayıcıda Worker adresini `/espn/scoreboard` ile aç; 200 ve JSON dönmeli. `X-Upstream-Status` 403 ise ESPN Cloudflare'i de reddediyordur. |
 | Konsolda CORS hatası | Siteyi açan adres `ALLOWED_ORIGINS` listesinde mi? Yeni bir alan adı eklenirse oraya yazılıp push'lanmalı. |
 | Paylaşım linki önizleme göstermiyor | Linkin kendisini curl ile aç: `og:image` etiketi olmalı ve `/share/<kod>.jpg` 200 dönmeli. 429 IP sınırı, 503 günlük sınır demektir. Önizlemeyi sosyal ağlar önbelleğe alır; aynı link düzeltmeden sonra eski görüntüyü bir süre gösterebilir. |
-| Değişiklik yayına çıkmadı | Cloudflare panelinde Workers Builds geçmişi ve commit'in "Workers Builds: nba-live" kontrolü. |
+| Değişiklik yayına çıkmadı | Cloudflare panelinde Workers Builds geçmişi ve commit'in "Workers Builds: nba-live" kontrolü. Commit `cloudflare/live-relay/` dışında kaldıysa kurulum beklenmez (Build watch paths). |
 | Coin ödenmiyor, draft puanı gelmiyor | `/settle/status` `ok` mu? Değilse secret'ın Build değil Variables and secrets bölümünde Secret olarak durduğuna bak. Sonra Observability > Logs'ta cron çalışmaları. Acil durumda `scripts/ops/settle_supabase.py` elle çalıştırılır. |
 | Maç öncesi tahmin donmadı, morning sync gelmedi | `/dispatch/status` `ok` mu? Token süresi dolmuş olabilir (fine-grained token'ların bitiş tarihi vardır); yenisi aynı adla Secret olarak girilir. Actions'ta ilgili iş akışı elle de başlatılabilir (Run workflow). |
 
@@ -342,7 +342,7 @@ Her servisin panelden okunan kullanımı ve ücretsiz plan sınırı. Ölçüm: 
 | Bellek | P99 1,9 MB | 128 MB |
 | Dışarıya istek (subrequest) | 2,84k: neredeyse hepsi Supabase ve ESPN (panel ikisini de yuvarlayıp "2k" gösteriyor), ESPN CDN 39, NBA statik görseller 32, GitHub 30, NBA CDN 1; hepsi 2xx | Çalışma başına 50; günlük kotaya sayılmaz |
 | Observability olayı | 336 (2026-12-13 00:00-01:00 UTC) | 200.000/gün (0,5 GB) |
-| Kurulan sürüm | 52 (her push'ta bir; [live_data_flow.md](live_data_flow.md) bölüm 12) | - |
+| Kurulan sürüm | 52 (o gün her push'ta bir; 2026-12-13'ten beri yalnızca Worker değişince) | - |
 
 - Observability'deki "Sun Dec 13 2026 01:14:48 GMT..." biçimindeki satırlar log değil, LiveHub alarmlarıdır (olay mesajı alarmın zamanı). Sıklıkları hub'ın zamanlamasına bağlıdır (maç sürerken en sık 2 saniye; [live_data_flow.md](live_data_flow.md) bölüm 5).
 

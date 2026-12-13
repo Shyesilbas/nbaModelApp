@@ -182,7 +182,7 @@ Push hub yalnızca süren maçlar içindir. Maçlar sayfasında biten bir maçı
 
 ## 11. İşletim
 
-**Kurulum:** Worker GitHub'a bağlıdır (Workers Builds); main'e her push'ta Cloudflare kendisi kurar (Worker'a dokunmayan push'lar dahil; Bölüm 12). Sunucu kurulumu genelde siteden (Pages) önce biter. Yeni bir mesaj biçimi eklerken eski hub'ın onu reddetmesi sayfayı polling'e düşürmelidir, dondurmamalıdır: yeni parametreler bu yüzden eski hub'da 400 alır ve sayfa polling'e geçer.
+**Kurulum:** Worker GitHub'a bağlıdır (Workers Builds); main'e gelen ve `cloudflare/live-relay/` altında bir dosyayı değiştiren push'ta Cloudflare kendisi kurar (Build watch paths, 2026-12-13'ten beri). Site, veri ya da doküman push'ları Worker'ı yeniden kurmaz, böylece canlı bağlantılar düşmez. Önceden her push kuruluyordu: 2026-12-12/13'te 24 saatte 52 sürüm. Sunucu kurulumu genelde siteden (Pages) önce biter. Yeni bir mesaj biçimi eklerken eski hub'ın onu reddetmesi sayfayı polling'e düşürmelidir, dondurmamalıdır: yeni parametreler bu yüzden eski hub'da 400 alır ve sayfa polling'e geçer.
 
 **Panelde bakılacak yer:** Cloudflare → Workers & Pages → Durable Objects → nba-live_LiveHub → Metrics. "Requests by type" (Alarm, HTTP), "WebSocket messages", "Billable duration", "Storage operations". "Errors" sayısı bağlantı (HTTP) sayısına eşittir: Cloudflare kapanan her WebSocket bağlantısını hata sayar (bir kısmı "Client disconnected" diye ayrılır). Gerçek hata "Worker threw exception", "Internal", CPU ya da bellek aşımı satırlarındadır; 2026-12-13'te hepsi 0'dı.
 
@@ -206,7 +206,6 @@ Push hub yalnızca süren maçlar içindir. Maçlar sayfasında biten bir maçı
 
 ## 12. Açık işler
 
-- **Workers Builds yalnızca Worker değişince kursun:** Worker şu an main'e gelen her push'ta yeniden kuruluyor; 2026-12-12/13'te 24 saatte 52 sürüm çıktı. Bunların çoğu frontend ya da bot commit'i (maç öncesi snapshot'lar maç sırasında da gelir). Cloudflare'in belgelerine göre yeni kod Durable Object'i yeniden başlatır ve açık WebSocket'leri kapatır; sayfalar 2 saniye içinde yeniden bağlanıp `full` alır, yani her gereksiz kurulum herkese bir tam veri indirtir. Çözüm panelde: Worker → Settings → Build → Build watch paths, "Include paths" `cloudflare/live-relay/*`. Panel ayarı olduğu için kullanıcı onayı bekliyor.
 - Eski `delta` yolunu (`legacyMessage`, `FULL_EVERY`) yama öncesi sekmeler kapandıktan sonra silmek.
 
 ## 13. Değişiklik geçmişi
@@ -229,3 +228,4 @@ Push hub yalnızca süren maçlar içindir. Maçlar sayfasında biten bir maçı
 | devre arası 13 dk | 2026-12-13 | Devre arası sessizliği 10 dakikadan 13 dakikaya çıktı (`HALFTIME_QUIET_MS`); son 2 dakika 10 saniyede bir sorgulanır |
 | skor tablosu başlama kuralı | 2026-12-13 | Skor tablosundaki "15 dakika içinde başlayacak maç: 10 sn" kuralı kalktı; başlama saati geçmiş ama başlamamış maç varken 30 sn (`BOARD_DUE_MS`) |
 | `42ad1e3`, `515de40` | 2026-12-13 | Hub değişmedi; tarayıcı tarafı tek yerde toplandı (`useDayBoxes`, `liveLines.ts`, `lib/refresh.ts`), biten maç isteği hızlı bölüm değişiminde iptal edilmez |
+| Workers Builds izleme yolu | 2026-12-13 | Panelde Build watch paths "Include paths" `*` yerine `cloudflare/live-relay/*`. Her kurulum Durable Object'i yeniden başlatıp açık WebSocket'leri kapattığı için, Worker'a dokunmayan push'lar (frontend, snapshot ve morning sync bot commit'leri) artık canlı izleyenlerin bağlantısını düşürmez. |
