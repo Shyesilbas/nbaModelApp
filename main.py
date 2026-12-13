@@ -21,7 +21,7 @@ daily operations (by hand; the cloud runs the same steps on its own)
       Morning routine in one command: refresh game data, publish the snapshot inputs, refresh reports.
   scripts/update_all_game_data.py [--season YYYY-YY] [--pbp-limit N] [--skip-post-update-rebuilds]
       One-shot data refresh: --update-data, box scores, play-by-play, then rebuild the
-      PBP lineup tables (data/training/) and the frontend store.
+      PBP situational table (data/training/pbp_situational_features.csv) and the frontend store.
   scripts/ops/publish_snapshot_data.py [--season YYYY-YY] [--dry-run]
       Publish the small data subset the pre-tip snapshot needs (used by GitHub Actions).
   scripts/paper_trading_snapshot.py [--season YYYY-YY] [--date D] [--pre-tip MIN] [--backfill] [--dry-run]

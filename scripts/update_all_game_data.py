@@ -34,12 +34,12 @@ def main() -> int:
     season_args = ["--season", args.season] if args.season else []
 
     run_step(
-        "1/3 Update schedule and missing game logs",
+        "1/4 Update schedule and missing game logs",
         common + season_args + ["--update-data", "--fetch-workers", str(args.fetch_workers)]
         + (["--skip-post-update-rebuilds"] if args.skip_post_update_rebuilds else []),
     )
     run_step(
-        "2/3 Build boxscores and game results",
+        "2/4 Build boxscores and game results",
         common + season_args + ["--fetch-boxscores"],
     )
 
@@ -56,7 +56,7 @@ def main() -> int:
     pbp_command += ["--sleep", str(args.pbp_sleep)]
     if args.force_pbp:
         pbp_command.append("--force")
-    run_step("3/3 Fetch play-by-play", pbp_command)
+    run_step("3/4 Fetch play-by-play", pbp_command)
 
     run_step(
         "4/4 Update situational dataset & frontend store",

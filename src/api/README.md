@@ -23,7 +23,7 @@ Exposes the FastAPI ML inference service (`/predict/*`, `/model-status`, `/healt
 ## API (`routes.py`)
 - `GET /health` — liveness probe.
 - `GET /model-status` — active model release, versions, and holdout metadata (`ModelStatusResponse`).
-- `POST /predict/win-probability` — calibrated home/away win probability (`WinProbRequest` / `WinProbResponse`).
+- `POST /predict/win-probability` — home/away win probability (uncalibrated, plus the early-season Elo blend) (`WinProbRequest` / `WinProbResponse`).
 - `POST /predict/score` — projected pace, team ratings, total, margin, and 80% intervals (`ScorePredictionRequest` / `ScorePredictionResponse`).
 - `POST /predict/players` — per-player PTS/REB/AST projections (`ScorePredictionRequest` / `PlayerPredictionResponse`).
 - `POST /predict/game_full` — unified win, score, reconciled player projections, injury report, and attributions (`GameFullRequest` / `GameFullResponse`).
