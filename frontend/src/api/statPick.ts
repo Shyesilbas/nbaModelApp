@@ -263,6 +263,8 @@ export interface StatPickDayPlayer {
   name: string;
   team: string;
   game_id: string;
+  /** Tip-off (UTC ISO), so the profile window knows when to read live box scores. */
+  start_utc: string | null;
   home: string | null;
   away: string | null;
   game_finished: boolean;
@@ -279,7 +281,7 @@ export async function fetchMyStatPickDayDetail(userId: string, day: string): Pro
 
   const [pool, games, scores] = await Promise.all([
     supabase.from("draft_pool").select("player_id, name, team").eq("game_date", day).in("player_id", playerIds),
-    supabase.from("games").select("game_id, home, away, winner").in("game_id", gameIds),
+    supabase.from("games").select("game_id, start_utc, home, away, winner").in("game_id", gameIds),
     supabase
       .from("draft_scores")
       .select("game_id, player_id, pts, reb, ast, fg3m, final")
@@ -323,6 +325,7 @@ export async function fetchMyStatPickDayDetail(userId: string, day: string): Pro
         name: p ? String(p.name) : `#${pick.player_id}`,
         team: p ? String(p.team) : "",
         game_id: pick.game_id,
+        start_utc: g ? String(g.start_utc) : null,
         home: g ? String(g.home) : null,
         away: g ? String(g.away) : null,
         game_finished: finished,

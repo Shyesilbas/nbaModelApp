@@ -6,7 +6,8 @@ holds the whole season: new games arrive as the window moves, and yesterday's ga
 the morning after. Older rows stay (picks point to them) but are no longer touched.
 
 Teams, tip-off time, score and winner come from the season store (``data/frontend_store/
-season_YYYY_YY.db``, table ``games``). The model's pick and home win probability, which set the coin
+season_YYYY_YY.db``, table ``games``). Score, winner and status are sent only for games the store has as
+final, so the result the settle job wrote after the buzzer is never reset to empty. The model's pick and home win probability, which set the coin
 odds, come from the paper ledger's live pre-tip record when there is one, else from the static site's
 prediction file (``--site``, ``predict/game_full/<date>_<HOME>_<AWAY>.json``, written for the next two
 days on every Pages run). Picks are never touched. Schema: ``supabase/migrations/``.
@@ -130,6 +131,10 @@ def site_prediction(site: Optional[Path], game_date: str, home: str, away: str) 
     margin = (data.get("score_prediction") or {}).get("margin")
     return {"pick": home if prob >= 0.5 else away, "home_prob": round(float(prob), 4),
             "margin": float(margin) if isinstance(margin, (int, float)) else None}
+
+
+# Written by the settle job as soon as a game ends; sent from here only for games the store has as final.
+RESULT_FIELDS = ("home_score", "away_score", "winner", "status")
 
 
 def season_games(season: str, site: Optional[Path], first: date, last: date) -> List[Dict[str, Any]]:
@@ -269,7 +274,14 @@ def main() -> None:
         print("SUPABASE_SECRET_KEY is not set; skipping the Supabase sync.")
         return
     url = os.getenv("SUPABASE_URL", DEFAULT_URL).rstrip("/")
-    upsert(url, key, rows)
+    # Result columns only when the store has the result: the settle job writes the score and winner
+    # minutes after the buzzer, and a store row without them (before the morning sync) must not wipe
+    # that out (it did until 2026-12-13, so the coins of a finished game came and went every Pages run).
+    finished = [r for r in rows if r["winner"]]
+    pending = [{k: v for k, v in r.items() if k not in RESULT_FIELDS} for r in rows if not r["winner"]]
+    for batch in (finished, pending):
+        if batch:
+            upsert(url, key, batch)
     print("Supabase games table updated.")
     if pool:
         upsert(url, key, pool, "draft_pool", "game_date,player_id")

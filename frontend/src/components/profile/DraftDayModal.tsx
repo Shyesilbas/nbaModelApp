@@ -1,9 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Users } from "lucide-react";
 import { EmptyState, InlineError, Modal, ShareButton, Skeleton } from "../common";
 import PlayerPhoto from "../PlayerPhoto";
 import { fetchMyDraftDayDetail, type DraftDayPlayer, type DraftDayResult } from "../../api/draft";
 import { mult, multTone, num } from "../draft/format";
+import { liveFantasyFrom } from "../draft/liveScores";
+import { scoreKey } from "../../api/draft";
+import { useLiveDay } from "./useLiveDay";
 
 interface Props {
   userId: string;
@@ -38,7 +41,25 @@ export function DraftDayModal({ userId, draft, tr, onClose, onOpenPlayer }: Prop
     };
   }, [requestKey, userId, day]);
 
-  const current = requestKey && loaded?.key === requestKey ? loaded : null;
+  const stored = requestKey && loaded?.key === requestKey ? loaded : null;
+  const liveDay = useLiveDay(day, stored && !stored.error ? stored.players : null);
+  // Games still on take their points from the live box scores; stored final lines always win.
+  const current = useMemo(() => {
+    if (!stored || !liveDay) return stored;
+    const pool = stored.players.map((p) => ({ player_id: p.player_id, name: p.name, team: p.team, game_id: p.game_id, avg_fp: 0, games: 0, multiplier: p.multiplier }));
+    const live = liveFantasyFrom(liveDay.details, liveDay.games, pool);
+    const players = stored.players
+      .map((p) => {
+        const l = p.final ? undefined : live[scoreKey(p.game_id, p.player_id)];
+        return l ? { ...p, fp: l.fp, weighted: Math.round(l.fp * p.multiplier * 10) / 10 } : p;
+      })
+      .sort((a, b) => (b.weighted ?? -Infinity) - (a.weighted ?? -Infinity) || b.multiplier - a.multiplier);
+    return { ...stored, players };
+  }, [stored, liveDay]);
+  const liveOn = Boolean(liveDay);
+  const totalPoints = liveOn && current
+    ? Math.round(current.players.reduce((sum, p) => sum + (p.weighted ?? 0), 0) * 10) / 10
+    : (draft?.points ?? 0);
   const locale = tr ? "tr-TR" : "en-US";
   const dateLabel = day
     ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
@@ -47,7 +68,11 @@ export function DraftDayModal({ userId, draft, tr, onClose, onOpenPlayer }: Prop
     : "";
 
   const subtitle = draft
-    ? draft.rank != null
+    ? liveOn
+      ? tr
+        ? `Maçlar sürüyor · ${num(totalPoints, tr)} puan`
+        : `Games in progress · ${num(totalPoints, tr)} pts`
+      : draft.rank != null
       ? tr
         ? `${draft.rank}. sıra / ${draft.entrants.toLocaleString(locale)} kadro · ${num(draft.points, tr)} puan${draft.prize != null ? ` · +${draft.prize.toLocaleString(locale)} coin` : ""}`
         : `#${draft.rank} of ${draft.entrants.toLocaleString(locale)} lineups · ${num(draft.points, tr)} pts${draft.prize != null ? ` · +${draft.prize.toLocaleString(locale)} coins` : ""}`
@@ -145,7 +170,7 @@ export function DraftDayModal({ userId, draft, tr, onClose, onOpenPlayer }: Prop
                       weighted: p.weighted,
                       fp: p.fp,
                     })),
-                    totalPoints: draft.points,
+                    totalPoints,
                     rank: draft.rank,
                     entrants: draft.entrants,
                     prize: draft.prize,
@@ -159,7 +184,7 @@ export function DraftDayModal({ userId, draft, tr, onClose, onOpenPlayer }: Prop
                     +{draft.prize.toLocaleString(locale)} coin
                   </span>
                 )}
-                <span className="text-base font-semibold text-text-primary">{num(draft.points, tr)}</span>
+                <span className="text-base font-semibold text-text-primary">{num(totalPoints, tr)}</span>
               </div>
             </div>
           )}

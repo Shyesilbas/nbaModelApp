@@ -1,10 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ListChecks } from "lucide-react";
 import { EmptyState, InlineError, Modal, ShareButton, Skeleton } from "../common";
 import PlayerPhoto from "../PlayerPhoto";
 import { fetchMyStatPickDayDetail, type StatPickDayPlayer, type StatPickDaySummary } from "../../api/statPick";
 import { TARGET_LABEL } from "../statpick/labels";
 import { mult } from "../draft/format";
+import { liveStatLinesFrom } from "../statpick/liveStats";
+import { scoreKey } from "../../api/draft";
+import { useLiveDay } from "./useLiveDay";
 
 interface Props {
   userId: string;
@@ -39,7 +42,30 @@ export function StatPickDayModal({ userId, daySummary, tr, onClose, onOpenPlayer
     };
   }, [requestKey, userId, day]);
 
-  const current = requestKey && loaded?.key === requestKey ? loaded : null;
+  const stored = requestKey && loaded?.key === requestKey ? loaded : null;
+  const liveDay = useLiveDay(day, stored && !stored.error ? stored.players : null);
+  // Games still on take their values from the live box scores; a reached target is already a hit.
+  const current = useMemo(() => {
+    if (!stored) return null;
+    if (!liveDay) return { ...stored, players: stored.players.map((p) => ({ ...p, live: false })) };
+    const pool = stored.players.map((p) => ({
+      player_id: p.player_id,
+      name: p.name,
+      team: p.team,
+      game_id: p.game_id,
+      avg: { pts: null, reb: null, ast: null, fg3m: null },
+    }));
+    const live = liveStatLinesFrom(liveDay.details, liveDay.games, pool);
+    const players = stored.players.map((p) => {
+      const l = p.game_finished ? undefined : live[scoreKey(p.game_id, p.player_id)];
+      if (!l) return { ...p, live: false };
+      const value = l[p.stat];
+      return { ...p, value, hit: value != null && value >= p.target ? true : null, live: true };
+    });
+    return { ...stored, players };
+  }, [stored, liveDay]);
+  const liveOn = Boolean(liveDay);
+  const liveHits = current ? current.players.filter((p) => p.hit === true).length : 0;
   const locale = tr ? "tr-TR" : "en-US";
   const dateLabel = day
     ? new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
@@ -48,7 +74,11 @@ export function StatPickDayModal({ userId, daySummary, tr, onClose, onOpenPlayer
     : "";
 
   const subtitle = daySummary
-    ? daySummary.hits != null
+    ? liveOn && daySummary.hits == null
+      ? tr
+        ? `Maçlar sürüyor · şu an ${liveHits}/${daySummary.picks} tuttu`
+        : `Games in progress · ${liveHits}/${daySummary.picks} hit so far`
+      : daySummary.hits != null
       ? tr
         ? `${daySummary.hits}/${daySummary.picks} tuttu${daySummary.coins && daySummary.coins > 0 ? ` · +${daySummary.coins.toLocaleString(locale)} coin` : ""}`
         : `${daySummary.hits}/${daySummary.picks} hit${daySummary.coins && daySummary.coins > 0 ? ` · +${daySummary.coins.toLocaleString(locale)} coins` : ""}`
@@ -105,9 +135,13 @@ export function StatPickDayModal({ userId, daySummary, tr, onClose, onOpenPlayer
                     ? tr
                       ? "Tutmadı"
                       : "Missed"
-                    : tr
-                      ? "Bekliyor"
-                      : "Pending";
+                    : p.live
+                      ? tr
+                        ? "Sürüyor"
+                        : "In progress"
+                      : tr
+                        ? "Bekliyor"
+                        : "Pending";
               const statusTone =
                 p.hit === true
                   ? "text-status-success-text"
