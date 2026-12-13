@@ -72,3 +72,74 @@ def test_bundle_packs_closed_seasons_only(tmp_path):
     assert not (tmp_path / "frontend-data-api/games/0022400101").exists()
     assert (tmp_path / "frontend-data-api/games/0022600001/season_2026-27.json").exists()
     assert json.loads((tmp_path / "frontend-data-api/bundles/index.json").read_text())["seasons"] == ["2024-25"]
+
+
+def test_live_documents_match_frontend_prefixes():
+    import re
+
+    source = (ROOT / "frontend" / "src" / "lib" / "staticData.ts").read_text(encoding="utf-8")
+    block = source[source.index("export const LIVE_PREFIXES"):]
+    block = block[: block.index("];")]
+    assert tuple(re.findall(r'"([^"]+)"', block)) == site.LIVE_PREFIXES
+    live = [
+        site.static_file(f"{site.DATA}/paper-trading?season=2026-27"),
+        site.static_file(f"{site.DATA}/injuries?season=2026-27&date=2026-12-13"),
+        site.static_file(f"{site.DATA}/injury-changes?home=CHI&away=CLE&date=2026-12-13"),
+        site.static_file(f"{site.DATA}/data-sync"),
+        site.static_file(f"{site.DATA}/data-sync?season=2025-26"),
+        site.prediction_file("2026-12-13", "CHI", "CLE"),
+    ]
+    assert all(path.startswith(site.LIVE_PREFIXES) for path in live)
+
+
+_lspec = importlib.util.spec_from_file_location("live_docs", ROOT / "scripts" / "ops" / "live_docs.py")
+live_docs = importlib.util.module_from_spec(_lspec)
+_lspec.loader.exec_module(live_docs)
+
+
+def test_live_docs_upload_sends_gzip_and_manifest(tmp_path, monkeypatch):
+    import gzip
+    import json
+
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "x.json").write_text('{"v":1}', encoding="utf-8")
+    sent = {}
+
+    class Response:
+        status_code = 200
+
+        def json(self):
+            return {"written": 1, "skipped": []}
+
+    def put(url, files, headers, timeout):
+        sent.update(url=url, files=files, headers=headers)
+        return Response()
+
+    monkeypatch.setattr(live_docs.requests, "put", put)
+    live_docs.upload(tmp_path, ["a/x.json"], "2026-12-13T15:00:00+00:00", "k", "https://w.test")
+    manifest = json.loads(sent["files"]["manifest"][1])
+    assert sent["url"] == "https://w.test/docs" and sent["headers"]["Authorization"] == "Bearer k"
+    assert manifest["generated_at"] == "2026-12-13T15:00:00+00:00" and manifest["docs"][0]["path"] == "a/x.json"
+    assert gzip.decompress(sent["files"]["d0"][1]) == b'{"v":1}'
+
+
+def test_live_docs_due_parts(monkeypatch):
+    from datetime import datetime
+
+    from src.core import season_utils
+    from src.ingestion.nba_injury_report import ET
+
+    stale = live_docs._load("pages_stale")
+    monkeypatch.setattr(live_docs, "_load", lambda name: stale)
+    monkeypatch.setattr(season_utils, "get_default_season", lambda: "2026-27")
+    today = datetime.now(ET).date().isoformat()
+    lag = {"value": False}
+    monkeypatch.setattr(stale, "behind_ledger", lambda s: lag["value"])
+    monkeypatch.setattr(stale, "injury_stale", lambda s: False)
+    current = {"current_season": "2026-27", "live_date": today}
+    assert live_docs.due_parts(None) == ("ledger", "injuries")
+    assert live_docs.due_parts(current) == ()
+    assert live_docs.due_parts({**current, "live_date": "2000-01-01"}) == ("injuries",)
+    lag["value"] = True
+    assert live_docs.due_parts(current) == ("ledger",)
+    assert live_docs.due_parts({**current, "current_season": "2025-26"}) == ("ledger", "injuries")

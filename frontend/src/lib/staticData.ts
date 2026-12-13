@@ -4,6 +4,26 @@
 
 export const STATIC_DATA = import.meta.env.VITE_STATIC_DATA === "1";
 
+/** The Cloudflare Worker "nba-live" (cloudflare/live-relay/): ESPN relay, live push, live documents. */
+export const RELAY_BASE = "https://nba-live.shyesilbas.workers.dev";
+const DOCS_BASE = `${(import.meta.env.VITE_LIVE_BASE_URL || RELAY_BASE).replace(/\/$/, "")}/docs/`;
+
+/**
+ * Files that change between Pages builds (the ledger, today's injury report, predictions, injury
+ * changes, data-sync stamps). GitHub Actions keeps a newer copy in the Worker
+ * (scripts/ops/live_docs.py), so these are asked there first; a miss, an error or a slow answer falls
+ * back to the site's own file. Mirrors `LIVE_PREFIXES` in scripts/ops/build_static_site.py
+ * (tests/test_static_site.py).
+ */
+export const LIVE_PREFIXES = [
+  "frontend-data-api/paper-trading/",
+  "frontend-data-api/injuries/",
+  "frontend-data-api/injury-changes/",
+  "frontend-data-api/data-sync/",
+  "predict/game_full/",
+];
+const LIVE_TIMEOUT_MS = 4_000;
+
 const UNSAFE = /[^A-Za-z0-9._-]/g;
 
 /** `/a/b?y=2&x=1` -> `a/b/x_1_y_2.json`; no query -> `a/b/index.json`. */
@@ -92,7 +112,24 @@ async function fetchFile<T>(relativePath: string, kind: "data" | "prediction"): 
   })) as T;
 }
 
+/** The Worker's copy of a live file, or undefined (not stored there, Worker unreachable or slow). */
+async function fetchLive<T>(relativePath: string): Promise<T | undefined> {
+  if (!LIVE_PREFIXES.some((prefix) => relativePath.startsWith(prefix))) return undefined;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), LIVE_TIMEOUT_MS);
+  try {
+    const response = await fetch(DOCS_BASE + relativePath, { cache: "no-cache", signal: controller.signal });
+    return response.ok ? ((await response.json()) as T) : undefined;
+  } catch {
+    return undefined;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export async function fetchStatic<T>(relativePath: string, kind: "data" | "prediction" = "data"): Promise<T> {
+  const live = await fetchLive<T>(relativePath);
+  if (live !== undefined) return live;
   const packed = bundleFor(relativePath);
   if (packed && (await loadBundledSeasons()).has(packed.season)) {
     const entry = (await loadBundle(packed.path))[packed.gameId];

@@ -13,9 +13,11 @@ import { keyStatus, settle } from "./settle.js";
 // Must match the second entry of [triggers] crons in wrangler.toml.
 const SETTLE_CRON = "2-59/5 * * * *";
 import { handleShare } from "./share.js";
+import { handleDocs } from "./docs.js";
 
 export { LiveHub } from "./hub.js";
 export { ShareStore } from "./share.js";
+export { DocStore } from "./docs.js";
 
 const ESPN = "https://site.api.espn.com/apis/site/v2/sports/basketball/nba";
 const IMAGE_HOSTS = new Set(["a.espncdn.com", "cdn.nba.com", "ak-static.cms.nba.com"]);
@@ -62,6 +64,9 @@ export default {
     // Share links (share.js): POST /share stores a card, /s/<id> shows it (nbamodel.app/s/<id> reaches it through the site's Pages Function).
     const shared = await handleShare(request, env, url, headers);
     if (shared) return shared;
+    // Live site documents (docs.js): GitHub Actions stores them with PUT /docs, the site reads /docs/<path>.
+    const doc = await handleDocs(request, env, url, headers);
+    if (doc) return doc;
     if (request.method !== "GET") return new Response("Method not allowed", { status: 405, headers });
     // Health checks of the settle job's Supabase secret and the scheduler's GitHub token: "ok",
     // "missing" or "rejected <status>". Each check spends a Supabase or GitHub API request with that

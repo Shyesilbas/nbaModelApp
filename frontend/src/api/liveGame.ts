@@ -5,9 +5,9 @@
  * points it elsewhere at build time; on localhost the Mock Live page can switch the fixture list to
  * the local replay mock (`scripts/ops/mock_live_espn.py`) for the current browser tab.
  */
-import { STATIC_DATA } from "../lib/staticData";
+import { RELAY_BASE, STATIC_DATA } from "../lib/staticData";
 
-export const RELAY_BASE = "https://nba-live.shyesilbas.workers.dev";
+export { RELAY_BASE };
 const BUILD_BASE = (import.meta.env.VITE_LIVE_BASE_URL || RELAY_BASE).replace(/\/$/, "");
 /** The replay mock started by `scripts/start_all.sh`. */
 export const MOCK_BASE = "http://127.0.0.1:8010";

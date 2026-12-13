@@ -22,10 +22,16 @@ fantasy average and multiplier (45 / average, from 1.0x to 3.0x, one decimal), p
 rebounds, assists and threes over the same games for the stat picks. The averages use the season
 store's box scores (``player_boxscores``), all from games before the pool's date.
 
+``--odds-only`` (snapshot.yml, between Pages builds): only the model columns of today's and
+tomorrow's unfinished games, read from Supabase itself (no season store needed), with the pick from the
+ledger or else the newest prediction file (the Worker's live copy, then the site's,
+``--site-url``). A game without either keeps the odds it has.
+
 Needs SUPABASE_SECRET_KEY (a GitHub Actions secret); SUPABASE_URL defaults to the project's address.
 Without the key it prints why and exits 0, so a run without the secret is not a failure.
 
     PYTHONPATH=. python3 scripts/ops/sync_supabase.py [--site site/api] [--season 2026-27] [--dry-run]
+    PYTHONPATH=. python3 scripts/ops/sync_supabase.py --odds-only
 """
 from __future__ import annotations
 
@@ -131,6 +137,62 @@ def site_prediction(site: Optional[Path], game_date: str, home: str, away: str) 
     margin = (data.get("score_prediction") or {}).get("margin")
     return {"pick": home if prob >= 0.5 else away, "home_prob": round(float(prob), 4),
             "margin": float(margin) if isinstance(margin, (int, float)) else None}
+
+
+PREDICTION_SOURCES = ("https://nba-live.shyesilbas.workers.dev/docs/", "https://nbamodel.app/api/")
+
+
+def remote_prediction(sources, game_date: str, home: str, away: str) -> Optional[Dict[str, Any]]:
+    """``site_prediction`` from the first web source that has the file (Worker live copy, then the site)."""
+    rel = f"predict/game_full/{game_date}_{home.upper()}_{away.upper()}.json"
+    for base in sources:
+        try:
+            resp = requests.get(base + rel, timeout=20)
+            if resp.status_code != 200:
+                continue
+            data = resp.json()
+            prob = data["win_probability"]["home_win_prob"]
+        except (requests.RequestException, ValueError, KeyError, TypeError):
+            continue
+        if not isinstance(prob, (int, float)) or not 0 < prob < 1:
+            continue
+        margin = (data.get("score_prediction") or {}).get("margin")
+        return {"pick": home if prob >= 0.5 else away, "home_prob": round(float(prob), 4),
+                "margin": float(margin) if isinstance(margin, (int, float)) else None}
+    return None
+
+
+def sync_odds(url: str, key: str, season: str, sources, today: date, dry_run: bool = False) -> int:
+    """Model columns of today's and tomorrow's unfinished games; returns how many games were updated."""
+    headers = {"apikey": key, "Content-Type": "application/json", "Prefer": "return=minimal"}
+    resp = requests.get(
+        f"{url}/rest/v1/games",
+        headers=headers,
+        params=[("select", "game_id,game_date,home,away,winner"),
+                ("game_date", f"gte.{today.isoformat()}"),
+                ("game_date", f"lt.{(today + timedelta(days=2)).isoformat()}")],
+        timeout=30,
+    )
+    if resp.status_code >= 300:
+        raise SystemExit(f"Supabase answered {resp.status_code}: {resp.text[:300]}")
+    picks = ledger_picks(season)
+    sigma = margin_sigma()
+    updated = 0
+    for g in resp.json():
+        if g.get("winner"):
+            continue
+        model = picks.get(g["game_id"]) or remote_prediction(sources, str(g["game_date"])[:10], g["home"], g["away"])
+        if not model:
+            continue
+        body = {"model_pick": model["pick"], "model_home_prob": model["home_prob"], **spread_line(model.get("margin"), sigma),
+                "updated_at": datetime.now(timezone.utc).isoformat()}
+        if not dry_run:
+            patch = requests.patch(f"{url}/rest/v1/games", headers=headers, params={"game_id": f"eq.{g['game_id']}"},
+                                   data=json.dumps(body), timeout=30)
+            if patch.status_code >= 300:
+                raise SystemExit(f"Supabase answered {patch.status_code}: {patch.text[:300]}")
+        updated += 1
+    return updated
 
 
 # Written by the settle job as soon as a game ends; sent from here only for games the store has as final.
@@ -251,10 +313,20 @@ def main() -> None:
     parser.add_argument("--season", default=None)
     parser.add_argument("--site", type=Path, default=None, help="static API export (site/api) with prediction files")
     parser.add_argument("--dry-run", action="store_true", help="print a summary, write nothing")
+    parser.add_argument("--odds-only", action="store_true", help="only the model odds of today's and tomorrow's games")
     args = parser.parse_args()
     season = normalize_season(args.season) if args.season else get_default_season()
 
     today = datetime.now(ZoneInfo("America/New_York")).date()
+    if args.odds_only:
+        key = os.getenv("SUPABASE_SECRET_KEY", "").strip()
+        if not key:
+            print("SUPABASE_SECRET_KEY is not set; skipping the Supabase sync.")
+            return
+        url = os.getenv("SUPABASE_URL", DEFAULT_URL).rstrip("/")
+        count = sync_odds(url, key, season, PREDICTION_SOURCES, today, args.dry_run)
+        print(f"Supabase model odds: {count} game(s) {'would change' if args.dry_run else 'updated'}.")
+        return
     first, last = today - timedelta(days=DAYS_BACK), today + timedelta(days=DAYS_AHEAD)
     rows = season_games(season, args.site, first, last)
     finals = sum(1 for r in rows if r["winner"])

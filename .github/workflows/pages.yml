@@ -13,9 +13,12 @@ name: pages demo
 # (fixtures, players, model tracking, injuries, today's and tomorrow's predictions), adds new games,
 # saves the export back to the release and deploys.
 #
-# Dispatched by morning-sync.yml after the daily data sync, and by snapshot.yml (started by the Worker
-# around tip-offs and hourly on game days) after each ledger commit or when NBA has published an injury report whose statuses differ from the one the site uses.
-# There is no schedule: the Worker's dispatches cover it, and GitHub's cron dropped most runs anyway.
+# After deploying it stores the live documents it exported (ledger, today's injuries, predictions) in
+# the Worker "nba-live" (scripts/ops/live_docs.py); between builds snapshot.yml refreshes them there, and
+# the site reads them from the Worker first.
+#
+# Dispatched by morning-sync.yml after the daily data sync, and by snapshot.yml only when it could not
+# update the Worker's live documents. There is no schedule, and GitHub's cron dropped most runs anyway.
 # A push that changes the site's code or config rebuilds it too (bot data commits use GITHUB_TOKEN,
 # which does not trigger push events, so they keep going through the dispatches above).
 on:
@@ -98,7 +101,9 @@ jobs:
           PYTHONPATH=. python3 -c "from src.core.season_utils import get_default_season; from src.frontend_store.builders import build_global_store, build_season_store; build_season_store(get_default_season(), force=True); build_global_store()"
 
       - name: Export the static API
+        id: export
         run: |
+          echo "started=$(date -u +%Y-%m-%dT%H:%M:%S+00:00)" >> "$GITHUB_OUTPUT"
           season=$(PYTHONPATH=. python3 -c "from src.core.season_utils import get_default_season; print(get_default_season())")
           PYTHONPATH=. python3 scripts/ops/build_static_site.py --out site --season "$season" --keep-existing
 
@@ -143,8 +148,16 @@ jobs:
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "No Cloudflare token or account id: skipped"; exit 0; fi
           npx --no-install wrangler pages deploy dist --project-name nbamodel --branch main --commit-dirty=true
 
-      # A failed build repairs itself: the next snapshot run sees the site behind the ledger or the
-      # injury report (pages_stale.py) and dispatches a new build. This only tells the owner.
+      # The site asks the Worker first for the live documents, so the Worker must not keep older ones
+      # than this export: stored with the export's start time (an older copy is replaced, a newer one
+      # from a snapshot run that finished meanwhile is kept). A failure fails the build (Telegram).
+      - name: Store the live documents in the Worker
+        env:
+          DOCS_WRITE_KEY: ${{ secrets.DOCS_WRITE_KEY }}
+        run: PYTHONPATH=. python3 scripts/ops/live_docs.py upload --dir site/api --generated-at "${{ steps.export.outputs.started }}"
+
+      # A failed build leaves the morning's site; the live documents keep coming from snapshot.yml.
+      # This only tells the owner.
       - name: Telegram notification on failure
         if: failure()
         continue-on-error: true

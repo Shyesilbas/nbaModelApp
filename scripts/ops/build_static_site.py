@@ -20,6 +20,11 @@ players with a current-season game and the current season's ranks follow the fin
 current season (``current_signature``); closed-season ranks and the profiles of players without a
 current-season game follow the closed-season stores (``closed_signature``).
 
+Live documents (``export_live``): the files that change between builds (the current paper ledger,
+today's injury report, the predictions and injury changes of today and tomorrow, the data-sync stamps,
+``site.json``). Their paths are listed in ``_live_docs.json``; scripts/ops/live_docs.py stores them in
+the Cloudflare Worker, which the site asks first, and refreshes them there between builds.
+
 Usage:
     PYTHONPATH=. python3 scripts/ops/build_static_site.py --out site            # full export, all seasons
     PYTHONPATH=. python3 scripts/ops/build_static_site.py --out site --season 2026-27 --keep-existing
@@ -47,6 +52,17 @@ for _name in ("RATE_LIMIT_PREDICT_MAX", "RATE_LIMIT_DATA_API_MAX", "RATE_LIMIT_D
     os.environ[_name] = "100000000"
 
 DATA = "/frontend-data-api"
+LIVE_FILE = "_live_docs.json"
+LIVE_PARTS = ("ledger", "injuries")
+# Paths export_live writes (besides site.json); the site asks the Worker first for these.
+# Mirrored by LIVE_PREFIXES in frontend/src/lib/staticData.ts (tests/test_static_site.py).
+LIVE_PREFIXES = (
+    "frontend-data-api/paper-trading/",
+    "frontend-data-api/injuries/",
+    "frontend-data-api/injury-changes/",
+    "frontend-data-api/data-sync/",
+    "predict/game_full/",
+)
 REFRESH_HOURS = 24
 STORE_DIR = ROOT / "data" / "frontend_store"
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
@@ -84,6 +100,7 @@ class Exporter:
         self.written = 0
         self.bytes = 0
         self.missing: list[str] = []
+        self.live: list[str] | None = None  # paths written by export_live
         self.state_file = out / "_export_state.json"
         self.prev_state: dict[str, dict] = {}
         self.new_state: dict[str, dict] = {}
@@ -117,6 +134,8 @@ class Exporter:
         path.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
         path.write_text(text, encoding="utf-8")
+        if self.live is not None:
+            self.live.append(rel)
         self.written += 1
         self.bytes += len(text.encode("utf-8"))
 
@@ -150,6 +169,55 @@ class Exporter:
             self.missing.append(f"{response.status_code} POST game_full {date} {home}-{away}")
             return
         self._write(prediction_file(date, home, away), response.json())
+
+
+def export_live(
+    ex: Exporter,
+    current: str,
+    seasons: list[str],
+    prediction_days: int,
+    parts: tuple[str, ...] = LIVE_PARTS,
+    previous: dict | None = None,
+) -> dict:
+    """Write the live documents of ``parts`` plus the data-sync stamps and ``site.json``; returns site.json.
+
+    "ledger": the current season's paper-trading document. "injuries": today's injury report and the
+    predictions and injury changes of the scheduled games of ``prediction_days`` days. ``previous`` is
+    the site.json the reader holds: report fields of a part not exported are carried over from it.
+    """
+    from src.api.services.slate_warmup import slate
+    from src.ingestion.nba_injury_report import ET
+
+    ex.live = []
+    today = datetime.now(ET).date()
+    site = dict(previous or {})
+    if "ledger" in parts:
+        ex.get(f"{DATA}/paper-trading?season={current}")
+    if "injuries" in parts:
+        ex.get(f"{DATA}/injuries?season={current}&date={today.isoformat()}")
+        # The newest report is noted before predicting, so a report published during the export only
+        # makes the site look older.
+        published, fingerprint = newest_report(current, today.isoformat())
+        site.update(injury_report_published=published, injury_report_fingerprint=fingerprint, live_date=today.isoformat())
+        for offset in range(prediction_days):
+            day = (today + timedelta(days=offset)).isoformat()
+            for home, away in slate(day, current):
+                if not isinstance(home, str) or not isinstance(away, str):
+                    continue
+                ex.predict(day, home, away)
+                ex.get(f"{DATA}/injury-changes?home={home}&away={away}&date={day}")
+
+    built_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    status = {"enabled": False, "running": False, "store_built_at": built_at}
+    ex._write(static_file(f"{DATA}/data-sync"), status)
+    for season in seasons:
+        ex._write(static_file(f"{DATA}/data-sync?season={season}"), status)
+    # scripts/ops/pages_stale.py and live_docs.py compare these with the newest report and the ledger.
+    site.update(built_at=built_at, current_season=current, prediction_days=prediction_days, ledger_games=ledger_games(current))
+    ex._write("site.json", site)
+    written, ex.live = ex.live, None
+    (ex.out / LIVE_FILE).write_text(json.dumps(sorted(set(written))), encoding="utf-8")
+    return site
 
 
 def newest_report(season: str, day: str) -> tuple[str | None, str | None]:
@@ -262,7 +330,6 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
     trades = ex.get(trades_url)
     if trades is not None and _fill_trade_impacts(trades, previous_trades):
         ex._write(static_file(trades_url), trades)
-    ex.get(f"{DATA}/paper-trading?season={current}")
 
     # Per season: index, rosters, highs, and every game's detail, play-by-play and quarters.
     for season in seasons or all_seasons:
@@ -307,41 +374,13 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
         flush=True,
     )
 
-    # Injury reports: today, then every stored day the page lets you pick.
-    today = datetime.now(ET).date()
-    first = ex.get(f"{DATA}/injuries?season={current}&date={today.isoformat()}") or {}
+    # Live documents (ledger, today's injuries, predictions), then every stored injury day the page lets you pick.
+    export_live(ex, current, all_seasons, prediction_days)
+    today = datetime.now(ET).date().isoformat()
+    first = ex.read(f"{DATA}/injuries?season={current}&date={today}") or {}
     for day in first.get("stored_days", []) or []:
-        if day != today.isoformat():
+        if day != today:
             ex.get_once(f"{DATA}/injuries?season={current}&date={day}")
-
-    # Predictions for the scheduled games in the injury report window. The newest report is noted
-    # before predicting, so a report published during the export only makes the site look older.
-    from src.api.services.slate_warmup import slate
-
-    report_published, report_fingerprint = newest_report(current, today.isoformat())
-
-    for offset in range(prediction_days):
-        day = (today + timedelta(days=offset)).isoformat()
-        for home, away in slate(day, current):
-            if not isinstance(home, str) or not isinstance(away, str):
-                continue
-            ex.predict(day, home, away)
-            ex.get(f"{DATA}/injury-changes?home={home}&away={away}&date={day}")
-
-    built_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    status = {"enabled": False, "running": False, "store_built_at": built_at}
-    ex._write(static_file(f"{DATA}/data-sync"), status)
-    for season in all_seasons:
-        ex._write(static_file(f"{DATA}/data-sync?season={season}"), status)
-    ex._write("site.json", {
-        "built_at": built_at,
-        "current_season": current,
-        "prediction_days": prediction_days,
-        # scripts/ops/pages_stale.py compares these with the newest published report and the ledger.
-        "injury_report_published": report_published,
-        "injury_report_fingerprint": report_fingerprint,
-        "ledger_games": ledger_games(current),
-    })
     ex.save_state()
     return ex
 

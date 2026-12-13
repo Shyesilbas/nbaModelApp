@@ -24,3 +24,49 @@ def test_line_is_never_whole_and_matches_ledger_rounding():
 def test_no_margin_no_line():
     assert spread_line(None, 13.6) == {"spread_home_line": None, "spread_home_prob": None}
     assert spread_line(float("nan"), 13.6)["spread_home_line"] is None
+
+
+def test_odds_only_updates_unfinished_games_with_a_model(monkeypatch):
+    import json
+    from datetime import date
+
+    import scripts.ops.sync_supabase as sync
+
+    games = [
+        {"game_id": "1", "game_date": "2026-12-13", "home": "SAS", "away": "LAC", "winner": None},
+        {"game_id": "2", "game_date": "2026-12-13", "home": "BOS", "away": "NYK", "winner": None},
+        {"game_id": "3", "game_date": "2026-12-12", "home": "CHI", "away": "CLE", "winner": "CHI"},
+        {"game_id": "4", "game_date": "2026-12-14", "home": "DEN", "away": "UTA", "winner": None},
+    ]
+    patched = {}
+
+    class Response:
+        status_code = 200
+
+        def __init__(self, body=None):
+            self.body = body
+
+        def json(self):
+            return self.body
+
+    def get(url, headers=None, params=None, timeout=None):
+        if url.endswith("/rest/v1/games"):
+            return Response(games)
+        if "2026-12-14_DEN_UTA" in url:
+            return Response({"win_probability": {"home_win_prob": 0.7}, "score_prediction": {"margin": 6.0}})
+        resp = Response()
+        resp.status_code = 404
+        return resp
+
+    def patch(url, headers=None, params=None, data=None, timeout=None):
+        patched[params["game_id"]] = json.loads(data)
+        return Response()
+
+    monkeypatch.setattr(sync.requests, "get", get)
+    monkeypatch.setattr(sync.requests, "patch", patch)
+    monkeypatch.setattr(sync, "ledger_picks", lambda season: {"1": {"pick": "SAS", "home_prob": 0.6, "margin": 3.0}})
+    count = sync.sync_odds("https://db.test", "k", "2026-27", ("https://w.test/docs/",), date(2026, 12, 13))
+    # Ledger record for 1, prediction file for 4; 2 has neither and keeps its odds; 3 is final.
+    assert count == 2 and set(patched) == {"eq.1", "eq.4"}
+    assert patched["eq.4"]["model_pick"] == "DEN" and patched["eq.4"]["spread_home_line"] == -6.5
+    assert "winner" not in patched["eq.1"] and patched["eq.1"]["model_home_prob"] == 0.6

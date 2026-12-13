@@ -3,8 +3,10 @@ name: paper trading snapshot
 # Freezes each game's prediction shortly before tip-off with the newest official injury report.
 # Dispatched by the Cloudflare Worker "nba-live" (cloudflare/live-relay/src/dispatch.js), which knows each
 # game's tip-off from Supabase: 25 to 30 minutes before a tip-off (freezes the game), again 10 to 15
-# minutes before (a second chance; frozen games are skipped), and once an hour on game days from 15:00 UTC
-# so the Pages demo follows injury status changes (pages_stale.py). GitHub's own cron drops most runs and
+# minutes before, only for games not frozen yet, and once an hour on game days from 15:00 UTC so the
+# site follows injury status changes. The site's live documents (ledger, today's injuries, predictions)
+# are refreshed in the Worker (scripts/ops/live_docs.py), not by a Pages build: only the parts the new
+# ledger or a changed injury report affect, then the pick'em odds in Supabase. GitHub's own cron drops most runs and
 # an outside cron every 10 minutes spent Actions minutes on runs with nothing to do, so neither is used.
 # The official injury report is republished at :00, :15, :30 and :45, so the run sees the report from
 # the last quarter hour. Runs with no game due exit before any network call. Data inputs come from
@@ -40,12 +42,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.ref_name }}
-      - uses: actions/setup-python@v5
+      - id: python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: requirements-snapshot.txt
-      - run: pip install -r requirements-snapshot.txt
+      # Same virtualenv cache as pages.yml (same key): restored instead of a 15-20 s pip install.
+      - id: venv
+        uses: actions/cache@v4
+        with:
+          path: ~/.venv-site
+          key: venv-site-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements-snapshot.txt') }}-httpx-uvicorn
+      - if: ${{ steps.venv.outputs.cache-hit != 'true' }}
+        run: |
+          python -m venv ~/.venv-site
+          ~/.venv-site/bin/pip install -r requirements-snapshot.txt httpx uvicorn
+      - run: echo "$HOME/.venv-site/bin" >> "$GITHUB_PATH"
       - name: Remember the commit before this run
         id: base
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -69,26 +80,34 @@ jobs:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: PYTHONPATH=. python3 scripts/ops/notify_telegram.py snapshot --base "${{ steps.base.outputs.sha }}"
-      - name: Refresh the Pages demo when the ledger changed
-        if: steps.commit.outputs.committed == 'true'
+      # Compares the Worker's site.json with this checkout: the ledger part after a new freeze, the
+      # injury part when the newest official report differs in content (or the day changed).
+      - name: Refresh the site's live documents in the Worker
+        id: live
+        if: ${{ !inputs.dry_run }}
+        env:
+          DOCS_WRITE_KEY: ${{ secrets.DOCS_WRITE_KEY }}
+        run: |
+          state=$(PYTHONPATH=. python3 scripts/ops/live_docs.py refresh --out "$RUNNER_TEMP/live")
+          echo "Live documents: $state"
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+      # Pick'em odds follow the new ledger record or prediction (the full sync runs in pages.yml).
+      - name: Model odds for the pick'em game
+        if: ${{ startsWith(steps.live.outputs.state, 'updated') }}
         continue-on-error: true
+        env:
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+        run: PYTHONPATH=. python3 scripts/ops/sync_supabase.py --odds-only
+      # Fallback: the Worker could not be updated, so a Pages build carries the new data instead.
+      - name: Start a Pages build when the Worker could not be updated
+        if: ${{ failure() && steps.live.outcome == 'failure' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: gh workflow run pages.yml --ref main
-      - name: Refresh the Pages demo when a newer injury report changes a status
-        if: steps.commit.outputs.committed != 'true' && !inputs.dry_run
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          SITE_URL: https://nbamodel.app/
         run: |
           busy=$(gh run list --workflow pages.yml --limit 10 --json status -q '[.[] | select(.status != "completed")] | length')
           if [ "$busy" -gt 0 ]; then echo "A Pages build is already queued or running."; exit 0; fi
-          state=$(PYTHONPATH=. python3 scripts/ops/pages_stale.py --site-url "$SITE_URL")
-          echo "Pages demo: $state"
-          if [ "$state" = "stale" ]; then gh workflow run pages.yml --ref main; fi
+          gh workflow run pages.yml --ref main
       - name: Telegram notification on failure
         if: failure()
         continue-on-error: true

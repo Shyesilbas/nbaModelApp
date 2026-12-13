@@ -25,6 +25,11 @@ class_name = "LiveHub"
 name = "SHARE_STORE"
 class_name = "ShareStore"
 
+# Live site documents (src/docs.js): one object keeps the files GitHub Actions stores between Pages builds.
+[[durable_objects.bindings]]
+name = "DOC_STORE"
+class_name = "DocStore"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["LiveHub"]
@@ -32,6 +37,10 @@ new_sqlite_classes = ["LiveHub"]
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["ShareStore"]
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["DocStore"]
 
 [observability]
 enabled = true

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Print "stale" when the newest official injury report changes what the live Pages demo predicted from, else "fresh".
+"""Print "stale" when the newest official injury report changes what a site.json predicted from, else "fresh".
 
-The demo's predictions are computed when the site is built (scripts/ops/build_static_site.py, which
-records the report it saw in ``api/site.json``: publish time and content fingerprint). snapshot.yml runs
-this (around tip-offs and hourly on game days) and dispatches pages.yml on "stale". NBA republishes the report every 15 minutes,
-mostly unchanged (one day's 40 overnight reports had one content), so a newer report counts as stale only
-when its fingerprint (listed games, teams not yet submitted, player statuses) differs from the site's.
-A site without a fingerprint, or a report that cannot be read, falls back to comparing times; a site
-without a report time counts as stale only when a newer report exists; any failure prints "fresh".
-The site is also stale when the ledger in this checkout has more frozen predictions than the site was
-built with (``ledger_games``), so a build that failed after a ledger commit is repeated by the next run.
+``site.json`` records the report the predictions used (publish time and content fingerprint) and the
+number of frozen ledger predictions (``ledger_games``); build_static_site.py writes it for the Pages
+export and for the Worker's live documents. scripts/ops/live_docs.py uses ``behind_ledger`` and
+``injury_stale`` on the Worker's copy to decide what snapshot.yml refreshes; this command checks the
+Pages copy by hand. NBA republishes the report every 15 minutes, mostly unchanged (one day's 40
+overnight reports had one content), so a newer report counts as stale only when its fingerprint
+(listed games, teams not yet submitted, player statuses) differs from the site's. A site without a
+fingerprint, or a report that cannot be read, falls back to comparing times; a site without a report
+time counts as stale only when a newer report exists; any failure prints "fresh".
 
 Usage:
     PYTHONPATH=. python3 scripts/ops/pages_stale.py --site-url https://nbamodel.app/
@@ -38,12 +38,15 @@ def behind_ledger(site: dict) -> bool:
 
 
 def is_stale(site_url: str) -> bool:
+    site = requests.get(site_url.rstrip("/") + "/api/site.json", timeout=20).json()
+    return behind_ledger(site) or injury_stale(site)
+
+
+def injury_stale(site: dict) -> bool:
+    """True when today's newest official injury report differs in content from the one ``site`` used."""
     from src.core.season_utils import get_default_season
     from src.ingestion.nba_injury_report import ET, fetch_report_from_url, latest_report_url, report_fingerprint
 
-    site = requests.get(site_url.rstrip("/") + "/api/site.json", timeout=20).json()
-    if behind_ledger(site):
-        return True
     today = datetime.now(ET).date().isoformat()
     newest = latest_report_url(get_default_season(), today)
     if newest is None:
