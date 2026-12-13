@@ -1,10 +1,10 @@
-// Supabase settle job, run by the Worker's cron trigger (wrangler.toml) every 5 minutes. It was a
+// Supabase settle job, run by its own cron trigger (wrangler.toml, 2 minutes after each 5-minute mark). It was a
 // GitHub Actions job (scripts/ops/settle_supabase.py, kept for manual runs); both follow the same rules:
 //
 // 1. Draft and stat pick lines: every game started in the last 12 hours that has a drafted or
 //    stat-picked player and is not stored as final gets each pool player's ESPN fantasy points,
 //    points, rebounds, assists and threes in `draft_scores` (`final` once ESPN marks the game final).
-// 2. Results: games started in the last 3 days without a winner get ESPN's final score and winner in
+// 2. Results: games started 2h15m to 3 days ago without a winner get ESPN's final score and winner in
 //    `games` (balances are computed from it, so this is the payout). A game ESPN marks postponed or
 //    cancelled has its picks, handicap picks, draft lineup rows and stat picks deleted (stakes come back).
 // 3. Prizes: `settle_draft_prizes()` and `settle_stat_picks()` pay finished days.
@@ -20,6 +20,9 @@ const ESPN_ABBR = { NY: "NYK", SA: "SAS", GS: "GSW", NO: "NOP", UTAH: "UTA", WSH
 const VOID_STATUSES = new Set(["STATUS_POSTPONED", "STATUS_CANCELED", "STATUS_CANCELLED"]);
 const MAX_BOX_SCORES = 6;
 const RUN_MINUTES = 5;
+// No NBA game is over sooner, so younger games are not looked up: the scoreboard (about 150 KB of
+// JSON) is then not parsed in the first hours of a game night, which keeps a run inside the CPU limit.
+const RESULT_AFTER_MINUTES = 135;
 
 const nbaAbbr = (abbr) => ESPN_ABBR[abbr] ?? abbr;
 
@@ -220,7 +223,7 @@ async function settleResults(db, board, log) {
   const now = new Date();
   const games =
     (await db(
-      `games?select=game_id,game_date,home,away&winner=is.null&start_utc=lt.${now.toISOString()}&start_utc=gt.${new Date(now - 3 * 86400_000).toISOString()}`,
+      `games?select=game_id,game_date,home,away&winner=is.null&start_utc=lt.${new Date(now - RESULT_AFTER_MINUTES * 60_000).toISOString()}&start_utc=gt.${new Date(now - 3 * 86400_000).toISOString()}`,
     )) ?? [];
   if (games.length === 0) return;
   let settled = 0;

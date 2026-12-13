@@ -62,7 +62,8 @@ def open_games(base: str, key: str) -> List[Dict[str, Any]]:
     query = urllib.parse.urlencode({
         "select": "game_id,game_date,home,away",
         "winner": "is.null",
-        "start_utc": f"lt.{now.isoformat()}",
+        # Same rule as settle.js: no game is over within 2h15m of tip-off.
+        "start_utc": f"lt.{(now - timedelta(minutes=135)).isoformat()}",
     }) + "&" + urllib.parse.urlencode({"start_utc": f"gt.{(now - timedelta(days=3)).isoformat()}"})
     return _request(f"{base}/rest/v1/games?{query}", key) or []
 

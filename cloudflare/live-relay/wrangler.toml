@@ -5,11 +5,12 @@ workers_dev = true
 # Keep variables set in the dashboard across deploys (secrets are always kept).
 keep_vars = true
 
-# Every 5 minutes: GitHub workflow scheduler (src/dispatch.js, secret GITHUB_DISPATCH_TOKEN) and the
-# Supabase settle job (src/settle.js). Needs SUPABASE_SECRET_KEY, added with type Secret (Cloudflare
+# Two triggers, so each job gets its own CPU budget (10 ms a run on the free plan): every 5 minutes the
+# GitHub workflow scheduler (src/dispatch.js, secret GITHUB_DISPATCH_TOKEN); 2 minutes later the
+# Supabase settle job (src/settle.js; SETTLE_CRON in src/index.js must match the second entry). Needs SUPABASE_SECRET_KEY, added with type Secret (Cloudflare
 # dashboard: Worker > Settings > Variables and Secrets); without it each run logs that and stops.
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["*/5 * * * *", "2-59/5 * * * *"]
 
 # Live push hub (src/hub.js): one Durable Object holds the WebSockets of open live game pages.
 # SQLite-backed, as the free plan requires.

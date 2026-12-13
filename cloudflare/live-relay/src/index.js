@@ -9,6 +9,9 @@
 // browser tab opened on the URL itself) are still answered, which keeps the Worker easy to test.
 import { dispatch, tokenStatus } from "./dispatch.js";
 import { keyStatus, settle } from "./settle.js";
+
+// Must match the second entry of [triggers] crons in wrangler.toml.
+const SETTLE_CRON = "2-59/5 * * * *";
 import { handleShare } from "./share.js";
 
 export { LiveHub } from "./hub.js";
@@ -116,10 +119,11 @@ export default {
     return out;
   },
 
-  // Cron trigger (wrangler.toml): pick'em payouts, draft and stat pick lines, prizes (settle.js).
-  // Also starts GitHub workflows around tip-offs (dispatch.js).
+  // Two cron triggers (wrangler.toml), each its own run with its own CPU budget: SETTLE_CRON pays pick'em,
+  // writes draft and stat pick lines and prizes (settle.js); the other starts GitHub workflows around
+  // tip-offs (dispatch.js).
   async scheduled(controller, env, ctx) {
-    ctx.waitUntil(settle(env));
-    ctx.waitUntil(dispatch(env, console.log, new Date(controller.scheduledTime)));
+    if (controller.cron === SETTLE_CRON) ctx.waitUntil(settle(env));
+    else ctx.waitUntil(dispatch(env, console.log, new Date(controller.scheduledTime)));
   },
 };
