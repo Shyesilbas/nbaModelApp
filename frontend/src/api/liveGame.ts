@@ -2,33 +2,16 @@
  * Client for ESPN's live NBA feed (scoreboard and game summary), normalized for the fixture list and
  * the game detail. ESPN refuses browsers, so the requests go through our Cloudflare Worker
  * (`cloudflare/live-relay/`), which fetches ESPN server side and adds CORS. `VITE_LIVE_BASE_URL`
- * points it elsewhere at build time; on localhost the Mock Live page can switch the fixture list to
- * the local replay mock (`scripts/ops/mock_live_espn.py`) for the current browser tab.
+ * points it elsewhere at build time.
  */
-import { RELAY_BASE, STATIC_DATA } from "../lib/staticData";
+import { RELAY_BASE } from "../lib/staticData";
 
 export { RELAY_BASE };
 const BUILD_BASE = (import.meta.env.VITE_LIVE_BASE_URL || RELAY_BASE).replace(/\/$/, "");
-/** The replay mock started by `scripts/start_all.sh`. */
-export const MOCK_BASE = "http://127.0.0.1:8010";
-/** The app runs on this machine (not the public static site): local test tools are shown. */
-export const LOCAL_DEV =
-  !STATIC_DATA && typeof window !== "undefined" && ["localhost", "127.0.0.1"].includes(window.location.hostname);
-const MOCK_FLAG = "nba-live-mock";
-
-/** Whether the fixture list reads the replay mock instead of the relay (localhost, this tab only). */
-export function fixtureMockOn(): boolean {
-  return LOCAL_DEV && sessionStorage.getItem(MOCK_FLAG) === "1";
-}
-
-export function setFixtureMock(on: boolean): void {
-  if (on) sessionStorage.setItem(MOCK_FLAG, "1");
-  else sessionStorage.removeItem(MOCK_FLAG);
-}
 
 /** Feed address the fixture list and game detail use right now. */
 export function liveBase(): string {
-  return fixtureMockOn() ? MOCK_BASE : BUILD_BASE;
+  return BUILD_BASE;
 }
 
 
@@ -196,29 +179,6 @@ export function parseScoreboard(body: Json): LiveGame[] {
   return ((body.events ?? []) as Json[]).map((e) =>
     normalizeCompetition(String(e.id), (e.competitions ?? [])[0] ?? {}, e.status),
   );
-}
-
-export interface MockState {
-  speed: number;
-  paused: boolean;
-}
-
-/** Local replay mock only: read or change the replay clock. */
-export async function mockControl(
-  action: "state" | "pause" | "resume" | "restart" | "speed",
-  speed?: number,
-  base = MOCK_BASE,
-): Promise<MockState> {
-  const query = action === "speed" ? `?x=${speed}` : "";
-  const res = await fetch(`${base}/mock/${action}${query}`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`Mock answered ${res.status}`);
-  return res.json();
-}
-
-/** Local replay mock only: switch to another random finished game. */
-export async function newMockGame(base = MOCK_BASE): Promise<void> {
-  const res = await fetch(`${base}/mock/new`, { cache: "no-store" });
-  if (!res.ok) throw new Error(`Mock answered ${res.status}`);
 }
 
 export async function fetchLiveGame(eventId: string, signal?: AbortSignal, base = liveBase()): Promise<LiveGameDetail> {

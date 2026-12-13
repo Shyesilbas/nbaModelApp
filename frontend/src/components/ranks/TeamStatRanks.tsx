@@ -59,16 +59,6 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
       });
   }, [data, openDef, tr]);
 
-  const header = (
-    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-      <h2 className="text-sm font-semibold text-text-primary">{tr ? "Sezon istatistikleri" : "Season stats"}</h2>
-      <p className="text-xs text-text-muted">
-        <span className="tabular-nums">{season}</span>
-        {tr ? " · maç başı · mavi sayı ligdeki sırası, tam sıralama için dokun" : " · per game · blue number is the league rank, tap for the full table"}
-      </p>
-    </div>
-  );
-
   if (ranks.error) {
     return (
       <InlineError
@@ -84,7 +74,6 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
   if (ranks.loading) {
     return (
       <Card padding="md" aria-busy="true">
-        {header}
         <div className="space-y-4">
           {[0, 1].map((g) => (
             <div key={g} className="grid grid-cols-3 gap-3 sm:grid-cols-6">
@@ -115,7 +104,6 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
 
   return (
     <Card padding="md">
-      {header}
       <StatRankGrid groups={groups} columns="grid-cols-3 sm:grid-cols-6" onSelect={(k) => setOpenStat(k as TeamRankKey)} />
       <RankingModal
         isOpen={openDef != null}

@@ -156,7 +156,6 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 - [`frontend/src/components/live/`](../frontend/src/components/live/):
   - Fikstür, gösterilen gün bugün ya da dünse ve programlanan başlama saati geçmiş bitmemiş bir maç varsa 5 saniyede bir sorar; ilk maçın saatinden önce hiç sormaz. Açık maç detayı 3 saniyede bir sorulur (ESPN cevabını zaten 7 saniye önbellekte tutar); o sırada liste 30 saniyede bir sorulur. Push açıksa ikisi de sorulmaz: liste ve maç detayı kendi WebSocket'ini kullanır ve bu aralıklar yalnızca bağlantı koptuğunda geçerlidir. Sekme gizliyse sorgu da bağlantı da durur. Tarayıcıdaki bütün aralıklar [`lib/refresh.ts`](../frontend/src/lib/refresh.ts) içindedir.
   - Canlı maç detayı (`LiveGameCardDetail`), bitmiş maçla aynı sayfayı kullanır. Sekmeler: Akış, Maç, iki takım.
-- **Yerel test:** `scripts/start_all.sh`, ESPN'i taklit eden tekrar oynatıcıyı (`scripts/ops/mock_live_espn.py`, port 8010) da başlatır. Sadece localhost'ta görünen "Mock Live" sayfası (`MockLiveTab`) bunu kullanır; Pages sitesinde bu sayfa yoktur.
 
 ### Sorun giderme
 

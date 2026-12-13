@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../../lib/nbaTeams";
 import TeamLogo from "../TeamLogo";
 import type { SeasonAverages } from "./types";
-import { Card, SegmentedControl } from "../common";
+import { Card } from "../common";
 import { useLanguage } from "../../context/useLanguage";
 import type { GameRow } from "./GameLogTable";
 
@@ -15,7 +15,7 @@ interface TrendRadarProps {
   season: string;
 }
 
-export function PlayerTrendRadar({ games, seasonAvgs, season }: TrendRadarProps) {
+export function PlayerTrendRadar({ games, seasonAvgs }: TrendRadarProps) {
   const { language, formatDate } = useLanguage();
   const tr = language === "tr";
   const [metric, setMetric] = useState<TrendMetric>("PTS");
@@ -93,19 +93,27 @@ export function PlayerTrendRadar({ games, seasonAvgs, season }: TrendRadarProps)
 
   return (
     <Card padding="md" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-light pb-3">
-        <div className="flex items-center gap-2.5">
-          <div>
-            <h3 className="text-sm font-semibold text-text-primary">
-              {tr ? "Form ve Trend" : "Form & Trend"}
-            </h3>
-            <p className="text-xs text-text-secondary">
-              <span className="tabular-nums">{season}</span> · {tr ? "son maçlar vs sezon ortalaması" : "recent games vs season average"}
-            </p>
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-light pb-3">
+        <div role="group" aria-label={tr ? "Metrik" : "Metric"} className="inline-flex flex-wrap items-center gap-1">
+          {metricLabels.map((m) => {
+            const isSelected = metric === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                aria-pressed={isSelected}
+                onClick={() => setMetric(m.id)}
+                className={`inline-flex h-8 cursor-pointer items-center rounded px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                  isSelected
+                    ? "bg-accent-blue-50 text-accent-blue-800"
+                    : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+                }`}
+              >
+                {m.label}
+              </button>
+            );
+          })}
         </div>
-
-        <SegmentedControl ariaLabel={tr ? "Metrik" : "Metric"} value={metric} onChange={setMetric} items={metricLabels} />
       </div>
 
       <div className="space-y-4">

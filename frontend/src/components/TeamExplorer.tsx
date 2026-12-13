@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from "react";
-import { ArrowDown, ArrowUp, RefreshCw, Users } from "lucide-react";
-import HeaderAction from "./common/HeaderAction";
+import { ArrowDown, ArrowUp, Users } from "lucide-react";
 import TeamLogo from "./TeamLogo";
 import TeamGamesCard from "./team/TeamGamesCard";
 import FavoriteButton from "./profile/FavoriteButton";
@@ -11,7 +10,7 @@ import { CURRENT_SEASON } from "../lib/constants";
 import { loadArchivedGameIndex } from "../lib/archiveData";
 import { computeSeasonTeamRecords, type TeamRecordsMap } from "../lib/teamRecords";
 import type { GameFeedRow, TeamRosterEntry } from "../types/gameFeed";
-import { Card, Skeleton, EmptyState, InlineError, Select, SegmentedControl, ShareButton, Tabs } from "./common";
+import { Card, Skeleton, EmptyState, InlineError, Select, ShareButton, Tabs } from "./common";
 import { useLanguage } from "../context/useLanguage";
 import { TeamStatRanks } from "./ranks/TeamStatRanks";
 import { teamShareGroups } from "./ranks/statDefs";
@@ -35,8 +34,6 @@ interface TeamExplorerProps {
   onSelectPlayer: (playerId: number) => void;
   onSelectGame?: (gameId: string, season: string) => void;
   initialTeam?: string;
-  /** Opens the trade analysis page (button in the header). */
-  onOpenTrade?: () => void;
 }
 
 type SortKey = "IMPORTANCE_SCORE" | "GP" | "AVG_MIN" | "AVG_PTS" | "AVG_REB" | "AVG_AST";
@@ -103,14 +100,13 @@ const hasCurrentSeasonStats = (entry: TeamRosterEntry, season: string): boolean 
   return s !== "previous" && (s == null || s === season);
 };
 
-const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGame, initialTeam, onOpenTrade }) => {
+const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGame, initialTeam }) => {
   const { t, language } = useLanguage();
   const tr = language === "tr";
   const [selectedSeason, setSelectedSeason] = useState<string>(CURRENT_SEASON);
   const [activeRosters, setActiveRosters] = useState<TeamRosterEntry[]>([]);
   const [seasonGames, setSeasonGames] = useState<GameFeedRow[]>([]);
   const [teamRecords, setTeamRecords] = useState<TeamRecordsMap | null>(null);
-  const [playerPositions, setPlayerPositions] = useState<Record<number, "guard" | "forward" | "center">>({});
   const [loadingSeason, setLoadingSeason] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
@@ -129,30 +125,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
     [initialTeam]
   );
 
-  useEffect(() => {
-    loadPrivateApi<Array<{ PLAYER_ID: number; POSITION_GROUP?: string; OFFICIAL_POSITION?: string }>>(
-      "/frontend-data-api/player-profiles"
-    )
-      .then((profiles) => {
-        const map: Record<number, "guard" | "forward" | "center"> = {};
-        (profiles || []).forEach((p) => {
-          const raw = (p.POSITION_GROUP || p.OFFICIAL_POSITION || "").toUpperCase();
-          if (raw.includes("GUARD") || raw === "G") {
-            map[p.PLAYER_ID] = "guard";
-          } else if (raw.includes("BIG") || raw === "C" || raw.includes("CENTER")) {
-            map[p.PLAYER_ID] = "center";
-          } else {
-            map[p.PLAYER_ID] = "forward";
-          }
-        });
-        setPlayerPositions(map);
-      })
-      // Optional: without positions the roster still renders; only the position filter is empty.
-      .catch(() => undefined);
-  }, []);
-
-  const [view, setView] = useState<"fixture" | "roster" | "league">("fixture");
-  const [posFilter, setPosFilter] = useState<"all" | "guard" | "forward" | "center">("all");
+  const [view, setView] = useState<"overview" | "league">("overview");
 
   const seasonsList = useMemo(
     () => ["2026-27", "2025-26", "2024-25", "2023-24", "2022-23", "2021-22", "2020-21"],
@@ -297,19 +270,6 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
       .slice(0, 5);
   }, [seasonGames, activeTeam]);
 
-  const posLabel = (k: "all" | "guard" | "forward" | "center") =>
-    k === "all"
-      ? (tr ? "Hepsi" : "All")
-      : k === "guard"
-        ? "Guard"
-        : k === "forward"
-          ? (tr ? "Forvet" : "Forward")
-          : (tr ? "Pivot" : "Center");
-
-  const filteredRoster = sortedTeamRoster.filter(
-    (p) => posFilter === "all" || (playerPositions[p.PLAYER_ID] || "forward") === posFilter
-  );
-
   const toggleSort = (key: SortKey) => {
     setSortBy((prev) =>
       prev.key === key
@@ -340,11 +300,11 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
   const renderRosterTable = (players: TeamRosterItem[]) => (
     <Card padding="none" className="overflow-hidden">
       <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-xs sm:table-fixed">
+        <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="border-b border-border bg-background-secondary text-text-secondary">
-              <th scope="col" className="w-8 px-2 py-2.5 text-right font-medium sm:w-10 sm:px-3">#</th>
-              <th scope="col" className="px-2.5 py-2.5 text-left font-medium sm:w-48 md:w-56 lg:w-64">{tr ? "Oyuncu" : "Player"}</th>
+              <th scope="col" className="w-8 px-2 py-2.5 text-right font-medium sm:w-9 sm:px-3">#</th>
+              <th scope="col" className="px-2.5 py-2.5 text-left font-medium">{tr ? "Oyuncu" : "Player"}</th>
               {sortHeader("GP", tr ? "Maç" : "GP", tr ? "Oynanan maç" : "Games played", "hidden sm:table-cell")}
               {sortHeader("AVG_MIN", tr ? "Dk" : "MIN", tr ? "Ortalama dakika" : "Minutes per game", "hidden sm:table-cell")}
               {sortHeader("AVG_PTS", tr ? "Sayı" : "PTS", tr ? "Maç başı sayı" : "Points per game")}
@@ -485,11 +445,6 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {onOpenTrade && (
-            <HeaderAction icon={<RefreshCw size={16} strokeWidth={1.5} aria-hidden />} onClick={onOpenTrade} className="sm:h-9">
-              {tr ? "Takas analizi" : "Trade analysis"}
-            </HeaderAction>
-          )}
           <div className="w-44">
             <Select
               aria-label={t.team.selectTeam}
@@ -537,32 +492,15 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
         activeKey={view}
         onChange={setView}
         items={[
-          { id: "fixture", label: tr ? "Fikstür" : "Fixture" },
-          { id: "roster", label: tr ? "Kadro" : "Roster" },
-          { id: "league", label: tr ? "Lig sıralaması" : "League rankings" },
+          { id: "overview" as const, label: tr ? "Genel bakış" : "Overview" },
+          { id: "league" as const, label: tr ? "Lig sıralaması" : "League rankings" },
         ]}
       />
 
       {view !== "league" ? (
-        <div>
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           {/* Roster Table */}
-          {view === "roster" && (
-          <section className="min-w-0 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-text-primary">
-                {tr ? "Kadro" : "Roster"}
-                <span className="ml-2 text-xs font-normal tabular-nums text-text-muted">
-                  ({filteredRoster.length})
-                </span>
-              </h2>
-              <SegmentedControl
-                ariaLabel={tr ? "Pozisyon filtresi" : "Position filter"}
-                value={posFilter}
-                onChange={setPosFilter}
-                items={(["all", "guard", "forward", "center"] as const).map((k) => ({ id: k, label: posLabel(k) }))}
-              />
-            </div>
-
+          <section className="min-w-0 lg:col-span-7">
             {sortedTeamRoster.length === 0 ? (
               <EmptyState
                 icon={<Users size={28} strokeWidth={1.5} />}
@@ -573,21 +511,13 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
                     : `No registered players found for ${activeTeamFull} in the ${selectedSeason} season.`
                 }
               />
-            ) : filteredRoster.length > 0 ? (
-              renderRosterTable(filteredRoster)
             ) : (
-              <EmptyState
-                icon={<Users size={24} strokeWidth={1.5} />}
-                title={tr ? "Bu pozisyonda oyuncu yok" : "No players at this position"}
-                description={tr ? "Farklı bir pozisyon filtresi seçmeyi deneyin." : "Try selecting a different position filter."}
-              />
+              renderRosterTable(sortedTeamRoster)
             )}
           </section>
-          )}
 
           {/* Team fixture */}
-          {view === "fixture" && (
-          <aside className="min-w-0">
+          <section className="min-w-0 lg:col-span-5">
             <TeamGamesCard
               team={activeTeam}
               upcoming={teamUpcomingGames}
@@ -595,8 +525,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
               tr={tr}
               onSelectGame={(gid) => onSelectGame?.(gid, selectedSeason)}
             />
-          </aside>
-          )}
+          </section>
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
@@ -623,7 +552,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
                     type="button"
                     onClick={() => {
                       setSelectedTeam(item.team);
-                      setView("fixture");
+                      setView("overview");
                     }}
                     className="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-xs transition-colors hover:bg-background-tertiary"
                   >

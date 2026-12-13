@@ -3,20 +3,17 @@ import {
   Search,
   CalendarDays,
   BarChart2,
-  UserCircle,
-  ClipboardCheck,
-  Stethoscope,
   Trophy,
-  PanelLeftClose,
-  PanelLeft,
   BookOpen,
-  ListChecks, Medal, Radio, Target, Users } from "lucide-react";
+  Target,
+} from "lucide-react";
 import GameResults from "./components/GameResults";
 import { parseUrlRoute, updateUrlRoute } from "./lib/router";
 import { ThemeToggle } from "./components/common/ThemeToggle";
 import { LanguageToggle } from "./components/common/LanguageToggle";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { Skeleton } from "./components/common/Skeleton";
+import { Tabs } from "./components/common/Tabs";
 import { useLanguage } from "./context/useLanguage";
 
 const CommandPalette = lazy(() =>
@@ -30,7 +27,6 @@ const PlayerPage = lazy(() => import("./components/PlayerPage"));
 const PaperTrading = lazy(() => import("./components/PaperTrading"));
 const StatsTab = lazy(() => import("./components/StatsTab"));
 const InjuriesTab = lazy(() => import("./components/InjuriesTab"));
-const MockLiveTab = lazy(() => import("./components/MockLiveTab"));
 const PickemTab = lazy(() => import("./components/PickemTab"));
 const DraftTab = lazy(() => import("./components/DraftTab"));
 const StatPickTab = lazy(() => import("./components/StatPickTab"));
@@ -43,59 +39,100 @@ const PlayerCompare = lazy(() =>
   import("./components/PlayerCompare").then((m) => ({ default: m.PlayerCompare }))
 );
 
-import { LOCAL_DEV } from "./api/liveGame";
 import MobileTabBar from "./components/layout/MobileTabBar";
 import { SharedCardModal } from "./components/common/SharedCardModal";
 
-const MENU_ITEMS = [
-  { id: "game-results", labelKey: "gameResults", icon: <CalendarDays size={16} strokeWidth={1.5} />, sectionKey: "leagueSection" },
-  { id: "player-profile", labelKey: "playerProfile", icon: <UserCircle size={16} strokeWidth={1.5} />, sectionKey: null },
-  { id: "team-explorer", labelKey: "teamExplorer", icon: <Search size={16} strokeWidth={1.5} />, sectionKey: null },
-  { id: "stats", labelKey: "stats", icon: <Trophy size={16} strokeWidth={1.5} />, sectionKey: null },
-  { id: "injuries", labelKey: "injuries", icon: <Stethoscope size={16} strokeWidth={1.5} />, sectionKey: null },
-  { id: "nba-prediction", labelKey: "predictions", icon: <BarChart2 size={16} strokeWidth={1.5} />, sectionKey: "modelsSection" },
-  { id: "paper-trading", labelKey: "paperTrading", icon: <ClipboardCheck size={16} strokeWidth={1.5} />, sectionKey: null },
-  { id: "pickem", labelKey: "pickem", icon: <Target size={16} strokeWidth={1.5} />, sectionKey: "gameSection" },
-  { id: "draft", labelKey: "draft", icon: <Users size={16} strokeWidth={1.5} />, sectionKey: null },
-  { id: "stat-pick", labelKey: "statPick", icon: <ListChecks size={16} strokeWidth={1.5} />, sectionKey: null },
-  { id: "leaderboard", labelKey: "leaderboard", icon: <Medal size={16} strokeWidth={1.5} />, sectionKey: null },
-  { id: "docs", labelKey: "docs", icon: <BookOpen size={16} strokeWidth={1.5} />, sectionKey: null },
-] as const;
+type NavGroupId = "games" | "league" | "model" | "play";
 
-// Pages opened from inside another page (a button on the player or team page); the sidebar marks the parent.
-const SUB_PAGES: Record<string, { parent: string; labelKey: "playerCompare" | "tradeDiscovery" }> = {
-  "player-compare": { parent: "player-profile", labelKey: "playerCompare" },
-  "multi-team": { parent: "team-explorer", labelKey: "tradeDiscovery" },
+const NAV_GROUPS: readonly {
+  id: NavGroupId;
+  labelKey: "gameResults" | "leagueSection" | "modelsSection" | "playSection";
+  icon: ReactNode;
+  mobileIcon: ReactNode;
+  defaultTab: string;
+  tabs: readonly string[];
+}[] = [
+  {
+    id: "games",
+    labelKey: "gameResults",
+    icon: <CalendarDays size={16} strokeWidth={1.5} />,
+    mobileIcon: <CalendarDays size={20} strokeWidth={1.5} />,
+    defaultTab: "game-results",
+    tabs: ["game-results"],
+  },
+  {
+    id: "league",
+    labelKey: "leagueSection",
+    icon: <Trophy size={16} strokeWidth={1.5} />,
+    mobileIcon: <Trophy size={20} strokeWidth={1.5} />,
+    defaultTab: "team-explorer",
+    tabs: ["team-explorer", "player-profile", "stats", "injuries", "multi-team"],
+  },
+  {
+    id: "model",
+    labelKey: "modelsSection",
+    icon: <BarChart2 size={16} strokeWidth={1.5} />,
+    mobileIcon: <BarChart2 size={20} strokeWidth={1.5} />,
+    defaultTab: "nba-prediction",
+    tabs: ["nba-prediction", "paper-trading"],
+  },
+  {
+    id: "play",
+    labelKey: "playSection",
+    icon: <Target size={16} strokeWidth={1.5} />,
+    mobileIcon: <Target size={20} strokeWidth={1.5} />,
+    defaultTab: "pickem",
+    tabs: ["pickem", "draft", "stat-pick", "leaderboard"],
+  },
+];
+
+const TAB_LABEL_KEYS: Record<string, string> = {
+  "game-results": "gameResults",
+  "team-explorer": "teamExplorer",
+  "player-profile": "playerProfile",
+  stats: "stats",
+  injuries: "injuries",
+  "multi-team": "tradeDiscovery",
+  "nba-prediction": "predictions",
+  "paper-trading": "paperTrading",
+  pickem: "pickem",
+  draft: "draft",
+  "stat-pick": "statPick",
+  leaderboard: "leaderboard",
+  docs: "docs",
 };
 
-// Local test tools: shown only when the app runs on this machine, never on the public static site.
-const MOCK_LIVE_TAB = "mock-live";
+// Pages opened from inside another page (a button on the player page); the sub-tab bar marks the parent.
+const SUB_PAGES: Record<string, { parent: string; labelKey: "playerCompare" }> = {
+  "player-compare": { parent: "player-profile", labelKey: "playerCompare" },
+};
+
 // "profile" is reached from the account menu, not the sidebar.
-const TAB_IDS: string[] = [...MENU_ITEMS.map((item) => item.id), ...Object.keys(SUB_PAGES), "profile", ...(LOCAL_DEV ? [MOCK_LIVE_TAB] : [])];
+const TAB_IDS: string[] = [
+  ...Object.keys(TAB_LABEL_KEYS),
+  ...Object.keys(SUB_PAGES),
+  "profile",
+];
 
 export default function App() {
   const { t, language } = useLanguage();
 
   type MenuEntry = { id: string; label: string; section: string | null; icon: ReactNode };
-  const menu = MENU_ITEMS.map(
-    (item): MenuEntry => ({
-      id: item.id,
-      label: t.menu[item.labelKey as keyof typeof t.menu],
-      section: item.sectionKey ? t.menu[item.sectionKey as keyof typeof t.menu] : null,
-      icon: item.icon,
-    })
-  ).concat(
-    LOCAL_DEV
-      ? [
-          {
-            id: MOCK_LIVE_TAB,
-            label: "Mock Live",
-            section: language === "tr" ? "Yerel test" : "Local testing",
-            icon: <Radio size={16} strokeWidth={1.5} />,
-          },
-        ]
-      : []
-  );
+  const primaryMenu: MenuEntry[] = NAV_GROUPS.map((group) => ({
+    id: group.id,
+    label: t.menu[group.labelKey],
+    section: null,
+    icon: group.icon,
+  }));
+  const utilityMenu: MenuEntry[] = [
+    {
+      id: "docs",
+      label: t.menu.docs,
+      section: null,
+      icon: <BookOpen size={16} strokeWidth={1.5} />,
+    },
+  ];
+  const mobileMenu: MenuEntry[] = [...primaryMenu, ...utilityMenu];
 
   const [activeTab, setActiveTab] = useState(() => {
     const urlRoute = parseUrlRoute();
@@ -103,18 +140,6 @@ export default function App() {
     const savedTab = sessionStorage.getItem("nba-intel-active-tab");
     return savedTab && TAB_IDS.includes(savedTab) ? savedTab : "game-results";
   });
-
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    return localStorage.getItem("nba-intel-sidebar-collapsed") === "true";
-  });
-
-  const toggleSidebar = () => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev;
-      localStorage.setItem("nba-intel-sidebar-collapsed", String(next));
-      return next;
-    });
-  };
 
   const [predictionTarget, setPredictionTarget] = useState<{ home: string; away: string; date: string } | null>(() => {
     const urlRoute = parseUrlRoute();
@@ -195,8 +220,15 @@ export default function App() {
   }, []);
 
   const navTab = SUB_PAGES[activeTab]?.parent ?? activeTab;
+  const activeGroup = NAV_GROUPS.find((group) => group.tabs.includes(navTab)) ?? null;
+  const activeNavId = activeGroup?.id ?? navTab;
 
   const handleTabChange = (tabId: string) => {
+    const parentTab = SUB_PAGES[tabId]?.parent ?? tabId;
+    const targetGroup = NAV_GROUPS.find((group) => group.tabs.includes(parentTab));
+    if (targetGroup) {
+      sessionStorage.setItem(`nba-intel-group-tab-${targetGroup.id}`, parentTab);
+    }
     startTransition(() => {
       setActiveTab(tabId);
     });
@@ -204,19 +236,38 @@ export default function App() {
     updateUrlRoute({ tab: tabId });
   };
 
+  const handleNavSelect = (id: string) => {
+    const group = NAV_GROUPS.find((g) => g.id === id);
+    if (!group) {
+      handleTabChange(id);
+      return;
+    }
+    // Clicking the active group while on a nested sub-page returns to its parent tab.
+    if (activeGroup?.id === group.id && SUB_PAGES[activeTab]) {
+      handleTabChange(navTab);
+      return;
+    }
+    const remembered = sessionStorage.getItem(`nba-intel-group-tab-${group.id}`);
+    const targetTab = remembered && group.tabs.includes(remembered) ? remembered : group.defaultTab;
+    handleTabChange(targetTab);
+  };
+
   useEffect(() => {
     sessionStorage.setItem("nba-intel-active-tab", activeTab);
+    const parentTab = SUB_PAGES[activeTab]?.parent ?? activeTab;
+    const ownerGroup = NAV_GROUPS.find((group) => group.tabs.includes(parentTab));
+    if (ownerGroup) {
+      sessionStorage.setItem(`nba-intel-group-tab-${ownerGroup.id}`, parentTab);
+    }
     const sub = SUB_PAGES[activeTab];
-    const navItem = MENU_ITEMS.find((item) => item.id === activeTab);
+    const labelKey = TAB_LABEL_KEYS[activeTab];
     const label = sub
       ? t.menu[sub.labelKey]
-      : navItem
-        ? t.menu[navItem.labelKey as keyof typeof t.menu]
+      : labelKey
+        ? t.menu[labelKey as keyof typeof t.menu]
         : activeTab === "profile"
           ? (language === "tr" ? "Profil" : "Profile")
-          : activeTab === MOCK_LIVE_TAB
-            ? "Mock Live"
-            : undefined;
+          : undefined;
     document.title = label ? `${label} | NBA Intelligence Lab` : "NBA Intelligence Lab";
   }, [activeTab, language, t]);
 
@@ -269,105 +320,97 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-background-page text-text-primary">
-      <div className="flex min-h-screen">
-        {/* ── Sidebar ── */}
-        <aside
-          className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r border-border bg-background-primary text-text-primary lg:flex ${sidebarCollapsed ? "w-16" : "w-60"
-            }`}
-        >
-          {/* Collapse Toggle Header (Replaces former NBA Intel / Model dashboard text) */}
-          <div className="flex h-14 items-center border-b border-border px-3">
+      {/* Top Navigation Bar */}
+      <header className="sticky top-0 z-header border-b border-border-light bg-background-primary">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+          <button
+            type="button"
+            onClick={() => handleTabChange("game-results")}
+            className="flex shrink-0 items-center gap-2 rounded py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+          >
+            <div className="flex h-7 w-7 items-center justify-center rounded bg-primary text-text-inverse">
+              <BarChart2 size={16} strokeWidth={1.5} />
+            </div>
+            <span className="hidden whitespace-nowrap text-sm font-semibold text-text-primary sm:inline">NBA Intel</span>
+          </button>
+
+          {/* Desktop Primary Navigation */}
+          <nav className="ml-2 hidden items-center gap-1 lg:flex" aria-label={t.common.mainNav}>
+            {primaryMenu.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavSelect(item.id)}
+                aria-current={activeNavId === item.id ? "page" : undefined}
+                className={`inline-flex h-9 items-center rounded px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                  activeNavId === item.id
+                    ? "bg-accent-blue-50 text-accent-blue-800"
+                    : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+            <span className="mx-1 h-4 w-px bg-border-light" aria-hidden="true" />
+            {utilityMenu.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleNavSelect(item.id)}
+                aria-current={activeNavId === item.id ? "page" : undefined}
+                className={`inline-flex h-9 items-center rounded px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                  activeNavId === item.id
+                    ? "bg-accent-blue-50 text-accent-blue-800"
+                    : "text-text-tertiary hover:bg-background-tertiary hover:text-text-primary"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+
+          {/* Global Search Trigger (Cmd+K) */}
+          <div className="ml-auto min-w-0 max-w-xs flex-1 lg:max-w-56">
             <button
               type="button"
-              onClick={toggleSidebar}
-              title={sidebarCollapsed ? t.common.expandSidebar : t.common.collapseSidebar}
-              aria-label={sidebarCollapsed ? t.common.expandSidebar : t.common.collapseSidebar}
-              aria-expanded={!sidebarCollapsed}
-              className={`flex h-8 w-8 items-center justify-center rounded text-text-secondary hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${sidebarCollapsed ? "mx-auto" : "ml-auto"
-                }`}
+              onClick={() => setCommandPaletteOpen(true)}
+              aria-label={t.common.searchCmdK}
+              className="flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded border border-border-light bg-background-primary px-3 text-sm text-text-muted transition-colors duration-150 hover:border-card-border-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
             >
-              {sidebarCollapsed ? (
-                <PanelLeft size={18} strokeWidth={1.5} />
-              ) : (
-                <PanelLeftClose size={18} strokeWidth={1.5} />
-              )}
+              <div className="flex min-w-0 items-center gap-2">
+                <Search size={15} strokeWidth={1.5} className="shrink-0" />
+                <span className="truncate">{t.common.searchPlaceholder}</span>
+              </div>
+              <kbd className="hidden shrink-0 text-xs font-medium text-text-muted sm:inline">⌘K</kbd>
             </button>
           </div>
 
-          {/* Nav */}
-          <nav className="flex-1 overflow-y-auto p-2" aria-label={t.common.mainNav}>
-            {menu.map((item) => (
-              <div key={item.id} className="mb-1">
-                {item.section && !sidebarCollapsed && (
-                  <p className="px-3 pb-1 pt-3 text-xs font-medium text-text-secondary">
-                    {item.section}
-                  </p>
-                )}
-                <button
-                  onClick={() => handleTabChange(item.id)}
-                  title={sidebarCollapsed ? item.label : undefined}
-                  aria-label={sidebarCollapsed ? item.label : undefined}
-                  aria-current={navTab === item.id ? "page" : undefined}
-                  className={`flex w-full items-center gap-3 rounded px-3 py-2 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${navTab === item.id
-                      ? "bg-accent-blue-50 text-accent-blue-800"
-                      : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
-                    } ${sidebarCollapsed ? "justify-center px-0" : ""}`}
-                >
-                  <span className={navTab === item.id ? "text-current" : "text-text-secondary"}>
-                    {item.icon}
-                  </span>
-                  {!sidebarCollapsed && <span>{item.label}</span>}
-                </button>
-              </div>
-            ))}
-          </nav>
-        </aside>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <NotificationBell onNavigate={handleTabChange} />
+            <AccountButton onNavigate={handleTabChange} />
+            <LanguageToggle />
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
 
-        {/* ── Main ── */}
-        <div className="min-w-0 flex-1">
-          {/* Top Bar for Desktop and Mobile */}
-          <header className="sticky top-0 z-header flex items-center justify-between gap-2 border-b border-border-light bg-background-primary px-4 py-2.5 lg:px-8">
-            <div className="flex shrink-0 items-center gap-2 lg:hidden">
-              <div className="flex h-7 w-7 items-center justify-center rounded bg-primary text-text-inverse">
-                <BarChart2 size={16} strokeWidth={1.5} />
-              </div>
-              <span className="hidden whitespace-nowrap text-sm font-semibold text-text-primary sm:inline">NBA Intel</span>
-            </div>
-
-            {/* Global Search Bar (Trigger for Cmd+K) */}
-            <div className="min-w-0 max-w-md flex-1">
-              <button
-                type="button"
-                onClick={() => setCommandPaletteOpen(true)}
-                aria-label={t.common.searchCmdK}
-                // lint-design-allow-fill: the search trigger looks like an input on purpose
-                className="flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded border border-border bg-background-secondary px-3 text-sm text-text-muted transition-colors duration-150 hover:border-card-border-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
-              >
-                <div className="flex min-w-0 items-center gap-2">
-                  <Search size={16} strokeWidth={1.5} className="shrink-0" />
-                  <span className="truncate">{t.common.searchPlaceholder}</span>
-                </div>
-                <kbd className="hidden sm:inline-flex items-center gap-0.5 rounded border border-border bg-background-tertiary px-1.5 py-0.5 text-xs text-text-secondary">
-                  ⌘K
-                </kbd>
-              </button>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2">
-              <NotificationBell onNavigate={handleTabChange} />
-              <AccountButton onNavigate={handleTabChange} />
-              <LanguageToggle />
-              <ThemeToggle />
-            </div>
-          </header>
-
-
-
-          <main className="mx-auto w-full max-w-7xl px-4 pb-24 pt-8 sm:px-6 lg:px-8 lg:pb-8">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-8">
             <div className="space-y-4">
+              {activeGroup && activeGroup.tabs.length > 1 && (
+                <Tabs
+                  items={activeGroup.tabs.map((tabId) => ({
+                    id: tabId,
+                    label: t.menu[TAB_LABEL_KEYS[tabId] as keyof typeof t.menu],
+                  }))}
+                  activeKey={navTab}
+                  onChange={handleTabChange}
+                  ariaLabel={t.menu[activeGroup.labelKey]}
+                />
+              )}
               <ErrorBoundary resetKey={activeTab}>
                     {activeTab === "game-results" && (
                       <GameResults
+                        onOpenPickem={() => handleTabChange("pickem")}
                         onOpenDraft={() => handleTabChange("draft")}
                         onOpenStatPick={() => handleTabChange("stat-pick")}
                         onSelectTeam={(abbr) => {
@@ -410,14 +453,6 @@ export default function App() {
                         />
                       )}
                       {activeTab === "paper-trading" && <PaperTrading />}
-                      {activeTab === MOCK_LIVE_TAB && LOCAL_DEV && (
-                        <MockLiveTab
-                          onOpenFixtures={() => {
-                            sessionStorage.setItem("nba-fixtures-active-view", "fixtures");
-                            handleTabChange("game-results");
-                          }}
-                        />
-                      )}
                       {activeTab === "injuries" && <InjuriesTab />}
                       {activeTab === "pickem" && (
                         <PickemTab
@@ -477,7 +512,6 @@ export default function App() {
                       )}
                       {activeTab === "team-explorer" && (
                         <TeamExplorer
-                          onOpenTrade={() => handleTabChange("multi-team")}
                           initialTeam={targetTeam ?? undefined}
                           onSelectGame={(gameId, season) => {
                             // the fixtures page opens on the season the game belongs to
@@ -525,20 +559,17 @@ export default function App() {
                   </ErrorBoundary>
             </div>
           </main>
-        </div>
-      </div>
 
       <MobileTabBar
-        items={menu}
-        primary={[
-          { id: "game-results", short: language === "tr" ? "Maçlar" : "Games", icon: <CalendarDays size={20} strokeWidth={1.5} /> },
-          { id: "team-explorer", short: language === "tr" ? "Takımlar" : "Teams", icon: <Search size={20} strokeWidth={1.5} /> },
-          { id: "pickem", short: language === "tr" ? "Tahmin" : "Picks", icon: <Target size={20} strokeWidth={1.5} /> },
-          { id: "draft", short: "Draft", icon: <Users size={20} strokeWidth={1.5} /> },
-        ]}
-        active={navTab}
+        items={mobileMenu}
+        primary={NAV_GROUPS.map((group) => ({
+          id: group.id,
+          short: t.menu[group.labelKey],
+          icon: group.mobileIcon,
+        }))}
+        active={activeNavId}
         tr={language === "tr"}
-        onSelect={handleTabChange}
+        onSelect={handleNavSelect}
       />
 
       {/* Card from a short share link (?share=<id>) */}

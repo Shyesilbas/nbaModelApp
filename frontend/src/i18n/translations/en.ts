@@ -66,6 +66,7 @@ const en = {
     injuries: "Injuries",
     stats: "Statistics",
     gameSection: "Game",
+    playSection: "Play",
     pickem: "Prediction Game",
     draft: "Daily Draft",
     statPick: "Stat Picks",

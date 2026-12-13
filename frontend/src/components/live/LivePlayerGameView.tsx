@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { Button, Card, EmptyState, Select, Tabs } from "../common";
 import PlayerPhoto from "../PlayerPhoto";
@@ -23,6 +23,8 @@ export function LivePlayerGameView({
   athleteId,
   photoFor,
   backLabel,
+  hideProfileLink = false,
+  headerAction,
   onBack,
   onSelectAthlete,
 }: {
@@ -31,6 +33,10 @@ export function LivePlayerGameView({
   athleteId: string;
   photoFor: (a: LiveAthlete | undefined) => Photo;
   backLabel?: string;
+  /** Hide "Open season profile" when already opened from that player's profile. */
+  hideProfileLink?: boolean;
+  /** Optional action rendered inline on the right of the top bar (e.g. "Open game details"). */
+  headerAction?: ReactNode;
   onBack: () => void;
   onSelectAthlete: (athleteId: string) => void;
 }) {
@@ -177,7 +183,7 @@ export function LivePlayerGameView({
               />
             </div>
           )}
-          {photo.playerId > 0 && (
+          {!hideProfileLink && photo.playerId > 0 && (
             <Button
               variant="ghost"
               size="sm"
@@ -187,6 +193,7 @@ export function LivePlayerGameView({
               {tr ? "Sezon profilini aç" : "Open season profile"}
             </Button>
           )}
+          {headerAction}
         </div>
       </div>
 
@@ -243,7 +250,7 @@ export function LivePlayerGameView({
                 <span>{athlete.starter ? (tr ? "İlk 5" : "Starter") : tr ? "Yedek" : "Bench"}</span>
                 <span className="text-text-tertiary">·</span>
                 <span className="tabular-nums">
-                  {tr ? `${oppShort} karşısında` : `vs ${oppShort}`} ({game.away.abbr} {game.away.score}-{game.home.score} {game.home.abbr} · {statusText(game.status, tr)})
+                  {athlete.teamId === game.away.id ? `@ ${oppShort}` : oppShort} ({game.away.abbr} {game.away.score}-{game.home.score} {game.home.abbr} · {statusText(game.status, tr)})
                 </span>
               </div>
             </div>
@@ -264,7 +271,7 @@ export function LivePlayerGameView({
         </div>
 
         {/* Secondary stat bar */}
-        <dl className="grid grid-cols-3 divide-border-light border-t border-border-light bg-background-secondary sm:grid-cols-9 sm:divide-x">
+        <dl className="grid grid-cols-3 divide-border-light border-t border-border-light sm:grid-cols-9 sm:divide-x">
           {secondaryStats.map((item) => {
             const valClass =
               item.tone === "success"
@@ -490,21 +497,34 @@ export function LivePlayerGameView({
       {/* ── GAME LOG TAB: Scrollable filtered action feed ── */}
       {viewTab === "log" && (
         <Card padding="none" className="overflow-hidden">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-light px-4 py-3 sm:px-5">
-            <h3 className="text-sm font-semibold text-text-primary">
-              {tr ? `Maç içi hareketleri (${filteredItems.length})` : `Game log (${filteredItems.length})`}
-            </h3>
-            <Tabs<LogFilter>
-              variant="segmented"
-              ariaLabel={tr ? "Oyuncu hareket filtresi" : "Player log filter"}
-              activeKey={logFilter}
-              onChange={setLogFilter}
-              items={[
-                { id: "all", label: tr ? "Tümü" : "All" },
-                { id: "scoring", label: tr ? "Sayı & Asist" : "Scoring & Ast" },
-                { id: "shots", label: tr ? "Şutlar" : "Shots" },
-              ]}
-            />
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-light px-4 py-2.5 sm:px-5">
+            <div role="group" aria-label={tr ? "Oyuncu hareket filtresi" : "Player log filter"} className="inline-flex items-center gap-1">
+              {(
+                [
+                  ["all", tr ? "Tümü" : "All"],
+                  ["scoring", tr ? "Sayı & Asist" : "Scoring & Ast"],
+                  ["shots", tr ? "Şutlar" : "Shots"],
+                ] as const
+              ).map(([id, label]) => {
+                const active = logFilter === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setLogFilter(id)}
+                    className={`inline-flex h-8 cursor-pointer items-center rounded px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                      active
+                        ? "bg-accent-blue-50 text-accent-blue-800"
+                        : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+            <span className="text-xs tabular-nums text-text-tertiary">{filteredItems.length}</span>
           </div>
           {filteredItems.length === 0 ? (
             <div className="p-4">

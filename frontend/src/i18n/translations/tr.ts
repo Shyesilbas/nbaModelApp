@@ -66,6 +66,7 @@ const tr = {
     injuries: "Sakatlıklar",
     stats: "İstatistikler",
     gameSection: "Oyun",
+    playSection: "Oyna",
     pickem: "Tahmin Oyunu",
     draft: "Günlük Draft",
     statPick: "İstatistik Tahmini",

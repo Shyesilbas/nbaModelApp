@@ -10,7 +10,7 @@ import {
 import type { GameDetail, GameFeedRow } from "../types/gameFeed";
 import { loadPrivateApi } from "../lib/dataCache";
 import { STATIC_DATA } from "../lib/staticData";
-import { fixtureMockOn, liveOverlay, matchupKey } from "../api/liveGame";
+import { liveOverlay, matchupKey } from "../api/liveGame";
 import { useLiveScoreboard } from "./live/useLive";
 import { SCOREBOARD_BACKGROUND_MS } from "../lib/refresh";
 import { useDataSync } from "../lib/dataSync";
@@ -22,10 +22,10 @@ import {
 import type { PlayerBoxScore, TeamBoxScore } from "./game-results/types";
 import { parseUrlRoute, updateUrlRoute } from "../lib/router";
 import type { ActiveView, DayGroup, DisplayMode } from "./fixtures/types";
-import { Button, DatePicker, InlineError, Select, Skeleton, SegmentedControl } from "./common";
+import { Button, DatePicker, InlineError, Select, Skeleton, Tabs } from "./common";
 import { FixturesScheduleView } from "./fixtures/FixturesScheduleView";
 import { SeasonLeadersCard } from "./fixtures/SeasonLeadersCard";
-import { DraftShortcut, StatPickShortcut } from "./fixtures/DraftShortcut";
+import { DraftShortcut } from "./fixtures/DraftShortcut";
 import { useGameRefresh, type RefreshStatus } from "./fixtures/useGameRefresh";
 import { computeSeasonTeamRecords, recentForm } from "../lib/teamRecords";
 import { useLanguage } from "../context/useLanguage";
@@ -46,6 +46,7 @@ export interface FixturesTabProps {
   onSelectTeam?: (abbr: string) => void;
   onSelectPlayer?: (playerId: number) => void;
   /** Opens the daily draft page (button under the season leaders). */
+  onOpenPickem?: () => void;
   onOpenDraft?: () => void;
   onOpenStatPick?: () => void;
 }
@@ -53,6 +54,7 @@ export interface FixturesTabProps {
 export default function FixturesTab({
   onSelectTeam,
   onSelectPlayer,
+  onOpenPickem,
   onOpenDraft,
   onOpenStatPick,
 }: FixturesTabProps) {
@@ -334,7 +336,6 @@ export default function FixturesTab({
   const liveDate = useMemo(() => {
     const day = selectedGame?.GAME_DATE ?? (activeView === "fixtures" ? selectedDate : "");
     if (!day) return null;
-    if (fixtureMockOn()) return day;
     const y = new Date(`${todayStr}T12:00:00`);
     y.setDate(y.getDate() - 1);
     const yesterdayStr = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, "0")}-${String(y.getDate()).padStart(2, "0")}`;
@@ -543,21 +544,25 @@ export default function FixturesTab({
   );
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="sr-only">{t.menu.gameResults}</h1>
-        <SegmentedControl
+    <div className="space-y-4">
+      <h1 className="sr-only">{t.menu.gameResults}</h1>
+      <div className="flex items-center justify-between gap-3 border-b border-border-light">
+        <Tabs<ActiveView>
+          variant="underline"
+          bordered={false}
           ariaLabel={language === "tr" ? "Fikstür görünümü" : "Schedule view"}
-          value={activeView}
+          activeKey={activeView}
           onChange={(v) => startTransition(() => setActiveView(v))}
           items={[
             { id: "fixtures", label: language === "tr" ? "Fikstür" : "Schedule" },
             { id: "table", label: language === "tr" ? "Puan tablosu" : "Standings" },
           ]}
         />
-        {activeView === "table" && <div className="ml-auto">{seasonSelect}</div>}
-        {activeView === "fixtures" && (
-          <>
+        <div className="pb-1.5">{seasonSelect}</div>
+      </div>
+
+      {activeView === "fixtures" && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {uniqueDates.length > 0 && (
               <DatePicker
                 dates={uniqueDates}
@@ -615,7 +620,7 @@ export default function FixturesTab({
               </div>
             )}
 
-            <div className="relative ml-auto min-w-28 flex-1 sm:max-w-60 sm:flex-initial">
+            <div className="relative ml-auto min-w-36 flex-1 sm:max-w-64 sm:flex-initial">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-secondary" />
               <input
                 type="text"
@@ -638,25 +643,37 @@ export default function FixturesTab({
               )}
             </div>
 
-            <SegmentedControl
-              ariaLabel={language === "tr" ? "Görünüm" : "View"}
-              value={displayMode}
-              onChange={handleDisplayModeChange}
-              items={([
+            <div
+              role="group"
+              aria-label={language === "tr" ? "Görünüm" : "View"}
+              className="inline-flex items-center gap-1"
+            >
+              {([
                 ["list", List, language === "tr" ? "Liste" : "List"],
                 ["cards", LayoutGrid, language === "tr" ? "Kart" : "Cards"],
-              ] as const).map(([mode, Icon, label]) => ({
-                id: mode,
-                ariaLabel: label,
-                icon: <Icon size={16} strokeWidth={1.5} aria-hidden="true" />,
-                label: <span className="hidden sm:inline">{label}</span>,
-              }))}
-            />
-
-            {seasonSelect}
-          </>
-        )}
-      </div>
+              ] as const).map(([mode, Icon, label]) => {
+                const active = displayMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={active}
+                    aria-label={label}
+                    onClick={() => handleDisplayModeChange(mode)}
+                    className={`inline-flex h-9 items-center gap-1.5 rounded px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                      active
+                        ? "bg-accent-blue-50 text-accent-blue-800"
+                        : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+                    }`}
+                  >
+                    <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
+                    <span className="hidden sm:inline">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+        </div>
+      )}
 
       {/* Error alert if any */}
       {error && (
@@ -699,8 +716,13 @@ export default function FixturesTab({
           </div>
           {displayMode === "list" && (
             <div className="mt-5 space-y-4 xl:sticky xl:top-20 xl:col-span-4 xl:mt-0">
-              {onOpenDraft && <DraftShortcut onOpen={onOpenDraft} />}
-              {onOpenStatPick && <StatPickShortcut onOpen={onOpenStatPick} />}
+              {(onOpenPickem || onOpenDraft || onOpenStatPick) && (
+                <DraftShortcut
+                  onOpenPickem={onOpenPickem}
+                  onOpenDraft={onOpenDraft}
+                  onOpenStatPick={onOpenStatPick}
+                />
+              )}
               <SeasonLeadersCard season={selectedSeason} onSelectPlayer={onSelectPlayer} />
             </div>
           )}

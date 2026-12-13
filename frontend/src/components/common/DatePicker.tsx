@@ -25,18 +25,20 @@ export function DatePicker({
   onChange,
   label,
   todayStr,
-  counts,
-  countLabel,
-  formatDate: customFormatDate,
   order = "desc",
   className = "",
 }: DatePickerProps) {
-  const { t, formatDate: contextFormatDate } = useLanguage();
+  const { t, language } = useLanguage();
   const index = dates.indexOf(value);
   const listed = order === "desc" ? [...dates].reverse() : dates;
-  const formatDate = customFormatDate || contextFormatDate;
   const resolvedLabel = label || t.common.date;
-  const resolvedCountLabel = countLabel || t.fixtures.gamesCount.replace("{count} ", "");
+  const locale = language === "tr" ? "tr-TR" : "en-US";
+  const formatShort = (iso: string) => {
+    const clean = iso.slice(0, 10);
+    const parsed = new Date(`${clean}T12:00:00Z`);
+    if (Number.isNaN(parsed.getTime())) return iso;
+    return new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: "UTC" }).format(parsed);
+  };
 
   return (
     <div className={`inline-flex items-center gap-1 ${className}`.trim()}>
@@ -56,12 +58,11 @@ export function DatePicker({
         onChange={(e) => onChange(e.target.value)}
         className="h-9 min-w-0 cursor-pointer rounded border border-border-light bg-background-primary shadow-sm px-3 text-xs font-medium tabular-nums text-text-primary outline-none hover:border-card-border-hover focus:border-border-focus focus:ring-1 focus:ring-border-focus sm:text-sm"
       >
-        {!dates.includes(value) && <option value={value}>{value ? formatDate(value) : resolvedLabel}</option>}
+        {!dates.includes(value) && <option value={value}>{value ? formatShort(value) : resolvedLabel}</option>}
         {listed.map((d) => (
           <option key={d} value={d}>
-            {formatDate(d)}
+            {formatShort(d)}
             {d === todayStr ? ` · ${t.common.today}` : ""}
-            {counts && counts[d] != null ? ` · ${counts[d]} ${resolvedCountLabel}` : ""}
           </option>
         ))}
       </select>

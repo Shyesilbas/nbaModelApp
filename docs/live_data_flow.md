@@ -185,10 +185,8 @@ Push hub yalnızca süren maçlar içindir. Maçlar sayfasında biten bir maçı
 **Panelde bakılacak yer:** Cloudflare → Workers & Pages → Durable Objects → nba-live_LiveHub → Metrics. "Requests by type" (Alarm, HTTP), "WebSocket messages", "Billable duration", "Storage operations". "Errors" sayısı bağlantı (HTTP) sayısına eşittir: Cloudflare kapanan her WebSocket bağlantısını hata sayar (bir kısmı "Client disconnected" diye ayrılır). Gerçek hata "Worker threw exception", "Internal", CPU ya da bellek aşımı satırlarındadır; 2026-12-13'te hepsi 0'dı.
 
 **Yerelde denemek** (`.claude/launch.json` yapılandırmaları):
-1. `live-mock`: ESPN'i taklit eden tekrar oynatıcı (`scripts/ops/mock_live_espn.py`, port 8010). `/mock/speed?x=20`, `/mock/pause`, `/mock/resume`, `/mock/restart`.
-2. `live-hub`: `npx wrangler@4 dev --config cloudflare/live-relay/wrangler.toml --port 8787 --ip 127.0.0.1 --var ESPN_BASE:http://127.0.0.1:8010/espn`.
-3. `api` ve `frontend`, sonra `http://localhost:5173/?tab=mock-live&push=ws://127.0.0.1:8787`. "Fikstürde gör" listeyi de tekrar oynatıcıya bağlar.
-4. Tekrar oynatıcının `dates` parametresi yalnızca maçın ABD gününe cevap verir; kutu skoru ve liste yayınlarını o günle açın.
+1. `live-hub`: `npx wrangler@4 dev --config cloudflare/live-relay/wrangler.toml --port 8787 --ip 127.0.0.1`.
+2. `api` ve `frontend`, sonra `http://localhost:5173/?push=ws://127.0.0.1:8787`.
 
 **Sorun giderme:**
 

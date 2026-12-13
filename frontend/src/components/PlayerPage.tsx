@@ -11,7 +11,7 @@ import { PlayerStatRanks } from "./ranks/PlayerStatRanks";
 import { playerShareGroups } from "./ranks/statDefs";
 import { loadPlayerRanks } from "../lib/leagueRanks";
 import type { PlayerProfile, SeasonAverages } from "./player/types";
-import { Card, Button, Badge, Input, EmptyState, InlineError, PageHeader, SegmentedControl, ShareButton, Tabs } from "./common";
+import { Button, Input, EmptyState, InlineError, ShareButton, Tabs } from "./common";
 import { useLanguage } from "../context/useLanguage";
 import { GameLogTable } from "./player/GameLogTable";
 import { PlayerTrendRadar } from "./player/PlayerTrendRadar";
@@ -130,10 +130,11 @@ export default function PlayerPage({
   const handleSelectPlayer = useCallback(
     (p: PlayerProfile) => {
       setSelectedPlayer(p);
+      setOpenGame(null);
       setOpponentSearch("");
       setSearch("");
       setShowDropdown(false);
-      updateUrlRoute({ playerId: p.PLAYER_ID });
+      updateUrlRoute({ playerId: p.PLAYER_ID, playerGameId: null });
     },
     [setSelectedPlayer]
   );
@@ -242,6 +243,10 @@ export default function PlayerPage({
     });
   }, [playerGames, selectedSeason, opponentSearch, typeFilter, hideDnp]);
 
+  const seasonRawGames = useMemo(() => playerGames[selectedSeason] ?? [], [playerGames, selectedSeason]);
+  const hasPlayoffGames = useMemo(() => seasonRawGames.some((g) => g.IS_PLAYOFF), [seasonRawGames]);
+  const hasDnpGames = useMemo(() => seasonRawGames.some((g) => g.DID_NOT_PLAY), [seasonRawGames]);
+
   if (loading) {
     return <PlayerPageSkeleton initialPlayer={initialPlayerId != null} />;
   }
@@ -258,119 +263,131 @@ export default function PlayerPage({
     );
   }
 
-  return (
-    <div className="space-y-6">
-      {/* The hero card carries the h1 once a player is open; the list has the page header. */}
-      {!selectedPlayer && (
-        <PageHeader
-          title={language === "tr" ? "Oyuncular" : "Players"}
-          subtitle={
-            language === "tr"
-              ? "Bir oyuncuyu ara ya da lig liderlerinden seç."
-              : "Search for a player or pick one from the league leaders."
+  const playerSearchBox = (
+    <div className="relative min-w-52 flex-1 sm:max-w-sm">
+      <Input
+        id="player-profile-search"
+        type="text"
+        aria-label={t.player.searchAria}
+        autoComplete="off"
+        placeholder={t.player.searchPlaceholder}
+        leftIcon={<Search size={16} strokeWidth={1.5} />}
+        value={search}
+        onChange={(e) => {
+          setSearch(e.target.value);
+          setShowDropdown(true);
+        }}
+        onFocus={() => {
+          if (search.trim().length > 0) setShowDropdown(true);
+        }}
+        onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && filteredProfiles.length > 0) {
+            handleSelectPlayer(filteredProfiles[0]);
+            setShowDropdown(false);
           }
-        />
+        }}
+        className="h-9 pr-9"
+      />
+      {search && (
+        <button
+          type="button"
+          onClick={() => {
+            setSearch("");
+            setShowDropdown(false);
+          }}
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus cursor-pointer"
+          aria-label={t.player.clearSearch}
+        >
+          <X size={16} strokeWidth={1.5} />
+        </button>
       )}
-      {/* Search bar: only on the list; the open profile switches players from the global search. */}
-      {!selectedPlayer && (
-        <div className="relative w-full">
-          <Input
-            id="player-profile-search"
-            type="text"
-            aria-label={t.player.searchAria}
-            autoComplete="off"
-            placeholder={t.player.searchPlaceholder}
-            leftIcon={<Search size={16} strokeWidth={1.5} />}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setShowDropdown(true);
-            }}
-            onFocus={() => {
-              if (search.trim().length > 0) setShowDropdown(true);
-            }}
-            onBlur={() => setTimeout(() => setShowDropdown(false), 200)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && filteredProfiles.length > 0) {
-                handleSelectPlayer(filteredProfiles[0]);
-                setShowDropdown(false);
-              }
-            }}
-            className="h-10 pr-9"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("");
-                setShowDropdown(false);
-              }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus cursor-pointer"
-              aria-label={t.player.clearSearch}
-            >
-              <X size={16} strokeWidth={1.5} />
-            </button>
-          )}
 
-          {showDropdown && search.trim().length > 0 && (
-            <div className="absolute left-0 right-0 z-dropdown mt-1.5 max-h-72 overflow-y-auto rounded border border-border bg-background-primary shadow-md divide-y divide-border-light">
-              {filteredProfiles.length > 0 ? (
-                filteredProfiles.map((p) => (
-                  <button
-                    key={p.PLAYER_ID}
-                    type="button"
-                    onMouseDown={() => {
-                      handleSelectPlayer(p);
-                      setShowDropdown(false);
-                    }}
-                    className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-background-tertiary focus-visible:bg-background-tertiary focus-visible:outline-none cursor-pointer"
-                  >
-                    <PlayerPhoto
-                      playerId={p.PLAYER_ID}
-                      name={p.PLAYER_NAME ?? ""}
-                      size={32}
-                      className="border border-border"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-text-primary">{p.PLAYER_NAME}</p>
-                      <p className="text-xs text-text-secondary truncate">
-                        {[
-                          p.OFFICIAL_POSITION,
-                          p.CURRENT_TEAM,
-                          p.FROM_YEAR && p.TO_YEAR && `${p.FROM_YEAR}–${p.TO_YEAR}`,
-                        ]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                    </div>
-                  </button>
-                ))
-              ) : (
-                <div className="p-4 text-center text-xs text-text-muted">
-                  {language === "tr"
-                    ? `"${search}" ile eşleşen oyuncu bulunamadı.`
-                    : `No players matching "${search}".`}
+      {showDropdown && search.trim().length > 0 && (
+        <div className="absolute left-0 right-0 z-dropdown mt-1.5 max-h-72 overflow-y-auto rounded border border-border bg-background-primary shadow-md divide-y divide-border-light">
+          {filteredProfiles.length > 0 ? (
+            filteredProfiles.map((p) => (
+              <button
+                key={p.PLAYER_ID}
+                type="button"
+                onMouseDown={() => {
+                  handleSelectPlayer(p);
+                  setShowDropdown(false);
+                }}
+                className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-background-tertiary focus-visible:bg-background-tertiary focus-visible:outline-none cursor-pointer"
+              >
+                <PlayerPhoto
+                  playerId={p.PLAYER_ID}
+                  name={p.PLAYER_NAME ?? ""}
+                  size={32}
+                  className="border border-border"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-text-primary">{p.PLAYER_NAME}</p>
+                  <p className="text-xs text-text-secondary truncate">
+                    {[
+                      p.OFFICIAL_POSITION,
+                      p.CURRENT_TEAM,
+                      p.FROM_YEAR && p.TO_YEAR && `${p.FROM_YEAR}–${p.TO_YEAR}`,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
                 </div>
-              )}
+              </button>
+            ))
+          ) : (
+            <div className="p-4 text-center text-xs text-text-muted">
+              {language === "tr"
+                ? `"${search}" ile eşleşen oyuncu bulunamadı.`
+                : `No players matching "${search}".`}
             </div>
           )}
         </div>
       )}
+    </div>
+  );
+
+  return (
+    <div className="space-y-5">
+      {!selectedPlayer && (
+        <h1 className="sr-only">{language === "tr" ? "Oyuncular" : "Players"}</h1>
+      )}
 
       {/* Player Profile View */}
       {selectedPlayer && (
+        openGame ? (
+          <PlayerGameCard
+            game={openGame}
+            playerId={selectedPlayer.PLAYER_ID}
+            playerName={selectedPlayer.PLAYER_NAME ?? ""}
+            onClose={() => {
+              setOpenGame(null);
+              updateUrlRoute({ playerGameId: null });
+            }}
+            onOpenGame={(gameId) => {
+              setOpenGame(null);
+              if (onSelectGame) {
+                onSelectGame(gameId);
+              } else {
+                updateUrlRoute({ tab: "game-results", gameId });
+              }
+            }}
+          />
+        ) : (
         <div className="space-y-5">
           <Button
             variant="ghost"
             size="sm"
             onClick={() => {
               setSelectedPlayer(null);
+              setOpenGame(null);
               setSearch("");
-              updateUrlRoute({ playerId: null });
+              updateUrlRoute({ playerId: null, playerGameId: null });
             }}
             leftIcon={<ArrowLeft size={16} strokeWidth={1.5} />}
           >
-            {language === "tr" ? "Oyuncu profilleri" : "All Player Profiles"}
+            {language === "tr" ? "Oyuncular" : "All players"}
           </Button>
 
           <PlayerHeroCard
@@ -477,141 +494,124 @@ export default function PlayerPage({
                   season={selectedSeason}
                 />
               ) : (
-                <Card padding="md" className="space-y-4">
-                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-light pb-4">
-                  <div>
-                    <h2 className="text-lg font-semibold text-text-primary">
-                      <span className="tabular-nums">{selectedSeason}</span> {language === "tr" ? "maç günlüğü" : "Game Log"}
-                    </h2>
-                    <p className="text-xs text-text-secondary tabular-nums">
-                      {currentGames.length} {language === "tr" ? "karşılaşma" : "games"}
-                    </p>
-                  </div>
-                  {(currentGames.some((g) => g.DID_NOT_PLAY) || currentGames.some((g) => g.IS_PLAYOFF)) && (
+                <div className="space-y-3">
+                  {seasonRawGames.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2">
-                      {currentGames.some((g) => g.DID_NOT_PLAY) && (
-                        <Badge variant="warning" size="sm">
-                          <span className="tabular-nums">
-                            {currentGames.filter((g) => g.DID_NOT_PLAY).length}
-                          </span>{" "}
-                          DNP
-                        </Badge>
-                      )}
-                      {currentGames.some((g) => g.IS_PLAYOFF) && (
-                        <Badge variant="info" size="sm">
-                          <span className="tabular-nums">
-                            {currentGames.filter((g) => g.IS_PLAYOFF).length}
-                          </span>{" "}
-                          playoff
-                        </Badge>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                  {(playerGames[selectedSeason] ?? []).length > 0 && (
-                    <div className="relative w-full sm:max-w-sm">
-                      <Input
-                        type="text"
-                        aria-label={language === "tr" ? "Rakip takıma göre filtrele" : "Filter by opponent"}
-                        autoComplete="off"
-                        placeholder={language === "tr" ? "Rakip takım (örn. GSW)" : "Filter opponent (e.g. GSW)"}
-                        leftIcon={<Search size={16} strokeWidth={1.5} />}
-                        value={opponentSearch}
-                        onChange={(e) => setOpponentSearch(e.target.value)}
-                        className="h-9 pr-9"
-                      />
-                      {opponentSearch && (
-                        <button
-                          type="button"
-                          onClick={() => setOpponentSearch("")}
-                          className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus cursor-pointer"
-                          aria-label={language === "tr" ? "Filtreyi temizle" : "Clear filter"}
-                        >
-                          <X size={16} strokeWidth={1.5} />
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex flex-wrap items-center gap-2.5 sm:ml-auto">
-                    <SegmentedControl
-                      ariaLabel={language === "tr" ? "Maç türü" : "Game type"}
-                      value={typeFilter}
-                      onChange={setTypeFilter}
-                      items={[
-                        { id: "all", label: language === "tr" ? "Tümü" : "All" },
-                        { id: "RS", label: language === "tr" ? "Normal sezon" : "Regular" },
-                        { id: "PO", label: "Playoff" },
-                      ]}
-                    />
-                    <button
-                      type="button"
-                      aria-pressed={hideDnp}
-                      onClick={() => setHideDnp((v) => !v)}
-                      className={`cursor-pointer rounded border px-2.5 py-1 text-xs font-medium transition-colors ${hideDnp
-                        ? "border-accent-blue bg-accent-blue-50 font-semibold text-accent-blue-800"
-                        : "border-border bg-background-primary text-text-secondary hover:text-text-primary"
-                        }`}
-                    >
-                      {language === "tr" ? "DNP gizle" : "Hide DNP"}
-                    </button>
-                  </div>
-                </div>
-
-                {(playerGames[selectedSeason] ?? []).length > 0 ? (
-                  currentGames.length > 0 ? (
-                    <>
-                      {selectedPlayer && (
-                        <PlayerGameCard
-                          game={openGame}
-                          playerId={selectedPlayer.PLAYER_ID}
-                          playerName={selectedPlayer.PLAYER_NAME ?? ""}
-                          onClose={() => setOpenGame(null)}
-                          onOpenGame={(gameId) => {
-                            setOpenGame(null);
-                            if (onSelectGame) {
-                              onSelectGame(gameId);
-                            } else {
-                              updateUrlRoute({ tab: "game-results", gameId });
-                            }
-                          }}
+                      <div className="relative min-w-44 flex-1 sm:max-w-xs">
+                        <Input
+                          type="text"
+                          aria-label={language === "tr" ? "Rakip takıma göre filtrele" : "Filter by opponent"}
+                          autoComplete="off"
+                          placeholder={language === "tr" ? "Rakip takım (örn. GSW)" : "Filter opponent (e.g. GSW)"}
+                          leftIcon={<Search size={16} strokeWidth={1.5} />}
+                          value={opponentSearch}
+                          onChange={(e) => setOpponentSearch(e.target.value)}
+                          className="h-9 pr-9"
                         />
+                        {opponentSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setOpponentSearch("")}
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-text-muted hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus cursor-pointer"
+                            aria-label={language === "tr" ? "Filtreyi temizle" : "Clear filter"}
+                          >
+                            <X size={16} strokeWidth={1.5} />
+                          </button>
+                        )}
+                      </div>
+
+                      {(hasPlayoffGames || hasDnpGames) && (
+                        <div className="flex flex-wrap items-center gap-1 sm:ml-auto">
+                          {hasPlayoffGames && (
+                            <div
+                              role="group"
+                              aria-label={language === "tr" ? "Maç türü" : "Game type"}
+                              className="inline-flex items-center gap-1"
+                            >
+                              {(
+                                [
+                                  ["all", language === "tr" ? "Tümü" : "All"],
+                                  ["RS", language === "tr" ? "Normal sezon" : "Regular"],
+                                  ["PO", "Playoff"],
+                                ] as const
+                              ).map(([id, label]) => {
+                                const active = typeFilter === id;
+                                return (
+                                  <button
+                                    key={id}
+                                    type="button"
+                                    aria-pressed={active}
+                                    onClick={() => setTypeFilter(id)}
+                                    className={`inline-flex h-8 cursor-pointer items-center rounded px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                                      active
+                                        ? "bg-accent-blue-50 text-accent-blue-800"
+                                        : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+                                    }`}
+                                  >
+                                    {label}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                          {hasDnpGames && (
+                            <button
+                              type="button"
+                              aria-pressed={hideDnp}
+                              onClick={() => setHideDnp((v) => !v)}
+                              className={`inline-flex h-8 cursor-pointer items-center rounded px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                                hideDnp
+                                  ? "bg-accent-blue-50 text-accent-blue-800"
+                                  : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+                              }`}
+                            >
+                              {language === "tr" ? "DNP gizle" : "Hide DNP"}
+                            </button>
+                          )}
+                        </div>
                       )}
+                    </div>
+                  )}
+
+                  {seasonRawGames.length > 0 ? (
+                    currentGames.length > 0 ? (
                       <GameLogTable
                         key={`${selectedSeason}-${typeFilter}-${hideDnp}-${opponentSearch}`}
                         games={currentGames}
                         currentTeam={selectedSeason === "2026-27" ? selectedPlayer?.CURRENT_TEAM : null}
-                        onGameClick={setOpenGame}
+                        onGameClick={(g) => {
+                          setOpenGame(g);
+                          updateUrlRoute({ playerGameId: g.GAME_ID });
+                          window.scrollTo({ top: 0 });
+                        }}
                       />
-                    </>
+                    ) : (
+                      <EmptyState
+                        title={language === "tr" ? "Eşleşen maç bulunamadı" : "No matching games"}
+                        description={language === "tr" ? `"${opponentSearch}" aramasıyla eşleşen karşılaşma kaydı bulunmuyor.` : `No games found matching "${opponentSearch}".`}
+                        actionLabel={language === "tr" ? "Filtreyi temizle" : "Clear filter"}
+                        onAction={() => setOpponentSearch("")}
+                      />
+                    )
+                  ) : selectedSeason === "2026-27" ? (
+                    <EmptyState
+                      icon={<Calendar size={28} strokeWidth={1.5} />}
+                      title={language === "tr" ? "Henüz maç oynanmadı" : "Season not started"}
+                      description={language === "tr" ? "Maç kayıtları sezon başladığında burada görüntülenecektir." : "Game records will appear here as the season progresses."}
+                    />
                   ) : (
                     <EmptyState
-                      title={language === "tr" ? "Eşleşen maç bulunamadı" : "No matching games"}
-                      description={language === "tr" ? `"${opponentSearch}" aramasıyla eşleşen karşılaşma kaydı bulunmuyor.` : `No games found matching "${opponentSearch}".`}
-                      actionLabel={language === "tr" ? "Filtreyi temizle" : "Clear filter"}
-                      onAction={() => setOpponentSearch("")}
+                      icon={<Calendar size={28} strokeWidth={1.5} />}
+                      title={language === "tr" ? "Maç kaydı bulunamadı" : "No games recorded"}
+                      description={language === "tr" ? `${selectedSeason} sezonu için kayıtlı maç bulunmuyor.` : `No games recorded for the ${selectedSeason} season.`}
                     />
-                  )
-                ) : selectedSeason === "2026-27" ? (
-                  <EmptyState
-                    icon={<Calendar size={28} strokeWidth={1.5} />}
-                    title={language === "tr" ? "Henüz maç oynanmadı" : "Season not started"}
-                    description={language === "tr" ? "Maç kayıtları sezon başladığında burada görüntülenecektir." : "Game records will appear here as the season progresses."}
-                  />
-                ) : (
-                  <EmptyState
-                    icon={<Calendar size={28} strokeWidth={1.5} />}
-                    title={language === "tr" ? "Maç kaydı bulunamadı" : "No games recorded"}
-                    description={language === "tr" ? `${selectedSeason} sezonu için kayıtlı maç bulunmuyor.` : `No games recorded for the ${selectedSeason} season.`}
-                  />
-                )}
-              </Card>
+                  )}
+                </div>
               )}
             </>
           )}
         </div>
+        )
       )}
 
       {/* Discovery grid (shown when no player selected) */}
@@ -621,6 +621,7 @@ export default function PlayerPage({
           averagesData={averagesData}
           onSelect={handleSelectPlayer}
           seasons={seasonsList}
+          searchSlot={playerSearchBox}
         />
       )}
     </div>

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import { X, Clock } from "lucide-react";
 import PlayerPhoto from "../PlayerPhoto";
+import TeamLogo from "../TeamLogo";
 import { EmptyState, InlineError, Skeleton } from "../common";
 import { loadPrivateApi } from "../../lib/dataCache";
 import { CURRENT_SEASON } from "../../lib/constants";
@@ -34,6 +35,8 @@ interface GameRow {
   GAME_ID: string;
   GAME_DATE: string;
   MATCHUP?: string;
+  HOME_TEAM_ABBREVIATION?: string | null;
+  AWAY_TEAM_ABBREVIATION?: string | null;
   WL?: string;
   MIN?: number;
   PTS?: number;
@@ -69,7 +72,7 @@ export function PlayerMatchupModal({
   season = CURRENT_SEASON,
   onClose,
 }: PlayerMatchupModalProps) {
-  const { language } = useLanguage();
+  const { language, formatDate } = useLanguage();
   const tr = language === "tr";
   const [result, setResult] = useState<{
     key: string;
@@ -495,12 +498,25 @@ export function PlayerMatchupModal({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border-light tabular-nums">
-                  {recentGames.map((g) => (
+                  {recentGames.map((g) => {
+                    const away = Boolean(g.MATCHUP?.includes("@"));
+                    const oppAbbr =
+                      (away ? g.HOME_TEAM_ABBREVIATION : g.AWAY_TEAM_ABBREVIATION) ||
+                      g.MATCHUP?.split(/\s+(?:@|vs\.?)\s+/i)[1]?.trim() ||
+                      null;
+                    return (
                     <tr key={g.GAME_ID ?? g.GAME_DATE}>
                       <td className="whitespace-nowrap px-3 py-2.5">
-                        <span className="font-medium text-text-primary">{g.MATCHUP || "–"}</span>
+                        {oppAbbr ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-text-primary">
+                            <TeamLogo abbr={oppAbbr} name="" size={18} />
+                            <span>{away ? `@ ${oppAbbr}` : oppAbbr}</span>
+                          </span>
+                        ) : (
+                          <span className="font-medium text-text-primary">{g.MATCHUP || "–"}</span>
+                        )}
                         <span className="block text-text-muted">
-                          {g.GAME_DATE}
+                          {formatDate(g.GAME_DATE)}
                           {g.WL && (
                             <span
                               className={`font-medium ${g.WL === "W" ? "text-status-success-text" : "text-status-error-text"}`}
@@ -522,7 +538,8 @@ export function PlayerMatchupModal({
                         {g.PLUS_MINUS != null ? (g.PLUS_MINUS > 0 ? `+${g.PLUS_MINUS}` : g.PLUS_MINUS) : "–"}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

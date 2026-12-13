@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRightLeft } from "lucide-react";
+import { ArrowRightLeft, Search, X } from "lucide-react";
 import TeamLogo from "./TeamLogo";
 import PlayerPhoto from "./PlayerPhoto";
-import { Button, Card, DatePicker, EmptyState, InlineError, Select, Skeleton, PageHeader, SegmentedControl, ShareButton } from "./common";
+import { Button, Card, DatePicker, EmptyState, InlineError, Select, Skeleton, ShareButton } from "./common";
 import { loadPrivateApi } from "../lib/dataCache";
 import { TEAM_NAME_BY_ABBR, type NbaTeamAbbr } from "../lib/nbaTeams";
 import { useLanguage } from "../context/useLanguage";
@@ -40,13 +40,6 @@ const TIERS: { id: Tier; label: string; tr: string; min: number }[] = [
   { id: "rotation", label: "Rotation Piece", tr: "Rotasyon oyuncusu", min: -Infinity },
 ];
 const tierOf = (impact: number | null | undefined) => TIERS.find((t) => (impact ?? 0) >= t.min)!;
-
-const topImpact = (e: Event) =>
-  Math.max(
-    ...(e.kind === "trade"
-      ? e.sides.flatMap((s) => s.players.map((p) => p.impact ?? 0))
-      : [e.player.impact ?? 0])
-  );
 
 function TierTag({ impact }: { impact: number | null | undefined }) {
   const { language } = useLanguage();
@@ -299,8 +292,29 @@ function TradesSkeleton({ label }: { label: string }) {
 }
 
 const PAGE = 20;
-const KINDS = ["all", "trade", "move"] as const;
 const DEFAULT_TRADE_ERROR = "__TRADE_LOAD_ERROR__";
+
+function matchesQuery(e: Event, q: string): boolean {
+  const teamMatches = (abbr: string) => {
+    const clean = abbr.trim();
+    if (!clean) return false;
+    if (clean.toLowerCase().includes(q)) return true;
+    const full = TEAM_NAME_BY_ABBR[clean as NbaTeamAbbr];
+    return full ? full.toLowerCase().includes(q) : false;
+  };
+  if (e.kind === "trade") {
+    return e.sides.some(
+      (s) =>
+        teamMatches(s.team) ||
+        s.from.some(teamMatches) ||
+        s.players.some((p) => p.name.toLowerCase().includes(q))
+    );
+  }
+  return (
+    e.player.name.toLowerCase().includes(q) ||
+    e.teams.split(",").some((part) => teamMatches(part))
+  );
+}
 
 export default function TradeBoard({
   onSelectPlayer,
@@ -313,8 +327,7 @@ export default function TradeBoard({
   const tr = language === "tr";
   const [reloadKey, setReloadKey] = useState(0);
   const [result, setResult] = useState<{ key: number; data?: Event[]; error?: string } | null>(null);
-  const [kind, setKind] = useState<(typeof KINDS)[number]>("all");
-  const [tier, setTier] = useState<Tier | "all">("all");
+  const [query, setQuery] = useState("");
   const [seasonChoice, setSeasonChoice] = useState<string | null>(null);
   const [dateChoice, setDateChoice] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
@@ -354,44 +367,57 @@ export default function TradeBoard({
   );
 
   const season = seasonChoice && seasons.includes(seasonChoice) ? seasonChoice : (seasons[0] ?? "");
+  const normalizedQuery = query.trim().toLowerCase();
 
-  const visible = useMemo(
-    () =>
-      events.filter((e) => {
-        if (season && seasonOf(e.date) !== season) return false;
-        if (kind !== "all" && e.kind !== kind) return false;
-        if (tier === "all") return true;
-        const impacts =
-          e.kind === "trade" ? e.sides.flatMap((s) => s.players.map((p) => p.impact)) : [e.player.impact];
-        return impacts.some((i) => i != null && tierOf(i).id === tier);
-      }),
-    [events, kind, tier, season]
+  // Base events in the selected season (used for the date picker before search narrows/expands).
+  const seasonEvents = useMemo(
+    () => events.filter((e) => !season || seasonOf(e.date) === season),
+    [events, season]
   );
 
-  const dates = useMemo(() => [...new Set(visible.map((e) => e.date))].sort(), [visible]);
+  const dates = useMemo(() => [...new Set(seasonEvents.map((e) => e.date))].sort(), [seasonEvents]);
   const countsByDate = useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const e of visible) {
+    for (const e of seasonEvents) {
       counts[e.date] = (counts[e.date] ?? 0) + 1;
     }
     return counts;
-  }, [visible]);
+  }, [seasonEvents]);
 
-  const byTier = tier !== "all";
   const latest = dates[dates.length - 1] ?? "";
   const date = dateChoice && dates.includes(dateChoice) ? dateChoice : latest;
 
+  // When searching, check the current date first; if empty there, search across all dates in the season (and all seasons if needed).
+  const searchState = useMemo(() => {
+    if (!normalizedQuery) {
+      return { list: seasonEvents, acrossAllDates: false };
+    }
+    const inSeason = seasonEvents.filter((e) => matchesQuery(e, normalizedQuery));
+    const onDate = inSeason.filter((e) => e.date === date);
+    if (onDate.length > 0) {
+      return { list: inSeason, acrossAllDates: false };
+    }
+    if (inSeason.length > 0) {
+      return { list: inSeason, acrossAllDates: true };
+    }
+    const acrossAllSeasons = events.filter((e) => matchesQuery(e, normalizedQuery));
+    return { list: acrossAllSeasons, acrossAllDates: true };
+  }, [normalizedQuery, seasonEvents, events, date]);
+
+  const visible = searchState.list;
+  const listAllDates = searchState.acrossAllDates;
+
   const todays = useMemo(
     () =>
-      byTier
-        ? [...visible].sort((x, y) => topImpact(y) - topImpact(x)).slice(0, shown)
+      listAllDates
+        ? [...visible].sort((x, y) => y.date.localeCompare(x.date)).slice(0, shown)
         : visible.filter((e) => e.date === date),
-    [byTier, visible, shown, date]
+    [listAllDates, visible, shown, date]
   );
   const todayTrades = todays.filter((e): e is Trade => e.kind === "trade");
   const todayMoves = todays.filter((e): e is Move => e.kind === "move");
 
-  const summary = byTier
+  const summary = listAllDates
     ? tr
       ? `${visible.length} kayıt · tüm tarihler`
       : `${visible.length} entries · all dates`
@@ -404,21 +430,14 @@ export default function TradeBoard({
         : "No records";
 
   const resetFilters = () => {
-    setKind("all");
-    setTier("all");
+    setQuery("");
     setDateChoice(null);
     setShown(PAGE);
   };
 
   return (
     <div className="space-y-4">
-      <PageHeader
-        title={t.trades.title}
-        subtitle={t.trades.subtitle}
-        actions={!loading && !error && events.length > 0 ? (
-          <span className="text-sm tabular-nums text-text-tertiary">{summary}</span>
-        ) : undefined}
-      />
+      <h1 className="sr-only">{t.trades.title}</h1>
 
       {loading ? (
         <TradesSkeleton label={t.trades.loading} />
@@ -437,7 +456,7 @@ export default function TradeBoard({
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            {!byTier && dates.length > 0 && (
+            {dates.length > 0 && (
               <div className="flex items-center gap-1.5">
                 <DatePicker
                   dates={dates}
@@ -481,42 +500,39 @@ export default function TradeBoard({
               </div>
             )}
 
-            <SegmentedControl
-              ariaLabel={tr ? "Hareket türü" : "Movement type"}
-              value={kind}
-              onChange={(k) => {
-                setKind(k);
-                setDateChoice(null);
-                setShown(PAGE);
-              }}
-              items={KINDS.map((k) => ({
-                id: k,
-                label: k === "all" ? t.trades.all : k === "trade" ? t.trades.tradesOnly : t.trades.waiversOnly,
-              }))}
-            />
-
-            <div className="w-48">
-              <Select
-                aria-label={tr ? "Etki seviyesi" : "Impact level"}
-                value={tier}
+            <div className="relative min-w-44 flex-1 sm:max-w-64">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-secondary" />
+              <input
+                type="text"
+                value={query}
                 onChange={(e) => {
-                  setTier(e.target.value as Tier | "all");
+                  setQuery(e.target.value);
                   setShown(PAGE);
                 }}
-                className="h-9"
-              >
-                <option value="all">{tr ? "Tüm etki seviyeleri" : "All impact levels"}</option>
-                {TIERS.map((ti) => (
-                  <option key={ti.id} value={ti.id}>
-                    {tr ? ti.tr : ti.label}
-                  </option>
-                ))}
-              </Select>
+                placeholder={tr ? "Oyuncu veya takım ara" : "Search player or team"}
+                aria-label={tr ? "Oyuncu veya takım ara" : "Search player or team"}
+                className="h-9 w-full rounded border border-border-light bg-background-primary pl-8 pr-7 text-xs text-text-primary shadow-sm outline-none transition-colors placeholder:text-text-muted hover:border-card-border-hover focus:border-border-focus"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery("");
+                    setShown(PAGE);
+                  }}
+                  aria-label={t.common.clearFilters}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-text-secondary transition-colors hover:text-text-primary"
+                >
+                  <X size={14} />
+                </button>
+              )}
             </div>
+
+            <span className="ml-auto text-xs tabular-nums text-text-tertiary">{summary}</span>
           </div>
 
           {todays.length > 0 ? (
-            byTier ? (
+            listAllDates ? (
               <div className="flex flex-col gap-3">
                 {todays.map((e) =>
                   e.kind === "trade" ? (

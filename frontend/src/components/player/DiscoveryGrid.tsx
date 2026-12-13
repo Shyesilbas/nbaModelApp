@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { User, ChevronDown } from "lucide-react";
 import { CURRENT_SEASON } from "../../lib/constants";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import { fmtPct, fmtStat, qualifiesForLeaders } from "./format";
 import type { PlayerProfile, SeasonAverages } from "./types";
-import { Button, EmptyState, SegmentedControl } from "../common";
+import { Button, EmptyState } from "../common";
 import { useLanguage } from "../../context/useLanguage";
 
 /* ─────────── League leaders (landing) ─────────── */
@@ -19,12 +19,6 @@ const LEADER_COLS: { key: LeaderKey; label: string; pct?: boolean }[] = [
   { key: "FG_PCT", label: "FG%", pct: true },
   { key: "FG3_PCT", label: "3P%", pct: true },
 ];
-const POSITION_GROUPS = [
-  { id: "all", label: "Tümü" },
-  { id: "GUARD", label: "Guard" },
-  { id: "FORWARD", label: "Forward" },
-  { id: "CENTER", label: "Center" },
-];
 const PAGE_SIZE = 25;
 
 export function DiscoveryGrid({
@@ -32,11 +26,13 @@ export function DiscoveryGrid({
   averagesData,
   onSelect,
   seasons,
+  searchSlot,
 }: {
   profiles: PlayerProfile[];
   averagesData: Record<string, Record<string, SeasonAverages>>;
   onSelect: (p: PlayerProfile) => void;
   seasons: string[];
+  searchSlot?: ReactNode;
 }) {
   const { t, language } = useLanguage();
   const seasonsDesc = useMemo(() => [...seasons].reverse(), [seasons]);
@@ -51,7 +47,6 @@ export function DiscoveryGrid({
   );
   const [season, setSeason] = useState(defaultSeason);
   const [team, setTeam] = useState("all");
-  const [position, setPosition] = useState("all");
   const [sortKey, setSortKey] = useState<LeaderKey>("PTS");
   const [shown, setShown] = useState(PAGE_SIZE);
 
@@ -75,13 +70,9 @@ export function DiscoveryGrid({
   const list = useMemo(
     () =>
       rows
-        .filter(
-          (r) =>
-            (team === "all" || r.team === team) &&
-            (position === "all" || r.p.POSITION_GROUP === position)
-        )
+        .filter((r) => team === "all" || r.team === team)
         .sort((x, y) => (y.a[sortKey] ?? -1) - (x.a[sortKey] ?? -1)),
-    [rows, team, position, sortKey]
+    [rows, team, sortKey]
   );
   const reset = () => setShown(PAGE_SIZE);
 
@@ -90,19 +81,9 @@ export function DiscoveryGrid({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-text-primary">
-            {language === "tr" ? "Lig liderleri" : "League Leaders"}
-          </h2>
-          <p className="text-xs sm:text-sm text-text-secondary">
-            {language === "tr"
-              ? "Maç başına ortalamalar · en az %70 maç · "
-              : "Per-game averages · min. 70% games · "}
-            <span className="tabular-nums font-medium text-text-primary">{list.length}</span> {language === "tr" ? "oyuncu" : "players"}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {searchSlot}
+        <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
           <select
             aria-label={t.common.season}
             value={season}
@@ -129,31 +110,12 @@ export function DiscoveryGrid({
             className={selectCls}
           >
             <option value="all">{language === "tr" ? "Tüm takımlar" : "All teams"}</option>
-            {teams.map((t) => (
-              <option key={t} value={t}>
-                {t}
+            {teams.map((tm) => (
+              <option key={tm} value={tm}>
+                {tm}
               </option>
             ))}
           </select>
-          <SegmentedControl
-            ariaLabel={language === "tr" ? "Pozisyon" : "Position"}
-            value={position}
-            onChange={(id) => {
-              setPosition(id);
-              reset();
-            }}
-            items={POSITION_GROUPS.map((g) => ({
-              id: g.id,
-              label:
-                g.id === "all"
-                  ? (language === "tr" ? "Tümü" : "All")
-                  : g.id === "FORWARD"
-                    ? (language === "tr" ? "Forvet" : "Forward")
-                    : g.id === "CENTER"
-                      ? (language === "tr" ? "Pivot" : "Center")
-                      : g.label,
-            }))}
-          />
         </div>
       </div>
 
@@ -255,7 +217,6 @@ export function DiscoveryGrid({
                     actionLabel={language === "tr" ? "Filtreleri sıfırla" : "Reset filters"}
                     onAction={() => {
                       setTeam("all");
-                      setPosition("all");
                       reset();
                     }}
                   />

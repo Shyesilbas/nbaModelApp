@@ -31,11 +31,10 @@ on:
       - "config/**"
       - ".github/workflows/pages.yml"
       # Files the build never reads (docs, the Worker-side settle script, the morning sync's own
-      # entry point, local mock and installer): editing them must not cost a 2-minute build.
+      # entry point, and installer): editing them must not cost a 2-minute build.
       - "!**/*.md"
       - "!scripts/ops/settle_supabase.py"
       - "!scripts/ops/cloud_morning_sync.py"
-      - "!scripts/ops/mock_live_espn.py"
       - "!scripts/ops/install_auto_catch_up.sh"
   workflow_dispatch:
 

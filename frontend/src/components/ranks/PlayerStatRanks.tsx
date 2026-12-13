@@ -71,18 +71,6 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
       .map((p) => toEntry(p, openDef));
   }, [data, openDef, toEntry]);
 
-  const q = data?.qualifier;
-  // One plain line instead of the full qualifier rules; the rules stay in the hover title.
-  const qualifierText = tr
-    ? "Mavi sayı ligdeki sırası; tam sıralama için dokun. Yeterli maçı olmayanda \"—\" görünür."
-    : "Blue number is the league rank; tap for the full table. \"—\" means not enough games yet."
-  const qualifierRules = q
-    ? tr
-      ? `Sıra için en az ${q.min_games} maç; yüzdelerde ayrıca en az ${q.min_made.FG_PCT} isabetli şut, ${q.min_made.FG3_PCT} üçlük, ${q.min_made.FT_PCT} serbest atış.`
-      : `Ranks need ${q.min_games} games; percentages also need ${q.min_made.FG_PCT} made field goals, ${q.min_made.FG3_PCT} threes, ${q.min_made.FT_PCT} free throws.`
-    : undefined;
-
-
   if (current?.error) {
     return (
       <InlineError
@@ -123,9 +111,6 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
   return (
     <section aria-label={tr ? `${season} maç başı istatistikler ve lig sırası` : `${season} per-game stats and league rank`}>
       <StatRankGrid groups={groups} columns="grid-cols-4 sm:grid-cols-7" onSelect={(k) => setOpenStat(k as PlayerRankKey)} />
-      <p className="mt-3 border-t border-border-light pt-3 text-xs text-text-muted" title={qualifierRules}>
-        {qualifierText}
-      </p>
       <RankingModal
         isOpen={openDef != null}
         onClose={() => setOpenStat(null)}
