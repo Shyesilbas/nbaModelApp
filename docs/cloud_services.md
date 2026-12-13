@@ -322,9 +322,77 @@ Bir iş düşerse nasıl toparlanır:
 
 Beklenen kullanım 13 maçlı bir günde ~45–65 dakikadır (ayda ~1.500–2.000). Bu bir tahmindir; kesin değer yeni düzenle bir günlük ölçümle doğrulanmalıdır. En büyük belirsizlik, sakatlık durumlarının gün içinde kaç kez değiştiğidir.
 
+## Kullanım ve Ücretsiz Plan Sınırları
+
+Her servisin panelden okunan kullanımı ve ücretsiz plan sınırı. Ölçüm: 2026-12-13 01:00 UTC (12 Aralık maç gecesi sürerken), aksi yazılmadıkça son 24 saat. Yeniden ölçmek için her satırda panel yolu var; bir değişiklik bu sayıları belirgin biçimde etkiliyorsa tablo aynı commit'te güncellenir.
+
+**Cloudflare Worker `nba-live`** (Workers & Pages → nba-live → Metrics; hesap toplamı Workers & Pages ana sayfasında "Requests today"):
+
+| Ölçüm | Değer | Sınır |
+| :--- | :--- | :--- |
+| Worker çalışması | 1,27k (son 24 saat); hesapta 00:00 UTC'den beri 92 | 100.000 istek/gün |
+| Hata | 0 (CPU aşımı, bellek aşımı, yakalanmamış hata dahil) | - |
+| CPU, istekler | P50 3,6 ms, P99 6,6 ms | 10 ms/çalışma |
+| CPU, cron çalışması (Observability'de olaya tıklayınca `cpuTimeMs`) | Bölmeden önce 14-25 ms; bölündükten sonrası aşağıda | 10 ms/çalışma |
+| Bellek | P99 1,7 MB | 128 MB |
+| Dışarıya istek (subrequest) | 2,66k: Supabase 2k, ESPN 939, NBA CDN 30, ESPN CDN 26, GitHub 24; hepsi 2xx | Çalışma başına 50; günlük kotaya sayılmaz |
+| Observability olayı | 336 (bugün) | 200.000/gün (0,5 GB) |
+
+- **Supabase'e günde ~2.000 istek normaldir:** cron günde 288 kez çalışır ve her seferinde en az 5 küçük sorgu atar (bekleyen sonuç, son 12 saatin maçları, iki ödül fonksiyonu, zamanlayıcının maç saatleri; ~1.440). Maç gecelerinde draft ve stat pick satırları için 12 saat boyunca çalışma başına 3 sorgu daha gelir (~430). Supabase ücretsiz planında API istek sınırı yoktur.
+
+**Durable Objects** (Workers & Pages → Durable Objects → nba-live_LiveHub → Metrics):
+
+| Ölçüm | LiveHub | ShareStore | Sınır |
+| :--- | :--- | :--- | :--- |
+| İstek | 1k (670 alarm, 172 bağlantı) | 5 | 100.000/gün |
+| Faturalanan süre | 6,01 GB-sn | ~0,02 GB-sn | 13.000 GB-sn/gün |
+| CPU | P99 6,3 ms | - | - |
+| Bellek | P99 7 MB | - | 128 MB |
+| Depolama | 16 KB | 168 KB | 5 GB |
+| Satır yazma/okuma | 31 / 52 | 5 / 21 | 100.000 yazma, 5 milyon okuma/gün |
+
+- **"Errors" sayısı (172, %17) gerçek hata değildir:** her WebSocket bağlantısı kapandığında Cloudflare onu hata sayar; hata sayısı bağlantı (HTTP) sayısıyla birebir aynıdır. "Worker threw exception", "Internal", CPU ve bellek aşımı 0.
+
+**Cloudflare Pages `nbamodel`** ([limitler](https://developers.cloudflare.com/pages/platform/limits/)):
+
+| Ölçüm | Değer | Sınır |
+| :--- | :--- | :--- |
+| Dosya | 2.926 | 20.000/yayın |
+| Yayın | ~40/gün (Direct Upload) | Aylık 500 derleme sınırı yalnızca Git'e bağlı projelerin Cloudflare derlemeleri için; Direct Upload yayınları sayılmaz (resmi sayfada açıkça yazmıyor, topluluk cevaplarına göre) |
+| Saklanan yayın | Son 100 + üretimdeki | 30 günden eskiler silinir; günde ~40 yayınla geri dönülebilecek en eski yayın 2-3 gün öncesidir |
+| Pages Functions | `/s/*` ve `/share/*` istekleri Worker kotasından sayılır | 100.000/gün (Worker ile ortak) |
+
+**Supabase** (Organization → Usage; dönem 17 Kasım – 17 Aralık):
+
+| Ölçüm | Değer | Sınır |
+| :--- | :--- | :--- |
+| Veritabanı boyutu | 27 MB | 500 MB |
+| Giden veri (egress) | 0,016 GB | 5 GB/ay |
+| Log kaydı | 0,014 GB (günde ~6 MB'a kadar) | 1 GB/ay (ücretlendirme 2027 başında) |
+| Aylık aktif kullanıcı | 1 | 50.000 |
+| Storage, Realtime, Edge Functions | 0 | - |
+| Duraklatma | 7 gün istek gelmezse proje durur; Worker 5 dakikada bir sorguladığı için olmaz | - |
+
+- **Advisors (Project → Advisors), 2026-12-13:** güvenlikte 0 hata, 14 uyarı; performansta 0 hata, 3 uyarı, 3 öneri. Uyarıların hiçbiri gerçek açık değil, bilerek bırakıldı:
+  - 12 uyarı, "SECURITY DEFINER fonksiyonu giriş yapmadan/giriş yapınca çağrılabilir": `check_pick`, `check_spread_pick`, `check_stat_pick`, `check_draft_entry` ve `check_favorite` tetikleyici (trigger) fonksiyonlarıdır ve Postgres bunların doğrudan çağrılmasına izin vermez; `rls_auto_enable` bizim migration'larımızda yok, Supabase'in kendi yardımcısı gibi görünüyor (doğrulanmadı).
+  - `my_balance`'ın yalnızca giriş yapanlarca çağrılması bilerek böyle (migration 0009).
+  - "Leaked Password Protection kapalı": sitede şifreyle giriş yok (Google ve e-posta linki).
+  - Performans: `favorites` erişim kuralları `auth.uid()`'yi satır başına okuyor; tablo çok küçük, fark edilmez. Temizlemek istenirse kurallarda `(select auth.uid())` kullanan küçük bir migration yeter.
+
+**GitHub Actions** (repo herkese açık; dakikalar ücretsiz ve sınırsız). Son 7 gün:
+
+| Ölçüm | Değer | Sınır |
+| :--- | :--- | :--- |
+| `pages.yml` | 278 çalışma, ~710 dakika, 2 hata (ikisi de 2026-12-13'te düzeltildi) | - |
+| `snapshot.yml` | 300'ü aşkın çalışma, 0 hata | - |
+| `morning-sync.yml` | 30 çalışma, 0 hata | - |
+| Actions önbelleği | 385 MB (5 kayıt; 7 gün kullanılmayan silinir) | 10 GB |
+| Artifact'ler | 828 MB, hepsi eski GitHub Pages yükleri; 1 günlük saklama, 2026-12-14'e kadar kendiliğinden silinir | Herkese açık repoda ücretsiz |
+| `demo-data` release | 56 MB (`static-api.tar.gz` 29 MB, `stores-closed.tar.gz` 27 MB) | Dosya başına 2 GB |
+
 ## Bilinen Sınırlar
 
-- **Ertelenen ya da iptal edilen maç:** ESPN maçı ertelendi ya da iptal edildi diye işaretlerse sonuçlandırma işi o maçın tahminlerini, draft kadro satırlarını ve istatistik seçimlerini siler. Yatırılan coin bakiyeye hemen döner; boşalan kadro yerine maçı başlamamış başka bir oyuncu eklenebilir. Maç yeni bir tarihe alınırsa yeniden tahmin yapılabilir.
+- **Ertelenen ya da iptal edilen maç:** ESPN maçı ertelendi ya da iptal edildi diye işaretlerse sonuçlandırma işi o maçın tahminlerini, draft kadro satırlarını ve istatistik seçimlerini siler. Yatırılan coin bakiyeye döner (sonuç adımı maça başlangıcından 2 saat 15 dakika sonra bakmaya başladığı için en erken o zaman); boşalan kadro yerine maçı başlamamış başka bir oyuncu eklenebilir. Maç yeni bir tarihe alınırsa yeniden tahmin yapılabilir.
 - Oranlar, site bir maç için tahmin ürettiğinde açılır. Site önümüzdeki 2 günün maçları için tahmin üretir.
 - Draft'ta modelin kadrosu henüz yok.
 - Maç skoru tahmini henüz yok.

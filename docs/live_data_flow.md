@@ -145,7 +145,7 @@ Push hub yalnızca süren maçlar içindir. Biten bir maçın detayı açılınc
 
 | Kalem | Ne sayılır | Günlük sınır |
 | :--- | :--- | :--- |
-| Worker isteği | Her `/espn/*` sorgusu, her `/live/ws` bağlantısı, cron | 100.000 |
+| Worker isteği | Her `/espn/*` sorgusu, her `/live/ws` bağlantısı, iki cron tetikleyicisi (günde 576) | 100.000 |
 | Durable Object isteği | Her alarm, her bağlantı; tarayıcıdan gelen WebSocket mesajları (sitemiz göndermez) | 100.000 |
 | Durable Object süresi | Nesnenin iş yaptığı süre | 13.000 GB-sn |
 | Giden veri | Cloudflare ücret almıyor | sınır yok |
@@ -153,6 +153,8 @@ Push hub yalnızca süren maçlar içindir. Biten bir maçın detayı açılınc
 **Ölçülenler** (Cloudflare paneli, nba-live_LiveHub):
 - 2026-12-11 sabahı (hub'ın ilk saati, çoğu test): 346 istek (320 alarm, 13 bağlantı), 1,48 GB-sn, istek başına ortanca 32 ms, en çok 13,9 MB bellek.
 - 2026-12-11/12 gecesi, kimse maç sayfası açmadan: 0 istek, 0 süre. Worker'da 296 çalışma (~288 cron, kalanı liste ve durum kontrolleri).
+- 2026-12-12 maç gecesi, ilk saatler dahil son 24 saat (ölçüm 2026-12-13 01:00 UTC, gece sürerken): 1k istek (670 alarm, 172 bağlantı), 6,01 GB-sn, 583 giden WebSocket mesajı, 31 satır yazma ve 52 okuma, CPU P99 6,3 ms, bellek P99 7 MB. Gelen 172 "hibernatable" WebSocket mesajı bağlantı sayısıyla aynıdır; sitemiz mesaj göndermediği için bunlar kapanış çerçeveleridir. Gece bittiğinde bu satır tam gecenin sayılarıyla güncellenmeli.
+- Tahminle karşılaştırma: tahmin, maçların 6 saat boyunca kesintisiz izlendiğini varsayar (~10.800 alarm, ~45 GB-sn). Gerçekte hub yalnızca biri izlerken çalışır; bu gecenin ilk saatleri tahminin %6'sı kadar alarm ve %13'ü kadar süre harcadı. Kotanın %1'inden azı.
 - Faturalanan süre yalnızca alarmların ve bağlantıların iş süresi; iki alarm arasındaki bekleme faturalanmıyor.
 
 **Bir gece için tahmin** (6 saat maç, 8 maç):
@@ -180,7 +182,7 @@ Push hub yalnızca süren maçlar içindir. Biten bir maçın detayı açılınc
 
 **Kurulum:** Worker GitHub'a bağlıdır (Workers Builds); main'e her push'ta Cloudflare kendisi kurar. Sunucu kurulumu genelde siteden (Pages) önce biter. Yeni bir mesaj biçimi eklerken eski hub'ın onu reddetmesi sayfayı polling'e düşürmelidir, dondurmamalıdır: yeni parametreler bu yüzden eski hub'da 400 alır ve sayfa polling'e geçer.
 
-**Panelde bakılacak yer:** Cloudflare → Workers & Pages → Durable Objects → nba-live_LiveHub → Metrics. "Requests by type" (Alarm, HTTP), "WebSocket messages", "Billable duration", "Storage operations". "Errors" altındaki "Client disconnected" kapanan bağlantılardır, hata değildir.
+**Panelde bakılacak yer:** Cloudflare → Workers & Pages → Durable Objects → nba-live_LiveHub → Metrics. "Requests by type" (Alarm, HTTP), "WebSocket messages", "Billable duration", "Storage operations". "Errors" sayısı bağlantı (HTTP) sayısına eşittir: Cloudflare kapanan her WebSocket bağlantısını hata sayar (bir kısmı "Client disconnected" diye ayrılır). Gerçek hata "Worker threw exception", "Internal", CPU ya da bellek aşımı satırlarındadır; 2026-12-13'te hepsi 0'dı.
 
 **Yerelde denemek** (`.claude/launch.json` yapılandırmaları):
 1. `live-mock`: ESPN'i taklit eden tekrar oynatıcı (`scripts/ops/mock_live_espn.py`, port 8010). `/mock/speed?x=20`, `/mock/pause`, `/mock/resume`, `/mock/restart`.
@@ -202,7 +204,7 @@ Push hub yalnızca süren maçlar içindir. Biten bir maçın detayı açılınc
 
 ## 12. Açık işler
 
-- İlk dolu maç gecesinden sonra panel sayılarını bu rapordaki tahminle karşılaştırmak.
+- 12 Aralık gecesi bittikten sonra Bölüm 9'daki ölçüm satırını tam gecenin sayılarıyla güncellemek (ilk saatlerin sayıları yazıldı).
 - Eski `delta` yolunu (`legacyMessage`, `FULL_EVERY`) yama öncesi sekmeler kapandıktan sonra silmek.
 
 ## 13. Değişiklik geçmişi
@@ -220,3 +222,4 @@ Push hub yalnızca süren maçlar içindir. Biten bir maçın detayı açılınc
 | `63b8c32` | 2026-12-12 | Draft ve İstatistik Tahmini kutu skoru yayınına geçti; uzun beklemeler öncesi anlık görüntü |
 | `5b97d06` | 2026-12-12 | Biten maçlar ESPN detayını relay'den `final=1` ile alır; 7 günlük kenar ve tarayıcı önbelleği; biten maçta Maç Akışı sekmesi |
 | 5b97d06 sonrası | 2026-12-12 | `final=1` ESPN adresinde kalır; biten maç önbelleği canlı yoldan ayrıldı |
+| `c2e7aac` | 2026-12-13 | Hub değişmedi; Worker'ın cron'u ikiye bölündü (sonuç işi ve zamanlayıcı ayrı çalışır), Bölüm 9'daki istek satırı buna göre |
