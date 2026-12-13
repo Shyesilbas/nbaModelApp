@@ -54,13 +54,13 @@ jobs:
       - run: pip install -r requirements-snapshot.txt httpx uvicorn
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
       # node_modules itself is cached: npm ci took 45-55 s per run even with the npm cache restored.
       - id: node_modules
         uses: actions/cache@v4
         with:
           path: frontend/node_modules
-          key: node-modules-${{ runner.os }}-node20-${{ hashFiles('frontend/package-lock.json') }}
+          key: node-modules-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
       - if: ${{ steps.node_modules.outputs.cache-hit != 'true' }}
         run: npm ci --no-audit --no-fund
         working-directory: frontend
