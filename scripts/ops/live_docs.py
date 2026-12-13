@@ -43,6 +43,8 @@ if str(ROOT) not in sys.path:
 
 WORKER_URL = "https://nba-live.shyesilbas.workers.dev"
 TIMEOUT = 60
+# Documents per PUT: one request with all 45 used 7 ms of the Worker's 10 ms CPU limit (free plan).
+BATCH = 12
 
 
 def _load(name: str):
@@ -57,7 +59,16 @@ def now_iso() -> str:
 
 
 def upload(api_dir: Path, paths: list[str], generated_at: str, key: str, worker: str = WORKER_URL) -> dict:
-    """PUT the files under ``api_dir`` to the Worker as gzip; returns the Worker's answer."""
+    """PUT the files under ``api_dir`` to the Worker as gzip, BATCH per request; returns the summed answer."""
+    total = {"written": 0, "skipped": []}
+    for start in range(0, len(paths), BATCH):
+        answer = _put(api_dir, paths[start:start + BATCH], generated_at, key, worker)
+        total["written"] += answer.get("written") or 0
+        total["skipped"] += answer.get("skipped") or []
+    return total
+
+
+def _put(api_dir: Path, paths: list[str], generated_at: str, key: str, worker: str) -> dict:
     manifest = {"generated_at": generated_at, "docs": []}
     files = {}
     for i, rel in enumerate(paths):
