@@ -129,8 +129,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "No Cloudflare token or account id: skipped"; exit 0; fi
-          npx --yes wrangler@4 pages project create nbamodel --production-branch main >/dev/null 2>&1 || true
-          npx --yes wrangler@4 pages deploy dist --project-name nbamodel --branch main --commit-dirty=true
+          npx --no-install wrangler pages project create nbamodel --production-branch main >/dev/null 2>&1 || true
+          npx --no-install wrangler pages deploy dist --project-name nbamodel --branch main --commit-dirty=true
 
       # A failed build repairs itself: the next snapshot run sees the site behind the ledger or the
       # injury report (pages_stale.py) and dispatches a new build. This only tells the owner.
