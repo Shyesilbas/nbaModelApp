@@ -1,12 +1,14 @@
 // Supabase settle job, run by its own cron trigger (wrangler.toml, 2 minutes after each 5-minute mark). It was a
 // GitHub Actions job (scripts/ops/settle_supabase.py, kept for manual runs); both follow the same rules:
 //
-// 1. Draft and stat pick lines: every game started in the last 12 hours that has a drafted or
-//    stat-picked player and is not stored as final gets each pool player's ESPN fantasy points,
-//    points, rebounds, assists and threes in `draft_scores` (`final` once ESPN marks the game final).
-// 2. Results: games started 2h15m to 3 days ago without a winner get ESPN's final score and winner in
+// 1. Results: games started 2h15m to 3 days ago without a winner get ESPN's final score and winner in
 //    `games` (balances are computed from it, so this is the payout). A game ESPN marks postponed or
 //    cancelled has its picks, handicap picks, draft lineup rows and stat picks deleted (stakes come back).
+// 2. Draft and stat pick lines, once per game: a finished game (winner stored, started in the last
+//    3 days) that has a drafted or stat-picked player and no final lines yet gets each pool player's
+//    ESPN fantasy points, points, rebounds, assists and threes in `draft_scores`, marked final. Live
+//    points during a game are not stored: the pages compute them from the push hub's box scores
+//    (docs/live_data_flow.md), so a run reads no box score while games are on.
 // 3. Prizes: `settle_draft_prizes()` and `settle_stat_picks()` pay finished days.
 //
 // The free plan allows about 10 ms of CPU per run. A game summary is about 460 KB, so only its
@@ -166,7 +168,7 @@ async function scoreLines(db, board, log) {
   const now = new Date();
   const games =
     (await db(
-      `games?select=game_id,game_date,home,away&start_utc=lt.${now.toISOString()}&start_utc=gt.${new Date(now - 12 * 3600_000).toISOString()}`,
+      `games?select=game_id,game_date,home,away&winner=not.is.null&start_utc=lt.${now.toISOString()}&start_utc=gt.${new Date(now - 3 * 86400_000).toISOString()}`,
     )) ?? [];
   if (games.length === 0) return;
   const ids = games.map((g) => g.game_id);
@@ -191,12 +193,13 @@ async function scoreLines(db, board, log) {
   await Promise.all(
     batch.map(async (g) => {
       const ev = events(await board(g.game_date)).find((e) => e.home === g.home && e.away === g.away);
-      if (!ev) return;
+      // Only ESPN's final box score is stored; a game it does not show as final yet waits for the next run.
+      if (!ev?.completed) return;
       const res = await fetch(`${ESPN}/summary?event=${ev.id}`);
       if (!res.ok) return log(`summary ${g.game_id}: ${res.status}`);
       const gameRows = rowsFromBox(boxscoreOf(await res.text()), g, pool.filter((p) => p.game_id === g.game_id), ev.completed, stamp);
       rows.push(...gameRows);
-      log(`lines ${g.game_id} ${g.away} @ ${g.home}: ${gameRows.length} players${ev.completed ? " (final)" : ""}`);
+      log(`lines ${g.game_id} ${g.away} @ ${g.home}: ${gameRows.length} players (final)`);
     }),
   );
   if (rows.length > 0) {
@@ -271,8 +274,8 @@ export async function settle(env, log = console.log) {
   const db = supabase(env);
   const board = scoreboards();
   const steps = [
-    ["lines", () => scoreLines(db, board, log)],
     ["results", () => settleResults(db, board, log)],
+    ["lines", () => scoreLines(db, board, log)],
     ["draft prizes", async () => log(`draft prizes: ${await db("rpc/settle_draft_prizes", { method: "POST", body: {}, prefer: "return=representation" })}`)],
     ["stat picks", async () => log(`stat pick results: ${await db("rpc/settle_stat_picks", { method: "POST", body: {}, prefer: "return=representation" })}`)],
   ];

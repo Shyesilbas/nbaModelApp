@@ -13,10 +13,11 @@ computed from that table, so this is the whole payout. A game ESPN marks postpon
 its picks, draft lineup rows and stat picks deleted, which returns the stakes and frees the slots.
 The morning sync (``sync_supabase.py``) later writes the official result over the same row.
 
-Daily draft and stat picks: for every game that has started in the last 12 hours, has a drafted or
-stat-picked player and is not yet scored as final, it reads ESPN's box score and writes each pool
-player's ESPN fantasy points, points, rebounds, assists and threes to ``public.draft_scores``
-(``final`` once ESPN marks the game final). ESPN players are matched to the pool's NBA ids by team and
+Daily draft and stat picks, once per game: for every finished game (winner stored, started in the last
+3 days) that has a drafted or stat-picked player and is not yet scored as final, it reads ESPN's final
+box score and writes each pool player's ESPN fantasy points, points, rebounds, assists and threes to
+``public.draft_scores``, marked final. Live points are not stored; the pages compute them from the
+push hub (``docs/live_data_flow.md``). ESPN players are matched to the pool's NBA ids by team and
 name. Last, ``settle_draft_prizes()`` pays the coin prizes of every draft day whose games are all over
 (percentile tiers, see ``supabase/migrations/0006``) and ``settle_stat_picks()`` the stat pick prizes
 (3 of 4 targets 10 coins, 4 of 4 30, see ``supabase/migrations/0007``).
@@ -186,10 +187,10 @@ def void_game(base: str, key: str, g: Dict[str, Any], dry_run: bool) -> None:
 
 
 def draft_games(base: str, key: str) -> List[Dict[str, Any]]:
-    """Started games of the last 12 hours that have a drafted or stat-picked player and are not scored as final."""
+    """Finished games (winner stored) of the last 3 days that have a drafted or stat-picked player and are not scored as final."""
     now = datetime.now(timezone.utc)
-    q = urllib.parse.urlencode({"select": "game_id,game_date,home,away", "start_utc": f"lt.{now.isoformat()}"})
-    q += "&" + urllib.parse.urlencode({"start_utc": f"gt.{(now - timedelta(hours=12)).isoformat()}"})
+    q = urllib.parse.urlencode({"select": "game_id,game_date,home,away", "winner": "not.is.null", "start_utc": f"lt.{now.isoformat()}"})
+    q += "&" + urllib.parse.urlencode({"start_utc": f"gt.{(now - timedelta(days=3)).isoformat()}"})
     games = _request(f"{base}/rest/v1/games?{q}", key) or []
     if not games:
         return []
@@ -211,7 +212,7 @@ def score_draft_game(base: str, key: str, g: Dict[str, Any], dry_run: bool) -> i
             event = ev["id"]
             status = (comp.get("status") or ev.get("status") or {}).get("type", {})
             completed = bool(status.get("completed")) and status.get("name") == "STATUS_FINAL"
-    if not event:
+    if not event or not completed:
         return 0
     summary = _request(f"{SUMMARY}?event={event}")
     pool = _request(f"{base}/rest/v1/draft_pool?select=player_id,name,team&game_id=eq.{urllib.parse.quote(g['game_id'])}", key) or []
@@ -245,14 +246,15 @@ def main() -> None:
         return
     base = os.getenv("SUPABASE_URL", DEFAULT_URL).rstrip("/")
     try:
+        settle_results(base, key, args.dry_run)
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        print(f"Could not settle results: {exc}")
+    try:
         for g in draft_games(base, key):
             score_draft_game(base, key, g, args.dry_run)
     except (urllib.error.URLError, OSError, ValueError) as exc:
         print(f"Could not update draft points: {exc}")
-    try:
-        settle_results(base, key, args.dry_run)
-    finally:
-        pay_draft_prizes(base, key, args.dry_run)
+    pay_draft_prizes(base, key, args.dry_run)
 
 
 def pay_draft_prizes(base: str, key: str, dry_run: bool) -> None:
