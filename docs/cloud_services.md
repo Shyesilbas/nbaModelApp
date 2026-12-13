@@ -307,6 +307,8 @@ Bu yüzden ödeme için ayrı bir iş yoktur. Bir maçın `winner` alanı yazıl
 
 2026-12-12/13 değişiklikleri: kapanmış sezon dosyaları yayından önce paketlenir (13.100 dosya yerine ~2.900) ve site Cloudflare Pages'e yüklenir (yalnızca değişen dosyalar, 1-2 saniye). GitHub Pages yayını 2026-12-13'te kaldırıldı.
 
+2026-12-13: `pages.yml` kurulu Python ortamını (`~/.venv-site`) önbelleğe alır; `pip install` önbellekli pip ile bile her çalışmada 15-21 saniye sürüyordu. Pages işi 123 saniyeden 76 saniyeye indi (önbellek dolu ikinci çalışma). Gizli repoda dakikaya yukarı yuvarlanarak faturalandığı için bu, kurulum başına 3 yerine 2 dakika demektir. Önbellek anahtarı Python sürümünü ve `requirements-snapshot.txt` özetini taşır; ikisinden biri değişince ilk çalışma ortamı yeniden kurar (~130 saniye). Snapshot ve morning sync zaten 1 dakikanın altında (~40 saniye), orada önbellek faturayı değiştirmez.
+
 İş akışları ve secret'ları:
 
 | İş akışı | Ne zaman | Ne yapar | Kullandığı secret / değişken |
