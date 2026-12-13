@@ -39,7 +39,7 @@ Adresler:
 
 - Site hâlâ sunucusuz: maç, oyuncu ve tahmin verisi statik JSON dosyalarından gelir. Dosyaları GitHub Actions üretir, Cloudflare Pages sunar (2026-12-13'e kadar GitHub Pages sunuyordu).
 - Canlı skor ve play-by-play maç sırasında Worker üzerinden okunur. Repoya commit yapılmaz, site yeniden kurulmaz.
-- Worker'ın 5 dakikalık cron'u iki iş yapar: oyun sonuçlarını Supabase'e yazar (coin ödemesi) ve GitHub iş akışlarını maç saatlerine göre başlatır. Dışarıda başka bir cron servisi kullanılmaz.
+- Worker'ın iki cron tetikleyicisi 5 dakikada bir çalışır: biri GitHub iş akışlarını maç saatlerine göre başlatır, 2 dakika sonra gelen diğeri oyun sonuçlarını Supabase'e yazar (coin ödemesi). Dışarıda başka bir cron servisi kullanılmaz.
 - Kullanıcıya ait her şey Supabase'de durur: hesap, görünen isim, tahminler, bakiye. Tarayıcı Supabase'e doğrudan bağlanır.
 - İkisi de ücretsiz katmanda kalır. Ücretli tek seçenek (Supabase özel alan adı) kullanılmadı.
 
@@ -115,7 +115,7 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 ### Panelde yapılanlar
 
 - Cloudflare hesabında `nba-live` adlı bir Worker var, adresi `https://nba-live.shyesilbas.workers.dev`.
-- Worker GitHub reposuna bağlı (Workers Builds). Kök klasörü `cloudflare/live-relay`. Main'e her push'ta Cloudflare Worker'ı kendisi yeniden kurar. Elle `wrangler deploy` gerekmez.
+- Worker GitHub reposuna bağlı (Workers Builds). Kök klasörü `cloudflare/live-relay`. Main'e her push'ta Cloudflare Worker'ı kendisi yeniden kurar, Worker'a dokunmayan push'larda bile (2026-12-12/13'te 24 saatte 52 sürüm). Her kurulum canlı hub bağlantılarını bir kez düşürür; build watch path ile yalnızca `cloudflare/live-relay/*` değişince kurmak açık iş olarak [live_data_flow.md](live_data_flow.md) bölüm 12'de. Elle `wrangler deploy` gerekmez.
 - Ayar dosyası [`cloudflare/live-relay/wrangler.toml`](../cloudflare/live-relay/wrangler.toml): ad, giriş dosyası, `workers_dev = true`.
 - Ücretsiz katman günde 100.000 istek verir.
 - **Secret'lar:** `SUPABASE_SECRET_KEY` ve `GITHUB_DISPATCH_TOKEN`. İkisi de Worker > Settings > **Variables and secrets** bölümüne türü **Secret** seçilerek eklenir. Settings > **Build** altındaki aynı adlı bölüm yalnızca derleme sırasında kullanılır; oraya eklenen değeri çalışan Worker görmez (`/settle/status` bu durumda `missing` der).
@@ -125,13 +125,18 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 
 ### Kod: [`cloudflare/live-relay/src/index.js`](../cloudflare/live-relay/src/index.js)
 
-- Tarayıcıya iki yol cevaplanır: `/espn/scoreboard` (bir günün maçları, `?dates=YYYYMMDD`) ve `/espn/summary` (tek maçın play-by-play, kutu skoru ve kazanma olasılığı, `?event=`). Ayrıca iki durum yolu vardır: `/settle/status` ve `/dispatch/status` (secret'ları göstermeden `ok`, `missing` ya da `rejected <kod>`). Cevapları 5 dakika önbellekte tutulur: her kontrol secret'la bir Supabase ya da GitHub isteği harcar ve yoğun istek GitHub token'ının saatlik limitini bitirip zamanlayıcıyı durdurmamalıdır. Secret değiştirildikten sonra yeni durum en geç 5 dakikada görünür. Başka her yol 404 döner, yani Worker genel amaçlı bir proxy olarak kullanılamaz.
+- Cevaplanan yollar:
+  - `/espn/scoreboard` (bir günün maçları, `?dates=YYYYMMDD`) ve `/espn/summary` (tek maçın play-by-play, kutu skoru ve kazanma olasılığı, `?event=`).
+  - `/live/ws`: canlı push hub'ına WebSocket bağlantısı (aşağıda).
+  - `/img?url=`: paylaşım kartı çizilirken oyuncu fotoğrafı ve takım logosu bu yoldan alınır, çünkü tarayıcı başka sitenin görselini kanvasa CORS'suz çizemez. Yalnızca `a.espncdn.com`, `cdn.nba.com` ve `ak-static.cms.nba.com` görselleri, 7 gün önbellekle.
+  - `POST /share`, `/share/<kod>.jpg|json`, `/s/<kod>`: paylaşım linkleri (aşağıda).
+  - `/settle/status` ve `/dispatch/status`: secret'ları göstermeden `ok`, `missing` ya da `rejected <kod>`. Cevapları 5 dakika önbellekte tutulur: her kontrol secret'la bir Supabase ya da GitHub isteği harcar ve yoğun istek GitHub token'ının saatlik limitini bitirip zamanlayıcıyı durdurmamalıdır. Secret değiştirildikten sonra yeni durum en geç 5 dakikada görünür. Başka her yol 404 döner, yani Worker genel amaçlı bir proxy olarak kullanılamaz.
 - `scheduled` işleyicisi cron değerine göre ya [`settle.js`](../cloudflare/live-relay/src/settle.js) ya da [`dispatch.js`](../cloudflare/live-relay/src/dispatch.js) çalıştırır. GitHub API 5xx dönerse başlatma 3 saniye sonra bir kez daha denenir.
 - **Önbellek:** Her cevap Cloudflare'in kenar sunucusunda 3 saniye tutulur (`CACHE_SECONDS`). Maçı kaç kişi izlerse izlesin, ESPN her adres için 3 saniyede en fazla bir istek görür. Biten maç detayı `&final=1` ile istenir ve 7 gün tutulur (`FINAL_CACHE_SECONDS`); canlı yoldan ayrı önbellek kaydı kullanır; ayrıntı: [live_data_flow.md](live_data_flow.md) bölüm 8.
 - **Kim kullanabilir:** Sadece `https://nbamodel.app`, `https://www.nbamodel.app`, Pages projesinin kendi adresleri (`nbamodel.pages.dev` ve `<hash>.nbamodel.pages.dev`) ve localhost/127.0.0.1 kaynaklı tarayıcılar cevap alır. Başka bir siteden gelen istek, ESPN'e gidilmeden 403 alır; böylece başkası günlük kotayı harcayamaz. Origin başlığı olmayan istekler (curl, adresi doğrudan açmak) test için cevaplanır.
 - Cevaplara `X-Upstream-Status` başlığı eklenir; ESPN'in verdiği durum kodunu gösterir.
 - **Paylaşım linkleri ([`share.js`](../cloudflare/live-relay/src/share.js)):** Paylaşım penceresi yatay kartı JPEG olarak `POST /share`'e yükler. Kısa link yalnızca tahmin, draft, stat pick, pick'em ve takas kartlarında yapılır (`ShareModal` içindeki `SHORT_LINK_KINDS`); takım, oyuncu, maç ve karşılaştırma kartları herkese aynı görünen sayfanın kendi adresini paylaşır. Link `https://nbamodel.app/s/<kod>` olur; bu adres önizleme etiketli (Open Graph) küçük bir sayfa döndürür, bu yüzden WhatsApp, X, Telegram ve Reddit kartın görselini gösterir. Linki açan kişi kartın paylaşıldığı sayfaya `?share=<kod>` ile yönlendirilir ve uygulama "X bu kartı paylaştı" penceresini açar (`SharedCardModal`). Kartlar ikinci bir SQLite Durable Object'te (`ShareStore`) 30 gün tutulur; giriş gerekmez, ama görsel en fazla 600 KB, IP başına saatte 30 ve günde toplam 2000 paylaşım sınırı vardır (IP'ler özetlenerek saklanır). Link sitenin Pages Function'ından Worker'a gider (yukarıda "Pages Functions"). 2026-12-12/13'te kullanılan `s.nbamodel.app` adresi 2026-12-13'te kaldırıldı; o günkü birkaç test linki artık açılmaz. Cloudflare → Workers & Pages → Durable Objects listesinde `ShareStore` (bağlı Worker `nba-live`) olarak görünür.
-- **Canlı push (`/live/ws`, [`hub.js`](../cloudflare/live-relay/src/hub.js)):** Maç sayfası, fikstür listesi, Draft ve İstatistik Tahmini canlı veriyi tek bir Durable Object'ten (`LiveHub`) WebSocket ile alır; polling yalnızca yedektir. Yayınlar, mesaj biçimi, zamanlama, maliyet ve sorun giderme: [live_data_flow.md](live_data_flow.md).
+- **Canlı push (`/live/ws`, [`hub.js`](../cloudflare/live-relay/src/hub.js)):** Maç sayfası, fikstür listesi, Draft, İstatistik Tahmini ve profildeki gün pencereleri canlı veriyi tek bir Durable Object'ten (`LiveHub`) WebSocket ile alır; polling yalnızca yedektir. Yayınlar, mesaj biçimi, zamanlama, maliyet ve sorun giderme: [live_data_flow.md](live_data_flow.md).
 
 ### Frontend bağlantısı
 
@@ -140,7 +145,7 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
   - `fetchLiveScoreboard` ve `fetchLiveGame` ESPN cevabını uygulamanın tiplerine çevirir.
   - `liveOverlay`, canlı skorun kayıtlı skorun yerine ne zaman geçeceğine karar verir.
 - [`frontend/src/components/live/`](../frontend/src/components/live/):
-  - Fikstür, bugünün ve dünün bitmemiş maçlarını 5 saniyede bir sorar. Açık maç detayı 3 saniyede bir sorulur (ESPN cevabını zaten 7 saniye önbellekte tutar); o sırada liste 30 saniyede bir sorulur. Push açıksa ikisi de sorulmaz: liste ve maç detayı kendi WebSocket'ini kullanır ve bu aralıklar yalnızca bağlantı koptuğunda geçerlidir. Sekme gizliyse sorgu durur.
+  - Fikstür, gösterilen gün bugün ya da dünse ve programlanan başlama saati geçmiş bitmemiş bir maç varsa 5 saniyede bir sorar; ilk maçın saatinden önce hiç sormaz. Açık maç detayı 3 saniyede bir sorulur (ESPN cevabını zaten 7 saniye önbellekte tutar); o sırada liste 30 saniyede bir sorulur. Push açıksa ikisi de sorulmaz: liste ve maç detayı kendi WebSocket'ini kullanır ve bu aralıklar yalnızca bağlantı koptuğunda geçerlidir. Sekme gizliyse sorgu da bağlantı da durur. Tarayıcıdaki bütün aralıklar [`lib/refresh.ts`](../frontend/src/lib/refresh.ts) içindedir.
   - Canlı maç detayı (`LiveGameCardDetail`), bitmiş maçla aynı sayfayı kullanır. Sekmeler: Akış, Maç, iki takım.
 - **Yerel test:** `scripts/start_all.sh`, ESPN'i taklit eden tekrar oynatıcıyı (`scripts/ops/mock_live_espn.py`, port 8010) da başlatır. Sadece localhost'ta görünen "Mock Live" sayfası (`MockLiveTab`) bunu kullanır; Pages sitesinde bu sayfa yoktur.
 
@@ -320,25 +325,26 @@ Bir iş düşerse nasıl toparlanır:
 | Pages yayını | Cloudflare Pages yüklemesi tek denemedir. Düşerse bir sonraki snapshot çalışması (en geç saat başı ya da bir sonraki maç öncesi) siteyi defterin ya da sakatlık raporunun gerisinde görür (`site.json` içindeki `ledger_games` ve rapor özeti) ve yeni kurulum başlatır. Hata Telegram'a bildirilir. |
 | Gece morning sync | 07:45 UTC'deki yedek çalışma; site o gün kurulmadıysa kurulumu da başlatır. Hata Telegram'a bildirilir. |
 
-Beklenen kullanım 13 maçlı bir günde ~45–65 dakikadır (ayda ~1.500–2.000). Bu bir tahmindir; kesin değer yeni düzenle bir günlük ölçümle doğrulanmalıdır. En büyük belirsizlik, sakatlık durumlarının gün içinde kaç kez değiştiğidir.
+Beklenen kullanım 13 maçlı bir günde ~45–65 dakikadır (ayda ~1.500–2.000). Ölçüldü (2026-12-12/13, 24 saat, 8 maçlı gece): Pages 17 çalışma ~34 dk, snapshot 25 çalışma ~16 dk, morning sync 5 çalışma ~3 dk, toplam ~53 dk. Aynı gün koda yapılan push'lar 35 Pages çalışması (~69 dk) daha ekledi; bunlar geliştirme yapılan günlere özgüdür. En büyük belirsizlik, sakatlık durumlarının gün içinde kaç kez değiştiğidir.
 
 ## Kullanım ve Ücretsiz Plan Sınırları
 
-Her servisin panelden okunan kullanımı ve ücretsiz plan sınırı. Ölçüm: 2026-12-13 01:00 UTC (12 Aralık maç gecesi sürerken), aksi yazılmadıkça son 24 saat. Yeniden ölçmek için her satırda panel yolu var; bir değişiklik bu sayıları belirgin biçimde etkiliyorsa tablo aynı commit'te güncellenir.
+Her servisin panelden okunan kullanımı ve ücretsiz plan sınırı. Ölçüm: 2026-12-13 11:25 UTC, aksi yazılmadıkça son 24 saat (12 Aralık maç gecesinin tamamı). Yeniden ölçmek için her satırda panel yolu var; bir değişiklik bu sayıları belirgin biçimde etkiliyorsa tablo aynı commit'te güncellenir.
 
 **Cloudflare Worker `nba-live`** (Workers & Pages → nba-live → Metrics; hesap toplamı Workers & Pages ana sayfasında "Requests today"):
 
 | Ölçüm | Değer | Sınır |
 | :--- | :--- | :--- |
-| Worker çalışması | 1,27k (son 24 saat); hesapta 00:00 UTC'den beri 92 | 100.000 istek/gün |
+| Worker çalışması | 1,52k (576'sı cron; kalanı liste, bağlantı, paylaşım ve durum istekleri) | 100.000 istek/gün |
 | Hata | 0 (CPU aşımı, bellek aşımı, yakalanmamış hata dahil) | - |
-| CPU, istekler | P50 3,6 ms, P99 6,6 ms | 10 ms/çalışma |
+| CPU, bütün çalışmalar | P50 2,3 ms, P90 6,0 ms, P99 7,4 ms; "Exceeded CPU Time Limits" 0 | 10 ms/çalışma |
 | CPU, cron çalışması (Observability'de olaya tıklayınca `cpuTimeMs`) | Tek cron iken (2026-12-13 00:05-00:55 UTC, maçlar sürerken) 5-25 ms, çoğu 9-14 ms. Bölündükten sonra (01:05-01:12 UTC): zamanlayıcı 0-1 ms; sonuç işi iki canlı maçın draft satırlarını yazarken 10 ve 15 ms. Puanlar maç başına bir kez yazılınca (01:27 UTC): 6 ms | 10 ms/çalışma; aşımlarda çalışma kesilmedi (`outcome: ok`) |
-| Bellek | P99 1,7 MB | 128 MB |
-| Dışarıya istek (subrequest) | 2,66k: Supabase 2k, ESPN 939, NBA CDN 30, ESPN CDN 26, GitHub 24; hepsi 2xx | Çalışma başına 50; günlük kotaya sayılmaz |
-| Observability olayı | 336 (bugün) | 200.000/gün (0,5 GB) |
+| Bellek | P99 1,9 MB | 128 MB |
+| Dışarıya istek (subrequest) | 2,84k: neredeyse hepsi Supabase ve ESPN (panel ikisini de yuvarlayıp "2k" gösteriyor), ESPN CDN 39, NBA statik görseller 32, GitHub 30, NBA CDN 1; hepsi 2xx | Çalışma başına 50; günlük kotaya sayılmaz |
+| Observability olayı | 336 (2026-12-13 00:00-01:00 UTC) | 200.000/gün (0,5 GB) |
+| Kurulan sürüm | 52 (her push'ta bir; [live_data_flow.md](live_data_flow.md) bölüm 12) | - |
 
-- Observability'deki "Sun Dec 13 2026 01:14:48 GMT..." biçimindeki satırlar log değil, LiveHub alarmlarıdır (olay mesajı alarmın zamanı). Biri fikstür listesini açık tutarken 5 saniyede bir gelir.
+- Observability'deki "Sun Dec 13 2026 01:14:48 GMT..." biçimindeki satırlar log değil, LiveHub alarmlarıdır (olay mesajı alarmın zamanı). Sıklıkları hub'ın zamanlamasına bağlıdır (maç sürerken en sık 2 saniye; [live_data_flow.md](live_data_flow.md) bölüm 5).
 
 - **Supabase'e günde ~2.000 istek normaldir:** cron günde 288 kez çalışır ve her seferinde en az 5 küçük sorgu atar (bekleyen sonuç, son 3 günün biten maçları, iki ödül fonksiyonu, zamanlayıcının maç saatleri; ~1.440). 2026-12-13'e kadar maç gecelerinde draft ve stat pick satırları için 12 saat boyunca çalışma başına 3 sorgu daha geliyordu (~430); artık puanlar maç başına bir kez yazıldığı için bunun yerini çalışma başına 3 küçük sorgu (biten maçlar varken) ve maç başına bir yazma aldı. Supabase ücretsiz planında API istek sınırı yoktur.
 
@@ -346,14 +352,14 @@ Her servisin panelden okunan kullanımı ve ücretsiz plan sınırı. Ölçüm: 
 
 | Ölçüm | LiveHub | ShareStore | Sınır |
 | :--- | :--- | :--- | :--- |
-| İstek | 1k (670 alarm, 172 bağlantı) | 5 | 100.000/gün |
-| Faturalanan süre | 6,01 GB-sn | ~0,02 GB-sn | 13.000 GB-sn/gün |
-| CPU | P99 6,3 ms | - | - |
-| Bellek | P99 7 MB | - | 128 MB |
+| İstek | ~2k (~1,8k alarm, 210 bağlantı) | 5 | 100.000/gün |
+| Faturalanan süre | 11,51 GB-sn | ~0,02 GB-sn | 13.000 GB-sn/gün |
+| CPU | P50 1,7 ms, P99 6,5 ms | - | - |
+| Bellek | P99 10 MB | - | 128 MB |
 | Depolama | 16 KB | 168 KB | 5 GB |
-| Satır yazma/okuma | 31 / 52 | 5 / 21 | 100.000 yazma, 5 milyon okuma/gün |
+| Satır yazma/okuma | 38 / 66 | 5 / 21 (01:00 UTC ölçümü) | 100.000 yazma, 5 milyon okuma/gün |
 
-- **"Errors" sayısı (172, %17) gerçek hata değildir:** her WebSocket bağlantısı kapandığında Cloudflare onu hata sayar; hata sayısı bağlantı (HTTP) sayısıyla birebir aynıdır. "Worker threw exception", "Internal", CPU ve bellek aşımı 0.
+- **"Errors" sayısı (210, ~%10) gerçek hata değildir:** her WebSocket bağlantısı kapandığında Cloudflare onu hata sayar; hata sayısı bağlantı (HTTP) sayısıyla birebir aynıdır. "Worker threw exception", "Internal", CPU ve bellek aşımı 0.
 
 **Cloudflare Pages `nbamodel`** ([limitler](https://developers.cloudflare.com/pages/platform/limits/)):
 
@@ -369,8 +375,8 @@ Her servisin panelden okunan kullanımı ve ücretsiz plan sınırı. Ölçüm: 
 | Ölçüm | Değer | Sınır |
 | :--- | :--- | :--- |
 | Veritabanı boyutu | 27 MB | 500 MB |
-| Giden veri (egress) | 0,016 GB | 5 GB/ay |
-| Log kaydı | 0,014 GB (günde ~6 MB'a kadar) | 1 GB/ay (ücretlendirme 2027 başında) |
+| Giden veri (egress) | 0,019 GB | 5 GB/ay |
+| Log kaydı | 0,015 GB (günde ~6 MB'a kadar) | 1 GB/ay (ücretlendirme 2027 başında) |
 | Aylık aktif kullanıcı | 1 | 50.000 |
 | Storage, Realtime, Edge Functions | 0 | - |
 | Duraklatma | 7 gün istek gelmezse proje durur; Worker 5 dakikada bir sorguladığı için olmaz | - |
@@ -381,16 +387,16 @@ Her servisin panelden okunan kullanımı ve ücretsiz plan sınırı. Ölçüm: 
   - "Leaked Password Protection kapalı": sitede şifreyle giriş yok (Google ve e-posta linki).
   - Performans: `favorites` erişim kuralları `auth.uid()`'yi satır başına okuyor; tablo çok küçük, fark edilmez. Temizlemek istenirse kurallarda `(select auth.uid())` kullanan küçük bir migration yeter.
 
-**GitHub Actions** (repo herkese açık; dakikalar ücretsiz ve sınırsız). Son 7 gün:
+**GitHub Actions** (repo herkese açık; dakikalar ücretsiz ve sınırsız). Son 7 gün (2026-12-06/13; 2026-12-10'daki zamanlayıcı değişikliğinden önceki günler dahil):
 
 | Ölçüm | Değer | Sınır |
 | :--- | :--- | :--- |
-| `pages.yml` | 278 çalışma, ~710 dakika, 2 hata (ikisi de 2026-12-13'te düzeltildi) | - |
-| `snapshot.yml` | 300'ü aşkın çalışma, 0 hata | - |
-| `morning-sync.yml` | 30 çalışma, 0 hata | - |
+| `pages.yml` | 275 çalışma, ~590 dakika, 2 hata (ikisi de 2026-12-13'te düzeltildi) | - |
+| `snapshot.yml` | 665 çalışma, ~430 dakika; hata yok (1 iptal, 1 başlatılamadı) | - |
+| `morning-sync.yml` | 30 çalışma, ~21 dakika, 0 hata | - |
 | Actions önbelleği | 385 MB (5 kayıt; 7 gün kullanılmayan silinir) | 10 GB |
-| Artifact'ler | 828 MB, hepsi eski GitHub Pages yükleri; 1 günlük saklama, 2026-12-14'e kadar kendiliğinden silinir | Herkese açık repoda ücretsiz |
-| `demo-data` release | 56 MB (`static-api.tar.gz` 29 MB, `stores-closed.tar.gz` 27 MB) | Dosya başına 2 GB |
+| Artifact'ler | 25 kayıt, 748 MB, hepsi eski GitHub Pages yükleri; 1 günlük saklama, sonuncusu 2026-12-13 21:34 UTC'de kendiliğinden silinir; yenisi oluşmaz | Herkese açık repoda ücretsiz |
+| `demo-data` release | 59 MB (`static-api.tar.gz` 31 MB, `stores-closed.tar.gz` 29 MB) | Dosya başına 2 GB |
 
 ## Bilinen Sınırlar
 

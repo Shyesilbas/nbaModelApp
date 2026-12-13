@@ -12,14 +12,15 @@
 // - Clients that connect without `v=2` (pages still running the code from before patches) get the
 //   older "delta" message instead (`legacyMessage`); drop it once no such page can be open.
 // - Each game is checked as often as it can change (`delayFor`): every 2 s in play, every 10 s in the
-//   short breaks, not at all for the first 10 minutes of halftime (it lasts 15), every 30 s before
+//   short breaks, not at all for the first 13 minutes of halftime (it lasts 15), every 30 s before
 //   tip-off and after the final. The alarm sleeps until the next game is due or a heartbeat is.
 // - The fixture list subscribes to a day's scoreboard the same way (`?board=YYYYMMDD&v=2`, tag
 //   `sb:YYYYMMDD`): fetched once for every viewer, trimmed to what the list reads, every 5 s while a
-//   game is on, 10 s when one is about to start, 60 s otherwise.
-// - Draft and StatPick subscribe to a day's box scores (`?box=YYYYMMDD&v=2`, tag `bx:YYYYMMDD`): every
-//   game of the day that has tipped off, cut to header and player stat rows, refetched every 15 s
-//   while a game is on (a finished game is not fetched again), 60 s otherwise.
+//   game is on, 30 s once a tip-off time has passed and that game has not started yet (NBA games tip a
+//   few minutes late), 60 s otherwise.
+// - Draft, StatPick and the profile day windows subscribe to a day's box scores (`?box=YYYYMMDD&v=2`,
+//   tag `bx:YYYYMMDD`): every game of the day that has tipped off, cut to header and player stat rows,
+//   refetched every 15 s while a game is on (a finished game is not fetched again), 60 s otherwise.
 // - Cloudflare evicts the object from memory when it idles for a few seconds (sockets stay open).
 //   Before a wait of SNAPSHOT_MIN_MS or more the latest copy and its sequence number go to storage, so
 //   the next check still sends a small patch instead of the whole feed to every page.
@@ -32,9 +33,13 @@ const BREAK_POLL_MS = 10_000;
 const HALFTIME_QUIET_MS = 13 * 60_000;
 /** Pre-game and finished games change rarely. */
 const IDLE_POLL_MS = 30_000;
-/** Scoreboard while a game is on, while one is due within BOARD_SOON_MS, and otherwise. */
+/**
+ * Scoreboard while a game is on, while a game is past its tip-off time but not started (same pace as
+ * the heartbeat, so it adds no alarms), and otherwise. The list only subscribes once a tip-off time
+ * has passed, so nothing earlier is needed.
+ */
 const BOARD_LIVE_MS = 5_000;
-const BOARD_SOON_MS = 10_000;
+const BOARD_DUE_MS = 30_000;
 const BOARD_IDLE_MS = 60_000;
 const BOARD_PREFIX = "sb:";
 const BOX_PREFIX = "bx:";
@@ -164,10 +169,10 @@ function delayFor(entry, now) {
   if (entry.board) {
     const events = entry.game.events ?? [];
     if (events.some((e) => e.status?.type?.state === "in")) return BOARD_LIVE_MS;
-    const soon = events.some(
-      (e) => e.status?.type?.state === "pre" && Date.parse(e.competitions?.[0]?.date ?? "") <= now + 15 * 60_000,
+    const due = events.some(
+      (e) => e.status?.type?.state === "pre" && Date.parse(e.competitions?.[0]?.date ?? "") <= now,
     );
-    return soon ? BOARD_SOON_MS : BOARD_IDLE_MS;
+    return due ? BOARD_DUE_MS : BOARD_IDLE_MS;
   }
   const { state, name } = statusOf(entry.game);
   if (state !== "in") return IDLE_POLL_MS;
