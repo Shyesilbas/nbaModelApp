@@ -1,6 +1,6 @@
 /**
- * Short share links (https://s.nbamodel.app/<id>) served by the relay Worker
- * (`cloudflare/live-relay/src/share.js`). The landscape card goes up as a JPEG with its title and
+ * Short share links (https://nbamodel.app/s/<id>, a Pages Function in `frontend/functions/` that passes
+ * the request to the relay Worker, `cloudflare/live-relay/src/share.js`). The landscape card goes up as a JPEG with its title and
  * text; the link shows that card as the preview on WhatsApp, X, Telegram and Reddit, and opens the
  * app page it came from with `?share=<id>`, where the shared card window appears.
  * `VITE_SHARE_BASE_URL` points it at a local Worker (`wrangler dev`) for testing.

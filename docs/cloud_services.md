@@ -32,7 +32,7 @@ Adresler:
 | :--- | :--- | :--- |
 | `https://nbamodel.app` | Site | Cloudflare Pages projesi `nbamodel` |
 | `https://www.nbamodel.app` | 301 ile `https://nbamodel.app`'e yönlenir (yol ve sorgu korunur) | Cloudflare Redirect Rule |
-| `https://s.nbamodel.app/<kod>` | Paylaşım linki önizlemesi | Worker `nba-live` (Custom Domain) |
+| `https://nbamodel.app/s/<kod>` | Paylaşım linki önizlemesi (tahmin, draft, stat pick, pick'em, takas kartları) | Pages Function (`frontend/functions/s/`), Worker `nba-live`'a iletir |
 | `https://nba-live.shyesilbas.workers.dev` | Canlı skor relay'i, canlı push hub'ı, paylaşım API'si | Worker `nba-live` |
 | `https://nbamodel.pages.dev` | Pages projesinin kendi adresi; kullanılmaz | Cloudflare Pages |
 | `https://ajxbgonnqdthlfuvaecq.supabase.co` | Giriş ve oyun veritabanı | Supabase |
@@ -49,13 +49,12 @@ Adresler:
 
 - **Kayıt firması:** `nbamodel.app` name.com'da kayıtlı; 2026-12-10'da GitHub Student Pack ile ilk yılı ücretsiz alındı. Yenileme 2027 sonunda. Yeni kayıtlar 60 gün başka firmaya taşınamaz. Yenilemeden önce name.com'un `.app` fiyatı Cloudflare Registrar'ınkiyle (maliyet fiyatı) karşılaştırılmalı; Cloudflare'e transfer süreye 1 yıl ekler ve yenileme yerine geçer.
 - **DNS Cloudflare'de (2026-12-12'den beri):** name.com'da nameserver'lar `donovan.ns.cloudflare.com` ve `sofia.ns.cloudflare.com` yapıldı. DNSSEC kapalı (name.com'da DS kaydı yok). Cloudflare'de alan adı ücretsiz planda; kurulumdaki "Share site and page insights" seçeneği kapatıldı.
-- **Kayıtlar** (Cloudflare → nbamodel.app → DNS → Records); üçü de proxy'li (turuncu bulut):
+- **Kayıtlar** (Cloudflare → nbamodel.app → DNS → Records); ikisi de proxy'li (turuncu bulut):
 
 | Ad | Tür | Hedef | Nasıl oluştu |
 | :--- | :--- | :--- | :--- |
 | `nbamodel.app` | CNAME | `nbamodel.pages.dev` | Pages → Custom domains'e eklenince Cloudflare kendisi yazdı; eski 4 GitHub A kaydının yerine geçti |
 | `www` | CNAME | `nbamodel.pages.dev` | Aynı şekilde; eski `shyesilbas.github.io` CNAME'inin yerine geçti |
-| `s` | Worker | `nba-live` | Worker → Domains → Add Domain; `wrangler.toml` içindeki `routes` ile de tanımlı |
 
 - **Yönlendirme kuralı:** Rules → Redirect Rules → "Redirect from WWW to root [Template]": `https://www.*` → `https://${1}`, 301, sorgu dizesi korunur (`?gameId=...` linkleri bozulmasın). Ücretsiz planda 10 kuraldan 1'i kullanılıyor.
 - **SSL:** Cloudflare kendisi sertifika verir ve yeniler; elle bir ayar yok.
@@ -75,6 +74,12 @@ Adresler:
 - **Önbellek:** [`frontend/public/_headers`](../frontend/public/_headers) derlenmiş kod dosyalarını (`/assets/*`, adları içerik özetli) bir yıl önbelleğe aldırır. Diğer her dosya (sayfa, JSON) `max-age=0, must-revalidate` ile gelir; frontend de `cache: "no-cache"` ile ETag'e göre tazeler, böylece yeni bir tahmin yayınlandığı anda görünür.
 - **404:** [`frontend/public/404.html`](../frontend/public/404.html) olmasa Pages olmayan her adrese ana sayfayı 200 ile döndürür ve uygulama eksik veri yerine JSON hatası görür. Dosya varken olmayan dosya 404 döner ve uygulama "Bu veri demo sürümünde yok" der. Uygulamanın yolları sorgu parametresiyle çalıştığı için başka yönlendirme gerekmez.
 - **pages.dev erişimi:** Türkiye'deki bazı internet sağlayıcıları `*.pages.dev` adreslerini engelliyor (bağlantı TLS'de zaman aşımına uğrar). Site `nbamodel.app` üzerinden açıldığı için kullanıcılar etkilenmez; yayın adresini (`<hash>.nbamodel.pages.dev`) test için açmak gerekirse geçici bir alt alan adı (ör. `preview.nbamodel.app`) Custom domains'e eklenip iş bitince kaldırılır.
+
+### Pages Functions (paylaşım linkleri)
+
+- `frontend/functions/` içindeki iki dosya `wrangler pages deploy` ile birlikte yüklenir (Actions adımı `frontend/` klasöründe çalıştığı için onları kendisi bulur): `s/[id].js` `nbamodel.app/s/<kod>` isteğini, `share/[file].js` `nbamodel.app/share/<kod>.jpg` ve `.json` isteklerini Worker'ın (`https://nba-live.shyesilbas.workers.dev`) aynı yollarına iletir. Pages yalnızca bu iki yol için kod çalıştırır; diğer her dosya statik kalır.
+- Her çağrı Workers ücretsiz kotasından sayılır (günde 100.000 istek, Worker ile ortak).
+- Yerelde deneme: `cd frontend && npx wrangler pages dev dist` (canlı Worker'a gider).
 
 ### Kapanmış sezon paketleri
 
@@ -125,7 +130,7 @@ ESPN'in herkese açık JSON API'si (`site.api.espn.com`) tarayıcıdan gelen ist
 - **Önbellek:** Her cevap Cloudflare'in kenar sunucusunda 3 saniye tutulur (`CACHE_SECONDS`). Maçı kaç kişi izlerse izlesin, ESPN her adres için 3 saniyede en fazla bir istek görür. Biten maç detayı `&final=1` ile istenir ve 7 gün tutulur (`FINAL_CACHE_SECONDS`); canlı yoldan ayrı önbellek kaydı kullanır; ayrıntı: [live_data_flow.md](live_data_flow.md) bölüm 8.
 - **Kim kullanabilir:** Sadece `https://nbamodel.app`, `https://www.nbamodel.app`, Pages projesinin kendi adresleri (`nbamodel.pages.dev` ve `<hash>.nbamodel.pages.dev`) ve localhost/127.0.0.1 kaynaklı tarayıcılar cevap alır. Başka bir siteden gelen istek, ESPN'e gidilmeden 403 alır; böylece başkası günlük kotayı harcayamaz. Origin başlığı olmayan istekler (curl, adresi doğrudan açmak) test için cevaplanır.
 - Cevaplara `X-Upstream-Status` başlığı eklenir; ESPN'in verdiği durum kodunu gösterir.
-- **Paylaşım linkleri ([`share.js`](../cloudflare/live-relay/src/share.js)):** Paylaşım penceresi yatay kartı JPEG olarak `POST /share`'e yükler. Link `https://s.nbamodel.app/<kod>` olur; bu adres önizleme etiketli (Open Graph) küçük bir sayfa döndürür, bu yüzden WhatsApp, X, Telegram ve Reddit kartın görselini gösterir. Linki açan kişi kartın paylaşıldığı sayfaya `?share=<kod>` ile yönlendirilir ve uygulama "X bu kartı paylaştı" penceresini açar (`SharedCardModal`). Kartlar ikinci bir SQLite Durable Object'te (`ShareStore`) 30 gün tutulur; giriş gerekmez, ama görsel en fazla 600 KB, IP başına saatte 30 ve günde toplam 2000 paylaşım sınırı vardır (IP'ler özetlenerek saklanır). `s.nbamodel.app` Worker'a Custom Domain olarak bağlıdır (Worker → Domains ve `wrangler.toml` içindeki `routes`); DNS ayrıntısı yukarıda, "Alan adı ve DNS" bölümünde. Cloudflare → Workers & Pages → Durable Objects listesinde `ShareStore` (bağlı Worker `nba-live`) olarak görünür.
+- **Paylaşım linkleri ([`share.js`](../cloudflare/live-relay/src/share.js)):** Paylaşım penceresi yatay kartı JPEG olarak `POST /share`'e yükler. Kısa link yalnızca tahmin, draft, stat pick, pick'em ve takas kartlarında yapılır (`ShareModal` içindeki `SHORT_LINK_KINDS`); takım, oyuncu, maç ve karşılaştırma kartları herkese aynı görünen sayfanın kendi adresini paylaşır. Link `https://nbamodel.app/s/<kod>` olur; bu adres önizleme etiketli (Open Graph) küçük bir sayfa döndürür, bu yüzden WhatsApp, X, Telegram ve Reddit kartın görselini gösterir. Linki açan kişi kartın paylaşıldığı sayfaya `?share=<kod>` ile yönlendirilir ve uygulama "X bu kartı paylaştı" penceresini açar (`SharedCardModal`). Kartlar ikinci bir SQLite Durable Object'te (`ShareStore`) 30 gün tutulur; giriş gerekmez, ama görsel en fazla 600 KB, IP başına saatte 30 ve günde toplam 2000 paylaşım sınırı vardır (IP'ler özetlenerek saklanır). Link sitenin Pages Function'ından Worker'a gider (yukarıda "Pages Functions"). 2026-12-12/13'te kullanılan `s.nbamodel.app` adresi 2026-12-13'te kaldırıldı; o günkü birkaç test linki artık açılmaz. Cloudflare → Workers & Pages → Durable Objects listesinde `ShareStore` (bağlı Worker `nba-live`) olarak görünür.
 - **Canlı push (`/live/ws`, [`hub.js`](../cloudflare/live-relay/src/hub.js)):** Maç sayfası, fikstür listesi, Draft ve İstatistik Tahmini canlı veriyi tek bir Durable Object'ten (`LiveHub`) WebSocket ile alır; polling yalnızca yedektir. Yayınlar, mesaj biçimi, zamanlama, maliyet ve sorun giderme: [live_data_flow.md](live_data_flow.md).
 
 ### Frontend bağlantısı

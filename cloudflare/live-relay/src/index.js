@@ -56,7 +56,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { headers });
 
     const url = new URL(request.url);
-    // Share links (share.js): POST /share stores a card, /s/<id> and s.nbamodel.app/<id> show it.
+    // Share links (share.js): POST /share stores a card, /s/<id> shows it (nbamodel.app/s/<id> reaches it through the site's Pages Function).
     const shared = await handleShare(request, env, url, headers);
     if (shared) return shared;
     if (request.method !== "GET") return new Response("Method not allowed", { status: 405, headers });

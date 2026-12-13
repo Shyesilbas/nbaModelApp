@@ -38,6 +38,11 @@ function triggerDownload(blob: Blob, filename: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Cards whose page shows the same thing to everyone (a team, player, game or comparison) share the page
+// address itself. Short links with a stored card image (nbamodel.app/s/<id>) are only for cards that
+// capture a moment or a person's own choices: a prediction, a draft, stat picks, pick'em, a trade.
+const SHORT_LINK_KINDS = new Set<ShareCardPayload["kind"]>(["model-prediction", "draft", "stat-pick", "pickem", "trade"]);
+
 /** Previewable PNG share card modal supporting X, Instagram, Reddit, WhatsApp, copy, and download. */
 export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
   const { language } = useLanguage();
@@ -113,8 +118,10 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
   const [linkPending, setLinkPending] = useState(false);
   const linkJob = useRef<{ key: string; promise: Promise<string> } | null>(null);
 
+  const shortLink = cardPayload ? SHORT_LINK_KINDS.has(cardPayload.kind) : false;
   const ensureLink = (): Promise<string> => {
     if (!cardPayload || !meta || !linkKey) return Promise.reject(new ShareLinkError("other"));
+    if (!shortLink) return Promise.resolve(meta.url);
     if (link?.key === linkKey) return Promise.resolve(link.url);
     if (linkJob.current?.key === linkKey) return linkJob.current.promise;
     const key = linkKey;
@@ -181,7 +188,8 @@ export function ShareModal({ isOpen, onClose, payload }: ShareModalProps) {
 
   const handleCopyLink = async () => {
     if (!meta) return;
-    const done = () => flash(tr ? "Kısa link kopyalandı." : "Short link copied.");
+    const done = () =>
+      flash(shortLink ? (tr ? "Kısa link kopyalandı." : "Short link copied.") : tr ? "Link kopyalandı." : "Link copied.");
     // Safari keeps the click's permission only if the clipboard write starts now, with the link still on its way.
     if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
       try {

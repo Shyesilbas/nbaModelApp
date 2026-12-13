@@ -1,9 +1,10 @@
-// Share links: a card from the app's share window becomes https://s.nbamodel.app/<id>.
+// Share links: a card from the app's share window becomes https://nbamodel.app/s/<id>. The site's Pages
+// Functions (frontend/functions/s and frontend/functions/share) pass /s/<id> and /share/* on to this Worker.
 //
 // POST /share            multipart form: image (JPEG of the landscape card), title, text, kind,
 //                        sharer (display name or empty), page (the app page the card came from).
 //                        Answers {id, url}.
-// GET  /s/<id>           (or /<id> on s.nbamodel.app) a small HTML page with Open Graph tags, so
+// GET  /s/<id>           a small HTML page with Open Graph tags, so
 //                        WhatsApp, X, Telegram and Reddit show the card; browsers are sent on to the
 //                        app page with ?share=<id>, where the app opens the shared card.
 // GET  /share/<id>.json  the card's title, text, sharer and image URL for that window.
@@ -14,7 +15,7 @@
 // and every share is deleted after KEEP_DAYS. One SQLite-backed Durable Object holds them all.
 import { DurableObject } from "cloudflare:workers";
 
-export const SHARE_HOST = "s.nbamodel.app";
+const PUBLIC_ORIGIN = "https://nbamodel.app";
 const APP_URL = "https://nbamodel.app/";
 const APP_PAGES = [/^https:\/\/nbamodel\.app\//, /^https:\/\/www\.nbamodel\.app\//, /^https:\/\/([a-z0-9-]+\.)?nbamodel\.pages\.dev\//];
 const MAX_IMAGE_BYTES = 600_000;
@@ -46,12 +47,10 @@ async function hashIp(ip) {
 
 const isLocal = (url) => url.hostname === "localhost" || url.hostname === "127.0.0.1";
 
-/** Where links and images point: always the short host, whichever address the app posted to (local runs keep their own). */
-const publicOrigin = (url) => (isLocal(url) ? url.origin : `https://${SHARE_HOST}`);
+/** Where links and images point: always the site, whichever address the app posted to (local runs keep their own). */
+const publicOrigin = (url) => (isLocal(url) ? url.origin : PUBLIC_ORIGIN);
 
-function shareUrl(requestUrl, id) {
-  return isLocal(requestUrl) ? `${requestUrl.origin}/s/${id}` : `https://${SHARE_HOST}/${id}`;
-}
+const shareUrl = (requestUrl, id) => `${publicOrigin(requestUrl)}/s/${id}`;
 
 const store = (env) => env.SHARE_STORE.get(env.SHARE_STORE.idFromName("shares"));
 
@@ -169,7 +168,6 @@ function previewPage(url, id, meta) {
 
 /** Handles the share paths; returns null for any other request. */
 export async function handleShare(request, env, url, headers) {
-  const onShareHost = url.hostname === SHARE_HOST;
   if (url.pathname === "/share" && request.method === "POST") return createShare(request, env, headers);
   if (request.method !== "GET") return null;
 
@@ -198,7 +196,7 @@ export async function handleShare(request, env, url, headers) {
     return res;
   }
 
-  const page = onShareHost ? url.pathname.match(/^\/([0-9A-Za-z]{8})\/?$/) : url.pathname.match(/^\/s\/([0-9A-Za-z]{8})\/?$/);
+  const page = url.pathname.match(/^\/s\/([0-9A-Za-z]{8})\/?$/);
   if (page && ID_RE.test(page[1])) {
     const meta = await store(env).meta(page[1]);
     if (!meta) return Response.redirect(APP_URL, 302);
@@ -206,7 +204,5 @@ export async function handleShare(request, env, url, headers) {
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" },
     });
   }
-  // The short host serves nothing else: its bare address and unknown paths go to the app.
-  if (onShareHost) return Response.redirect(APP_URL, 302);
   return null;
 }
