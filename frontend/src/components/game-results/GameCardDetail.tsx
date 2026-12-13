@@ -51,8 +51,6 @@ import { currentRun } from "../live/liveStats";
 export interface LiveDetailState {
   game: LiveGameDetail;
   freshIds: Set<string>;
-  /** Shown under the hero's top bar, e.g. how often it refreshes or that it is the test feed. */
-  note: string;
 }
 
 export interface GameCardDetailProps {
@@ -640,7 +638,6 @@ export function GameCardDetail({
             )}
           </div>
           <div className="flex items-center gap-2">
-            {live && <span className="text-xs text-text-tertiary">{live.note}</span>}
             {(isCompleted || isLive) && (
               <ShareButton
                 className="h-7 px-2.5 text-xs"

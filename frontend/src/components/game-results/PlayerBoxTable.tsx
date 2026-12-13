@@ -5,8 +5,9 @@ import type { PlayerBoxScore } from "./types";
 import { fmtInt, fmtPct, parseMinutes } from "./utils";
 import { updateUrlRoute } from "../../lib/router";
 import { useLanguage } from "../../context/useLanguage";
+import { boxFantasyPoints } from "../../lib/fantasyPoints";
 
-type SortKey = "Player" | "MIN" | "PTS" | "REB" | "AST" | "STL" | "BLK" | "TOV" | "+/-" | "FG" | "3P" | "FT";
+type SortKey = "Player" | "MIN" | "PTS" | "REB" | "AST" | "STL" | "BLK" | "TOV" | "+/-" | "FG" | "3P" | "FT" | "FP";
 
 const STAT_COLUMNS: { key: SortKey; label: string; hideOnMobile?: boolean }[] = [
   { key: "MIN", label: "MIN", hideOnMobile: true },
@@ -20,6 +21,7 @@ const STAT_COLUMNS: { key: SortKey; label: string; hideOnMobile?: boolean }[] = 
   { key: "FG", label: "FG" },
   { key: "3P", label: "3P", hideOnMobile: true },
   { key: "FT", label: "FT", hideOnMobile: true },
+  { key: "FP", label: "FP" },
 ];
 
 const mobileHide = (hide?: boolean) => (hide ? "hidden sm:table-cell" : "");
@@ -38,6 +40,8 @@ const sortValue = (p: PlayerBoxScore, key: SortKey): number | string => {
       return p.FG3M ?? 0;
     case "FT":
       return p.FTM ?? 0;
+    case "FP":
+      return boxFantasyPoints(p) ?? -999;
     default:
       return Number(p[key as keyof PlayerBoxScore]) || 0;
   }
@@ -117,6 +121,8 @@ export function PlayerBoxTable({
   const maxAst = maxOf("AST");
   const maxStl = maxOf("STL");
   const maxBlk = maxOf("BLK");
+  const maxFp = Math.max(0, ...played.map((p) => boxFantasyPoints(p) ?? 0));
+  const totalFp = played.reduce((a, p) => a + (boxFantasyPoints(p) ?? 0), 0);
 
   const lead = (v: number | null | undefined, max: number) =>
     v != null && v === max && max > 0 ? "font-semibold text-text-primary" : "text-text-secondary";
@@ -132,6 +138,7 @@ export function PlayerBoxTable({
   const renderRow = (p: PlayerBoxScore) => {
     const pm = p.PLUS_MINUS ?? null;
     const pMin = parseMinutes(p.MIN);
+    const fp = boxFantasyPoints(p);
     return (
       <tr key={p.PLAYER_ID} className="group transition-colors hover:bg-background-tertiary">
         <td className="sticky left-0 z-sticky bg-background-primary px-1.5 py-2 sm:px-2 transition-colors group-hover:bg-background-tertiary sm:px-3">
@@ -182,6 +189,9 @@ export function PlayerBoxTable({
         <td className="hidden whitespace-nowrap px-1.5 py-2 sm:px-2 text-right text-xs tabular-nums sm:table-cell">
           {shotCell(p.FTM, p.FTA, p.FT_PCT)}
         </td>
+        <td className={`px-1.5 py-2 sm:px-2 text-right text-xs tabular-nums ${lead(fp, maxFp)}`}>
+          {fp == null ? "-" : fp}
+        </td>
       </tr>
     );
   };
@@ -203,7 +213,12 @@ export function PlayerBoxTable({
   );
 
   return (
-    <div className="overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm">
+    <div
+      tabIndex={0}
+      role="region"
+      aria-label={tr ? "Oyuncu istatistikleri" : "Player box score"}
+      className="overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus"
+    >
       <table className="w-full text-xs">
         <thead>
           <tr className="border-b border-border bg-background-tertiary">
@@ -289,6 +304,7 @@ export function PlayerBoxTable({
               <td className="hidden whitespace-nowrap px-1.5 py-2.5 sm:px-2 text-right text-xs font-medium tabular-nums text-text-secondary sm:table-cell">
                 {sum("FTM")}/{sum("FTA")}
               </td>
+              {total(totalFp)}
             </tr>
             {inactive.length > 0 && (
               <tr className="border-t border-border-light">

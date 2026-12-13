@@ -8,6 +8,7 @@ import {
   type QuarterStatLine,
 } from "./quarters";
 import { useLanguage } from "../../context/useLanguage";
+import { calcFantasyPoints } from "../../lib/fantasyPoints";
 
 export function PeriodTabs({
   periods,
@@ -78,6 +79,7 @@ export function QuarterPlayerTable({
             {["FG", "3P", "FT", "STL", "BLK", "TOV", "PF"].map((h) => (
               <th key={h} className="px-2 py-2 text-right font-normal text-text-muted">{h}</th>
             ))}
+            <th className="px-2 py-2 text-right font-medium text-text-primary">FP</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border-light">
@@ -107,6 +109,7 @@ export function QuarterPlayerTable({
               <td className="px-2 py-2 text-right tabular-nums text-text-muted">{s.blk}</td>
               <td className="px-2 py-2 text-right tabular-nums text-text-muted">{s.tov}</td>
               <td className="px-2 py-2 text-right tabular-nums text-text-muted">{s.pf}</td>
+              <td className="px-2 py-2 text-right font-medium tabular-nums text-text-primary">{calcFantasyPoints(s)}</td>
             </tr>
           ))}
         </tbody>
@@ -140,6 +143,7 @@ export function PlayerQuarterTable({ data, playerId }: { data: GameQuarters; pla
             {["FG", "3P", "FT", "STL", "BLK", "TOV", "PF"].map((h) => (
               <th key={h} className="px-2 py-2 text-right font-normal text-text-muted">{h}</th>
             ))}
+            <th className="px-2 py-2 text-right font-medium text-text-primary">FP</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border-light">
@@ -159,6 +163,7 @@ export function PlayerQuarterTable({ data, playerId }: { data: GameQuarters; pla
               <td className="px-2 py-2 text-right tabular-nums text-text-muted">{s.blk}</td>
               <td className="px-2 py-2 text-right tabular-nums text-text-muted">{s.tov}</td>
               <td className="px-2 py-2 text-right tabular-nums text-text-muted">{s.pf}</td>
+              <td className="px-2 py-2 text-right font-medium tabular-nums text-text-primary">{calcFantasyPoints(s)}</td>
             </tr>
           ))}
         </tbody>

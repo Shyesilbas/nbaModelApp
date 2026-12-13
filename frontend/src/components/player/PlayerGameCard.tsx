@@ -6,6 +6,7 @@ import { PlayerQuarterTable } from "../game-results/QuarterBreakdown";
 import { useGameQuarters } from "../game-results/quarters";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../../lib/nbaTeams";
 import { useLanguage } from "../../context/useLanguage";
+import { boxFantasyPoints } from "../../lib/fantasyPoints";
 
 export interface PlayerGameInfo {
   GAME_ID: string;
@@ -65,6 +66,7 @@ export default function PlayerGameCard({
   const result = game.WL === "W" ? (tr ? "Galibiyet" : "Win") : game.WL === "L" ? (tr ? "Mağlubiyet" : "Loss") : "";
   const resultTone = game.WL === "W" ? "text-status-success-text" : game.WL === "L" ? "text-status-error-text" : "text-text-muted";
 
+  const fp = boxFantasyPoints(game);
   const line = [
     { k: "MIN", v: game.MIN != null ? Math.round(game.MIN) : "—" },
     { k: "PTS", v: game.PTS ?? "—", strong: true },
@@ -74,6 +76,7 @@ export default function PlayerGameCard({
     { k: "3P", v: shots(game.FG3M, game.FG3A) },
     { k: "FT", v: shots(game.FTM, game.FTA) },
     { k: "+/-", v: game.PLUS_MINUS != null ? `${game.PLUS_MINUS > 0 ? "+" : ""}${game.PLUS_MINUS}` : "—" },
+    { k: "FP", v: fp ?? "—", accent: true },
   ];
 
   return (
@@ -109,11 +112,19 @@ export default function PlayerGameCard({
           <p className="text-sm text-text-secondary">{tr ? "Bu maçta oynamadı." : "Did not play in this game."}</p>
         ) : (
           <>
-            <dl className="grid grid-cols-4 gap-x-4 gap-y-3 sm:grid-cols-8">
+            <dl className="grid grid-cols-3 gap-x-4 gap-y-3 sm:grid-cols-9">
               {line.map((s) => (
                 <div key={s.k}>
                   <dt className="text-xs text-text-muted">{s.k}</dt>
-                  <dd className={`tabular-nums text-text-primary ${s.strong ? "text-lg font-semibold" : "text-sm"}`}>
+                  <dd
+                    className={`tabular-nums ${
+                      s.strong
+                        ? "text-lg font-semibold text-text-primary"
+                        : s.accent
+                          ? "text-sm font-semibold text-accent-blue"
+                          : "text-sm text-text-primary"
+                    }`}
+                  >
                     {s.v}
                   </dd>
                 </div>

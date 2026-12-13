@@ -1,5 +1,6 @@
 import { fetchLiveGame, fetchLiveScoreboard, matchupKey, type LiveGameDetail } from "../../api/liveGame";
 import { scoreKey, type DraftGame, type PoolPlayer, type ScoreMap } from "../../api/draft";
+import { calcFantasyPoints } from "../../lib/fantasyPoints";
 
 /**
  * Live fantasy points in the browser, from the same ESPN box score the server settles from
@@ -25,10 +26,19 @@ export function espnFantasyPoints(stats: Record<string, string> | null): number 
   const [fgm, fga] = split(stats.FG);
   const [fg3m] = split(stats["3PT"]);
   const [ftm, fta] = split(stats.FT);
-  return (
-    num(stats.PTS) + fg3m + 2 * fgm - fga + ftm - fta + num(stats.REB) + 2 * num(stats.AST) +
-    4 * num(stats.STL) + 4 * num(stats.BLK) - 2 * num(stats.TO)
-  );
+  return calcFantasyPoints({
+    pts: num(stats.PTS),
+    fgm,
+    fga,
+    fg3m,
+    ftm,
+    fta,
+    reb: num(stats.REB),
+    ast: num(stats.AST),
+    stl: num(stats.STL),
+    blk: num(stats.BLK),
+    tov: num(stats.TO),
+  });
 }
 
 const SUFFIXES = new Set(["jr", "sr", "ii", "iii", "iv"]);

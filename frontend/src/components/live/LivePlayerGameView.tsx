@@ -7,6 +7,7 @@ import { useLanguage } from "../../context/useLanguage";
 import type { LiveAthlete, LiveGameDetail } from "../../api/liveGame";
 import { getTeamShortName } from "../../lib/nbaTeams";
 import { updateUrlRoute } from "../../lib/router";
+import { calcFantasyPoints } from "../../lib/fantasyPoints";
 import type { FeedEntry } from "./feed";
 import {
   computeLivePlayerStats,
@@ -190,6 +191,19 @@ export function LivePlayerGameView({
   const reb = counts.oreb + counts.dreb;
   const fg2m = counts.fgm - counts.fg3m;
   const fg2a = counts.fga - counts.fg3a;
+  const fantasyPoints = calcFantasyPoints({
+    pts: counts.pts,
+    fgm: counts.fgm,
+    fga: counts.fga,
+    fg3m: counts.fg3m,
+    ftm: counts.ftm,
+    fta: counts.fta,
+    reb,
+    ast: counts.ast,
+    stl: counts.stl,
+    blk: counts.blk,
+    tov: counts.tov,
+  });
 
   const teamName = (teamId: string | null) => {
     const t = teamId === game.home.id ? game.home : teamId === game.away.id ? game.away : null;
@@ -224,7 +238,7 @@ export function LivePlayerGameView({
     { label: "AST", value: String(counts.ast), accent: false },
   ];
 
-  const secondaryStats: { label: string; value: string; tone?: "success" | "error" }[] = [
+  const secondaryStats: { label: string; value: string; tone?: "success" | "error" | "accent" }[] = [
     { label: tr ? "DK" : "MIN", value: stats.minutesDisplay },
     { label: "FG", value: `${counts.fgm}/${counts.fga}` },
     { label: "3P", value: `${counts.fg3m}/${counts.fg3a}` },
@@ -242,6 +256,7 @@ export function LivePlayerGameView({
             ? "success"
             : "error",
     },
+    { label: "FP", value: String(fantasyPoints), tone: "accent" },
   ];
 
   const shootingRows = [
@@ -477,14 +492,16 @@ export function LivePlayerGameView({
         </div>
 
         {/* Secondary stat bar */}
-        <dl className="grid grid-cols-4 divide-border-light border-t border-border-light bg-background-secondary sm:grid-cols-8 sm:divide-x">
+        <dl className="grid grid-cols-3 divide-border-light border-t border-border-light bg-background-secondary sm:grid-cols-9 sm:divide-x">
           {secondaryStats.map((item) => {
             const valClass =
               item.tone === "success"
                 ? "text-status-success-text"
                 : item.tone === "error"
                   ? "text-status-error-text"
-                  : "text-text-primary";
+                  : item.tone === "accent"
+                    ? "text-accent-blue"
+                    : "text-text-primary";
             return (
               <div key={item.label} className="px-2.5 py-2 text-center">
                 <dt className="text-xs text-text-tertiary">{item.label}</dt>
@@ -580,11 +597,26 @@ export function LivePlayerGameView({
                       <th className="px-2.5 py-2 text-right font-medium">{tr ? "TÇ" : "STL"}</th>
                       <th className="px-2.5 py-2 text-right font-medium">BLK</th>
                       <th className="px-2.5 py-2 text-right font-medium">{tr ? "TK" : "TOV"}</th>
-                      <th className="px-4 py-2 text-right font-medium sm:px-5">{tr ? "FAUL" : "PF"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "FAUL" : "PF"}</th>
+                      <th className="px-4 py-2 text-right font-medium sm:px-5">FP</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-light tabular-nums">
-                    {stats.periods.map(({ period, counts: pc }) => (
+                    {stats.periods.map(({ period, counts: pc }) => {
+                      const periodFp = calcFantasyPoints({
+                        pts: pc.pts,
+                        fgm: pc.fgm,
+                        fga: pc.fga,
+                        fg3m: pc.fg3m,
+                        ftm: pc.ftm,
+                        fta: pc.fta,
+                        reb: pc.oreb + pc.dreb,
+                        ast: pc.ast,
+                        stl: pc.stl,
+                        blk: pc.blk,
+                        tov: pc.tov,
+                      });
+                      return (
                       <tr key={period} className="text-text-secondary">
                         <td className="px-4 py-2 font-medium text-text-primary sm:px-5">{periodShort(period, tr)}</td>
                         <td className={`px-2.5 py-2 text-right font-semibold ${pc.pts > 0 ? "text-accent-blue" : "text-text-primary"}`}>
@@ -598,9 +630,11 @@ export function LivePlayerGameView({
                         <td className="px-2.5 py-2 text-right">{pc.stl}</td>
                         <td className="px-2.5 py-2 text-right">{pc.blk}</td>
                         <td className="px-2.5 py-2 text-right">{pc.tov}</td>
-                        <td className="px-4 py-2 text-right sm:px-5">{pc.pf}</td>
+                        <td className="px-2.5 py-2 text-right">{pc.pf}</td>
+                        <td className="px-4 py-2 text-right font-medium text-text-primary sm:px-5">{periodFp}</td>
                       </tr>
-                    ))}
+                      );
+                    })}
                     <tr className="bg-background-secondary font-semibold text-text-primary">
                       <td className="px-4 py-2 sm:px-5">{tr ? "Toplam" : "Total"}</td>
                       <td className="px-2.5 py-2 text-right text-accent-blue">{counts.pts}</td>
@@ -612,7 +646,8 @@ export function LivePlayerGameView({
                       <td className="px-2.5 py-2 text-right">{counts.stl}</td>
                       <td className="px-2.5 py-2 text-right">{counts.blk}</td>
                       <td className="px-2.5 py-2 text-right">{counts.tov}</td>
-                      <td className="px-4 py-2 text-right sm:px-5">{counts.pf}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.pf}</td>
+                      <td className="px-4 py-2 text-right text-accent-blue sm:px-5">{fantasyPoints}</td>
                     </tr>
                   </tbody>
                 </table>
