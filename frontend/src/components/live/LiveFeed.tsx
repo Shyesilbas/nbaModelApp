@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { Button, Card, Tabs } from "../common";
+import { Button, Card } from "../common";
 import TeamLogo from "../TeamLogo";
 import PlayerPhoto from "../PlayerPhoto";
 import { useLanguage } from "../../context/useLanguage";
@@ -11,7 +11,6 @@ import { periodLabel, playSentence, shotTitle, TURNOVER_TR } from "./playText";
 import { FeedScore } from "./FeedScore";
 
 const PAGE = 30;
-type Filter = "all" | "scoring";
 
 interface Photo {
   playerId: number;
@@ -32,18 +31,11 @@ export function LiveFeed({
 }) {
   const { language } = useLanguage();
   const tr = language === "tr";
-  const [filter, setFilter] = useState<Filter>("all");
-  const [periodFilter, setPeriodFilter] = useState<string>("all");
   const [limit, setLimit] = useState(PAGE);
   const [selectedAthleteId, setSelectedAthleteId] = useState<string | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
 
   const entries = useMemo(() => buildFeed(game), [game]);
-  const periods = useMemo(
-    () => [...new Set(entries.map((e) => e.period))].sort((a, b) => a - b),
-    [entries],
-  );
-  const activePeriod = periodFilter !== "all" && periods.includes(Number(periodFilter)) ? periodFilter : "all";
   const activeAthleteId = !onSelectAthlete && selectedAthleteId && game.athletes[selectedAthleteId] ? selectedAthleteId : null;
 
   const openPlayer = (id: string) => {
@@ -56,15 +48,7 @@ export function LiveFeed({
     topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const shown = useMemo(() => {
-    let list = entries;
-    if (activePeriod !== "all") {
-      const pNum = Number(activePeriod);
-      list = list.filter((e) => e.period === pNum);
-    }
-    if (filter === "scoring") list = list.filter((e) => e.points > 0);
-    return [...list].reverse();
-  }, [entries, filter, activePeriod]);
+  const shown = useMemo(() => [...entries].reverse(), [entries]);
   const visible = shown.slice(0, limit);
 
   if (activeAthleteId) {
@@ -347,77 +331,27 @@ export function LiveFeed({
     );
   };
 
-  const rows: (FeedEntry | { divider: number; key: string })[] = [];
-  visible.forEach((e, i) => {
-    if (i === 0 || visible[i - 1].period !== e.period) rows.push({ divider: e.period, key: `d${e.period}-${i}` });
-    rows.push(e);
-  });
   const isCard = (e: FeedEntry) => e.kind === "shot" || e.kind === "freeThrows" || e.kind === "turnover";
 
   return (
     <div ref={topRef}>
       <Card padding="none">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-5">
-        <h2 className="text-sm font-semibold text-text-primary">{tr ? "Maç akışı" : "Game feed"}</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          {periods.length > 1 && (
-            <Tabs<string>
-              variant="segmented"
-              ariaLabel={tr ? "Periyot filtresi" : "Period filter"}
-              activeKey={activePeriod}
-              onChange={(k) => {
-                setPeriodFilter(k);
-                setLimit(PAGE);
-              }}
-              items={[
-                { id: "all", label: tr ? "Tümü" : "All" },
-                ...periods.map((p) => ({
-                  id: String(p),
-                  label: p <= 4 ? (tr ? `${p}.Ç` : `Q${p}`) : tr ? (p === 5 ? "UZ" : `${p - 4}.UZ`) : p === 5 ? "OT" : `${p - 4}OT`,
-                })),
-              ]}
-            />
-          )}
-          <Tabs<Filter>
-            variant="segmented"
-            ariaLabel={tr ? "Akış filtresi" : "Feed filter"}
-            activeKey={filter}
-            onChange={(k) => {
-              setFilter(k);
-              setLimit(PAGE);
-            }}
-            items={[
-              { id: "all", label: tr ? "Tümü" : "All" },
-              { id: "scoring", label: tr ? "Sayılar" : "Scoring" },
-            ]}
-          />
-        </div>
-      </div>
       {visible.length === 0 ? (
         <p className="px-4 py-6 text-sm text-text-secondary sm:px-5">
           {tr ? "Henüz oyun yok. İlk hücum başlayınca burada görünecek." : "No plays yet. They appear here from tip-off."}
         </p>
       ) : (
-        <ol className="mt-3">
-          {rows.map((row) =>
-            "divider" in row ? (
-              <li
-                key={row.key}
-                className="border-y border-border-light bg-background-secondary px-4 py-1.5 text-xs font-medium text-text-tertiary sm:px-5"
-              >
-                {periodLabel(row.divider, tr)}
-              </li>
-            ) : (
-              <li
-                key={row.id}
-                className={`border-b border-border-light px-4 transition-colors duration-150 last:border-b-0 sm:px-5 ${
-                  isCard(row) ? "py-3" : "py-2"
-                } ${row.playIds.some((id) => freshIds.has(id)) ? "bg-accent-blue-50" : ""}`}
-              >
-                {renderEntry(row)}
-              </li>
-            ),
-          )}
+        <ol>
+          {visible.map((row) => (
+            <li
+              key={row.id}
+              className={`border-b border-border-light px-4 transition-colors duration-150 last:border-b-0 sm:px-5 ${
+                isCard(row) ? "py-3" : "py-2"
+              } ${row.playIds.some((id) => freshIds.has(id)) ? "bg-accent-blue-50" : ""}`}
+            >
+              {renderEntry(row)}
+            </li>
+          ))}
         </ol>
       )}
       {shown.length > limit && (
