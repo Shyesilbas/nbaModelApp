@@ -5,6 +5,7 @@ source: nothing here reads the pipeline CSVs or exported JSON files.
 """
 import json
 import logging
+import math
 import os
 import sqlite3
 from datetime import datetime, timedelta
@@ -109,6 +110,47 @@ def get_player_profiles() -> Response:
 
 def get_player_season_averages() -> Response:
     return _doc_response(_global_doc("player_season_averages"), {})
+
+
+# Season leaders card (frontend SeasonLeadersCard): top players per stat and season, computed here so the
+# home page loads a few KB instead of every player's averages. Same rule as qualifiesForLeaders in
+# frontend/src/components/player/format.ts: played at least 70% of the team's games.
+LEADER_STATS = ("PTS", "REB", "AST")
+LEADER_MIN_GP_RATIO = 0.7
+LEADERS_TOP_N = 5
+
+
+def season_leaders(profiles: list, averages: dict, current_season: str) -> dict:
+    """``{season: {stat: [{PLAYER_ID, PLAYER_NAME, TEAM, VALUE}, ...]}}``, best first."""
+    rows: dict = {}
+    for p in profiles:
+        pid = p.get("PLAYER_ID")
+        for season, a in (averages.get(str(pid)) or {}).items():
+            total, played = a.get("games_total") or 0, a.get("games_played") or 0
+            if total <= 0 or played < math.ceil(LEADER_MIN_GP_RATIO * total):
+                continue
+            teams = a.get("teams") or []
+            team = p.get("CURRENT_TEAM") if season == current_season and p.get("CURRENT_TEAM") else (
+                teams[-1] if teams else p.get("CURRENT_TEAM"))
+            for stat in LEADER_STATS:
+                if a.get(stat) is not None:
+                    rows.setdefault(season, {}).setdefault(stat, []).append(
+                        {"PLAYER_ID": pid, "PLAYER_NAME": p.get("PLAYER_NAME"), "TEAM": team, "VALUE": a[stat]})
+    return {season: {stat: sorted(lst, key=lambda r: -r["VALUE"])[:LEADERS_TOP_N] for stat, lst in stats.items()}
+            for season, stats in rows.items()}
+
+
+@lru_cache(maxsize=4)
+def _season_leaders_text(mtime_ns: int) -> str:
+    del mtime_ns  # cache key: a rebuilt store invalidates the entry
+    profiles = json.loads(_global_doc("player_profiles") or "[]")
+    averages = json.loads(_global_doc("player_season_averages") or "{}")
+    return json.dumps(season_leaders(profiles, averages, DEFAULT_SEASON), separators=(",", ":"))
+
+
+def get_season_leaders() -> Response:
+    _global_doc("seasons")  # 503 when the store is not built
+    return _json_response(_season_leaders_text(_mtime(global_db_path())))
 
 
 def get_trades() -> Response:

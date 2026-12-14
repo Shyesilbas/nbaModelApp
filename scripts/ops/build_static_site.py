@@ -334,6 +334,7 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
     all_seasons = ex.get(f"{DATA}/seasons") or []
     profiles = ex.get(f"{DATA}/player-profiles") or []
     averages = ex.get(f"{DATA}/player-season-averages") or {}
+    ex.get(f"{DATA}/season-leaders")
     for url in ("team-rosters", "backtest-calibration"):
         ex.get(f"{DATA}/{url}")
     trades_url = f"{DATA}/trades"

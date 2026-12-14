@@ -49,6 +49,7 @@ from .services.frontend_data import (
     get_player_history,
     get_player_profiles,
     get_player_season_averages,
+    get_season_leaders,
     get_season_highs,
     get_season_weeks,
     get_seasons,
@@ -179,6 +180,11 @@ def frontend_player_profiles():
 @data_router.get("/player-season-averages")
 def frontend_player_season_averages():
     return _run_endpoint(get_player_season_averages)
+
+
+@data_router.get("/season-leaders")
+def frontend_season_leaders():
+    return _run_endpoint(get_season_leaders)
 
 
 @data_router.get("/trades")

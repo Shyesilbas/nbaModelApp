@@ -3,10 +3,7 @@ import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import { InlineError, Skeleton, Tabs } from "../common";
 import { loadPrivateApi } from "../../lib/dataCache";
-import { CURRENT_SEASON } from "../../lib/constants";
 import { useLanguage } from "../../context/useLanguage";
-import type { PlayerProfile, SeasonAverages } from "../player/types";
-import { qualifiesForLeaders } from "../player/format";
 
 type StatKey = "PTS" | "REB" | "AST";
 
@@ -18,6 +15,10 @@ const STATS: { key: StatKey; tr: string; en: string }[] = [
 
 const TOP_N = 5;
 
+/** One row of /frontend-data-api/season-leaders: top players per season and stat, ranked by the API. */
+type Leader = { PLAYER_ID: number; PLAYER_NAME: string | null; TEAM: string | null; VALUE: number };
+type LeadersDoc = Record<string, Partial<Record<StatKey, Leader[]>>>;
+
 interface SeasonLeadersCardProps {
   season: string;
   onSelectPlayer?: (playerId: number) => void;
@@ -27,24 +28,16 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
   const { language } = useLanguage();
   const tr = language === "tr";
   const [stat, setStat] = useState<StatKey>("PTS");
-  const [data, setData] = useState<{
-    profiles: PlayerProfile[];
-    averages: Record<string, Record<string, SeasonAverages>>;
-  } | null>(null);
+  const [data, setData] = useState<LeadersDoc | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      loadPrivateApi<PlayerProfile[]>("/frontend-data-api/player-profiles"),
-      loadPrivateApi<Record<string, Record<string, SeasonAverages>>>(
-        "/frontend-data-api/player-season-averages"
-      ),
-    ])
-      .then(([profiles, averages]) => {
+    loadPrivateApi<LeadersDoc>("/frontend-data-api/season-leaders")
+      .then((doc) => {
         if (!active) return;
-        setData({ profiles, averages });
+        setData(doc);
         setFailed(false);
       })
       .catch(() => {
@@ -55,23 +48,7 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
     };
   }, [retry]);
 
-  const leaders = useMemo(() => {
-    if (!data) return [];
-    return data.profiles
-      .flatMap((p) => {
-        const a = data.averages[String(p.PLAYER_ID)]?.[season];
-        if (!qualifiesForLeaders(a)) return [];
-        const value = a[stat];
-        if (value == null) return [];
-        const leaderTeam =
-          season === CURRENT_SEASON && p.CURRENT_TEAM
-            ? p.CURRENT_TEAM
-            : a.teams?.[a.teams.length - 1] ?? p.CURRENT_TEAM ?? null;
-        return [{ p, value, team: leaderTeam }];
-      })
-      .sort((x, y) => y.value - x.value)
-      .slice(0, TOP_N);
-  }, [data, season, stat]);
+  const leaders = useMemo(() => (data?.[season]?.[stat] ?? []).slice(0, TOP_N), [data, season, stat]);
 
   return (
     <aside
@@ -115,7 +92,7 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
         </p>
       ) : (
         <ol className="divide-y divide-border-light">
-          {leaders.map(({ p, value, team }, i) => (
+          {leaders.map((p, i) => (
             <li key={p.PLAYER_ID}>
               <button
                 type="button"
@@ -127,9 +104,9 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
                 <span className="min-w-0 flex-1 text-sm font-medium leading-tight text-text-primary line-clamp-2">
                   {p.PLAYER_NAME}
                 </span>
-                {team && <TeamLogo abbr={team} name={team} size={18} className="shrink-0" />}
+                {p.TEAM && <TeamLogo abbr={p.TEAM} name={p.TEAM} size={18} className="shrink-0" />}
                 <span className="w-10 text-right text-sm font-semibold tabular-nums text-accent-blue">
-                  {value.toFixed(1)}
+                  {p.VALUE.toFixed(1)}
                 </span>
               </button>
             </li>
