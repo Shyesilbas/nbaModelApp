@@ -220,6 +220,17 @@ def export_live(
     return site
 
 
+def export_past_injury_days(ex: Exporter, current: str, today: str, days: list[str]) -> None:
+    """Injury pages of past days. A day exported while it was today ("live") holds that hour's report, so
+    it is exported again once the day is stored with its final report; after that the file is kept."""
+    for day in days:
+        if day == today:
+            continue
+        url = f"{DATA}/injuries?season={current}&date={day}"
+        kept = ex.read(url)
+        ex.get_once(url, keep=not (isinstance(kept, dict) and kept.get("live")))
+
+
 def newest_report(season: str, day: str) -> tuple[str | None, str | None]:
     """Eastern publish time (ISO) and content fingerprint of the newest official injury report of ``day``;
     None for what could not be read (no report yet, offline)."""
@@ -378,9 +389,7 @@ def export(out: Path, seasons: list[str] | None, prediction_days: int, keep_exis
     export_live(ex, current, all_seasons, prediction_days)
     today = datetime.now(ET).date().isoformat()
     first = ex.read(f"{DATA}/injuries?season={current}&date={today}") or {}
-    for day in first.get("stored_days", []) or []:
-        if day != today:
-            ex.get_once(f"{DATA}/injuries?season={current}&date={day}")
+    export_past_injury_days(ex, current, today, first.get("stored_days", []) or [])
     ex.save_state()
     return ex
 

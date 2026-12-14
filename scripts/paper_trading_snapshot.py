@@ -190,7 +190,8 @@ def main() -> int:
         print(f"{gid} {away}@{home}: {win.predicted_winner} {max(win.home_win_probability, win.away_win_probability):.1%}")
 
     written = 0 if args.dry_run else pt.append_records(season, records)
-    print(f"{season} {args.date}: {len(records)} new predictions, {written} written to {pt.ledger_path(season)}")
+    window = args.date if not args.through or args.through == args.date else f"{args.date}..{args.through}"
+    print(f"{season} games {window}: {len(records)} new predictions, {written} written to {pt.ledger_path(season)}")
     return 0
 
 

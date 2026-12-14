@@ -287,6 +287,20 @@ def draft_pool(season: str, games: List[Dict[str, Any]], days: List[str]) -> Lis
     return out
 
 
+def settled_game_ids(url: str, key: str, first: date, last: date) -> set:
+    """Ids of the games from ``first`` to ``last`` that already have a winner in Supabase."""
+    resp = requests.get(
+        f"{url}/rest/v1/games",
+        headers={"apikey": key},
+        params=[("select", "game_id"), ("winner", "not.is.null"),
+                ("game_date", f"gte.{first.isoformat()}"), ("game_date", f"lte.{last.isoformat()}")],
+        timeout=30,
+    )
+    if resp.status_code >= 300:
+        raise SystemExit(f"Supabase answered {resp.status_code}: {resp.text[:300]}")
+    return {g["game_id"] for g in resp.json()}
+
+
 def upsert(url: str, key: str, rows: List[Dict[str, Any]], table: str = "games", on_conflict: str = "game_id") -> None:
     headers = {
         "apikey": key,
@@ -349,7 +363,10 @@ def main() -> None:
     # Result columns only when the store has the result: the settle job writes the score and winner
     # minutes after the buzzer, and a store row without them (before the morning sync) must not wipe
     # that out (it did until 2026-12-13, so the coins of a finished game came and went every Pages run).
-    finished = [r for r in rows if r["winner"]]
+    # A game the settle job already finished is left alone: rewriting it moved its updated_at, which the
+    # Worker reads as "the night's last result just came in" and started a second morning sync for.
+    settled = settled_game_ids(url, key, first, last)
+    finished = [r for r in rows if r["winner"] and r["game_id"] not in settled]
     pending = [{k: v for k, v in r.items() if k not in RESULT_FIELDS} for r in rows if not r["winner"]]
     for batch in (finished, pending):
         if batch:

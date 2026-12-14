@@ -70,3 +70,25 @@ def test_odds_only_updates_unfinished_games_with_a_model(monkeypatch):
     assert count == 2 and set(patched) == {"eq.1", "eq.4"}
     assert patched["eq.4"]["model_pick"] == "DEN" and patched["eq.4"]["spread_home_line"] == -6.5
     assert "winner" not in patched["eq.1"] and patched["eq.1"]["model_home_prob"] == 0.6
+
+
+def test_full_sync_leaves_settled_games_alone(monkeypatch):
+    """A game Supabase already holds as final is not rewritten (its updated_at drives the Worker's morning sync)."""
+    import sys
+
+    import scripts.ops.sync_supabase as sync
+
+    rows = [
+        {"game_id": "1", "winner": "SAS", "model_pick": None, "spread_home_line": None},
+        {"game_id": "2", "winner": "BOS", "model_pick": None, "spread_home_line": None},
+        {"game_id": "3", "winner": None, "model_pick": None, "spread_home_line": None},
+    ]
+    written = []
+    monkeypatch.setattr(sync, "season_games", lambda *a, **k: [dict(r) for r in rows])
+    monkeypatch.setattr(sync, "draft_pool", lambda *a, **k: [])
+    monkeypatch.setattr(sync, "settled_game_ids", lambda *a, **k: {"1"})
+    monkeypatch.setattr(sync, "upsert", lambda url, key, batch, *a: written.append([r["game_id"] for r in batch]))
+    monkeypatch.setenv("SUPABASE_SECRET_KEY", "k")
+    monkeypatch.setattr(sys, "argv", ["sync_supabase.py", "--season", "2026-27"])
+    sync.main()
+    assert written == [["2"], ["3"]]

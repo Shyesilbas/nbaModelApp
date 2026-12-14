@@ -143,3 +143,42 @@ def test_live_docs_due_parts(monkeypatch):
     lag["value"] = True
     assert live_docs.due_parts(current) == ("ledger",)
     assert live_docs.due_parts({**current, "current_season": "2025-26"}) == ("ledger", "injuries")
+
+
+def test_past_injury_day_exported_while_live_is_replaced(tmp_path):
+    """A past day written while it was today is exported again (final report); a finished one is kept."""
+    import json
+
+    class FakeExporter(site.Exporter):
+        def __init__(self, out):
+            self.out, self.keep_existing, self.kept, self.fetched = out, True, 0, []
+
+        def get(self, url):
+            self.fetched.append(url)
+
+    ex = FakeExporter(tmp_path)
+    url = lambda d: f"/frontend-data-api/injuries?season=2026-27&date={d}"
+    for day, live in (("2026-12-12", False), ("2026-12-13", True)):
+        path = tmp_path / site.static_file(url(day))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"date": day, "live": live}), encoding="utf-8")
+    site.export_past_injury_days(ex, "2026-27", "2026-12-14", ["2026-12-11", "2026-12-12", "2026-12-13", "2026-12-14"])
+    assert ex.fetched == [url("2026-12-11"), url("2026-12-13")]
+    assert ex.kept == 1
+
+
+def test_live_docs_pull_takes_what_the_last_export_did_not_write():
+    assert live_docs.LIVE_FILE == site.LIVE_FILE
+    built = "2026-12-14T05:07:46+00:00"
+    listing = [
+        {"path": "predict/game_full/2026-12-13_SAS_LAC.json", "generated_at": "2026-12-14T01:31:26+00:00"},
+        {"path": "frontend-data-api/paper-trading/season_2026-27.json", "generated_at": "2026-12-14T05:07:11+00:00"},
+        {"path": "frontend-data-api/injuries/date_2026-12-14_season_2026-27.json", "generated_at": "2026-12-14T18:31:00+00:00"},
+    ]
+    exported = {"frontend-data-api/paper-trading/season_2026-27.json",
+                "frontend-data-api/injuries/date_2026-12-14_season_2026-27.json"}
+    assert live_docs.docs_to_pull(listing, exported, built) == [
+        "frontend-data-api/injuries/date_2026-12-14_season_2026-27.json",
+        "predict/game_full/2026-12-13_SAS_LAC.json",
+    ]
+    assert len(live_docs.docs_to_pull(listing, set(), None)) == 3

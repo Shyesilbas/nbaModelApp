@@ -15,7 +15,8 @@ name: pages demo
 #
 # After deploying it stores the live documents it exported (ledger, today's injuries, predictions) in
 # the Worker "nba-live" (scripts/ops/live_docs.py); between builds snapshot.yml refreshes them there, and
-# the site reads them from the Worker first.
+# the site reads them from the Worker first. Before exporting it takes back the Worker copies newer than
+# the previous export (live_docs.py pull), so yesterday's last pre-tip predictions reach the site too.
 #
 # Dispatched by morning-sync.yml after the daily data sync, and by snapshot.yml only when it could not
 # update the Worker's live documents. There is no schedule, and GitHub's cron dropped most runs anyway.
@@ -93,6 +94,12 @@ jobs:
           tar -xzf "$RUNNER_TEMP/demo/static-api.tar.gz" -C site
           # Drop macOS AppleDouble files (._*) that a tar made on a Mac carried into the release.
           find data/frontend_store site -name '._*' -type f -delete
+
+      # Snapshots refresh yesterday's predictions and injury changes only in the Worker, which keeps them
+      # 7 days; the export rewrites only today's and tomorrow's, so take the newer copies first.
+      - name: Take the newer live documents from the Worker
+        continue-on-error: true
+        run: PYTHONPATH=. python3 scripts/ops/live_docs.py pull --dir site/api
 
       - name: Rebuild the current season box scores
         run: |

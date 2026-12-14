@@ -13,14 +13,18 @@ refresh  Compare the Worker's site.json with this checkout (snapshot.yml): "ledg
          holds more frozen predictions, "injuries" when the newest official injury report differs in
          content (pages_stale.py) or the day changed; export only those parts and upload them. Prints
          "current" or "updated: <parts>".
+pull     Before a full export (pages.yml): copy into the restored previous export the Worker documents it
+         lacks in their newest version (``docs_to_pull``), so the site keeps the last pre-tip versions of
+         yesterday's predictions and injury changes (the export only rewrites today's and tomorrow's).
 
 Each upload carries the time its export started; the Worker keeps a document only if it is not older
 than the stored one, so a slow export finishing after a newer one never puts old data back.
-Needs DOCS_WRITE_KEY (the Worker secret of the same name).
+upload and refresh need DOCS_WRITE_KEY (the Worker secret of the same name); pull only reads.
 
 Usage:
     PYTHONPATH=. python3 scripts/ops/live_docs.py upload --dir site/api --generated-at 2026-12-13T15:00:00+00:00
     PYTHONPATH=. python3 scripts/ops/live_docs.py refresh --out /tmp/live
+    PYTHONPATH=. python3 scripts/ops/live_docs.py pull --dir site/api
 """
 from __future__ import annotations
 
@@ -45,6 +49,7 @@ WORKER_URL = "https://nba-live.shyesilbas.workers.dev"
 TIMEOUT = 60
 # Documents per PUT: one request with all 45 used 7 ms of the Worker's 10 ms CPU limit (free plan).
 BATCH = 12
+LIVE_FILE = "_live_docs.json"  # same name as build_static_site.LIVE_FILE (pinned by a test)
 
 
 def _load(name: str):
@@ -121,7 +126,12 @@ def refresh(out: Path, key: str, worker: str = WORKER_URL, force: bool = False) 
     started = time.time()
     current = get_default_season()
     ex = build.Exporter(out)
-    seasons = ex.client.get(f"{build.DATA}/seasons").json() or []
+    seasons = ex.client.get(f"{build.DATA}/seasons").json()
+    if not isinstance(seasons, list):
+        # The snapshot runner builds no store, so /seasons answers an error object; the season folders
+        # of the checkout give the same list.
+        from src.core.season_utils import discover_seasons
+        seasons = list(discover_seasons())
     build.export_live(ex, current, seasons, (site or {}).get("prediction_days", 2), parts, previous=site)
     paths = json.loads((out / build.LIVE_FILE).read_text(encoding="utf-8"))
     answer = upload(out, paths, generated_at, key, worker)
@@ -133,6 +143,37 @@ def refresh(out: Path, key: str, worker: str = WORKER_URL, force: bool = False) 
     return "updated: " + ",".join(parts)
 
 
+def docs_to_pull(listing: list[dict], exported: set[str], built_at: str | None) -> list[str]:
+    """Worker documents the restored export lacks in their newest version.
+
+    The Worker keeps the newest version of each path. A path the last full export did not write (yesterday's
+    predictions, a past injury day) is newer or equal there; a path it did write only when a snapshot
+    refreshed it after that export (``built_at``)."""
+    return sorted(
+        d["path"] for d in listing
+        if d["path"] not in exported or built_at is None or str(d.get("generated_at", "")) > built_at
+    )
+
+
+def pull(api_dir: Path, worker: str = WORKER_URL) -> int:
+    """Write the Worker documents the export in ``api_dir`` lacks (``docs_to_pull``); returns the count."""
+    site_file, live_file = api_dir / "site.json", api_dir / LIVE_FILE
+    built_at = json.loads(site_file.read_text(encoding="utf-8")).get("built_at") if site_file.exists() else None
+    exported = set(json.loads(live_file.read_text(encoding="utf-8"))) if live_file.exists() else set()
+    response = requests.get(f"{worker}/docs", timeout=TIMEOUT)
+    response.raise_for_status()
+    written = 0
+    for rel in docs_to_pull(response.json(), exported, built_at):
+        doc = requests.get(f"{worker}/docs/{rel}", timeout=TIMEOUT)
+        if doc.status_code != 200:
+            continue
+        target = api_dir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(doc.content)  # requests already undid the stored gzip (Content-Encoding)
+        written += 1
+    return written
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -142,9 +183,15 @@ def main() -> int:
     ref = sub.add_parser("refresh")
     ref.add_argument("--out", required=True, type=Path, help="Scratch directory for the export")
     ref.add_argument("--force", action="store_true", help="Export and upload every part")
-    for p in (up, ref):
+    pl = sub.add_parser("pull")
+    pl.add_argument("--dir", required=True, type=Path, help="The restored export's api directory")
+    for p in (up, ref, pl):
         p.add_argument("--worker", default=WORKER_URL)
     args = parser.parse_args()
+
+    if args.command == "pull":
+        print(f"live docs: {pull(args.dir, args.worker)} newer document(s) taken from the Worker")
+        return 0
 
     key = os.environ.get("DOCS_WRITE_KEY", "")
     if not key:
