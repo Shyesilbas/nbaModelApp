@@ -1,4 +1,5 @@
 Transaction_Type,TRANSACTION_DATE,TRANSACTION_DESCRIPTION,TEAM_ID,TEAM_SLUG,PLAYER_ID,PLAYER_SLUG,Additional_Sort,GroupSort
+Signing,2026-12-13,Chicago Bulls signed forward Drew Peterson to a Rest-of-Season Contract.,1610612741.0,bulls,1641809.0,drew-peterson,0.0,Signing 1159783
 Trade,2026-12-11,New Orleans Pelicans received guard Terance Mann from Brooklyn Nets.,1610612740.0,pelicans,1629611.0,terance-mann,1610612751.0,Trade 2026020
 Trade,2026-12-11,New Orleans Pelicans received forward Michael Porter Jr. from Brooklyn Nets.,1610612740.0,pelicans,1629008.0,michael-porter-jr,1610612751.0,Trade 2026020
 Trade,2026-12-11,New Orleans Pelicans received draft consideration from Brooklyn Nets.,1610612740.0,pelicans,0.0,,1610612751.0,Trade 2026020
