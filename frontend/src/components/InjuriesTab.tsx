@@ -180,6 +180,9 @@ export default function InjuriesTab() {
     [storedDays, todayStr, tomorrowStr, date]
   );
 
+  // A past day's page can carry live: true when it was exported while that day was today (Worker copy).
+  const isLive = Boolean(data?.live) && (data?.date ?? "") >= todayStr;
+
   const realChanges = useMemo(() => {
     if (!data?.changes) return [];
     return data.changes.filter((c) => {
@@ -232,7 +235,7 @@ export default function InjuriesTab() {
           {data?.published_et && (
             <span className="inline-flex items-center gap-1.5 text-sm tabular-nums text-text-tertiary">
               <span
-                className={`h-1.5 w-1.5 rounded-full ${data.live ? "bg-status-success" : "bg-text-tertiary"}`}
+                className={`h-1.5 w-1.5 rounded-full ${isLive ? "bg-status-success" : "bg-text-tertiary"}`}
                 aria-hidden="true"
               />
               {tr ? "Bülten " : "Report "}{reportStampText(data.published_et, language)}
@@ -258,7 +261,7 @@ export default function InjuriesTab() {
         />
       ) : (
         <>
-          {data.not_filed.length > 0 && (
+          {isLive && data.not_filed.length > 0 && (
             <p className="text-sm text-text-tertiary">
               <span className="text-text-secondary">
                 {tr ? "Henüz rapor vermeyen takımlar: " : "Teams yet to file: "}
@@ -299,12 +302,12 @@ export default function InjuriesTab() {
             <EmptyState
               icon={<Stethoscope size={32} strokeWidth={1.5} />}
               title={
-                data.live
+                isLive
                   ? (tr ? "Bu tarih için henüz rapor yayınlanmadı" : "No reports filed yet for this date")
                   : (tr ? "Bu tarih için kayıt bulunamadı" : "No records found for this date")
               }
               description={
-                data.live
+                isLive
                   ? (tr
                     ? "Takımlar maçtan önceki gün ilk listelerini verir ve maç saatine kadar günceller."
                     : "Teams submit preliminary lists the evening before and update continuously until game time.")

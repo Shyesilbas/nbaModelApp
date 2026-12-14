@@ -56,6 +56,10 @@ data/season=2026-27/analysis/*
 !data/season=2026-27/analysis/team_rosters.csv
 !data/season=2026-27/analysis/core_players.csv
 !data/season=2026-27/analysis/team_elo_initial.json
+# Final official injury report of each finished day (the site's injury page; cloud_morning_sync.py adds days).
+!data/season=2026-27/raw
+data/season=2026-27/raw/*
+!data/season=2026-27/raw/injury_history.csv
 # Generated frontend data is served by the API from data/frontend_store/; nothing here is tracked.
 frontend/public/data/
 data/frontend_store/

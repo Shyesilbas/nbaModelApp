@@ -17,7 +17,8 @@ if str(ROOT) not in sys.path:
 from src.core.season_utils import get_default_season, normalize_season
 
 CURRENT_SEASON_FILES = (
-    "raw/team_games.csv", "raw/player_games.csv", "raw/player_starters.csv", "raw/schedule.csv", "features/team_features.csv",
+    "raw/team_games.csv", "raw/player_games.csv", "raw/player_starters.csv", "raw/schedule.csv", "raw/injury_history.csv",
+    "features/team_features.csv",
     "analysis/*.csv", "analysis/*.json", "processed/game_results.csv", "processed/schedule_combined.csv",
 )
 PREVIOUS_SEASON_FILES = ("raw/team_games.csv", "raw/player_games.csv", "raw/player_starters.csv", "features/team_features.csv", "analysis/*.csv")

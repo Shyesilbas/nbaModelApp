@@ -278,6 +278,24 @@ def _refresh_reports(season: str) -> None:
         logger.warning("Report refresh exited with code %d; data sync above still stands.", proc.returncode)
 
 
+def _sync_injury_history(season: str, rounds: int = 5) -> None:
+    """Store the final official injury report of each finished day (raw/injury_history.csv, committed with
+    the morning data). The site's injury page lists only stored days and shows past days from this file;
+    the API adds at most 14 days per call, so a gap is filled in a few rounds."""
+    from src.api.services.injury_history import sync_history
+
+    added = 0
+    try:
+        for _ in range(rounds):
+            n = sync_history(season, force=True)
+            added += n
+            if n == 0:
+                break
+    except Exception as exc:  # a missing report must not stop the data sync
+        logger.warning("Injury history sync failed: %s", exc)
+    logger.info("Injury history: %d day(s) added.", added)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--season", default=None, help="Season key, e.g. 2026-27 (default: active season)")
@@ -366,6 +384,8 @@ def main() -> int:
     if args.dry_run:
         logger.info("Dry run: skipping disk writes, derived rebuilds, and report refresh.")
         return 0
+
+    _sync_injury_history(season)
 
     trades_changed = False
     if not args.skip_transactions:
