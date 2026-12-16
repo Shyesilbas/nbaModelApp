@@ -27,8 +27,7 @@ Bu dizin, modül README'lerinin ötesine geçen, birden fazla modülü kesen mim
 ### Üretim Model Mimari Raporları
 | Doküman | Kapsam |
 | :--- | :--- |
-| **[reports/nba_models_comprehensive_report.md](reports/nba_models_comprehensive_report.md)** | Üç model ailesinin (`WIN`, `SCORE`, `PLAYER`) uçtan uca sistem mimarisi ve referans indeks raporu. |
-| **[reports/models/win_probability_model.md](reports/models/win_probability_model.md)** | 11 özellikli `WIN` lojistik regresyon modeli, `v12` rotasyon ayrıştırması ve walk-forward sonuçları. |
+| **[reports/models/win_probability_model.md](reports/models/win_probability_model.md)** | `WIN` (maç kazananı) modelinin tek açıklama yeri: veriden rapora iş akışı, 11 özellik, otomatik walk-forward ve 2026-27 defter blokları, bilinen sınırlar, karar geçmişi. |
 | **[reports/models/score_model.md](reports/models/score_model.md)** | Ridge pace, hücum reytingi, 11 özellikli fark modeli, temporal OOF artık düzeltmesi ve conformal aralıklar. |
 | **[reports/models/player_props_model.md](reports/models/player_props_model.md)** | 24 özellikli LightGBM L1 medyan PTS/REB/AST modelleri, pozisyon eşleşmesi ve takım rotasyon bağlamı. |
 
@@ -39,7 +38,7 @@ Bu dizin, modül README'lerinin ötesine geçen, birden fazla modülü kesen mim
 Otomatik üretilen değerlendirmeler ve tarih damgalı deney/audit kayıtları [`reports/README.md`](../reports/README.md) altında yönetilir:
 - **[multi_season_walk_forward_backtest.md](../reports/evaluation/multi_season_walk_forward_backtest.md)** — 5 sezonluk expanding walk-forward benchmark ve date-block bootstrap güven aralıkları.
 - **[paper_ledger_2026_27.md](../reports/evaluation/paper_ledger_2026_27.md)** — Kilitli `2026-27` sezonu prospektif maç öncesi dondurulmuş tahmin karnesi.
-- **[model_performance_and_architecture_report.md](../reports/production/model_performance_and_architecture_report.md)** — Aktif model mimarisi, `2026-10-20` denetim değişiklikleri ve bilinen sınırlar.
+- **[model_performance_and_architecture_report.md](../reports/production/model_performance_and_architecture_report.md)** — Üç model ailesinin uçtan uca mimarisi (sistem genel bakışı), `2026-10-20` denetim değişiklikleri ve bilinen sınırlar; metrik tablosu taşımaz.
 
 ## Temel Mimari Prensipler
 

@@ -157,8 +157,6 @@ const tr = {
     homeCourtAdvantage: "Saha Avantajı Faktörü",
     roadResistance: "Deplasman Direnci",
     modelDecision: "Model Kararı",
-    highConfidence: "Yüksek Güven",
-    moderateConfidence: "Dengeli / Orta Güven",
     activeRoster: "Aktif Çekirdek Kadro",
     diagnosticsTitle: "Model Tanılama ve Doğrulama",
     accuracy: "Test Başarısı (Doğruluk)",

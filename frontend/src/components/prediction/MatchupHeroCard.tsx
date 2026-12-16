@@ -4,6 +4,7 @@ import type { TeamInfo } from "./types";
 import type { NormalizedPrediction } from "../../types/prediction";
 import { exportPredictionAsPDF } from "../../lib/predictionReport";
 import { useLanguage } from "../../context/useLanguage";
+import { confidenceLabel } from "./confidence";
 
 interface MatchupHeroCardProps {
   result: NormalizedPrediction;
@@ -43,14 +44,7 @@ export function MatchupHeroCard({
   const scoreWinner = (score.predicted_margin ?? 0) >= 0 ? homeInfo : awayInfo;
   const pace = score.predicted_pace != null ? score.predicted_pace.toFixed(1) : "--";
 
-  const confidence = String(win.confidence_bucket || "MEDIUM").toUpperCase();
-  const confidenceLabel = confidence.includes("STRONG")
-    ? t.predictions.highConfidence
-    : confidence.includes("MODERATE")
-      ? t.predictions.moderateConfidence
-      : tr
-        ? "Dengeli Karşılaşma"
-        : "Balanced Matchup";
+  const confidence = confidenceLabel(win.confidence_bucket, tr);
 
   const isHomeWinner = winnerInfo.abbr === homeInfo.abbr;
 
@@ -129,7 +123,7 @@ export function MatchupHeroCard({
           <div style={{ width: `${homeProb * 100}%`, backgroundColor: homeInfo.color }} className="h-full" />
         </div>
         <p className="text-center text-xs tabular-nums text-text-muted">
-          {confidenceLabel} · {scoreWinner.abbr} +{margin} · {t.predictions.expectedPace} {pace}
+          {confidence} · {scoreWinner.abbr} +{margin} · {t.predictions.expectedPace} {pace}
         </p>
       </div>
     </div>

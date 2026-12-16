@@ -364,15 +364,16 @@ def run_walk_forward_backtest():
         # ----------------------------------------------------
         # 1. WIN MODEL WALK-FORWARD
         # ----------------------------------------------------
-        train_home = train_data[train_data["IS_HOME"] == 1].dropna(subset=win_features + ["WIN"]).copy()
+        # Fit on both team rows of every game, as src/training/win_trainer.py does; score home rows.
+        train_win = train_data.dropna(subset=win_features + ["WIN"]).copy()
         test_home = test_data[test_data["IS_HOME"] == 1].dropna(subset=win_features + ["WIN"]).copy()
 
-        X_train_win = train_home[win_features]
-        y_train_win = train_home["WIN"].astype(int)
+        X_train_win = train_win[win_features]
+        y_train_win = train_win["WIN"].astype(int)
         X_test_win = test_home[win_features]
         y_test_win = test_home["WIN"].astype(int)
 
-        cal_splits = expanding_window_date_splits(train_home, date_col="GAME_DATE", n_splits=3)
+        cal_splits = expanding_window_date_splits(train_win, date_col="GAME_DATE", n_splits=3)
         
         # Benchmark Logistic Regression
         lr_pipe = Pipeline([
@@ -413,7 +414,7 @@ def run_walk_forward_backtest():
 
         # Availability audit: the production model trained on box-score availability, served with the
         # live default (previous-game carry-forward), retrained on that default, and without the group.
-        te_cf, tr_cf = data_cf.loc[test_home.index], data_cf.loc[train_home.index]
+        te_cf, tr_cf = data_cf.loc[test_home.index], data_cf.loc[train_win.index]
         p_live_serve = prod_pipe.predict_proba(te_cf[win_features])[:, 1]
         p_live_retrain = clone(prod_pipe).fit(tr_cf[win_features], y_train_win).predict_proba(te_cf[win_features])[:, 1]
         p_no_avail = clone(prod_pipe).fit(X_train_win[no_avail_features], y_train_win).predict_proba(X_test_win[no_avail_features])[:, 1]
@@ -502,7 +503,7 @@ def run_walk_forward_backtest():
             "fold": idx,
             "test_season": test_season,
             "train_seasons": train_seasons,
-            "train_rows": int(len(train_home)),
+            "train_rows": int(len(train_win)),
             "test_games": int(len(test_home)),
             "win": {
                 "production": win_eval_prod,

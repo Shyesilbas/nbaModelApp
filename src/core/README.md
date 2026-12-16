@@ -5,7 +5,7 @@ Provides cross-cutting path resolution, season parsing, manifest discovery, and 
 > [!NOTE]
 > **Related Documentation & Runbooks:**
 > - **Architecture Deep Dives:** [`docs/pipeline_overview.md`](../../docs/pipeline_overview.md) · [`docs/artifact_registry.md`](../../docs/artifact_registry.md) · [`docs/season_onboarding_guide.md`](../../docs/season_onboarding_guide.md)
-> - **Key Entry Points:** [`artifact_paths.py`](artifact_paths.py) · [`data_paths.py`](data_paths.py) · [`season_utils.py`](season_utils.py) · [`season_manifest.py`](season_manifest.py)
+> - **Key Entry Points:** [`artifact_paths.py`](artifact_paths.py) · [`data_paths.py`](data_paths.py) · [`season_utils.py`](season_utils.py) · [`season_manifest.py`](season_manifest.py) · [`team_locations.py`](team_locations.py)
 
 ## Business Rules & Invariants
 - **Centralized Path Resolution:** All season-scoped CSV, boxscore, feature, and analysis paths must come from `get_data_paths(season)` returning a `DataPaths` dataclass, or `team_training_csv(season)`. Never hardcode `data/season=...` strings in services or scripts.

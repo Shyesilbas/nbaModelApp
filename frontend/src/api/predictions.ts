@@ -3,6 +3,7 @@ import { STATIC_DATA, fetchStatic, predictionPath } from "../lib/staticData";
 import type { InjuryReportSummary } from "../components/prediction/InjuryReportPanel";
 import type { PlayerMatchupData } from "../components/prediction/PlayerMatchupModal";
 import type { NormalizedPrediction, PredictionExplanation, RawScoreRange } from "../types/prediction";
+import { confidenceBucket } from "../components/prediction/confidence";
 export { API_BASE_URL };
 export type { NormalizedPrediction };
 
@@ -117,7 +118,7 @@ export function normalizeGameFullPrediction(
       predicted_winner: data.win_probability.home_win_prob >= 0.5 ? home : away,
       home_win_probability: data.win_probability.home_win_prob,
       away_win_probability: data.win_probability.away_win_prob,
-      confidence_bucket: Math.max(data.win_probability.home_win_prob, data.win_probability.away_win_prob) >= 0.7 ? "STRONG" : "MODERATE",
+      confidence_bucket: confidenceBucket(Math.max(data.win_probability.home_win_prob, data.win_probability.away_win_prob)),
       model_version: data.win_probability.model_version,
     },
     score_prediction: {

@@ -1,185 +1,35 @@
 schema_version: win
 target: WIN
-base_feature_file: config/features/win_base_columns.json
-derived_features:
-  - PRE_GAME_ELO
-  - OPP_PRE_GAME_ELO
-  - ELO_DIFF
-  - ABS_ELO_DIFF
-  - WINRATE_DIFF_LAST_10
-  - ABS_WINRATE_DIFF_LAST_10
-  - REST_DIFF
-  - IS_CLOSE_STRENGTH
-  - PLAYOFF_ELO_DIFF
-  - PLAYOFF_ABS_ELO_DIFF
-  - PLAYOFF_REST_DIFF
-  - CLOSE_STRENGTH_REST_DIFF
-  - NET_RTG_DIFF_LAST_10
-  - CLEAN_NET_RTG_DIFF_LAST_10
-  - CLUTCH_NET_RTG_DIFF_LAST_10
-  - EFG_DIFF_LAST_10
-  - THREE_POINT_RATE_DIFF
-  - TOV_FORCED_DIFF
-  - REBOUND_CONTROL_DIFF
-  - PACE_COLLISION
-  - AST_TO_TOV_DIFF_LAST_5
-  - HAVOC_RATE_DIFF_LAST_5
-  - FT_MARGIN_DIFF_LAST_5
-  - FG3_REGRESSION_DIFF
-  - SCORE_PRED_MARGIN
-  - MISSING_ROT_MINS_DIFF
-  - ROT_CONTINUITY_DIFF
-  - ACTIVE_WT_GS_DIFF
-static_venue_split_features:
-  - HOME_WINRATE_LAST_5
-  - HOME_PTS_LAST_5
-  - HOME_PTS_ALLOWED_LAST_5
-  - AWAY_WINRATE_LAST_5
-  - AWAY_PTS_LAST_5
-  - AWAY_PTS_ALLOWED_LAST_5
-  - OPP_HOME_WINRATE_LAST_5
-  - OPP_HOME_PTS_LAST_5
-  - OPP_HOME_PTS_ALLOWED_LAST_5
-  - OPP_AWAY_WINRATE_LAST_5
-  - OPP_AWAY_PTS_LAST_5
-  - OPP_AWAY_PTS_ALLOWED_LAST_5
-# 2026-10-25: Decoupled rotation metrics (MISSING_ROT_MINS_DIFF, ROT_CONTINUITY_DIFF,
-# ACTIVE_WT_GS_DIFF) separating pure minute loss, lineup continuity/chemistry, and
-# minute-weighted player quality, achieving all-time best 5-season walk-forward Log-Loss
-# 0.6065 and Brier 0.2098 (breaking 0.2100 threshold).
-required_features:
+# Explicit feature list, in model order (the order of models/production/win_features.json).
+# It replaced an exclusion list (50 base columns + 28 derived - 90 excluded) that admitted
+# every new dataset column silently; the resolved set is unchanged.
+#
+# How the set was chosen (rejected inputs and their numbers: docs/reports/models/win_probability_model.md):
+# - 2026-10-20 forward selection on walk-forward folds kept ELO_DIFF, IS_HOME, REST_DIFF,
+#   CLEAN_NET_RTG_DIFF_LAST_10, WINRATE_DIFF_LAST_10, IS_B2B, OPP_IS_B2B. Raw parts of the
+#   differences (WINRATE_LAST_10, DAYS_REST, ...) are exact linear combinations and stay out.
+# - WINRATE_DIFF_LAST_10 keeps a negative coefficient on purpose: at equal Elo and net rating a
+#   higher win rate means close-game luck, which regresses.
+# - ABS_DIFF (v11) and MISSING_ROT_MINS_DIFF, ROT_CONTINUITY_DIFF, ACTIVE_WT_GS_DIFF (v12,
+#   reports/backtests/2026-10-25_win_rotation_continuity/). ABS_DIFF and ROT_CONTINUITY_DIFF add
+#   nothing measurable next to the other two (reports/backtests/2026-12-16_win_feature_audit/).
+# - SCORE_PRED_MARGIN and team sums of player projections are never inputs: the first made WIN
+#   depend on SCORE without a gain, the second would need date-safe player OOF predictions.
+features:
+  - IS_HOME
+  - IS_B2B
+  - OPP_IS_B2B
   - ABS_DIFF
   - MISSING_ROT_MINS_DIFF
   - ROT_CONTINUITY_DIFF
   - ACTIVE_WT_GS_DIFF
-excluded_features:
-  # 2026-10-20 forward selection on walk-forward folds 2021-24 (2025-26 held out)
-  # kept 7 features: ELO_DIFF, IS_HOME, REST_DIFF, CLEAN_NET_RTG_DIFF_LAST_10,
-  # WINRATE_DIFF_LAST_10, IS_B2B, OPP_IS_B2B. They beat the 32-feature set on both
-  # (log loss 0.6217 vs 0.6225; 2025-26 0.5981 vs 0.6002). The rest were noise or
-  # exact linear combinations (WINRATE_DIFF = WINRATE - OPP_WINRATE, REST_DIFF =
-  # DAYS_REST - OPP_DAYS_REST) that flipped coefficient signs in SHAP output.
-  # WINRATE_DIFF_LAST_10 keeps a negative coefficient on purpose: at equal Elo and
-  # net rating a higher win rate means close-game luck, which regresses.
-  - DAYS_REST
-  - OPP_DAYS_REST
-  - WINRATE_LAST_10
-  - OPP_WINRATE_LAST_10
-  - PTS_LAST_5
-  - OPP_PTS_LAST_5
-  - PTS_ALLOWED_LAST_5
-  - OPP_PTS_ALLOWED_LAST_5
-  - H2H_WINRATE_LAST_5
-  - H2H_PTS_LAST_5
-  - H2H_PTS_ALLOWED_LAST_5
-  - CURRENT_VENUE_WINRATE_LAST_5
-  - CURRENT_VENUE_PTS_LAST_5
-  - CURRENT_VENUE_PTS_ALLOWED_LAST_5
-  - OPP_CURRENT_VENUE_WINRATE_LAST_5
-  - OPP_CURRENT_VENUE_PTS_LAST_5
-  - OPP_CURRENT_VENUE_PTS_ALLOWED_LAST_5
-  - EFG_DIFF_LAST_10
-  - THREE_POINT_RATE_DIFF
-  - TOV_FORCED_DIFF
-  - REBOUND_CONTROL_DIFF
-  # Built from a player model trained on overlapping historical outcomes;
-  # until date-safe player OOF predictions are available these are not valid inputs.
-  - TEAM_V3_PROJ_PTS_SUM
-  - TEAM_V3_PROJ_PTS_AVG
-  - TEAM_V3_PROJ_REB_SUM
-  - TEAM_V3_PROJ_REB_AVG
-  - TEAM_V3_PROJ_AST_SUM
-  - TEAM_V3_PROJ_AST_AVG
-  - TEAM_V3_PROJ_PRA_SUM
-  - TEAM_V3_PROJ_PRA_AVG
-  - OPP_V3_PROJ_PTS_SUM
-  - OPP_V3_PROJ_PTS_AVG
-  - OPP_V3_PROJ_REB_SUM
-  - OPP_V3_PROJ_REB_AVG
-  - OPP_V3_PROJ_AST_SUM
-  - OPP_V3_PROJ_AST_AVG
-  - OPP_V3_PROJ_PRA_SUM
-  - OPP_V3_PROJ_PRA_AVG
-  # Zero-importance, multicollinear, and dead regular season features pruned for clean compact modeling:
-  - H2H_GAMES_LAST_5
-  - OPP_H2H_GAMES_LAST_5
-  - OPP_H2H_WINRATE_LAST_5
-  - CAN_CLINCH_SERIES
-  - IS_ELIMINATION_GAME
-  - IS_CLOSE_STRENGTH
-  - CLOSE_STRENGTH_REST_DIFF
-  - PLAYOFF_REST_DIFF
-  - PLAYOFF_ELO_DIFF
-  - PLAYOFF_ABS_ELO_DIFF
-  - ABS_ELO_DIFF
-  - ABS_WINRATE_DIFF_LAST_10
-  - PRE_GAME_ELO
-  - OPP_PRE_GAME_ELO
-  # Exact duplicates (OPP_H2H_* mirrors H2H_*), near-duplicates (|r| >= 0.98)
-  # and features with no permutation contribution in walk-forward tests.
-  - OPP_H2H_PTS_ALLOWED_LAST_5
-  - OPP_H2H_PTS_LAST_5
-  - NET_RTG_DIFF_LAST_10
-  - CLUTCH_NET_RTG_DIFF_LAST_10
-  - IS_PLAYOFF
-  - PTS_LAST_10
-  - PTS_ALLOWED_LAST_10
-  - OPP_PTS_LAST_10
-  - OPP_PTS_ALLOWED_LAST_10
-  # Removing the SCORE model's margin makes WIN independent of SCORE: it added
-  # nothing in walk-forward tests and forced WIN to drop rows without SCORE OOF.
-  - SCORE_PRED_MARGIN
-  - WINRATE_LAST_5
-  - OPP_WINRATE_LAST_5
-  - FG3_REGRESSION_DELTA
-  - OPP_FG3_REGRESSION_DELTA
-  - FG3_REGRESSION_DIFF
-  - HAVOC_RATE_LAST_5
-  - OPP_HAVOC_RATE_LAST_5
-  - HAVOC_RATE_DIFF_LAST_5
-  - FOUL_RATE_LAST_5
-  - OPP_FOUL_RATE_LAST_5
-  - FT_MARGIN_LAST_5
-  - OPP_FT_MARGIN_LAST_5
-  - FT_MARGIN_DIFF_LAST_5
-  - AST_TO_TOV_LAST_5
-  - OPP_AST_TO_TOV_LAST_5
-  - AST_TO_TOV_DIFF_LAST_5
-  - PACE_COLLISION
+  - ELO_DIFF
+  - WINRATE_DIFF_LAST_10
+  - REST_DIFF
+  - CLEAN_NET_RTG_DIFF_LAST_10
+# Roster availability can be absent from an older dataset; such rows train on "nobody missing".
 defaultable_features:
   ABS_DIFF: 0.0
   MISSING_ROT_MINS_DIFF: 0.0
   ROT_CONTINUITY_DIFF: 0.0
   ACTIVE_WT_GS_DIFF: 0.0
-  IS_ELIMINATION_GAME: 0
-  CAN_CLINCH_SERIES: 0
-  H2H_GAMES_LAST_5: 0
-  OPP_H2H_GAMES_LAST_5: 0
-  NET_RTG_DIFF_LAST_10: 0.0
-  EFG_DIFF_LAST_10: 0.0
-  THREE_POINT_RATE_DIFF: 0.0
-  TOV_FORCED_DIFF: 0.0
-  REBOUND_CONTROL_DIFF: 0.0
-  PACE_COLLISION: 100.0
-  IS_CLOSE_STRENGTH: 0
-  GARBAGE_TIME_SHARE: 0.0
-  CLUTCH_MARGIN: 0.0
-  SCORE_PRED_MARGIN: 0.0
-  AST_TO_TOV_DIFF_LAST_5: 0.0
-  HAVOC_RATE_DIFF_LAST_5: 0.0
-  FT_MARGIN_DIFF_LAST_5: 0.0
-  FG3_REGRESSION_DIFF: 0.0
-  FG3_REGRESSION_DELTA: 0.0
-  OPP_FG3_REGRESSION_DELTA: 0.0
-  AST_TO_TOV_LAST_5: 1.8
-  OPP_AST_TO_TOV_LAST_5: 1.8
-  HAVOC_RATE_LAST_5: 0.12
-  OPP_HAVOC_RATE_LAST_5: 0.12
-  FOUL_RATE_LAST_5: 0.19
-  OPP_FOUL_RATE_LAST_5: 0.19
-  FT_MARGIN_LAST_5: 0.0
-  OPP_FT_MARGIN_LAST_5: 0.0
-  PTS_SHARE_3PT_LAST_5: 0.33
-  OPP_PTS_SHARE_3PT_LAST_5: 0.33
-  PTS_SHARE_PAINT_LAST_5: 0.45
-  OPP_PTS_SHARE_PAINT_LAST_5: 0.45

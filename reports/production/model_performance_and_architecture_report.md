@@ -52,7 +52,7 @@ In player prediction modeling, using the actual minutes played in the game being
 - Game-level models (WIN, SCORE) use no player projections: aggregated player projections were trained on overlapping outcomes and are excluded until date-safe out-of-fold versions exist.
 
 ### 2.4 Known Look-Ahead: Roster Availability in Training
-Four game-level features (`ABS_DIFF`, `MISSING_ROT_MINS_DIFF`, `ROT_CONTINUITY_DIFF`, `ACTIVE_WT_GS_DIFF`) describe who is missing from the rotation. In training and in the backtest they are derived from each game's own box score (who actually played), whereas live serving only has the injury report and the default "whoever played the previous game plays tonight". The injury report is matched to players by team and accent-folded name, and a player who just joined a team is excluded from its rotation in training and live alike. The walk-forward benchmark quantifies the gap: replacing the box-score availability with the live default shrinks the WIN Brier gain over Elo from about 0.006 to about 0.002 (section 4 of the generated report). Treat the backtest numbers as an upper bound for this feature group.
+Four game-level features (`ABS_DIFF`, `MISSING_ROT_MINS_DIFF`, `ROT_CONTINUITY_DIFF`, `ACTIVE_WT_GS_DIFF`) describe who is missing from the rotation. In training and in the backtest they are derived from each game's own box score (who actually played), whereas live serving only has the injury report and the default "whoever played the previous game plays tonight". The injury report is matched to players by team and accent-folded name, and a player who just joined a team is excluded from its rotation in training and live alike. The walk-forward benchmark quantifies the gap: replacing the box-score availability with the live default shrinks the WIN Brier gain over Elo from about 0.006 to about 0.003 (section 4 of the generated report). Treat the backtest numbers as an upper bound for this feature group.
 ---
 
 ## 3. Feature Engineering Design
@@ -88,11 +88,10 @@ For player prediction models:
 All three models are retrained by `scripts/retrain_pipeline.py`. Each run fits a holdout copy without the validation season (2025-26) for the promotion gate, then a release model on every eligible season (2020-21..2025-26). The gate compares the holdout copy with the metrics recorded at the previous promotion (`models/production/clean_holdout_metrics.json`) and with simple pregame baselines.
 
 ### 4.1 Win Probability Model
-- **Artifact**: `models/production/win_model.pkl`, features in `win_features.json`, contract `config/features/win.yaml`.
-- **Algorithm**: `SimpleImputer -> StandardScaler -> LogisticRegression(C=1)`, uncalibrated. Logistic, L1 logistic and LightGBM are compared on expanding-window Brier; logistic wins and isotonic/sigmoid calibration does not improve it.
-- **Features (11, release `v15`)**: `ELO_DIFF`, `IS_HOME`, `CLEAN_NET_RTG_DIFF_LAST_10`, `WINRATE_DIFF_LAST_10`, `REST_DIFF`, `IS_B2B`, `OPP_IS_B2B` (forward selection on walk-forward folds), plus roster availability `ABS_DIFF` and the decoupled rotation features `MISSING_ROT_MINS_DIFF`, `ROT_CONTINUITY_DIFF`, `ACTIVE_WT_GS_DIFF` (added in `v12`, `reports/backtests/2026-10-25_win_rotation_continuity/`). `WINRATE_DIFF_LAST_10` has a negative coefficient on purpose: at equal Elo and net rating a higher win rate reflects close-game luck that regresses.
-- **Elo**: pre-game Elo comes from the complete raw game log (the same chain live inference uses), not from the model-ready rows, which lack each team's first games of a season.
+- **Artifact**: `models/production/win_model.pkl`, features in `win_features.json`, explicit feature list in `config/features/win.yaml`.
+- **Algorithm**: `SimpleImputer -> StandardScaler -> LogisticRegression(C=1)`, uncalibrated, fit on both team rows of every game; 11 features (Elo difference, home court, clean net rating, last-10 win rate, rest and back-to-backs, four roster availability features).
 - **Serving**: the first 6 games of a season blend in the pure Elo probability (weight 0.4 decaying to 0); features themselves are not shrunk.
+- Workflow, feature table, limits and decision history: `docs/reports/models/win_probability_model.md` (the one home for the WIN model).
 
 ### 4.2 Score Prediction Model
 - **Artifacts**: `score_model_{pace,home_rtg,away_rtg,margin,ridge_total,ridge_margin}.pkl` and metadata; contract `config/features/score.yaml`.
@@ -141,10 +140,10 @@ Prospective results for the locked 2026-27 season: `reports/evaluation/paper_led
 
 ## 7. Known Limitations
 
-1. **Near the pregame ceiling**: over five walk-forward seasons WIN beats Elo + home court by ~0.006 Brier on box-score availability and ~0.002 with the live default (both significant), while SCORE totals are not significantly better than a last-10-points baseline; the margin model and player projections carry the real gains. Further accuracy needs new information (better lineup and availability data); market odds are not used by design.
+1. **Near the pregame ceiling**: over five walk-forward seasons WIN beats Elo + home court by ~0.006 Brier on box-score availability and ~0.003 with the live default (both significant), while SCORE totals are not significantly better than a last-10-points baseline; the margin model and player projections carry the real gains. Further accuracy needs new information (better lineup and availability data); market odds are not used by design.
 2. **Player projections are conditional on playing**: the team-score excess (~20%) is cut from each player by his chance of sitting (`src/inference/team_reconciliation.py`), so regulars move little; the live player rows and opponent allowance come from the raw box scores (`reports/audits/2026-10-22_player_pipeline_audit/`).
 3. **Opening 2026-27 Elo** includes a roster-turnover adjustment that the training seasons never had; early-season WIN predictions rely on it.
 4. **Live roster features are approximate** (section 2.4): the injury report fills in part of the gap, teams that have not filed yet get no overrides, and a few names (rookies, newly traded players) cannot be matched to a player id.
-5. **Live calibration is still a small sample**: the 2026-27 ledger (361 graded games on 2026-12-13) has about a hundred games per confidence band; band-level deviations from the backtest are read in `reports/evaluation/paper_ledger_2026_27.md`, where the model-minus-Elo Brier interval still includes zero.
+5. **Live calibration is still a small sample**: the 2026-27 ledger has about a hundred games per confidence band so far; band-level deviations from the backtest and the model-minus-Elo interval are read in `reports/evaluation/paper_ledger_2026_27.md` (current figures also in the WIN model doc).
 6. **The 2025-26 holdout has been used for many decisions**; the walk-forward averages above are the more reliable estimate.
 7. **Early season is served by inference-time transitions, not by the models**: training rows start at a team's ~4th game, so SCORE pace/rating inputs hand over from last season's team means over 6 games, player projections lean on last season's averages for 3 games, and season-start roster availability moves only with explicit overrides (`reports/backtests/2026-10-21_early_season/`).

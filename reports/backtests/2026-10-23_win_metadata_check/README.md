@@ -2,8 +2,8 @@
 
 The README walk-forward figures predated `ABS_DIFF` (7-feature WIN, margin model without availability). Re-run with the
 current trainers: `python -m scripts.backtest.offline --out <dir> --test-seasons ...` (local data only, models trained on
-earlier seasons only, production files untouched). 2025-26 is in this folder, 2023-24 and 2024-25 in
-`../2026-10-23_win_metadata_check_prev/`.
+earlier seasons only, production files untouched). The three runs' metrics are `metrics_2021-22_2022-23.json`,
+`metrics_2023-24_2024-25.json` and `metrics_2025-26.json` in this folder (merged from three folders on 2026-12-16).
 
 | Season | WIN AUC | Brier | Log loss | Accuracy | Total MAE | Margin MAE |
 |---|---:|---:|---:|---:|---:|---:|
@@ -16,7 +16,7 @@ Before (2026-10-20 review, no ABS_DIFF): 2025-26 Brier 0.2044, AUC 0.7396, margi
 `models/production/win_metadata.json` was not edited: its `holdout_metrics` (AUC 0.7534, Brier 0.2017 on 2,522 team rows)
 are written by the trainer from its own locked 2025-26 holdout and are consistent with these numbers.
 
-## All five seasons (2021-22..2025-26, 6,276 games; 2021-22 and 2022-23 in `../2026-10-23_win_metadata_check_early/`)
+## All five seasons (2021-22..2025-26, 6,276 games)
 
 | Season | WIN AUC | Brier | Log loss | Accuracy | Total MAE | Margin MAE |
 |---|---:|---:|---:|---:|---:|---:|

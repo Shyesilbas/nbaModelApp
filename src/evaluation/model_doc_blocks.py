@@ -56,11 +56,20 @@ def _win(summary: dict) -> str:
                 f"**{a['elo_brier']:.4f}** | **{a['production_brier'] - a['elo_brier']:+.4f}** | - | - | "
                 f"**{a['production_auc']:.4f}** | **{a['production_accuracy']:.2%}** |")
     sig = summary.get("significance_vs_baseline", {})
-    return "\n".join([
+    lines = [
         "\n".join(rows), "",
         f"Model, saf Elo'dan (ev sahibi avantajlı) {won}/{len(summary['folds'])} sezonda daha düşük Brier verdi.",
         _ci_line("Brier, model eksi Elo (tarih blok bootstrap)", sig.get("win_brier"), 4),
-    ])
+    ]
+    audit = summary.get("win_availability_audit", {})
+    if {"live_like_serve", "live_like_retrain", "no_availability"} <= set(audit):
+        lines += [
+            f"- Canlıya yakın kadro (önceki maçta oynayan oynar, sakatlık raporu yok): Brier "
+            f"{audit['live_like_serve']['brier']:.4f} (bu varsayımla yeniden eğitilince "
+            f"{audit['live_like_retrain']['brier']:.4f}; dört kadro özelliği olmadan {audit['no_availability']['brier']:.4f}).",
+            _ci_line("Brier, canlıya yakın model eksi Elo", sig.get("win_brier_live_like"), 4),
+        ]
+    return "\n".join(lines)
 
 
 def _score(summary: dict) -> str:

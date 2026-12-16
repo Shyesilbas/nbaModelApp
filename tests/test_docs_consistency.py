@@ -20,7 +20,6 @@ CORE_DOCS = [
     "docs/README.md",
     "docs/artifact_registry.md",
     "docs/project_status.md",
-    "docs/reports/nba_models_comprehensive_report.md",
     "reports/README.md",
     "reports/production/model_performance_and_architecture_report.md",
     "docs/reports/models/win_probability_model.md",
@@ -45,7 +44,7 @@ def test_metadata_versions_match_release():
 
 
 @pytest.mark.parametrize("doc", ["README.md", "AGENTS.md", "docs/artifact_registry.md", "docs/project_status.md",
-                                 "docs/reports/nba_models_comprehensive_report.md"])
+                                 "reports/production/model_performance_and_architecture_report.md"])
 def test_core_docs_name_the_release(doc):
     assert production_release() in (ROOT / doc).read_text(), f"{doc} does not mention {production_release()}"
 
@@ -106,7 +105,9 @@ def test_status_doc_blocks_match_reports():
     }
     ledger_path = ROOT / "reports/evaluation/paper_ledger_2026_27.json"
     if ledger_path.exists():
-        expected["docs/project_status.md"]["ledger-headline"] = sb.status_ledger(json.loads(ledger_path.read_text()))
+        ledger = json.loads(ledger_path.read_text())
+        expected["docs/project_status.md"]["ledger-headline"] = sb.status_ledger(ledger)
+        expected["docs/reports/models/win_probability_model.md"] = {"ledger-win": sb.win_doc_ledger(ledger)}
     for doc, blocks in expected.items():
         text = (ROOT / doc).read_text()
         for name, body in blocks.items():

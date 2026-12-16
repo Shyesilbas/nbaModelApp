@@ -1,43 +1,43 @@
 {
-  "generated_utc": "2026-11-17T14:09:04Z",
+  "generated_utc": "2026-12-16T11:48:35Z",
   "test_season": "2025-26",
   "test_games": 1257,
   "elo_brier": 0.2058,
   "curve": [
     {
       "train_seasons": 1,
-      "train_games": 1256,
-      "brier": 0.2011,
-      "auc": 0.7483,
-      "brier_gain_vs_elo": 0.0047
+      "train_games": 1261,
+      "brier": 0.2015,
+      "auc": 0.7469,
+      "brier_gain_vs_elo": 0.0043
     },
     {
       "train_seasons": 2,
-      "train_games": 2515,
-      "brier": 0.201,
-      "auc": 0.7484,
-      "brier_gain_vs_elo": 0.0048
+      "train_games": 2520,
+      "brier": 0.2013,
+      "auc": 0.7475,
+      "brier_gain_vs_elo": 0.0045
     },
     {
       "train_seasons": 3,
-      "train_games": 3763,
-      "brier": 0.2011,
-      "auc": 0.7483,
-      "brier_gain_vs_elo": 0.0047
+      "train_games": 3768,
+      "brier": 0.2012,
+      "auc": 0.748,
+      "brier_gain_vs_elo": 0.0046
     },
     {
       "train_seasons": 4,
-      "train_games": 5019,
-      "brier": 0.2011,
-      "auc": 0.7481,
-      "brier_gain_vs_elo": 0.0047
+      "train_games": 5024,
+      "brier": 0.2014,
+      "auc": 0.7474,
+      "brier_gain_vs_elo": 0.0044
     },
     {
       "train_seasons": 5,
-      "train_games": 6124,
-      "brier": 0.2007,
-      "auc": 0.7493,
-      "brier_gain_vs_elo": 0.0051
+      "train_games": 6129,
+      "brier": 0.2008,
+      "auc": 0.7489,
+      "brier_gain_vs_elo": 0.005
     }
   ]
 }

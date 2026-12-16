@@ -61,13 +61,15 @@
 
 | Rapor | Yol | Kapsam |
 |---|---|---|
-| **Kapsamlı Ana Rapor** | [`docs/reports/nba_models_comprehensive_report.md`](reports/nba_models_comprehensive_report.md) | Sistem mimarisi, model aileleri ve entegrasyon |
+| **Model Mimarisi Raporu** | [`reports/production/model_performance_and_architecture_report.md`](../reports/production/model_performance_and_architecture_report.md) | Üç model ailesinin uçtan uca mimarisi, sızıntı önlemleri ve bilinen sınırlar (metrik tablosu yok) |
 | **Walk-Forward Benchmark (otomatik)** | [`reports/evaluation/multi_season_walk_forward_backtest.md`](../reports/evaluation/multi_season_walk_forward_backtest.md) | 5 sezonluk expanding walk-forward, baseline'lar ve bootstrap CI (`scripts/walk_forward_benchmark.py`) |
 | **Paper Trading Raporu (otomatik)** | [`reports/evaluation/paper_ledger_2026_27.md`](../reports/evaluation/paper_ledger_2026_27.md) | 2026-27 dondurulmuş tahminler vs saf Elo / son-10, sürüm bazında (`scripts/paper_ledger_report.py`) |
-| **WIN Modeli Raporu** | [`docs/reports/models/win_probability_model.md`](reports/models/win_probability_model.md) | 11 özellikli WIN modeli (özellik seti `v12`, aktif `v15`) denetimi |
+| **WIN Modeli Raporu** | [`docs/reports/models/win_probability_model.md`](reports/models/win_probability_model.md) | WIN modelinin tek açıklama yeri: iş akışı, özellikler, walk-forward ve canlı sezon blokları (otomatik), sınırlar, karar geçmişi |
 | **SCORE Modeli Raporu** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) | Tempo, hücum reytingi ve fark modelleri |
 | **PLAYER Modeli Raporu** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) | PTS/REB/AST modelleri ve rakip izinleri |
 | **Rotasyon Ayrıştırma Deneyi**| [`reports/backtests/2026-10-25_win_rotation_continuity/README.md`](../reports/backtests/2026-10-25_win_rotation_continuity/README.md) | `v12` rotasyon devamlılığı ve eksik dakika deneyi |
+| **WIN ve SCORE Etkileşimi (2026-12-16)** | [`reports/backtests/2026-12-16_win_score_coupling/README.md`](../reports/backtests/2026-12-16_win_score_coupling/README.md) | WIN olasılığının SCORE tarafından etkilenmediğinin kanıtı, kazanan çelişkisi oranı ve kimin haklı çıktığı |
+| **WIN Özellik Denetimi (2026-12-16)** | [`reports/backtests/2026-12-16_win_feature_audit/README.md`](../reports/backtests/2026-12-16_win_feature_audit/README.md) | 9 / 10 / 11 özellikli set karşılaştırması ve benchmark'ın iki takım satırıyla hizalanması |
 | **WIN Canlı Kadro Gölge Adayı** | [`reports/backtests/2026-11-16_win_live_roster_shadow/README.md`](../reports/backtests/2026-11-16_win_live_roster_shadow/README.md) | Canlı varsayımla eğitilmiş WIN adayı, walk-forward ölçümü ve önceden sabitlenmiş karar kuralı |
 | **Skor Farkı Bant Deneyi** | [`reports/backtests/2026-12-10_margin_bands/README.md`](../reports/backtests/2026-12-10_margin_bands/README.md) | Tahmin edilen fark bantlarında handikap tutma oranı ve eğim düzeltmesi; kazanç yok, uygulanmadı |
 | **Toplam Skor Düzeltme Deneyi** | [`reports/backtests/2026-12-10_total_shrink/README.md`](../reports/backtests/2026-12-10_total_shrink/README.md) | Toplamı son-10 ortalamasına çekme ve sezon içi sapma düzeltmesi; kazanç yok, uygulanmadı |

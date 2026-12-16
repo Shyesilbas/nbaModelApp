@@ -157,8 +157,6 @@ const en = {
     homeCourtAdvantage: "Home Court Factor",
     roadResistance: "Road Resistance",
     modelDecision: "Model Verdict",
-    highConfidence: "High Confidence",
-    moderateConfidence: "Moderate Confidence",
     activeRoster: "Active Core Roster",
     diagnosticsTitle: "Model Diagnostics & Calibration",
     accuracy: "Backtested Accuracy",

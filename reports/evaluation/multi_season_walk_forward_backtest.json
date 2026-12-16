@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-17T13:53:47Z",
+  "timestamp": "2026-12-16T11:48:09Z",
   "provenance": {
     "win": {
       "version": "v15",
@@ -13,28 +13,28 @@
       "version": "v15",
       "trained_at": "2026-10-25T11:01:57.467925Z"
     },
-    "git_commit": "a17e20b"
+    "git_commit": "8abcb89"
   },
   "total_unseen_games": 6276,
   "folds_evaluated": 5,
   "significance_vs_baseline": {
     "win_brier": {
-      "mean_diff": -0.00588,
-      "ci_low": -0.00786,
-      "ci_high": -0.0038,
+      "mean_diff": -0.00626,
+      "ci_low": -0.00821,
+      "ci_high": -0.00422,
       "level": 0.95,
       "n": 6276,
       "blocks": 1017,
       "p_model_better": 1.0
     },
     "win_brier_live_like": {
-      "mean_diff": -0.0022,
-      "ci_low": -0.00411,
-      "ci_high": -0.00023,
+      "mean_diff": -0.00257,
+      "ci_low": -0.00452,
+      "ci_high": -0.00061,
       "level": 0.95,
       "n": 6276,
       "blocks": 1017,
-      "p_model_better": 0.985
+      "p_model_better": 0.995
     },
     "score_total": {
       "mean_diff": -0.08091,
@@ -82,9 +82,9 @@
       "p_model_better": 1.0
     },
     "win_auc": {
-      "mean_diff": 0.01829,
-      "ci_low": 0.01141,
-      "ci_high": 0.02487,
+      "mean_diff": 0.01949,
+      "ci_low": 0.01279,
+      "ci_high": 0.02587,
       "level": 0.95,
       "n": 6276,
       "blocks": 1017,
@@ -93,23 +93,23 @@
   },
   "win_availability_audit": {
     "production": {
-      "brier": 0.2098,
-      "log_loss": 0.6065,
+      "brier": 0.2094,
+      "log_loss": 0.6057,
       "games": 6276
     },
     "live_like_serve": {
-      "brier": 0.2135,
-      "log_loss": 0.6159,
+      "brier": 0.2131,
+      "log_loss": 0.6151,
       "games": 6276
     },
     "live_like_retrain": {
-      "brier": 0.2124,
-      "log_loss": 0.6132,
+      "brier": 0.212,
+      "log_loss": 0.6122,
       "games": 6276
     },
     "no_availability": {
-      "brier": 0.2141,
-      "log_loss": 0.617,
+      "brier": 0.2137,
+      "log_loss": 0.616,
       "games": 6276
     },
     "elo": {
@@ -199,265 +199,265 @@
     }
   },
   "win_reliability": {
-    "ece": 0.0153,
+    "ece": 0.0157,
     "bins": [
       {
         "bin": "0.0-0.2",
-        "games": 307,
-        "mean_predicted": 0.1505,
-        "observed": 0.1401
+        "games": 298,
+        "mean_predicted": 0.1496,
+        "observed": 0.1376
       },
       {
         "bin": "0.2-0.3",
-        "games": 421,
-        "mean_predicted": 0.2532,
-        "observed": 0.2518
+        "games": 424,
+        "mean_predicted": 0.2524,
+        "observed": 0.25
       },
       {
         "bin": "0.3-0.4",
-        "games": 741,
-        "mean_predicted": 0.3541,
-        "observed": 0.3387
+        "games": 744,
+        "mean_predicted": 0.3531,
+        "observed": 0.3347
       },
       {
         "bin": "0.4-0.5",
-        "games": 978,
+        "games": 973,
         "mean_predicted": 0.4526,
-        "observed": 0.5
+        "observed": 0.4954
       },
       {
         "bin": "0.5-0.6",
-        "games": 1095,
-        "mean_predicted": 0.5503,
-        "observed": 0.5562
+        "games": 1100,
+        "mean_predicted": 0.5509,
+        "observed": 0.5555
       },
       {
         "bin": "0.6-0.7",
         "games": 1066,
-        "mean_predicted": 0.6491,
-        "observed": 0.6426
+        "mean_predicted": 0.6492,
+        "observed": 0.6548
       },
       {
         "bin": "0.7-0.8",
-        "games": 949,
-        "mean_predicted": 0.7464,
-        "observed": 0.7345
+        "games": 960,
+        "mean_predicted": 0.7474,
+        "observed": 0.7302
       },
       {
         "bin": "0.8-1.0",
-        "games": 719,
-        "mean_predicted": 0.8608,
-        "observed": 0.847
+        "games": 711,
+        "mean_predicted": 0.8613,
+        "observed": 0.8453
       }
     ]
   },
   "win_confidence_calibration": {
     "pooled": {
       "games": 6276,
-      "accuracy": 0.6625,
-      "mean_confidence": 0.671,
-      "ece": 0.0098,
+      "accuracy": 0.6648,
+      "mean_confidence": 0.6712,
+      "ece": 0.0126,
       "bands": [
         {
           "label": "50-60%",
           "games": 2073,
-          "mean_confidence": 0.549,
-          "accuracy": 0.5297
+          "mean_confidence": 0.5492,
+          "accuracy": 0.5316
         },
         {
           "label": "60-70%",
-          "games": 1807,
-          "mean_confidence": 0.6478,
-          "accuracy": 0.6502
+          "games": 1810,
+          "mean_confidence": 0.6483,
+          "accuracy": 0.6591
         },
         {
           "label": "70-80%",
-          "games": 1370,
-          "mean_confidence": 0.7465,
-          "accuracy": 0.7387
+          "games": 1384,
+          "mean_confidence": 0.7474,
+          "accuracy": 0.7363
         },
         {
           "label": "80-100%",
-          "games": 1026,
-          "mean_confidence": 0.8574,
-          "accuracy": 0.8509
+          "games": 1009,
+          "mean_confidence": 0.8581,
+          "accuracy": 0.8503
         }
       ]
     },
     "by_season": {
       "2021-22": {
         "games": 1256,
-        "accuracy": 0.6584,
-        "mean_confidence": 0.6735,
-        "ece": 0.017,
+        "accuracy": 0.6664,
+        "mean_confidence": 0.6738,
+        "ece": 0.0255,
         "bands": [
           {
             "label": "50-60%",
-            "games": 392,
-            "mean_confidence": 0.5497,
-            "accuracy": 0.5434
+            "games": 389,
+            "mean_confidence": 0.5503,
+            "accuracy": 0.5527
           },
           {
             "label": "60-70%",
-            "games": 380,
-            "mean_confidence": 0.6469,
-            "accuracy": 0.65
+            "games": 385,
+            "mean_confidence": 0.6482,
+            "accuracy": 0.6753
           },
           {
             "label": "70-80%",
-            "games": 271,
-            "mean_confidence": 0.747,
-            "accuracy": 0.7159
+            "games": 279,
+            "mean_confidence": 0.749,
+            "accuracy": 0.7025
           },
           {
             "label": "80-100%",
-            "games": 213,
-            "mean_confidence": 0.8555,
-            "accuracy": 0.8122
+            "games": 203,
+            "mean_confidence": 0.8557,
+            "accuracy": 0.8177
           }
         ]
       },
       "2022-23": {
         "games": 1248,
-        "accuracy": 0.6202,
-        "mean_confidence": 0.6529,
-        "ece": 0.0326,
+        "accuracy": 0.621,
+        "mean_confidence": 0.653,
+        "ece": 0.032,
         "bands": [
           {
             "label": "50-60%",
-            "games": 477,
-            "mean_confidence": 0.5462,
-            "accuracy": 0.4969
+            "games": 480,
+            "mean_confidence": 0.5467,
+            "accuracy": 0.4979
           },
           {
             "label": "60-70%",
-            "games": 361,
-            "mean_confidence": 0.647,
-            "accuracy": 0.6371
+            "games": 357,
+            "mean_confidence": 0.6472,
+            "accuracy": 0.6415
           },
           {
             "label": "70-80%",
-            "games": 269,
+            "games": 270,
             "mean_confidence": 0.744,
-            "accuracy": 0.7249
+            "accuracy": 0.7259
           },
           {
             "label": "80-100%",
             "games": 141,
-            "mean_confidence": 0.8547,
-            "accuracy": 0.7943
+            "mean_confidence": 0.8551,
+            "accuracy": 0.7872
           }
         ]
       },
       "2023-24": {
         "games": 1259,
-        "accuracy": 0.6632,
-        "mean_confidence": 0.6721,
-        "ece": 0.0199,
+        "accuracy": 0.6648,
+        "mean_confidence": 0.6723,
+        "ece": 0.0171,
         "bands": [
           {
             "label": "50-60%",
-            "games": 410,
-            "mean_confidence": 0.5498,
-            "accuracy": 0.5171
+            "games": 409,
+            "mean_confidence": 0.5497,
+            "accuracy": 0.5159
           },
           {
             "label": "60-70%",
             "games": 366,
             "mean_confidence": 0.6466,
-            "accuracy": 0.6339
+            "accuracy": 0.6421
           },
           {
             "label": "70-80%",
-            "games": 268,
-            "mean_confidence": 0.7457,
-            "accuracy": 0.7612
+            "games": 270,
+            "mean_confidence": 0.7461,
+            "accuracy": 0.7593
           },
           {
             "label": "80-100%",
-            "games": 215,
-            "mean_confidence": 0.8568,
-            "accuracy": 0.8698
+            "games": 214,
+            "mean_confidence": 0.8573,
+            "accuracy": 0.8692
           }
         ]
       },
       "2024-25": {
         "games": 1256,
-        "accuracy": 0.6839,
+        "accuracy": 0.6847,
         "mean_confidence": 0.677,
-        "ece": 0.0134,
+        "ece": 0.0145,
         "bands": [
           {
             "label": "50-60%",
-            "games": 394,
-            "mean_confidence": 0.5488,
-            "accuracy": 0.5482
+            "games": 393,
+            "mean_confidence": 0.5487,
+            "accuracy": 0.5471
           },
           {
             "label": "60-70%",
-            "games": 363,
-            "mean_confidence": 0.6489,
-            "accuracy": 0.6749
+            "games": 364,
+            "mean_confidence": 0.6487,
+            "accuracy": 0.6786
           },
           {
             "label": "70-80%",
-            "games": 275,
-            "mean_confidence": 0.7485,
-            "accuracy": 0.7345
+            "games": 276,
+            "mean_confidence": 0.7488,
+            "accuracy": 0.7355
           },
           {
             "label": "80-100%",
-            "games": 224,
-            "mean_confidence": 0.8601,
-            "accuracy": 0.875
+            "games": 223,
+            "mean_confidence": 0.8606,
+            "accuracy": 0.8744
           }
         ]
       },
       "2025-26": {
         "games": 1257,
         "accuracy": 0.6866,
-        "mean_confidence": 0.6793,
-        "ece": 0.0078,
+        "mean_confidence": 0.6795,
+        "ece": 0.0071,
         "bands": [
           {
             "label": "50-60%",
-            "games": 400,
-            "mean_confidence": 0.5508,
-            "accuracy": 0.55
+            "games": 402,
+            "mean_confidence": 0.5512,
+            "accuracy": 0.5522
           },
           {
             "label": "60-70%",
-            "games": 337,
-            "mean_confidence": 0.6496,
-            "accuracy": 0.6558
+            "games": 338,
+            "mean_confidence": 0.6506,
+            "accuracy": 0.6568
           },
           {
             "label": "70-80%",
-            "games": 287,
-            "mean_confidence": 0.7473,
-            "accuracy": 0.7561
+            "games": 289,
+            "mean_confidence": 0.7491,
+            "accuracy": 0.7578
           },
           {
             "label": "80-100%",
-            "games": 233,
-            "mean_confidence": 0.8588,
-            "accuracy": 0.8798
+            "games": 228,
+            "mean_confidence": 0.8603,
+            "accuracy": 0.8772
           }
         ]
       }
     }
   },
   "aggregate_win": {
-    "production_brier": 0.2098,
-    "production_auc": 0.7206,
-    "production_accuracy": 0.6625,
-    "logistic_benchmark_brier": 0.2097,
-    "logistic_benchmark_auc": 0.721,
-    "logistic_benchmark_accuracy": 0.6673,
+    "production_brier": 0.2094,
+    "production_auc": 0.7218,
+    "production_accuracy": 0.6648,
+    "logistic_benchmark_brier": 0.2096,
+    "logistic_benchmark_auc": 0.7214,
+    "logistic_benchmark_accuracy": 0.6662,
     "elo_brier": 0.2157,
     "elo_auc": 0.7017,
     "elo_accuracy": 0.6554,
-    "prod_brier_improvement_vs_elo": 0.0059
+    "prod_brier_improvement_vs_elo": 0.0063
   },
   "aggregate_score": {
     "model_total_mae": 14.8724,
@@ -504,21 +504,21 @@
       "train_seasons": [
         "2020-21"
       ],
-      "train_rows": 1105,
+      "train_rows": 2210,
       "test_games": 1256,
       "win": {
         "production": {
-          "accuracy": 0.6584394904458599,
-          "roc_auc": 0.7067631401556802,
-          "brier": 0.2155900675292991,
-          "log_loss": 0.6205493085274836,
+          "accuracy": 0.6664012738853503,
+          "roc_auc": 0.7125607765039381,
+          "brier": 0.21363169363165632,
+          "log_loss": 0.6163870432416101,
           "samples": 1256
         },
         "logistic_benchmark": {
-          "accuracy": 0.6679936305732485,
-          "roc_auc": 0.7109588654881729,
-          "brier": 0.21405041143080408,
-          "log_loss": 0.616852051664808,
+          "accuracy": 0.6687898089171974,
+          "roc_auc": 0.7131169600086118,
+          "brier": 0.21348120952381078,
+          "log_loss": 0.6155303741019724,
           "samples": 1256
         },
         "pregame_elo": {
@@ -601,21 +601,21 @@
         "2020-21",
         "2021-22"
       ],
-      "train_rows": 2361,
+      "train_rows": 4722,
       "test_games": 1248,
       "win": {
         "production": {
-          "accuracy": 0.6201923076923077,
-          "roc_auc": 0.6675571362708292,
-          "brier": 0.22427112018266138,
-          "log_loss": 0.63996976022643,
+          "accuracy": 0.6209935897435898,
+          "roc_auc": 0.6678153197655272,
+          "brier": 0.2242490403896872,
+          "log_loss": 0.6399332965201964,
           "samples": 1248
         },
         "logistic_benchmark": {
-          "accuracy": 0.6274038461538461,
-          "roc_auc": 0.6688691299479682,
-          "brier": 0.22361860157434513,
-          "log_loss": 0.6383963804030645,
+          "accuracy": 0.624198717948718,
+          "roc_auc": 0.6676388065599683,
+          "brier": 0.22447909330790536,
+          "log_loss": 0.6403084706703182,
           "samples": 1248
         },
         "pregame_elo": {
@@ -700,21 +700,21 @@
         "2021-22",
         "2022-23"
       ],
-      "train_rows": 3609,
+      "train_rows": 7218,
       "test_games": 1259,
       "win": {
         "production": {
-          "accuracy": 0.6632247815726767,
-          "roc_auc": 0.7350747029208535,
-          "brier": 0.20578482092300343,
-          "log_loss": 0.5972480847542815,
+          "accuracy": 0.664813343923749,
+          "roc_auc": 0.7352046431992826,
+          "brier": 0.20572631071700231,
+          "log_loss": 0.5971306924459625,
           "samples": 1259
         },
         "logistic_benchmark": {
-          "accuracy": 0.664813343923749,
-          "roc_auc": 0.7328861009763357,
-          "brier": 0.20682204533057869,
-          "log_loss": 0.5996780436137781,
+          "accuracy": 0.6695790309769658,
+          "roc_auc": 0.7332504433256558,
+          "brier": 0.20634175238008767,
+          "log_loss": 0.5984674950903985,
           "samples": 1259
         },
         "pregame_elo": {
@@ -800,21 +800,21 @@
         "2022-23",
         "2023-24"
       ],
-      "train_rows": 4868,
+      "train_rows": 9736,
       "test_games": 1256,
       "win": {
         "production": {
-          "accuracy": 0.6839171974522293,
-          "roc_auc": 0.7440964829675729,
-          "brier": 0.2028134129981904,
-          "log_loss": 0.5900765480230997,
+          "accuracy": 0.6847133757961783,
+          "roc_auc": 0.7439813298395022,
+          "brier": 0.20284479900797683,
+          "log_loss": 0.5901452323549835,
           "samples": 1256
         },
         "logistic_benchmark": {
-          "accuracy": 0.6863057324840764,
-          "roc_auc": 0.7426199639698656,
-          "brier": 0.20333499336260943,
-          "log_loss": 0.5913013137086374,
+          "accuracy": 0.6799363057324841,
+          "roc_auc": 0.7432980879462824,
+          "brier": 0.20294592586326385,
+          "log_loss": 0.5902342938042852,
           "samples": 1256
         },
         "pregame_elo": {
@@ -901,21 +901,21 @@
         "2023-24",
         "2024-25"
       ],
-      "train_rows": 6124,
+      "train_rows": 12258,
       "test_games": 1257,
       "win": {
         "production": {
           "accuracy": 0.6865552903739062,
-          "roc_auc": 0.7492769795404404,
-          "brier": 0.20071574443897894,
-          "log_loss": 0.5849191304226695,
+          "roc_auc": 0.7488674812270617,
+          "brier": 0.20082421973751186,
+          "log_loss": 0.5851544821409338,
           "samples": 1257
         },
         "logistic_benchmark": {
-          "accuracy": 0.6897374701670644,
-          "roc_auc": 0.7490799084771269,
-          "brier": 0.20096482164075077,
-          "log_loss": 0.5856612795901841,
+          "accuracy": 0.6881463802704852,
+          "roc_auc": 0.74948172869713,
+          "brier": 0.20078578143542875,
+          "log_loss": 0.5851870057255536,
           "samples": 1257
         },
         "pregame_elo": {

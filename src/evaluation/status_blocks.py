@@ -1,4 +1,4 @@
-"""Headline figures of docs/project_status.md and README.md, rendered from the generated reports.
+"""Headline figures of docs/project_status.md, README.md and the WIN model doc, rendered from the generated reports.
 
 The hand-written docs carry numbers that go stale on every benchmark run or ledger update. Those
 numbers live between ``<!-- BEGIN GENERATED: <name> -->`` markers and are rewritten from
@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 from src.core.season_utils import season_to_file_token
-from src.evaluation.bootstrap import verdict_en
+from src.evaluation.bootstrap import verdict, verdict_en
 
 WALK_FORWARD_JSON = "reports/evaluation/multi_season_walk_forward_backtest.json"
 LEDGER_SEASON = "2026-27"
@@ -169,8 +169,35 @@ def status_ledger(ledger: dict) -> str:
         f"`{cur['mae_margin']:.2f}` vs `{cur.get('base_mae_margin', float('nan')):.2f}`. {sample}")
 
 
+def _sig_tr(ci: dict | None) -> str:
+    return "yok" if not ci else f"{ci['mean_diff']:+.4f}, %95 CI [{ci['ci_low']:+.4f}, {ci['ci_high']:+.4f}]"
+
+
+def win_doc_ledger(ledger: dict) -> str:
+    """Locked-season WIN record for docs/reports/models/win_probability_model.md (Turkish, like that doc)."""
+    cur, rel = ledger["current_live"], ledger["production_release"]
+    src = f"`reports/evaluation/paper_ledger_{season_to_file_token(ledger['season'])}.md`"
+    if not cur.get("games"):
+        return f"Kaynak: {src} ({ledger['generated_utc'][:10]}). `{rel}` için henüz sonuçlanmış canlı maç yok."
+    ci = cur.get("brier_vs_elo")
+    lines = [
+        f"Kaynak: {src} ({ledger['generated_utc'][:10]}, son maç {ledger['last_game_date']}). Maç önü dondurulmuş "
+        f"`{rel}` canlı çağrıları, {cur['games']} maç: Brier `{cur['brier']:.4f}` (saf Elo `{cur.get('elo_brier', float('nan')):.4f}`), "
+        f"ROC-AUC `{cur['roc_auc']:.4f}` (Elo `{cur.get('elo_auc', float('nan')):.4f}`), doğruluk %{cur['accuracy'] * 100:.1f}.",
+        f"- Brier, model eksi Elo: {_sig_tr(ci)} -> {verdict(ci)}.",
+    ]
+    bands = cur.get("bands") or []
+    if bands:
+        lines.append("- Güven bantları (ortalama güven / gerçekleşen): " + ", ".join(
+            f"{b['label']} {b['games']} maç %{b['mean_confidence'] * 100:.1f} / %{b['accuracy'] * 100:.1f}" for b in bands) + ".")
+    for name, sh in (ledger.get("shadow_current_live") or {}).items():
+        lines.append(f"- Gölge aday `{name}`: {sh['games']} maç, aday eksi üretim Brier {_sig_tr(sh.get('shadow_vs_production'))} "
+                     f"-> {verdict(sh.get('shadow_vs_production'))} (karar kuralı: normal sezon sonu ve en az 600 ortak maç).")
+    return "\n".join(lines)
+
+
 def update_status_docs(root: Path, season: str = LEDGER_SEASON) -> list[Path]:
-    """Rewrite the generated blocks of docs/project_status.md and README.md; returns the files that changed."""
+    """Rewrite the named generated blocks (project status, README, WIN doc ledger); returns the files that changed."""
     wf = json.loads((root / WALK_FORWARD_JSON).read_text())
     ledger_path = root / f"reports/evaluation/paper_ledger_{season_to_file_token(season)}.json"
     ledger = json.loads(ledger_path.read_text()) if ledger_path.exists() else None
@@ -179,6 +206,8 @@ def update_status_docs(root: Path, season: str = LEDGER_SEASON) -> list[Path]:
         + ([("ledger-headline", status_ledger(ledger))] if ledger else []),
         "README.md": [("walk-forward-table", readme_table(wf)), ("walk-forward-significance", readme_significance(wf))],
     }
+    if ledger:
+        plan["docs/reports/models/win_probability_model.md"] = [("ledger-win", win_doc_ledger(ledger))]
     changed = []
     for rel, blocks in plan.items():
         path = root / rel

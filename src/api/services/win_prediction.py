@@ -5,6 +5,7 @@ from ..schemas import (
 from src.features.build_matchup_features import build_features
 from src.core.data_paths import PLAYER_METADATA_CSV
 from src.inference.win_blend import blend_win_probability
+from src.inference.win_predictor import confidence_bucket
 from typing import Any, Dict, Optional
 import logging
 import pandas as pd
@@ -82,7 +83,7 @@ def predict(request: WinProbRequest, features: Optional[Dict[str, Any]] = None) 
         predicted_winner=request.home_team.upper() if p_home >= 0.5 else request.away_team.upper(),
         home_win_probability=round(p_home, 4),
         away_win_probability=round(p_away, 4),
-        confidence_bucket=("Strong confidence" if max(p_home,p_away)>=0.7 else ("Moderate confidence" if max(p_home,p_away)>=0.6 else ("Slight edge" if max(p_home,p_away)>=0.55 else "Toss-up"))),
+        confidence_bucket=confidence_bucket(max(p_home, p_away)),
         model_version=model_version,
         prediction_date=pred_date_str
     )

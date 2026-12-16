@@ -1,0 +1,102 @@
+{
+  "generated_utc": "2026-12-16T11:58:38Z",
+  "seed": 42,
+  "n_boot": 10000,
+  "games": 6276,
+  "pooled": {
+    "corr_score_margin_vs_win_probit": 0.9802,
+    "winner_disagreements": 426,
+    "winner_disagreement_rate": 0.0679,
+    "on_disagreement_win_right": 216,
+    "on_disagreement_score_right": 210,
+    "disagreement_max_abs_score_margin": 3.81,
+    "disagreement_win_prob_range": [
+      0.3253,
+      0.6126
+    ],
+    "mae_score_margin": 10.8472,
+    "mae_win_derived_margin": 10.7918,
+    "mae_win_derived_minus_score": {
+      "mean_diff": -0.05543,
+      "ci_low": -0.08959,
+      "ci_high": -0.02083,
+      "level": 0.95,
+      "n": 6276,
+      "blocks": 1017,
+      "p_model_better": 0.9992
+    },
+    "brier_win": 0.20943,
+    "brier_score_derived": 0.21094,
+    "brier_score_derived_minus_win": {
+      "mean_diff": 0.00151,
+      "ci_low": 0.00055,
+      "ci_high": 0.00242,
+      "level": 0.95,
+      "n": 6276,
+      "blocks": 1017,
+      "p_model_better": 0.001
+    }
+  },
+  "folds": [
+    {
+      "test_season": "2021-22",
+      "games": 1256,
+      "corr_score_margin_vs_win_probit": 0.9656,
+      "winner_disagreement_rate": 0.0963,
+      "margin_scale_a": 12.204,
+      "sigma": 13.595,
+      "mae_score_margin": 11.0991,
+      "mae_win_derived_margin": 10.941,
+      "brier_win": 0.21363,
+      "brier_score_derived": 0.21752
+    },
+    {
+      "test_season": "2022-23",
+      "games": 1248,
+      "corr_score_margin_vs_win_probit": 0.9655,
+      "winner_disagreement_rate": 0.1066,
+      "margin_scale_a": 12.326,
+      "sigma": 13.595,
+      "mae_score_margin": 10.166,
+      "mae_win_derived_margin": 10.0733,
+      "brier_win": 0.22425,
+      "brier_score_derived": 0.22594
+    },
+    {
+      "test_season": "2023-24",
+      "games": 1259,
+      "corr_score_margin_vs_win_probit": 0.9894,
+      "winner_disagreement_rate": 0.0485,
+      "margin_scale_a": 12.489,
+      "sigma": 13.595,
+      "mae_score_margin": 10.9593,
+      "mae_win_derived_margin": 10.9518,
+      "brier_win": 0.20573,
+      "brier_score_derived": 0.206
+    },
+    {
+      "test_season": "2024-25",
+      "games": 1256,
+      "corr_score_margin_vs_win_probit": 0.9914,
+      "winner_disagreement_rate": 0.0502,
+      "margin_scale_a": 12.409,
+      "sigma": 13.595,
+      "mae_score_margin": 10.7961,
+      "mae_win_derived_margin": 10.8083,
+      "brier_win": 0.20284,
+      "brier_score_derived": 0.2034
+    },
+    {
+      "test_season": "2025-26",
+      "games": 1257,
+      "corr_score_margin_vs_win_probit": 0.9928,
+      "winner_disagreement_rate": 0.0382,
+      "margin_scale_a": 12.521,
+      "sigma": 13.595,
+      "mae_score_margin": 11.2105,
+      "mae_win_derived_margin": 11.1791,
+      "brier_win": 0.20082,
+      "brier_score_derived": 0.20195
+    }
+  ]
+}

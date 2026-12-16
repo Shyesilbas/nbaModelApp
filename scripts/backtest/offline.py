@@ -61,7 +61,7 @@ def train_models(train_seasons, model_dir: Path):
     holdout = {"strategy": "chronological", "date_col": "GAME_DATE", "test_size": 0.2}
     files = team_files(train_seasons)
     ScoreModelTrainer(data_files=files, output_dir=model_dir, holdout_config=holdout).train_and_export()
-    WinModelTrainer(data_files=files, output_dir=model_dir, score_models_dir=model_dir, holdout_config=holdout).train_and_export()
+    WinModelTrainer(data_files=files, output_dir=model_dir, holdout_config=holdout).train_and_export()
 
     player = pd.read_csv(PLAYER_DATA)
     player_train = player[season_of(player["GAME_DATE"]).isin(train_seasons)]
@@ -72,7 +72,7 @@ def train_models(train_seasons, model_dir: Path):
 
 
 def predict_win(seasons, test_season, model_dir: Path) -> pd.DataFrame:
-    trainer = WinModelTrainer(data_files=team_files(seasons), output_dir=model_dir, score_models_dir=model_dir)
+    trainer = WinModelTrainer(data_files=team_files(seasons), output_dir=model_dir)
     df, _ = trainer.load_training_dataset(trainer.resolve_dataset_files())
     df = trainer.apply_score_prediction_enrichment(df)
     X, y, meta, _ = trainer.prepare_features(df)

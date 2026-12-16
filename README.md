@@ -19,14 +19,14 @@ Release `v15`, 5 seasons (2021-22 to 2025-26, 6,276 games), each season predicte
 
 | Prediction | Model | Simple baseline | Seasons better | Real difference? |
 | :--- | :--- | :--- | :---: | :---: |
-| Game winner | Brier `0.2098`, right 66.2% of the time | Elo + home court `0.2157` | 5 of 5 | yes |
+| Game winner | Brier `0.2094`, right 66.5% of the time | Elo + home court `0.2157` | 5 of 5 | yes |
 | Point margin | off by `10.85` points | last-10 averages `11.41` | 5 of 5 | yes |
 | Total points | off by `14.87` points | last-10 averages `14.95` | 4 of 5 | no |
 | Player points / rebounds / assists | off by `4.46 / 1.86 / 1.28` | recent form (EMA-10) `4.63 / 1.93 / 1.33` | 5 of 5 | yes |
 <!-- END GENERATED: walk-forward-table -->
 
 <!-- BEGIN GENERATED: walk-forward-significance (scripts/refresh_reports.py; do not edit) -->
-Brier is the squared error of the win probability (0.25 = coin flip). "Real difference" means the 95% bootstrap interval of model minus baseline stays below zero. One caveat: in training the roster features come from each game's own box score, while live the model only knows the injury report, so the live winner gain over Elo is smaller (`-0.0022` instead of `-0.0059`). The model's edge is in the winner, the margin and player stats; for total points it is no better than last-10 averages. Per-season tables: `reports/evaluation/multi_season_walk_forward_backtest.md`.
+Brier is the squared error of the win probability (0.25 = coin flip). "Real difference" means the 95% bootstrap interval of model minus baseline stays below zero. One caveat: in training the roster features come from each game's own box score, while live the model only knows the injury report, so the live winner gain over Elo is smaller (`-0.0026` instead of `-0.0063`). The model's edge is in the winner, the margin and player stats; for total points it is no better than last-10 averages. Per-season tables: `reports/evaluation/multi_season_walk_forward_backtest.md`.
 <!-- END GENERATED: walk-forward-significance -->
 
 The live 2026-27 record against the same baselines: [`reports/evaluation/paper_ledger_2026_27.md`](reports/evaluation/paper_ledger_2026_27.md) and the "Model takibi" page of the site. Both blocks above are rewritten by `scripts/refresh_reports.py`.

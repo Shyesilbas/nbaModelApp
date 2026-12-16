@@ -30,18 +30,18 @@ def main() -> None:
                 if f in data.columns and f != "SCORE_PRED_MARGIN"]
     seasons = sorted(data["_SEASON"].unique())
     test_season = seasons[-1]
-    home = data[data["IS_HOME"] == 1].dropna(subset=features + ["WIN"])
-    test = home[home["_SEASON"] == test_season]
+    rows_all = data.dropna(subset=features + ["WIN"])  # both team rows, as the trainer fits
+    test = rows_all[(rows_all["_SEASON"] == test_season) & (rows_all["IS_HOME"] == 1)]
     y = test["WIN"].astype(int).to_numpy()
     elo = 1.0 / (1.0 + np.power(10.0, -(test["ELO_DIFF"].astype(float) + HOME_COURT_ADVANTAGE) / 400.0))
     elo_brier = float(brier_score_loss(y, elo))
     rows = []
     for k in range(1, len(seasons)):
-        train = home[home["_SEASON"].isin(seasons[-1 - k:-1])]
+        train = rows_all[rows_all["_SEASON"].isin(seasons[-1 - k:-1])]
         pipe = Pipeline([("imputer", SimpleImputer(strategy="mean")), ("scaler", StandardScaler()),
                          ("clf", LogisticRegression(max_iter=1000, random_state=42))])
         p = pipe.fit(train[features], train["WIN"].astype(int)).predict_proba(test[features])[:, 1]
-        rows.append({"train_seasons": k, "train_games": int(len(train)), "brier": round(float(brier_score_loss(y, p)), 4),
+        rows.append({"train_seasons": k, "train_games": int(train["GAME_ID"].nunique()), "brier": round(float(brier_score_loss(y, p)), 4),
                      "auc": round(float(roc_auc_score(y, p)), 4), "brier_gain_vs_elo": round(elo_brier - float(brier_score_loss(y, p)), 4)})
     OUT.write_text(json.dumps({"generated_utc": datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
                                "test_season": test_season, "test_games": int(len(test)), "elo_brier": round(elo_brier, 4),

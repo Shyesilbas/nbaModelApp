@@ -1,6 +1,7 @@
-"""
-Unified Win Probability Predictor for NBA matchups.
-Uses active production V9 win model and feature schema.
+"""WIN probability from a prepared feature row, and the confidence bucket names.
+
+The API serves through src/api/services/win_prediction.py; this class is the same model and
+blend for scripts and tests. Both use ``confidence_bucket`` below.
 """
 
 import json
@@ -18,6 +19,14 @@ CONFIDENCE_BUCKETS = [
     (0.60, 0.70, "Moderate confidence"),
     (0.70, 1.01, "Strong confidence"),
 ]
+
+
+def confidence_bucket(prob: float) -> str:
+    """Name of the bucket for the predicted winner's probability (>= 0.5)."""
+    for lo, hi, name in CONFIDENCE_BUCKETS:
+        if lo <= prob < hi:
+            return name
+    return "Unknown"
 
 
 class WinPredictor:
@@ -46,15 +55,11 @@ class WinPredictor:
         with open(self.features_path, "r", encoding="utf-8") as f:
             self.feature_cols = json.load(f)
 
-    @staticmethod
-    def get_confidence_bucket(prob: float) -> str:
-        for lo, hi, name in CONFIDENCE_BUCKETS:
-            if lo <= prob < hi:
-                return name
-        return "Unknown"
+    get_confidence_bucket = staticmethod(confidence_bucket)
 
     def predict_from_dict(self, input_dict: Dict[str, Any]) -> Dict[str, Any]:
-        row = {c: input_dict.get(c, 0.0) for c in self.feature_cols}
+        # A missing feature is NaN so the pipeline's imputer fills it, as in the API.
+        row = {c: input_dict.get(c, float("nan")) for c in self.feature_cols}
         X = pd.DataFrame([row], columns=self.feature_cols)
 
         probs = self.model.predict_proba(X)[0]

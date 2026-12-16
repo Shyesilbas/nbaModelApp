@@ -191,30 +191,43 @@ function GameBlock({
     <div className="px-5 py-4">
       <h3 className="text-sm font-semibold text-text-primary">{title}</h3>
       <div className="mt-1">{streak}</div>
-      <table className="mt-3 w-full text-sm tabular-nums">
-        <thead>
-          <tr className="text-xs text-text-tertiary">
-            <th className="pb-1 text-left font-normal" />
-            <th className="pb-1 text-right font-normal">{tr ? "Bu hafta" : "This week"}</th>
-            <th className="pb-1 text-right font-normal">{tr ? "Bu sezon" : "This season"}</th>
-            <th className="pb-1 text-right font-normal">{tr ? "Tümü" : "All time"}</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border-light">
-          {rows.map(([label, ...cells]) => (
-            <tr key={label}>
-              <th scope="row" className="py-1.5 pr-2 text-left font-normal text-text-tertiary">
-                {label}
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-sm tabular-nums">
+          <thead>
+            <tr className="text-xs text-text-tertiary">
+              <th scope="col" className="pb-1.5 pr-2 text-left font-normal">
+                <span className="sr-only">{tr ? "Metrik" : "Metric"}</span>
               </th>
-              {cells.map((c, i) => (
-                <td key={i} className={`py-1.5 pl-2 text-right ${i === 2 ? "font-medium text-text-primary" : "text-text-secondary"}`}>
-                  {c}
-                </td>
-              ))}
+              <th scope="col" className="whitespace-nowrap pb-1.5 pl-2 text-right font-normal">
+                {tr ? "Bu hafta" : "This week"}
+              </th>
+              <th scope="col" className="whitespace-nowrap pb-1.5 pl-2 text-right font-normal">
+                {tr ? "Bu sezon" : "This season"}
+              </th>
+              <th scope="col" className="whitespace-nowrap pb-1.5 pl-2 text-right font-normal">
+                {tr ? "Tümü" : "All time"}
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-border-light">
+            {rows.map(([label, ...cells]) => (
+              <tr key={label}>
+                <th scope="row" className="py-1.5 pr-2 text-left font-normal text-text-tertiary">
+                  {label}
+                </th>
+                {cells.map((c, i) => (
+                  <td
+                    key={i}
+                    className={`whitespace-nowrap py-1.5 pl-2 text-right ${i === 2 ? "font-medium text-text-primary" : "text-text-secondary"}`}
+                  >
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {footer && <div className="mt-3 border-t border-border-light pt-3 text-sm">{footer}</div>}
     </div>
   );

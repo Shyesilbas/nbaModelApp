@@ -1,99 +1,103 @@
-# WIN Probability Model Specification & Audit (feature set v12, active v15)
+# WIN Modeli (maç kazananı, 1X2): Tasarım, İş Akışı ve Denetim
 
-> **Model Artifact:** `models/production/win_model.pkl`  
-> **Features Manifest:** `models/production/win_features.json` (11 features)  
-> **Metadata:** `models/production/win_metadata.json`  
-> **Active Release:** `v15` (same 11-feature set promoted in `v12`, refit in `v15`; sections 1 and 3 below are the `v12` promotion record; the generated block below has the current figures)  
-> **Algorithm:** Uncalibrated Logistic Regression with StandardScaler and Mean Imputer  
-> **Target:** `WIN` (Binary: 1 if team wins, 0 if team loses)  
-> **Evaluation Window:** 5 Unseen Expanding Walk-Forward Seasons (`2021-22` to `2025-26`, $N = 6,276$ games) + Locked `2026-27`
+WIN modeli her maç için ev sahibinin kazanma olasılığını verir (NBA'de beraberlik yoktur; "X" yok). Bu dosya modelin tek açıklama yeridir: rakamlar aşağıdaki otomatik bloklardadır, diğer dokümanlar buraya bağlanır.
 
+| | |
+|---|---|
+| Artefakt | `models/production/win_model.pkl`, özellik sırası `models/production/win_features.json`, üst veri `models/production/win_metadata.json` |
+| Sözleşme | `config/features/win.yaml` (açık özellik listesi; `tests/test_win_contract.py` artefaktla aynı olduğunu denetler) |
+| Algoritma | `SimpleImputer(mean)` + `StandardScaler` + `LogisticRegression(C=1)`, kalibrasyonsuz |
+| Hedef | `WIN` (takım satırı kazandı mı); servis ev sahibi satırından olasılık verir |
+| Eğitim verisi | 2020-21 .. 2025-26, her maçın iki takım satırı (14,780 satır); kilitli `2026-27` hiç okunmaz |
+| Sürüm | `v15` (11 özellikli set `v12`'de terfi etti, `v15` sürümüyle aynı veride yeniden yazıldı) |
 
 <!-- BEGIN GENERATED: walk-forward (scripts/walk_forward_benchmark.py; do not edit) -->
 ## Güncel Walk-Forward Sonuçları (`v15`)
 
-Kaynak: `reports/evaluation/multi_season_walk_forward_backtest.json` (üretim: 2026-11-17T13:53:47Z, commit `a17e20b`). 5 genişleyen pencere sezonu, 6,276 görülmemiş maç.
+Kaynak: `reports/evaluation/multi_season_walk_forward_backtest.json` (üretim: 2026-12-16T11:48:09Z, commit `8abcb89`). 5 genişleyen pencere sezonu, 6,276 görülmemiş maç.
 
 | Sezon | Maç | Model Brier | Elo Brier | Fark | Model Log-Loss | Elo Log-Loss | AUC | Doğruluk |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2021-22 | 1,256 | 0.2156 | 0.2206 | -0.0050 | 0.6205 | 0.6326 | 0.7068 | 65.84% |
-| 2022-23 | 1,248 | 0.2243 | 0.2290 | -0.0047 | 0.6400 | 0.6503 | 0.6676 | 62.02% |
-| 2023-24 | 1,259 | 0.2058 | 0.2114 | -0.0056 | 0.5972 | 0.6094 | 0.7351 | 66.32% |
-| 2024-25 | 1,256 | 0.2028 | 0.2118 | -0.0090 | 0.5901 | 0.6106 | 0.7441 | 68.39% |
-| 2025-26 | 1,257 | 0.2007 | 0.2058 | -0.0051 | 0.5849 | 0.5987 | 0.7493 | 68.66% |
-| **Toplam** | **6,276** | **0.2098** | **0.2157** | **-0.0059** | - | - | **0.7206** | **66.25%** |
+| 2021-22 | 1,256 | 0.2136 | 0.2206 | -0.0069 | 0.6164 | 0.6326 | 0.7126 | 66.64% |
+| 2022-23 | 1,248 | 0.2242 | 0.2290 | -0.0048 | 0.6399 | 0.6503 | 0.6678 | 62.10% |
+| 2023-24 | 1,259 | 0.2057 | 0.2114 | -0.0057 | 0.5971 | 0.6094 | 0.7352 | 66.48% |
+| 2024-25 | 1,256 | 0.2028 | 0.2118 | -0.0090 | 0.5901 | 0.6106 | 0.7440 | 68.47% |
+| 2025-26 | 1,257 | 0.2008 | 0.2058 | -0.0050 | 0.5852 | 0.5987 | 0.7489 | 68.66% |
+| **Toplam** | **6,276** | **0.2094** | **0.2157** | **-0.0063** | - | - | **0.7218** | **66.48%** |
 
 Model, saf Elo'dan (ev sahibi avantajlı) 5/5 sezonda daha düşük Brier verdi.
-- Brier, model eksi Elo (tarih blok bootstrap): ortalama fark -0.0059, %95 CI [-0.0079, -0.0038] -> model daha iyi (CI sıfırın altında)
+- Brier, model eksi Elo (tarih blok bootstrap): ortalama fark -0.0063, %95 CI [-0.0082, -0.0042] -> model daha iyi (CI sıfırın altında)
+- Canlıya yakın kadro (önceki maçta oynayan oynar, sakatlık raporu yok): Brier 0.2131 (bu varsayımla yeniden eğitilince 0.2120; dört kadro özelliği olmadan 0.2137).
+- Brier, canlıya yakın model eksi Elo: ortalama fark -0.0026, %95 CI [-0.0045, -0.0006] -> model daha iyi (CI sıfırın altında)
 <!-- END GENERATED: walk-forward -->
 
----
+## Kilitli Sezon 2026-27 (prospektif, otomatik)
 
-## 1. Executive Summary (v12 promotion record)
-
-In Release `v12`, the WIN model decomposes composite roster absence into decoupled, orthogonal components inspired by the Premier League starting XI continuity and missing player minute weighting architecture.
-
-Across 5 fully out-of-fold expanding walk-forward seasons (6,276 unseen NBA games), `v12` achieves the best scoring rule calibration in project history, breaking the `0.2100` Brier threshold for the first time.
-
-| Metric | Production v12 | Production v11 | Pregame Elo Baseline | Delta vs v11 | Skill Gate Status |
-|---|---:|---:|---:|---:|:---:|
-| **Log-Loss** | **0.6065** | 0.6088 | 0.6207 | **-0.0023** | PASS ($P=96.7\%$) |
-| **Brier Score** | **0.2098** | 0.2106 | 0.2158 | **-0.0008** | PASS ($P=93.5\%$) |
-| **ROC-AUC** | **0.7217** | 0.7196 | 0.7029 | **+0.0021** | PASS |
-| **Accuracy** | **66.30%** | 66.65% | 65.47% | -0.35% | Kalibre olasılık odaklı |
+<!-- BEGIN GENERATED: ledger-win (scripts/refresh_reports.py; do not edit) -->
+Kaynak: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-16, son maç 2026-12-15). Maç önü dondurulmuş `v15` canlı çağrıları, 336 maç: Brier `0.2182` (saf Elo `0.2200`), ROC-AUC `0.7110` (Elo `0.7050`), doğruluk %65.2.
+- Brier, model eksi Elo: -0.0018, %95 CI [-0.0105, +0.0077] -> fark anlamlı değil (CI sıfırı kapsıyor).
+- Güven bantları (ortalama güven / gerçekleşen): 50-60% 102 maç %54.5 / %53.9, 60-70% 104 maç %64.5 / %65.4, 70-80% 93 maç %74.9 / %71.0, 80-100% 37 maç %84.4 / %81.1.
+- Gölge aday `win_live_roster_v1`: 183 maç, aday eksi üretim Brier +0.0005, %95 CI [-0.0025, +0.0035] -> fark anlamlı değil (CI sıfırı kapsıyor) (karar kuralı: normal sezon sonu ve en az 600 ortak maç).
+<!-- END GENERATED: ledger-win -->
 
 ---
 
-## 2. Feature Architecture (11 Features)
+## 1. İş Akışı (veriden rapora)
 
-All features are computed chronologically with strict zero-leakage (`shift(1)` on prior games):
+1. **Veri:** `scripts/ops/cloud_morning_sync.py` (GitHub Actions `morning-sync.yml`) maç günlüklerini, kutu skorlarını ve resmi sakatlık raporunu çeker. Eğitim satırları sezon başına `data/training/team_model_ready_<sezon>.csv` dosyasındadır (`src/processing/rebuild_training_data.py`).
+2. **Özellikler:** Elo, form ve dinlenme farkları `add_win_strength_features` (`src/features/win_strength_features.py`), dört kadro özelliği `build_absence_deltas` / `add_absence_columns` (`src/features/roster_absence.py`) ile üretilir; hepsi yalnızca önceki maçları kullanır (`shift(1)`). Elo, eksiksiz ham maç günlüğünden hesaplanır; canlı servis aynı zinciri kullanır.
+3. **Eğitim ve terfi:** `PYTHONPATH=. python3 scripts/retrain_pipeline.py` (`WinModelTrainer`, `src/training/win_trainer.py`). Sezonlar `config/training_manifest.yaml`'dan gelir. Model ailesi (lojistik, L1 lojistik, LightGBM) dört genişleyen katın ortalama Brier'i ile, kalibrasyon (yok / sigmoid / izotonik) iç zaman bloğunda seçilir; şu ana kadar her seferinde kalibrasyonsuz lojistik kazandı. Doğrulama sezonunu görmeyen kopya, önceki terfinin temiz metrikleriyle (`models/production/clean_holdout_metrics.json`) ve manifest eşikleriyle (Brier en çok `0.216`, AUC en az `0.70`) karşılaştırılır; terfi edilen model tüm uygun satırlarla yeniden eğitilir.
+4. **Servis:** `build_features` (`src/features/build_matchup_features.py`) maç önü satırı kurar, sakatlık raporunu oyuncu durumu olarak uygular; `src/api/services/win_prediction.py` modeli çalıştırır, `blend_win_probability` (`src/inference/win_blend.py`) takımın ilk 6 maçında saf Elo'yu en çok 0.40 ağırlıkla karıştırır, güven bandı `confidence_bucket` (`src/inference/win_predictor.py`) ile adlandırılır. API, maç sayfası, `scripts/predict_matchup.py`, `scripts/predict_daily_schedule.py` ve paper trading anlık görüntüsü bu tek yolu kullanır.
+5. **Paper trading:** Cloudflare Worker, her maçtan 25-30 dakika önce `snapshot.yml` iş akışını tetikler; `scripts/paper_trading_snapshot.py` olasılığı, girdileri ve gölge adayı `data/predictions/paper_ledger_2026_27.jsonl` defterine dondurur. Sonuçlar gelince `scripts/paper_ledger_report.py` defteri notlar.
+6. **Raporlar:** `scripts/refresh_reports.py` her sabah defter raporunu yeniler ve bu dosyadaki iki otomatik bloğu, `docs/project_status.md` ve `README.md` bloklarını yeniden yazar; walk-forward benchmark (`scripts/walk_forward_benchmark.py`) üretim modeli değişince yeniden koşar. `tests/test_docs_consistency.py` bayat bloğu yakalar.
 
-| Feature Name | Role / Description | Coeff (Std, `v15`) | Permutation $\Delta\text{LL}$ (`v12`) |
+## 2. Özellikler (11)
+
+Katsayılar `v15` artefaktından (standartlaştırılmış girdiler, intercept `0.0000`); permütasyon, `win_metadata.json` içindeki holdout ölçümüdür (log-loss artışı, büyük = önemli).
+
+| Özellik | Anlamı | Katsayı | Permütasyon |
 |---|---|---:|---:|
-| `ELO_DIFF` | Continuous Elo differential between home and away team | `+0.7197` | `+0.1479` |
-| `CLEAN_NET_RTG_DIFF_LAST_10` | Net rating differential with garbage time stripped | `+0.2460` | `+0.0191` |
-| `MISSING_ROT_MINS_DIFF` | **[v12 New]** Opponent missing rotation minutes minus own missing rotation minutes ($\ge 20$ min regular starters) | `+0.2154` | `+0.0095` |
-| `ACTIVE_WT_GS_DIFF` | **[v12 New]** Average Game Score of active lineup weighted by playing time differential | `+0.1623` | `+0.0069` |
-| `ABS_DIFF` | Hollinger Game Score availability delta | `+0.0945` | `+0.0020` |
-| `ROT_CONTINUITY_DIFF` | **[v12 New]** Roster continuity / chemistry ratio differential tonight vs last 15 games | `-0.0162` | `+0.0002` |
-| `REST_DIFF` | Differential in rest days (`DAYS_REST - OPP_DAYS_REST`) | `+0.0422` | - |
-| `IS_HOME` | Home court advantage indicator | `+0.2400` | `+0.0102` |
-| `OPP_IS_B2B` | Opponent back-to-back indicator | `+0.0668` | `+0.0003` |
-| `IS_B2B` | Own team back-to-back indicator | `-0.0671` | `+0.0004` |
-| `WINRATE_DIFF_LAST_10` | 10-game win rate differential (negative: close-game luck regression) | `-0.2718` | `+0.0074` |
+| `ELO_DIFF` | Maç önü Elo farkı | `+0.7197` | `0.1479` |
+| `CLEAN_NET_RTG_DIFF_LAST_10` | Çöp zamanı ayıklanmış son 10 maç net rating farkı | `+0.2460` | `0.0191` |
+| `IS_HOME` | Ev sahibi göstergesi | `+0.2400` | `0.0102` |
+| `MISSING_ROT_MINS_DIFF` | Rakibin eksik rotasyon dakikası eksi kendi eksiği | `+0.2154` | `0.0095` |
+| `WINRATE_DIFF_LAST_10` | Son 10 maç galibiyet oranı farkı (negatif: yakın maç şansı geriye döner) | `-0.2718` | `0.0074` |
+| `ACTIVE_WT_GS_DIFF` | Sahadaki kadronun dakika ağırlıklı Game Score farkı | `+0.1623` | `0.0069` |
+| `ABS_DIFF` | Game Score ile ağırlıklı eksik oyuncu farkı | `+0.0945` | `0.0020` |
+| `IS_B2B` / `OPP_IS_B2B` | Arka arkaya maç göstergeleri | `-0.0671` / `+0.0668` | `0.0004` / `0.0003` |
+| `ROT_CONTINUITY_DIFF` | Bu akşamki rotasyonun son 15 maça benzerliği | `-0.0162` | `0.0002` |
+| `REST_DIFF` | Dinlenme günü farkı | `+0.0422` | `-0.0002` |
 
-Katsayılar `v15` artefaktından (`models/production/win_model.pkl`, standartlaştırılmış girdiler, intercept `0.0000`) okunmuştur; ev sahibi avantajını `IS_HOME` taşır. Permütasyon sütunu `v12` terfi ölçümüdür. `ROT_CONTINUITY_DIFF` katsayısı sıfıra yakındır: modelde yer alır ama tahmini fiilen değiştirmez.
+Modelin gücü neredeyse tamamen Elo, net rating ve iki kadro özelliğinden gelir. `ROT_CONTINUITY_DIFF`, `ABS_DIFF` ve `REST_DIFF` holdout'ta ölçülebilir katkı vermez (bölüm 4).
 
----
+## 3. Bilinen Sınırlar
 
-## 3. Sezon Bazında v11 / v12 Karşılaştırması (v12 terfi kaydı)
+1. **Kadro özelliklerinde ileriye bakış:** Eğitim ve benchmark dört kadro özelliğini maçın kendi kutu skorundan (kim oynadı) kurar; canlı servis yalnızca sakatlık raporunu ve "önceki maçta oynayan oynar" varsayımını bilir. Benchmark'ın ana Brier'i bu yüzden üst sınırdır; canlıya yakın satır yukarıdaki blokta. Bu boşluğu kapatmak için eğitilen gölge aday (`win_live_roster_v1`, `reports/backtests/2026-11-16_win_live_roster_shadow/`) yalnızca deftere yazılır.
+2. **Tavana yakın:** Elo'ya göre kazanç canlıya yakın koşulda yaklaşık `0.003` Brier (yukarıdaki blok); 2026-27 defterindeki fark henüz anlamlı değil. Daha fazla doğruluk yeni bilgi gerektirir (daha iyi kadro/dakika verisi); piyasa oranları tasarım gereği kullanılmaz.
+3. **2025-26 doğrulama sezonu** birçok kararda kullanıldı; beş sezonluk walk-forward ortalaması daha güvenilir tahmindir.
+4. **`v15` artefaktının üst verisi:** artefakt `retrain_pipeline.py` yerine doğrudan trainer ile üretildi (`training_manifest` boş, holdout bölmesi `2025-03-29` tarihli kronolojik %80/%20). Veri ve özellikler aynıdır: 2026-12-16'da bugünkü kodla yeniden eğitim aynı katsayıları verdi (en büyük fark `2e-15`). Bir sonraki sürüm manifest yoluyla eğitilmeli.
+5. **SCORE ile ilişki:** WIN, SCORE'dan girdi almaz; SCORE da WIN'den girdi almaz. Kazanan her yerde (API, defter, pick'em, site) WIN'den gelir. SCORE fark modeli WIN'in 11 özelliğinden 9'unu paylaşır, bu yüzden iki model büyük ölçüde aynı sinyalin iki okumasıdır (walk-forward korelasyonu 0.98). Kazanan yalnızca başabaş maçlarda çelişir (yaklaşık %7, 2026-27 defterinde %1); bu maçlarda iki model eşit sıklıkla haklı çıkar. Site bu durumu "Başabaş maç" notuyla gösterir (`reports/backtests/2026-12-16_win_score_coupling/`).
 
-| Sezon | Test Maçı | Taban Elo Brier | v11 Brier | **v12 Brier** | v11 Log-Loss | **v12 Log-Loss** | $\Delta\text{LL}$ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| **2021-22** | 1,256 | 0.2206 | 0.2172 | **0.2156** | 0.6244 | **0.6205** | -0.0039 |
-| **2022-23** | 1,248 | 0.2297 | **0.2240** | 0.2243 | **0.6395** | 0.6400 | +0.0005 |
-| **2023-24** | 1,259 | 0.2115 | 0.2060 | **0.2058** | 0.5981 | **0.5972** | -0.0009 |
-| **2024-25** | 1,256 | 0.2117 | 0.2048 | **0.2028** | 0.5952 | **0.5901** | -0.0051 |
-| **2025-26** | 1,257 | 0.2058 | 0.2013 | **0.2007** | 0.5871 | **0.5849** | -0.0022 |
-| **Toplam** | **6,276** | **0.2158** | **0.2106** | **0.2098** | **0.6088** | **0.6065** | **-0.0023** |
+## 4. Karar Geçmişi
 
----
+| Tarih | Karar | Kayıt |
+|---|---|---|
+| 2026-10-20 | 32 özellikten ileri seçimle 7'ye; iki tam doğrusal bağımlılık çıkarıldı; erken sezon özellik küçültmesi kaldırıldı; eğitim Elo'su canlı Elo ile hizalandı | `reports/production/model_performance_and_architecture_report.md` bölüm 5 |
+| 2026-10-23 | `ABS_DIFF` eklendi (8 özellik, `v11`) | `reports/backtests/2026-10-23_win_metadata_check/` |
+| 2026-10-25 | Üç rotasyon özelliği eklendi (11 özellik, `v12`): 5 sezon log-loss `0.6088` -> `0.6065`, bootstrap'ların %96.7'sinde daha iyi | `reports/backtests/2026-10-25_win_rotation_continuity/` |
+| 2026-11-16 | Canlı varsayımla eğitilmiş gölge aday deftere eklendi; karar kuralı önceden sabitlendi | `reports/backtests/2026-11-16_win_live_roster_shadow/` |
+| 2026-12-16 | Denetim: `ABS_DIFF` + `ROT_CONTINUITY_DIFF` çıkarılmış 9 özellikli set 11 özellikle aynı (fark anlamlı değil), sonraki sürüm için sadeleştirme adayı; benchmark üretim eğitimiyle hizalandı (iki takım satırı) | `reports/backtests/2026-12-16_win_feature_audit/` |
 
-## 4. Train-Serve Parite Garantisi
+Reddedilen girdiler (yeniden denenmemeli):
 
-- Çevrimdışı eğitim özelliği üreteci (`build_absence_deltas` / `add_absence_columns`) ile canlı maç önü çıkarım motoru (`live_roster_metrics` in `src/features/roster_absence.py`), oyuncu override'ları (`OUT`, `RESTRICTED`) ve carry-forward varsayımları altında 16 ondalık basamağa kadar aynı çıktıyı üretir.
-- Birim test güvencesi: `tests/test_roster_absence.py::test_rotation_continuity_and_missing_mins_parity` ve `test_add_absence_columns_rotation_antisymmetry`.
+- **`FG3_REGRESSION_DIFF`** (3'lük isabet regresyonu): 5 sezon log-loss `0.6078`, seçilen setten `+0.0013` kötü.
+- **`SCORE_PRED_MARGIN`** (SCORE modelinin fark tahmini): Brier kazancı yok; WIN'i SCORE'a bağlıyor ve OOF satırı olmayan maçları düşürüyordu.
+- **`NET_RTG_DIFF_LAST_10`** (ham net rating): çöp zamanı ayıklanmış sürümü beş sezonun hepsinde daha iyi.
+- **Takım toplamı oyuncu projeksiyonları** (`TEAM_V3_PROJ_*`): oyuncu modeli örtüşen sonuçlarla eğitildiği için sızıntı; tarih güvenli OOF projeksiyon olmadan kullanılamaz.
+- **Kalibrasyon katmanı** (sigmoid / izotonik) ve **LightGBM / L1 lojistik**: her eğitimde genişleyen katlarda kalibrasyonsuz lojistiğin gerisinde.
 
----
+## 5. Train-Serve Paritesi
 
-## 5. Reddedilen Deneyler ve Nedenleri (Negative Results)
-
-1. **`FG3_REGRESSION_DIFF` (3'lük Şut Regresyonu):**
-   - *Hipotez:* Aşırı 3'lük yüzdesi yakalayan takımların gerileyeceği varsayımı.
-   - *Sonuç:* 5 sezonluk walk-forward Log-Loss `0.6078` seviyesinde kaldı (Aday 7'nin `0.6065` değerine göre +0.0013 daha kötü). Gürültü eklediği için elendi.
-2. **`SCORE_PRED_MARGIN` (Skor Modeli Sayı Farkı Girdisi):**
-   - *Hipotez:* SCORE modelinin tahmin ettiği sayı farkını WIN modeline girdi olarak vermek.
-   - *Sonuç:* Brier skorunda hiçbir kazanım sağlamadı; döngüsel bağımlılık ve OOF gereksinimi yarattığı için win modelinden tamamen çıkarıldı.
-3. **Ham Net Rating (`NET_RTG_DIFF_LAST_10`):**
-   - *Hipotez:* Çöp zamanı (garbage time) dahil tüm sayı farklarını kullanmak.
-   - *Sonuç:* `CLEAN_NET_RTG_DIFF_LAST_10` (çöp zamanı temizlenmiş verimlilik), ham net rating'i her 5 sezonda da geride bıraktı.
+- Eğitim (`add_absence_columns`) ve canlı (`live_roster_metrics`, `src/features/roster_absence.py`) kadro özellikleri, aynı oyuncu durumlarıyla aynı sonucu verir: `tests/test_roster_absence.py::test_rotation_continuity_and_missing_mins_parity`, `test_add_absence_columns_rotation_antisymmetry`.
+- Boş hücreler eğitimde ve serviste aynı şekilde modelin imputer'ıyla (eğitim ortalaması) doldurulur; serviste hiç kurulamayan özellik `NaN` olarak gelir. Yalnızca bir kadro sütunu veri setinde hiç yoksa eğitim onu `0` (kimse eksik değil) kabul eder.
+- Walk-forward benchmark modeli üretim trainer'ı gibi her maçın iki takım satırıyla eğitir ve ev sahibi satırlarında puanlar.

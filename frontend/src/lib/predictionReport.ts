@@ -43,7 +43,9 @@ export function exportPredictionAsPDF({
 
   const predHomeScore = resData.score_prediction?.predicted_home_score?.toFixed(1) ?? "—";
   const predAwayScore = resData.score_prediction?.predicted_away_score?.toFixed(1) ?? "—";
-  const predMargin = Math.abs(Number(resData.score_prediction?.predicted_margin ?? 0)).toFixed(1);
+  const rawMargin = Number(resData.score_prediction?.predicted_margin ?? 0);
+  // The margin belongs to the score model's leader, which can differ from the WIN pick in coin-flip games.
+  const predMargin = `${rawMargin >= 0 ? hInfo.abbr : aInfo.abbr} +${Math.abs(rawMargin).toFixed(1)}`;
   const predTotal = Number(resData.score_prediction?.predicted_total_points ?? 0).toFixed(1);
 
   const awayPlayers = (resData.player_predictions?.away_players || []).slice(0, 7);

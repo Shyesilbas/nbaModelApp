@@ -257,6 +257,10 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
 
   const winnerAbbr = result?.win_probability?.predicted_winner || result?.predicted_winner;
   const winnerInfo = winnerAbbr ? getTeamInfo(winnerAbbr) : null;
+  // The WIN and SCORE models share most inputs; they name different leaders only in near coin-flip games.
+  const predMargin = result?.score_prediction?.predicted_margin;
+  const scoreLeader = predMargin == null ? null : predMargin >= 0 ? result?.home_team : result?.away_team;
+  const modelsSplit = Boolean(winnerAbbr && scoreLeader && scoreLeader !== winnerAbbr);
 
   const handleBackToGames = () => {
     setHome("");
@@ -518,9 +522,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
           {/* RESULT SECTIONS */}
           {result && !loading && (
             <div className="space-y-5">
-              {(result.win_probability?.error ||
-                result.score_prediction?.error ||
-                result.score_prediction?.confidence_warning) && (
+              {(result.win_probability?.error || result.score_prediction?.error) && (
                 <div className="space-y-1 rounded border border-status-warning-border bg-status-warning-bg p-4 text-xs font-medium text-status-warning-text">
                   {result.win_probability?.error && (
                     <p className="m-0 flex items-center gap-1.5">
@@ -534,13 +536,19 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
                       {t.predictions.expectedScore}: {result.score_prediction.error}
                     </p>
                   )}
-                  {result.score_prediction?.confidence_warning && (
-                    <p className="m-0 flex items-center gap-1.5">
-                      <AlertTriangle size={16} aria-hidden="true" />
-                      {tr ? "Tahmin Uyarısı: " : "Warning: "}
-                      {result.score_prediction.confidence_warning}
+                </div>
+              )}
+
+              {modelsSplit && winnerAbbr && scoreLeader && predMargin != null && (
+                <div className="flex items-start gap-2.5 border-l-2 border-status-info pl-3">
+                  <div className="space-y-0.5">
+                    <p className="m-0 text-sm font-medium text-text-primary">{tr ? "Başabaş maç" : "Toss-up game"}</p>
+                    <p className="m-0 text-xs leading-relaxed text-text-secondary">
+                      {tr
+                        ? `Kazanma modeli ${winnerAbbr} tarafını, skor modeli ise ${scoreLeader} tarafını ${Math.abs(predMargin).toFixed(1)} sayı önde görüyor. Kazanan tahmini kazanma modelinden gelir.`
+                        : `The win model favors ${winnerAbbr}, while the score model has ${scoreLeader} ahead by ${Math.abs(predMargin).toFixed(1)} points. The pick comes from the win model.`}
                     </p>
-                  )}
+                  </div>
                 </div>
               )}
 

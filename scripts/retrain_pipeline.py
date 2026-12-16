@@ -419,9 +419,6 @@ def main():
             metadata["win"] = WinModelTrainer(
                 output_dir=out_dir,
                 release=manifest.release,
-                player_data_path=manifest.player_dataset_path,
-                player_models_dir=out_dir,
-                score_models_dir=out_dir,
                 data_files=win_data_files,
                 manifest_metadata=manifest_metadata,
                 holdout_config=win_holdout_config,

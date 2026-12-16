@@ -6,10 +6,10 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[4]
 B = ROOT / "reports" / "backtests"
 SRC = {
-    "2021-22": ("2026-10-23_win_metadata_check_early", "2021_22"),
-    "2022-23": ("2026-10-23_win_metadata_check_early", "2022_23"),
-    "2023-24": ("2026-10-23_win_metadata_check_prev", "2023_24"),
-    "2024-25": ("2026-10-23_win_metadata_check_prev", "2024_25"),
+    "2021-22": ("2026-10-23_win_metadata_check", "2021_22"),
+    "2022-23": ("2026-10-23_win_metadata_check", "2022_23"),
+    "2023-24": ("2026-10-23_win_metadata_check", "2023_24"),
+    "2024-25": ("2026-10-23_win_metadata_check", "2024_25"),
     "2025-26": ("2026-10-23_win_metadata_check", "2025_26"),
 }
 frames = []

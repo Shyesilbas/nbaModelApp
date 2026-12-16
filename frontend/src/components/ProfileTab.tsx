@@ -197,13 +197,6 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
 
       {section === "overview" ? (
         <div className="space-y-6">
-          {!current?.error && (
-            <section className="space-y-3">
-              <SectionTitle title={tr ? "Formun" : "Your form"} />
-              <FormCard data={current} tr={tr} onOpenPlayer={onOpenPlayer} />
-            </section>
-          )}
-
           <section className="space-y-3">
             <SectionTitle title={tr ? "Favoriler" : "Favorites"} />
             {!fav.loaded ? (
@@ -264,8 +257,16 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
           </section>
         </div>
       ) : (
-        <div className="grid items-start gap-5 lg:grid-cols-3">
-          <section className="space-y-3">
+        <div className="space-y-6">
+          {!current?.error && (
+            <section className="space-y-3">
+              <SectionTitle title={tr ? "Formun" : "Your form"} />
+              <FormCard data={current} tr={tr} onOpenPlayer={onOpenPlayer} />
+            </section>
+          )}
+
+          <div className="grid items-start gap-5 lg:grid-cols-3">
+            <section className="space-y-3">
             <SectionTitle
               title={tr ? "Son tahminler" : "Recent picks"}
               action={picks.length > 0 ? { label: tr ? "Tümü" : "All", onClick: () => onOpenTab("pickem") } : undefined}
@@ -424,6 +425,7 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
               )}
             </Card>
           </section>
+          </div>
         </div>
       )}
 

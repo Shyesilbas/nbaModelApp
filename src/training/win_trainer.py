@@ -13,8 +13,9 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.calibration import CalibratedClassifierCV
 from sklearn.metrics import (accuracy_score, precision_score, recall_score, f1_score,
                              roc_auc_score, brier_score_loss, log_loss)
-from src.training.feature_contract import load_feature_contract, resolve_feature_list
-from src.training.training_manifest import manifest_release
+from src.training.feature_contract import load_feature_contract
+from src.core.data_paths import team_training_csv
+from src.training.training_manifest import load_training_manifest, manifest_release
 from src.training.validation_utils import chronological_train_test_split, season_holdout_train_test_split, expanding_window_date_splits
 from src.training.provenance import build_training_provenance
 
@@ -23,85 +24,12 @@ from src.training.feature_guards import check_feature_matrix, permutation_contri
 
 warnings.filterwarnings("ignore")
 
-STATIC_VENUE_SPLIT_FEATURES = {
-    "HOME_WINRATE_LAST_5",
-    "HOME_PTS_LAST_5",
-    "HOME_PTS_ALLOWED_LAST_5",
-    "AWAY_WINRATE_LAST_5",
-    "AWAY_PTS_LAST_5",
-    "AWAY_PTS_ALLOWED_LAST_5",
-    "OPP_HOME_WINRATE_LAST_5",
-    "OPP_HOME_PTS_LAST_5",
-    "OPP_HOME_PTS_ALLOWED_LAST_5",
-    "OPP_AWAY_WINRATE_LAST_5",
-    "OPP_AWAY_PTS_LAST_5",
-    "OPP_AWAY_PTS_ALLOWED_LAST_5",
-}
-
-WIN_STRENGTH_FEATURES = [
-    "PRE_GAME_ELO",
-    "OPP_PRE_GAME_ELO",
-    "ELO_DIFF",
-    "ABS_ELO_DIFF",
-    "WINRATE_DIFF_LAST_10",
-    "ABS_WINRATE_DIFF_LAST_10",
-    "REST_DIFF",
-    "IS_CLOSE_STRENGTH",
-    "PLAYOFF_ELO_DIFF",
-    "PLAYOFF_ABS_ELO_DIFF",
-    "PLAYOFF_REST_DIFF",
-    "CLOSE_STRENGTH_REST_DIFF",
-    "NET_RTG_DIFF_LAST_10",
-    "EFG_DIFF_LAST_10",
-    "THREE_POINT_RATE_DIFF",
-    "TOV_FORCED_DIFF",
-    "REBOUND_CONTROL_DIFF",
-    "PACE_COLLISION",
-]
-
-DEFAULTABLE_REQUIRED_FEATURES = {
-    "ABS_DIFF": 0.0,
-    "MISSING_ROT_MINS_DIFF": 0.0,
-    "ROT_CONTINUITY_DIFF": 0.0,
-    "ACTIVE_WT_GS_DIFF": 0.0,
-    "IS_ELIMINATION_GAME": 0,
-    "CAN_CLINCH_SERIES": 0,
-    "H2H_GAMES_LAST_5": 0,
-    "OPP_H2H_GAMES_LAST_5": 0,
-    "NET_RTG_DIFF_LAST_10": 0.0,
-    "EFG_DIFF_LAST_10": 0.0,
-    "THREE_POINT_RATE_DIFF": 0.0,
-    "TOV_FORCED_DIFF": 0.0,
-    "REBOUND_CONTROL_DIFF": 0.0,
-    "PACE_COLLISION": 100.0,
-    "IS_CLOSE_STRENGTH": 0,
-    "TEAM_V3_PROJ_PTS_SUM": 0.0,
-    "TEAM_V3_PROJ_PTS_AVG": 0.0,
-    "TEAM_V3_PROJ_REB_SUM": 0.0,
-    "TEAM_V3_PROJ_REB_AVG": 0.0,
-    "TEAM_V3_PROJ_AST_SUM": 0.0,
-    "TEAM_V3_PROJ_AST_AVG": 0.0,
-    "TEAM_V3_PROJ_PRA_SUM": 0.0,
-    "TEAM_V3_PROJ_PRA_AVG": 0.0,
-    "OPP_V3_PROJ_PTS_SUM": 0.0,
-    "OPP_V3_PROJ_PTS_AVG": 0.0,
-    "OPP_V3_PROJ_REB_SUM": 0.0,
-    "OPP_V3_PROJ_REB_AVG": 0.0,
-    "OPP_V3_PROJ_AST_SUM": 0.0,
-    "OPP_V3_PROJ_AST_AVG": 0.0,
-    "OPP_V3_PROJ_PRA_SUM": 0.0,
-    "OPP_V3_PROJ_PRA_AVG": 0.0,
-}
-
 class WinModelTrainer:
     def __init__(
         self,
         data_path=None,
         output_dir=None,
         release=None,
-        player_data_path=None,
-        player_models_dir=None,
-        score_models_dir=None,
         data_files=None,
         manifest_metadata=None,
         holdout_config=None,
@@ -109,20 +37,17 @@ class WinModelTrainer:
     ):
         root = Path(__file__).resolve().parents[2]
         self.release = release or manifest_release(root=root)
-        self.data_pattern = data_path or str(root / "data/training/team_model_ready_*.csv")
+        self.root = root
+        self.data_pattern = data_path
         self.data_files = [Path(p) for p in data_files] if data_files else None
         self.output_dir = Path(output_dir or root / "models/experimental")
-        self.player_data_path = Path(player_data_path or root / "data/training/player_model_ready.csv")
-        self.player_models_dir = Path(player_models_dir or root / "models/experimental")
-        self.score_models_dir = Path(score_models_dir or self.output_dir)
         self.manifest_metadata = manifest_metadata or {}
         self.holdout_config = holdout_config or {}
         self.feature_contract = load_feature_contract(feature_contract_path or root / "config/features/win.yaml", root=root)
         self.target_col = self.feature_contract.raw.get("target", "WIN")
-        excluded = set(self.feature_contract.list_value("excluded_features"))
-        # An excluded derived feature (SCORE_PRED_MARGIN) is never built, so it cannot be selected.
-        self.strength_features = [c for c in self.feature_contract.list_value("derived_features") if c not in excluded]
-        self.static_venue_split_features = set(self.feature_contract.list_value("static_venue_split_features"))
+        self.feature_list = self.feature_contract.list_value("features")
+        if not self.feature_list:
+            raise ValueError(f"{self.feature_contract.path} lists no `features`.")
         self.defaultable_required_features = self.feature_contract.dict_value("defaultable_features")
 
     def separate_metadata(self, df):
@@ -171,6 +96,15 @@ class WinModelTrainer:
         import glob
         if self.data_files is not None:
             files = self.data_files
+        elif self.data_pattern is None:
+            # Default: the manifest seasons plus its validation season, as scripts/retrain_pipeline.py
+            # trains the release model. A glob over data/training/ would also pick up the locked
+            # season's file once it has rows.
+            manifest = load_training_manifest(root=self.root, validate_player_coverage=False)
+            files = list(manifest.team_dataset_files)
+            validation_file = team_training_csv(manifest.validation_season, root=self.root)
+            if validation_file.exists() and validation_file not in files:
+                files.append(validation_file)
         elif isinstance(self.data_pattern, Path):
             files = [self.data_pattern]
         elif os.path.exists(self.data_pattern) and os.path.isfile(self.data_pattern):
@@ -179,7 +113,7 @@ class WinModelTrainer:
             files = [Path(p) for p in glob.glob(str(self.data_pattern))]
             
         if not files:
-            raise FileNotFoundError(f"No V2 datasets found matching {self.data_pattern}")
+            raise FileNotFoundError(f"No WIN training datasets found for {self.data_pattern}")
         return files
 
     def load_training_dataset(self, files):
@@ -193,7 +127,7 @@ class WinModelTrainer:
                 row_counts_by_file[str(f)] = int(len(f_df))
                 df_list.append(f_df)
         if not df_list:
-            raise FileNotFoundError(f"No V2 datasets could be read from pattern {self.data_pattern}")
+            raise FileNotFoundError(f"No WIN training datasets could be read from {files}")
         return pd.concat(df_list, ignore_index=True), row_counts_by_file
 
     def validate_dataset_contract(self, df):
@@ -204,245 +138,36 @@ class WinModelTrainer:
         if df.empty:
             raise ValueError("Win dataset is empty after load.")
 
-    def apply_player_projection_enrichment(self, df):
-        projection_enrichment = {"attempted": False, "applied": False, "reason": None}
-        
-        if self.player_data_path.exists() and self.player_models_dir.exists():
-            try:
-                projection_enrichment["attempted"] = True
-                player_df = pd.read_csv(self.player_data_path)
-
-                root_models_prod = Path(__file__).resolve().parents[2] / "models/production"
-                candidates = [
-                    (self.player_models_dir / "player_features.pkl", self.player_models_dir, "player_model_"),
-                    (root_models_prod / "player_features.pkl", root_models_prod, "player_model_"),
-                ]
-                features_path, models_dir, model_prefix = next(
-                    ((p, d, prefix) for p, d, prefix in candidates if p.exists()),
-                    (None, None, None),
-                )
-                if features_path is None or models_dir is None or model_prefix is None:
-                    raise FileNotFoundError("No compatible player model feature file found for win-model projection features.")
-
-                if features_path.exists():
-                    player_features = joblib.load(features_path)
-                    player_df = player_df.dropna(subset=player_features)
-                    
-                    targets = ["pts", "reb", "ast"]
-                    predictions = {}
-                    for t in targets:
-                        model_path = models_dir / f"{model_prefix}{t}.pkl"
-                        if model_path.exists():
-                            model = joblib.load(model_path)
-                            pred = model.predict(player_df[player_features])
-                            player_df[f"PROJ_{t.upper()}"] = pred
-                            predictions[t] = pred
-                        else:
-                            raise FileNotFoundError(f"Required player projection model missing: {model_path}")
-                            
-                    player_df["PROJ_PRA"] = predictions["pts"] + predictions["reb"] + predictions["ast"]
-                    
-                    targets_with_pra = ["pts", "reb", "ast", "pra"]
-                    proj_cols = [f"PROJ_{t.upper()}" for t in targets_with_pra]
-                    team_agg = player_df.groupby(["GAME_ID", "TEAM_ABBREVIATION"])[proj_cols].agg(['sum', 'mean']).reset_index()
-                    team_agg.columns = ["GAME_ID", "TEAM_ABBREVIATION"] + [f"{col}_{agg}" for col, agg in team_agg.columns[2:]]
-                    
-                    team_features_df = team_agg.rename(columns={
-                        "PROJ_PTS_sum": "TEAM_V3_PROJ_PTS_SUM",
-                        "PROJ_REB_sum": "TEAM_V3_PROJ_REB_SUM",
-                        "PROJ_AST_sum": "TEAM_V3_PROJ_AST_SUM",
-                        "PROJ_PRA_sum": "TEAM_V3_PROJ_PRA_SUM",
-                        "PROJ_PTS_mean": "TEAM_V3_PROJ_PTS_AVG",
-                        "PROJ_REB_mean": "TEAM_V3_PROJ_REB_AVG",
-                        "PROJ_AST_mean": "TEAM_V3_PROJ_AST_AVG",
-                        "PROJ_PRA_mean": "TEAM_V3_PROJ_PRA_AVG",
-                    })
-                    
-                    opp_features_df = team_agg.rename(columns={
-                        "TEAM_ABBREVIATION": "OPPONENT_ABBREVIATION",
-                        "PROJ_PTS_sum": "OPP_V3_PROJ_PTS_SUM",
-                        "PROJ_REB_sum": "OPP_V3_PROJ_REB_SUM",
-                        "PROJ_AST_sum": "OPP_V3_PROJ_AST_SUM",
-                        "PROJ_PRA_sum": "OPP_V3_PROJ_PRA_SUM",
-                        "PROJ_PTS_mean": "OPP_V3_PROJ_PTS_AVG",
-                        "PROJ_REB_mean": "OPP_V3_PROJ_REB_AVG",
-                        "PROJ_AST_mean": "OPP_V3_PROJ_AST_AVG",
-                        "PROJ_PRA_mean": "OPP_V3_PROJ_PRA_AVG",
-                    })
-                    
-                    enriched_df = df.merge(team_features_df, on=["GAME_ID", "TEAM_ABBREVIATION"], how="inner")
-                    enriched_df = enriched_df.merge(opp_features_df, on=["GAME_ID", "OPPONENT_ABBREVIATION"], how="inner")
-                    if enriched_df.empty:
-                        projection_enrichment["reason"] = "No overlapping GAME_ID rows between team training datasets and player projection dataset."
-                        raise StopIteration
-                    df = enriched_df
-                    
-                    new_cols = [
-                        "TEAM_V3_PROJ_PTS_SUM", "TEAM_V3_PROJ_REB_SUM", "TEAM_V3_PROJ_AST_SUM", "TEAM_V3_PROJ_PRA_SUM",
-                        "OPP_V3_PROJ_PTS_SUM", "OPP_V3_PROJ_REB_SUM", "OPP_V3_PROJ_AST_SUM", "OPP_V3_PROJ_PRA_SUM",
-                        "TEAM_V3_PROJ_PTS_AVG", "TEAM_V3_PROJ_REB_AVG", "TEAM_V3_PROJ_AST_AVG", "TEAM_V3_PROJ_PRA_AVG",
-                        "OPP_V3_PROJ_PTS_AVG", "OPP_V3_PROJ_REB_AVG", "OPP_V3_PROJ_AST_AVG", "OPP_V3_PROJ_PRA_AVG"
-                    ]
-                    df = df.dropna(subset=new_cols)
-                    if df.empty:
-                        projection_enrichment["reason"] = "Player projection enrichment produced no complete rows after required projection columns."
-                        raise StopIteration
-                    projection_enrichment["applied"] = True
-            except Exception as exc:
-                if isinstance(exc, StopIteration):
-                    pass
-                else:
-                    raise RuntimeError("Failed to build player projection features for win model training") from exc
-        return df, projection_enrichment
-
     def apply_score_prediction_enrichment(self, df):
-        if "SCORE_PRED_MARGIN" in set(self.feature_contract.list_value("excluded_features")):
-            # The WIN model no longer reads the SCORE model, so it needs no SCORE OOF artifact.
-            return df.drop(columns=["SCORE_PRED_MARGIN"], errors="ignore")
-        if "SCORE_PRED_MARGIN" in df.columns:
-            # Never trust a precomputed margin column whose generation cutoff
-            # and model snapshot are not recorded alongside the rows.
-            df = df.drop(columns=["SCORE_PRED_MARGIN"])
-
-        root_prod = Path(__file__).resolve().parents[2] / "models/production"
-        candidates = [
-            (self.score_models_dir / "score_model_margin.pkl", self.score_models_dir / "score_metadata.json", self.score_models_dir / "score_model_ridge_margin.pkl"),
-            (self.output_dir / "score_model_margin.pkl", self.output_dir / "score_metadata.json", self.output_dir / "score_model_ridge_margin.pkl"),
-            (root_prod / "score_model_margin.pkl", root_prod / "score_metadata.json", root_prod / "score_model_ridge_margin.pkl"),
-        ]
-        margin_model_path, meta_path, ridge_path = next(
-            ((m, meta, r) for m, meta, r in candidates if m.exists() and meta.exists()),
-            (None, None, None)
-        )
-        if margin_model_path is None:
-            df["SCORE_PRED_MARGIN"] = 0.0
-            return df
-
-        oof_candidates = [
-            self.score_models_dir / "score_oof_margins.parquet",
-            self.output_dir / "score_oof_margins.parquet",
-            root_prod / "score_oof_margins.parquet",
-        ]
-        oof_path = next((p for p in oof_candidates if p.exists()), None)
-        if oof_path is None:
-            raise RuntimeError("WIN training requires the time-safe SCORE OOF margin artifact; train SCORE first.")
-        try:
-            df_oof = pd.read_parquet(oof_path)
-            oof_map = dict(zip(
-                df_oof["GAME_ID"].astype(str).apply(lambda x: x.split(".")[0].zfill(10)),
-                pd.to_numeric(df_oof["SCORE_PRED_MARGIN_OOF"], errors="coerce"),
-            ))
-        except Exception as exc:
-            raise RuntimeError(f"Could not read SCORE OOF margins from {oof_path}") from exc
-
-        try:
-            df_game_ids = df["GAME_ID"].astype(str).values
-            df_is_home = df["IS_HOME"].astype(bool).values
-            margins = np.full(len(df), np.nan, dtype=float)
-            for i, (gid, is_h) in enumerate(zip(df_game_ids, df_is_home)):
-                clean_gid = gid.split(".")[0].zfill(10)
-                margin = oof_map.get(clean_gid, np.nan)
-                if pd.notna(margin):
-                    margins[i] = float(margin) if is_h else -float(margin)
-
-            # A final SCORE model may supply predictions only for a genuinely
-            # later holdout season. Never use it to fill missing historical OOF rows.
-            score_meta = json.loads(meta_path.read_text())
-            cutoff = pd.Timestamp(score_meta["training_date_max"])
-            row_dates = pd.to_datetime(df["GAME_DATE"], errors="coerce")
-            future_mask = row_dates > cutoff
-            if future_mask.any():
-                margin_model = joblib.load(margin_model_path)
-                ridge_margin = joblib.load(ridge_path) if ridge_path and ridge_path.exists() else None
-                from src.evaluation.generate_report import add_location_features, get_indicator_df
-                enriched = add_location_features(df.copy())
-                enriched = add_win_strength_features(enriched)
-                enriched = enriched.loc[future_mask].copy()
-                req_cols = score_meta.get("margin_features", [])
-                missing = [column for column in req_cols if column not in enriched.columns]
-                if missing:
-                    raise ValueError(f"Future holdout rows are missing SCORE features: {missing}")
-                future_home = enriched[enriched["IS_HOME"].astype(bool)]
-                raw = margin_model.predict(future_home[req_cols])
-                if ridge_margin is not None:
-                    raw = raw - ridge_margin.predict(get_indicator_df(future_home))
-                by_game = dict(zip(future_home["GAME_ID"].astype(str).str.split(".").str[0].str.zfill(10), raw))
-                for idx in df.index[future_mask]:
-                    clean_gid = str(df.loc[idx, "GAME_ID"]).split(".")[0].zfill(10)
-                    if clean_gid in by_game:
-                        value = float(by_game[clean_gid])
-                        margins[df.index.get_loc(idx)] = value if bool(df.loc[idx, "IS_HOME"]) else -value
-            df["SCORE_PRED_MARGIN"] = margins
-        except Exception as exc:
-            raise RuntimeError("Failed to attach time-safe SCORE OOF margins to WIN training rows") from exc
-        return df
+        """Drop SCORE_PRED_MARGIN: the WIN model does not read the SCORE model (rejected input,
+        see config/features/win.yaml), so a precomputed column must never reach the matrix."""
+        return df.drop(columns=["SCORE_PRED_MARGIN"], errors="ignore")
 
     def prepare_features(self, df):
-        """Turn a team-game frame (with SCORE_PRED_MARGIN attached) into the model matrix.
+        """Turn a team-game frame into the model matrix (the contract's `features`, in order).
 
         Shared by training and the backtest harness so both see identical features.
         """
-
         df["GAME_DATE"] = pd.to_datetime(df["GAME_DATE"], errors="coerce")
         df = df.dropna(subset=["GAME_DATE"]).sort_values(["GAME_DATE", "GAME_ID"], kind="stable").reset_index(drop=True)
-
-        df_features, df_meta = self.separate_metadata(df)
-        df_features = df_features.reset_index(drop=True)
-        df_meta = df_meta.reset_index(drop=True)
-        if self.target_col not in df_features.columns:
+        if self.target_col not in df.columns:
             raise ValueError(f"Target {self.target_col} not found in dataset columns")
 
-        feature_cols_before_strength = df_features.columns.tolist()
-        meta_cols_before_strength = df_meta.columns.tolist()
-        strength_input = pd.concat([df_features, df_meta], axis=1)
-        strength_input = add_win_strength_features(strength_input)
-        extra_strength = [c for c in self.strength_features if c not in feature_cols_before_strength]
-        df_features = strength_input[feature_cols_before_strength + extra_strength].copy()
-        df_meta = strength_input[meta_cols_before_strength].copy()
-
-        if "IS_HOME" in df_features.columns:
-            venue_aliases = {
-                "CURRENT_VENUE_WINRATE_LAST_5": ("HOME_WINRATE_LAST_5", "AWAY_WINRATE_LAST_5"),
-                "CURRENT_VENUE_PTS_LAST_5": ("HOME_PTS_LAST_5", "AWAY_PTS_LAST_5"),
-                "CURRENT_VENUE_PTS_ALLOWED_LAST_5": ("HOME_PTS_ALLOWED_LAST_5", "AWAY_PTS_ALLOWED_LAST_5"),
-                "OPP_CURRENT_VENUE_WINRATE_LAST_5": ("OPP_AWAY_WINRATE_LAST_5", "OPP_HOME_WINRATE_LAST_5"),
-                "OPP_CURRENT_VENUE_PTS_LAST_5": ("OPP_AWAY_PTS_LAST_5", "OPP_HOME_PTS_LAST_5"),
-                "OPP_CURRENT_VENUE_PTS_ALLOWED_LAST_5": ("OPP_AWAY_PTS_ALLOWED_LAST_5", "OPP_HOME_PTS_ALLOWED_LAST_5"),
-            }
-            is_home = df_features["IS_HOME"].astype(bool)
-            for alias, (when_home_col, when_away_col) in venue_aliases.items():
-                if alias not in df_features.columns and when_home_col in df_features.columns and when_away_col in df_features.columns:
-                    df_features[alias] = np.where(is_home, df_features[when_home_col], df_features[when_away_col])
-
-        drop_static = [c for c in self.static_venue_split_features if c in df_features.columns]
-        if drop_static:
-            df_features = df_features.drop(columns=drop_static)
-            
-        suspects = self.leakage_check(df_features, thresh=0.95)
-        if suspects:
-            exact_dups = [c for c, corr in suspects if corr == 1.0]
-            if exact_dups:
-                df_features = df_features.drop(columns=exact_dups)
-                
-        y = df_features[self.target_col].astype(int)
-        X = df_features.drop(columns=[self.target_col])
-
-        imputed_missing_required_features = []
-        required_feature_cols = resolve_feature_list(self.feature_contract)
-        excluded_feature_cols = set(self.feature_contract.list_value("excluded_features"))
-        required_feature_cols = [c for c in required_feature_cols if c not in excluded_feature_cols]
-        missing_allowed = [c for c in required_feature_cols if c not in X.columns]
-        non_defaultable_missing = [c for c in missing_allowed if c not in self.defaultable_required_features]
+        built = add_win_strength_features(df)
+        _, df_meta = self.separate_metadata(built)
+        missing = [c for c in self.feature_list if c not in built.columns]
+        non_defaultable_missing = [c for c in missing if c not in self.defaultable_required_features]
         if non_defaultable_missing:
-            raise ValueError(f"Missing required v9 feature columns: {non_defaultable_missing}")
-        for col in missing_allowed:
-            X[col] = self.defaultable_required_features[col]
-        imputed_missing_required_features = missing_allowed
-        X = X[required_feature_cols]
-        return X, y, df_meta, {
-            "dropped_static_venue_split_features": drop_static,
-            "imputed_missing_required_features": imputed_missing_required_features,
-        }
+            raise ValueError(f"Missing required WIN feature columns: {non_defaultable_missing}")
+        for col in missing:
+            built[col] = self.defaultable_required_features[col]
+
+        y = built[self.target_col].astype(int)
+        X = built[self.feature_list].copy()
+        suspects = self.leakage_check(X.assign(**{self.target_col: y}), thresh=0.95)
+        if suspects:
+            raise ValueError(f"WIN features track the target too closely (possible leakage): {suspects}")
+        return X, y, df_meta, {"imputed_missing_required_features": missing}
 
     def train_and_export(self):
         files = self.resolve_dataset_files()
@@ -451,28 +176,16 @@ class WinModelTrainer:
         df["GAME_DATE"] = pd.to_datetime(df["GAME_DATE"], errors="coerce")
         df = df.dropna(subset=["GAME_DATE"]).sort_values(["GAME_DATE", "GAME_ID"], kind="stable").reset_index(drop=True)
         # Historical predictions from a player model trained on overlapping
-        # outcomes are target leakage. Date-safe player OOF features are not
-        # available yet, so keep this feature family out of WIN inputs.
+        # outcomes are target leakage, so team-level player projections are not built
+        # (excluded in config/features/win.yaml) until date-safe player OOF predictions exist.
         projection_enrichment = {
             "applied": False,
             "reason": "disabled_until_date_safe_player_oof_predictions_exist",
         }
         df = self.apply_score_prediction_enrichment(df)
         X, y, df_meta, feature_info = self.prepare_features(df)
-        drop_static = feature_info["dropped_static_venue_split_features"]
         imputed_missing_required_features = feature_info["imputed_missing_required_features"]
 
-        if "SCORE_PRED_MARGIN" in X.columns:
-            valid_oof = np.isfinite(pd.to_numeric(X["SCORE_PRED_MARGIN"], errors="coerce"))
-            dropped_without_historical_score_oof = int((~valid_oof).sum())
-            X = X.loc[valid_oof].copy()
-            y = y.loc[valid_oof].copy()
-            df_meta = df_meta.loc[valid_oof].copy()
-            if X.empty:
-                raise ValueError("No WIN rows have a valid historical SCORE OOF margin.")
-        else:
-            dropped_without_historical_score_oof = 0
-        
         if self.holdout_config.get("strategy") in {"season_holdout", "external_season_holdout"}:
             X_train_full, X_test, y_train_full, y_test, split_meta = season_holdout_train_test_split(
                 X,
@@ -647,7 +360,6 @@ class WinModelTrainer:
             "row_counts_by_file": row_counts_by_file,
             "player_projection_enrichment": projection_enrichment,
             "imputed_missing_required_features": imputed_missing_required_features,
-            "dropped_without_historical_score_oof": dropped_without_historical_score_oof,
             "final_refit": {
                 "enabled": True,
                 "rows": int(len(final_X)),
@@ -656,7 +368,6 @@ class WinModelTrainer:
             },
             "evaluation": "inner_temporal_model_selection_then_locked_season_holdout",
             "split": split_meta.__dict__,
-            "dropped_static_venue_split_features": sorted(drop_static),
             "model_selection_metrics_inner_holdout": selection_metrics,
             "model_family_selection_fold_brier": family_brier,
             "holdout_metrics": holdout_metrics,

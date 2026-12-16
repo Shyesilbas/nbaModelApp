@@ -50,19 +50,3 @@ def load_feature_contract(path: str | Path, *, root: Path | None = None) -> Feat
     if not isinstance(schema_version, str) or not schema_version:
         raise FeatureContractError(f"Feature contract requires `schema_version`: {contract_path}")
     return FeatureContract(path=contract_path, raw=raw, schema_version=schema_version)
-
-
-def resolve_feature_list(contract: FeatureContract, *, root: Path | None = None) -> List[str]:
-    project_root = root or Path(__file__).resolve().parents[2]
-    features: List[str] = []
-    base_feature_file = contract.raw.get("base_feature_file")
-    if base_feature_file:
-        base_path = Path(base_feature_file)
-        if not base_path.is_absolute():
-            base_path = project_root / base_path
-        if not base_path.exists():
-            raise FeatureContractError(f"Base feature file does not exist: {base_path}")
-        features.extend(json.loads(base_path.read_text()))
-    features.extend(contract.list_value("required_features", []))
-    features.extend(contract.list_value("derived_features", []))
-    return list(dict.fromkeys(features))

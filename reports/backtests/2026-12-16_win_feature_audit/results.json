@@ -1,0 +1,244 @@
+{
+  "generated_utc": "2026-12-16T11:40:50Z",
+  "seed": 42,
+  "n_boot": 10000,
+  "games": 6276,
+  "variants": {
+    "production_11": [
+      "IS_HOME",
+      "IS_B2B",
+      "OPP_IS_B2B",
+      "ABS_DIFF",
+      "MISSING_ROT_MINS_DIFF",
+      "ROT_CONTINUITY_DIFF",
+      "ACTIVE_WT_GS_DIFF",
+      "ELO_DIFF",
+      "WINRATE_DIFF_LAST_10",
+      "REST_DIFF",
+      "CLEAN_NET_RTG_DIFF_LAST_10"
+    ],
+    "drop_abs_diff_10": [
+      "IS_HOME",
+      "IS_B2B",
+      "OPP_IS_B2B",
+      "MISSING_ROT_MINS_DIFF",
+      "ROT_CONTINUITY_DIFF",
+      "ACTIVE_WT_GS_DIFF",
+      "ELO_DIFF",
+      "WINRATE_DIFF_LAST_10",
+      "REST_DIFF",
+      "CLEAN_NET_RTG_DIFF_LAST_10"
+    ],
+    "drop_rot_continuity_10": [
+      "IS_HOME",
+      "IS_B2B",
+      "OPP_IS_B2B",
+      "ABS_DIFF",
+      "MISSING_ROT_MINS_DIFF",
+      "ACTIVE_WT_GS_DIFF",
+      "ELO_DIFF",
+      "WINRATE_DIFF_LAST_10",
+      "REST_DIFF",
+      "CLEAN_NET_RTG_DIFF_LAST_10"
+    ],
+    "drop_both_9": [
+      "IS_HOME",
+      "IS_B2B",
+      "OPP_IS_B2B",
+      "MISSING_ROT_MINS_DIFF",
+      "ACTIVE_WT_GS_DIFF",
+      "ELO_DIFF",
+      "WINRATE_DIFF_LAST_10",
+      "REST_DIFF",
+      "CLEAN_NET_RTG_DIFF_LAST_10"
+    ]
+  },
+  "results": {
+    "production_11/box_score": {
+      "brier": 0.20981,
+      "log_loss": 0.6065,
+      "vs_reference": "production_11/box_score",
+      "brier_diff_vs_reference": null,
+      "seasons_better_than_reference": null
+    },
+    "production_11/live_like_retrain": {
+      "brier": 0.21242,
+      "log_loss": 0.61321,
+      "vs_reference": "production_11/live_like_retrain",
+      "brier_diff_vs_reference": null,
+      "seasons_better_than_reference": null
+    },
+    "production_11/box_score_both_rows": {
+      "brier": 0.20943,
+      "log_loss": 0.6057,
+      "vs_reference": "production_11/box_score",
+      "brier_diff_vs_reference": {
+        "mean_diff": -0.00038,
+        "ci_low": -0.00064,
+        "ci_high": -0.00013,
+        "level": 0.95,
+        "n": 6276,
+        "blocks": 1017,
+        "p_model_better": 0.9982
+      },
+      "seasons_better_than_reference": 3
+    },
+    "drop_abs_diff_10/box_score": {
+      "brier": 0.20982,
+      "log_loss": 0.60653,
+      "vs_reference": "production_11/box_score",
+      "brier_diff_vs_reference": {
+        "mean_diff": 1e-05,
+        "ci_low": -0.00012,
+        "ci_high": 0.00014,
+        "level": 0.95,
+        "n": 6276,
+        "blocks": 1017,
+        "p_model_better": 0.452
+      },
+      "seasons_better_than_reference": 3
+    },
+    "drop_abs_diff_10/live_like_retrain": {
+      "brier": 0.21239,
+      "log_loss": 0.61315,
+      "vs_reference": "production_11/live_like_retrain",
+      "brier_diff_vs_reference": {
+        "mean_diff": -3e-05,
+        "ci_low": -0.00024,
+        "ci_high": 0.00019,
+        "level": 0.95,
+        "n": 6276,
+        "blocks": 1017,
+        "p_model_better": 0.5888
+      },
+      "seasons_better_than_reference": 3
+    },
+    "drop_rot_continuity_10/box_score": {
+      "brier": 0.20976,
+      "log_loss": 0.60637,
+      "vs_reference": "production_11/box_score",
+      "brier_diff_vs_reference": {
+        "mean_diff": -5e-05,
+        "ci_low": -0.00018,
+        "ci_high": 7e-05,
+        "level": 0.95,
+        "n": 6276,
+        "blocks": 1017,
+        "p_model_better": 0.7883
+      },
+      "seasons_better_than_reference": 3
+    },
+    "drop_rot_continuity_10/live_like_retrain": {
+      "brier": 0.21242,
+      "log_loss": 0.61319,
+      "vs_reference": "production_11/live_like_retrain",
+      "brier_diff_vs_reference": {
+        "mean_diff": 0.0,
+        "ci_low": -0.0001,
+        "ci_high": 0.0001,
+        "level": 0.95,
+        "n": 6276,
+        "blocks": 1017,
+        "p_model_better": 0.4906
+      },
+      "seasons_better_than_reference": 3
+    },
+    "drop_both_9/box_score": {
+      "brier": 0.20984,
+      "log_loss": 0.60654,
+      "vs_reference": "production_11/box_score",
+      "brier_diff_vs_reference": {
+        "mean_diff": 3e-05,
+        "ci_low": -0.0002,
+        "ci_high": 0.00025,
+        "level": 0.95,
+        "n": 6276,
+        "blocks": 1017,
+        "p_model_better": 0.3901
+      },
+      "seasons_better_than_reference": 3
+    },
+    "drop_both_9/live_like_retrain": {
+      "brier": 0.2122,
+      "log_loss": 0.6127,
+      "vs_reference": "production_11/live_like_retrain",
+      "brier_diff_vs_reference": {
+        "mean_diff": -0.00022,
+        "ci_low": -0.00057,
+        "ci_high": 0.00013,
+        "level": 0.95,
+        "n": 6276,
+        "blocks": 1017,
+        "p_model_better": 0.886
+      },
+      "seasons_better_than_reference": 3
+    }
+  },
+  "folds": [
+    {
+      "test_season": "2021-22",
+      "games": 1256,
+      "production_11/box_score": 0.21559,
+      "production_11/live_like_retrain": 0.21917,
+      "production_11/box_score_both_rows": 0.21363,
+      "drop_abs_diff_10/box_score": 0.21555,
+      "drop_abs_diff_10/live_like_retrain": 0.21914,
+      "drop_rot_continuity_10/box_score": 0.21544,
+      "drop_rot_continuity_10/live_like_retrain": 0.21915,
+      "drop_both_9/box_score": 0.2154,
+      "drop_both_9/live_like_retrain": 0.21837
+    },
+    {
+      "test_season": "2022-23",
+      "games": 1248,
+      "production_11/box_score": 0.22427,
+      "production_11/live_like_retrain": 0.22756,
+      "production_11/box_score_both_rows": 0.22425,
+      "drop_abs_diff_10/box_score": 0.22426,
+      "drop_abs_diff_10/live_like_retrain": 0.22756,
+      "drop_rot_continuity_10/box_score": 0.22417,
+      "drop_rot_continuity_10/live_like_retrain": 0.22763,
+      "drop_both_9/box_score": 0.22425,
+      "drop_both_9/live_like_retrain": 0.22739
+    },
+    {
+      "test_season": "2023-24",
+      "games": 1259,
+      "production_11/box_score": 0.20578,
+      "production_11/live_like_retrain": 0.20713,
+      "production_11/box_score_both_rows": 0.20573,
+      "drop_abs_diff_10/box_score": 0.20585,
+      "drop_abs_diff_10/live_like_retrain": 0.20692,
+      "drop_rot_continuity_10/box_score": 0.20578,
+      "drop_rot_continuity_10/live_like_retrain": 0.20706,
+      "drop_both_9/box_score": 0.20611,
+      "drop_both_9/live_like_retrain": 0.20689
+    },
+    {
+      "test_season": "2024-25",
+      "games": 1256,
+      "production_11/box_score": 0.20281,
+      "production_11/live_like_retrain": 0.20538,
+      "production_11/box_score_both_rows": 0.20284,
+      "drop_abs_diff_10/box_score": 0.20274,
+      "drop_abs_diff_10/live_like_retrain": 0.20552,
+      "drop_rot_continuity_10/box_score": 0.20282,
+      "drop_rot_continuity_10/live_like_retrain": 0.20545,
+      "drop_both_9/box_score": 0.20278,
+      "drop_both_9/live_like_retrain": 0.20549
+    },
+    {
+      "test_season": "2025-26",
+      "games": 1257,
+      "production_11/box_score": 0.20072,
+      "production_11/live_like_retrain": 0.20299,
+      "production_11/box_score_both_rows": 0.20082,
+      "drop_abs_diff_10/box_score": 0.2008,
+      "drop_abs_diff_10/live_like_retrain": 0.20295,
+      "drop_rot_continuity_10/box_score": 0.20071,
+      "drop_rot_continuity_10/live_like_retrain": 0.20294,
+      "drop_both_9/box_score": 0.20079,
+      "drop_both_9/live_like_retrain": 0.20299
+    }
+  ]
+}

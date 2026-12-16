@@ -13,6 +13,8 @@ Everything below is rebuilt in one step by `PYTHONPATH=. python3 scripts/refresh
 | `evaluation/training_run_<timestamp>.md` | `scripts/retrain_pipeline.py` | Written by each retrain, dry runs included. Only the run of the active release is kept (its id is `run_id` in `models/production/clean_holdout_metrics.json`); delete the others, git history keeps them. |
 | `operations/season=<season>/*.md` (gitignored) | `PYTHONPATH=. python3 main.py --season <season> --run-roster-analysis` | Season roster analysis. For the in-progress season only the markdown is rewritten; its `data/season=<season>/analysis/*.csv` are the signed bootstrap roster and are left alone. |
 | Walk-forward blocks in `docs/reports/models/*.md`, `docs/project_status.md`, `README.md` | `scripts/walk_forward_benchmark.py` (or `--docs-only` to re-render from the saved JSON) | With every walk-forward run; the rest of those docs is hand-written. |
+| Ledger blocks in `docs/project_status.md` and `docs/reports/models/win_probability_model.md` | `scripts/refresh_reports.py` | Every morning, from the paper ledger JSON. |
+| `evaluation/win_learning_curve.json` | `PYTHONPATH=. python3 scripts/win_learning_curve.py` | By hand, when the WIN training setup changes. |
 
 ## Generated (not tracked, see `.gitignore`)
 
