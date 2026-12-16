@@ -447,3 +447,5 @@ GAME_ID,GAME_DATE,HOME_TEAM_ABBREVIATION,HOME_TEAM_NAME,HOME_SCORE,AWAY_TEAM_ABB
 0022600363,2026-12-14,PHX,Suns,124,ATL,Hawks,106,PHX,ATL,Regular Season,False,Final,8.0,,,0,0,False,False,Mortgage Matchup Center,"Phoenix, AZ"
 0022600364,2026-12-14,UTA,Jazz,115,MIN,Timberwolves,119,MIN,UTA,Regular Season,False,Final,8.0,,,0,0,False,False,Delta Center,"Salt Lake City, UT"
 0022600365,2026-12-14,LAL,Lakers,111,NOP,Pelicans,103,LAL,NOP,Regular Season,False,Final,8.0,,,0,0,False,False,Crypto.com Arena,"Los Angeles, CA"
+0022600366,2026-12-15,CLE,Cavaliers,113,SAS,Spurs,117,SAS,CLE,Regular Season,False,Final,8.0,,,0,0,False,False,Rocket Arena,"Cleveland, OH"
+0022600367,2026-12-15,POR,Trail Blazers,111,DEN,Nuggets,120,DEN,POR,Regular Season,False,Final,8.0,,,0,0,False,False,Moda Center,"Portland, OR"
