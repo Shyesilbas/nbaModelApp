@@ -1,229 +1,219 @@
-# Canlı Veri Akışı (Push Hub)
+# Live Data Flow (Push Hub)
 
-Bu rapor, sitedeki bütün canlı verinin (maç sayfası, fikstür listesi, Günlük Draft, İstatistik Tahmini) ve biten maçların ESPN detayının (play-by-play, şut haritası, kazanma olasılığı) tarayıcıya nasıl geldiğini anlatır: neden bu yapıya geçildi, parçalar nasıl çalışıyor, ne kadar kaynak harcıyor, bir şey bozulursa nereye bakılır. Worker'ın diğer işleri (sonuç yazma, GitHub zamanlayıcısı) ve Supabase için [cloud_services.md](cloud_services.md) geçerlidir.
+How live data (game pages, fixture list, Daily Draft, Stat Picks) and finished-game ESPN details (play-by-play, shot chart, win probability) reach the browser: why we switched to a push hub, how each piece works, what it costs on Cloudflare's free tier, and where to look when something breaks. For the Worker's other jobs (game settlement, GitHub workflow scheduler) and Supabase, see [cloud_services.md](cloud_services.md).
 
-Kod: [`cloudflare/live-relay/src/hub.js`](../cloudflare/live-relay/src/hub.js) (sunucu), [`frontend/src/components/live/useLive.ts`](../frontend/src/components/live/useLive.ts) (tarayıcı kancaları), [`frontend/src/api/livePush.ts`](../frontend/src/api/livePush.ts) (anahtar ve yama uygulama), [`frontend/src/lib/finishedEspn.ts`](../frontend/src/lib/finishedEspn.ts) ve [`cloudflare/live-relay/src/index.js`](../cloudflare/live-relay/src/index.js) (biten maç önbelleği).
+Code: [`cloudflare/live-relay/src/hub.js`](../cloudflare/live-relay/src/hub.js) (server), [`frontend/src/components/live/useLive.ts`](../frontend/src/components/live/useLive.ts) (browser hooks), [`frontend/src/api/livePush.ts`](../frontend/src/api/livePush.ts) (toggle and patcher), [`frontend/src/lib/finishedEspn.ts`](../frontend/src/lib/finishedEspn.ts) and [`cloudflare/live-relay/src/index.js`](../cloudflare/live-relay/src/index.js) (finished-game cache).
 
 ---
 
-## 1. Neden değişti
+## 1. Why We Switched
 
-2026-12-10'a kadar her tarayıcı ESPN verisini Worker üzerinden kendisi soruyordu:
+Until 2026-12-10, every open browser tab polled ESPN through the Worker on its own:
 
-| Sayfa | Sorma sıklığı | Her seferinde inen |
+| Page | Poll interval | Payload per request |
 | :--- | :--- | :--- |
-| Açık maç | 5 sn, sonra 3 sn | maç özeti, 150-430 KB |
-| Fikstür listesi | 5 sn | günün skor tablosu, ~160 KB |
-| Maç açıkken arkadaki liste | 30 sn | skor tablosu |
-| Draft, İstatistik Tahmini | 30 sn | skor tablosu + oynanan her maçın özeti (8 maçta 9 istek) |
+| Open game | 5s, later 3s | full game summary, 150-430 KB |
+| Fixture list | 5s | day's scoreboard, ~160 KB |
+| Background list while a game is open | 30s | scoreboard |
+| Draft, Stat Picks | 30s | scoreboard + every live game's summary (9 requests on an 8-game night) |
 
-Her istek bir Worker çalışması sayılır ve ücretsiz plan günde 100.000 verir. Yük kullanıcı sayısıyla doğrusal büyüyordu. 2.000 kişilik bir gecede yalnızca liste ~240.000, Draft ve İstatistik Tahmini ~540.000 istek ederdi; kota birkaç kat aşılır ve gecenin geri kalanında canlı skor, push ve sonuç yazma birlikte dururdu (kota 00:00 UTC'de, yani Türkiye saatiyle 03:00'te yenilenir; maçlar 03:00-09:00 arasındadır).
+Every request counts as one Worker invocation, and the free tier gives 100,000/day. Load scaled linearly with users: on a 2,000-user night, the list alone burned ~240,000 requests and Draft/Stat Picks ~540,000 — blowing past the quota and killing live scores, push, and settlement for the rest of the night (quota resets at 00:00 UTC / 03:00 Istanbul time, right when games run from 03:00 to 09:00).
 
-## 2. Genel yapı
+## 2. Architecture
 
+```text
+ESPN --(every 2-60s, only while watched)--> LiveHub (single Durable Object)
+                                               |  WebSocket: full payload once,
+                                               |  then patches only
+                                               v
+                   game page · fixture list · Draft · Stat Picks
+                                               |
+                   if disconnected ------------+--> fallback: Worker /espn/* polling
 ```
-ESPN ──(2-60 sn'de bir, izleyen varsa)──> LiveHub (tek Durable Object)
-                                            │  WebSocket: ilk mesaj tam veri,
-                                            │  sonra yalnızca değişenler
-                                            ▼
-                     maç sayfası · fikstür listesi · Draft · İstatistik Tahmini
-                                            │
-                     bağlantı yoksa ────────┘──> eski yol: Worker /espn/* polling
-```
 
-- **Tek nesne:** Tüm bağlantılar `LiveHub` adlı tek bir Durable Object'e gider (`idFromName("hub")`). ESPN'i her veri için bütün izleyiciler adına bir kez sorar ve sonucu herkese gönderir.
-- **İzleyiciden bağımsız:** Sunucunun iş miktarı izleyici sayısıyla değil, izlenen veri sayısıyla belirlenir. Her kullanıcı yalnızca bağlanırken bir istek harcar.
-- **İzleyen yoksa iş yok:** Hub kendiliğinden hiç uyanmaz. İlk bağlantı döngüyü başlatır, son bağlantı gidince döngü durur. Maç saatini bilen bir zamanlayıcı yoktur.
-- **Yedek yol:** Bağlantı kurulamazsa ya da koparsa sayfalar eski polling'e döner ve bağlantıyı 2 saniyeden 30 saniyeye uzayan aralıklarla yeniden dener.
-- **Neden tek nesne, maç başına değil:** Ücretsiz plan günde 13.000 GB-sn çalışma süresi veriyor. Tek nesne tüm geceyi karşılar; maç başına nesne kalabalık gecede alarmları ve süreyi katlar.
-- **SQLite tabanlı:** Ücretsiz planda Durable Object yalnızca SQLite tabanlı olabilir (`wrangler.toml`: `new_sqlite_classes = ["LiveHub"]`).
+- **Single object:** All WebSocket connections land on one Durable Object named `LiveHub` (`idFromName("hub")`). It fetches each feed from ESPN once on behalf of everyone watching and fans out updates.
+- **Cost is independent of viewers:** Server work scales with watched feeds, not viewer count. Each viewer spends just one Worker request to connect.
+- **Idle = zero work:** The hub never wakes on its own. The first connection starts the loop; when the last viewer disconnects, the loop stops. No external schedule timer is needed.
+- **Fallback:** If the socket fails or drops, pages fall back to `/espn/*` polling and retry the WebSocket with backoff from 2s up to 30s.
+- **Why one object instead of one per game:** The free tier allows 13,000 GB-s/day of duration. One object easily covers a full slate; one object per game multiplies alarms and duration on busy nights.
+- **SQLite-backed:** Free-tier Durable Objects must use SQLite storage (`wrangler.toml`: `new_sqlite_classes = ["LiveHub"]`).
 
-## 3. Yayınlar
+## 3. Feeds
 
-Tarayıcı `wss://nba-live.shyesilbas.workers.dev/live/ws?...` adresine bağlanır. Worker `Upgrade: websocket` başlığı yoksa 426 döner, varsa isteği hub'a iletir. Hub her bağlantıyı neyi izlediğini söyleyen bir etiketle kabul eder.
+Browsers connect to `wss://nba-live.shyesilbas.workers.dev/live/ws?...`. Without `Upgrade: websocket` the Worker returns 426; otherwise it forwards to the hub, which tags each socket with the feed it watches.
 
-| Yayın | Adres | Etiket | İçerik | Kullanan |
+| Feed | Query | Tag | Payload | Used by |
 | :--- | :--- | :--- | :--- | :--- |
-| Maç | `?event=<ESPN id>&v=2` | `<id>` | Özetin dört alanı: header, boxscore, plays, winprobability | Maç sayfası |
-| Skor tablosu | `?board=YYYYMMDD&v=2` | `sb:YYYYMMDD` | Her maçın durumu, takımları, skoru, çeyrek skorları, sezon kaydı | Fikstür listesi |
-| Günün kutu skorları | `?box=YYYYMMDD&v=2` | `bx:YYYYMMDD` | O gün başlamış her maçın başlığı ve oyuncu istatistik satırları | Draft, İstatistik Tahmini |
+| Game | `?event=<ESPN id>&v=2` | `<id>` | Four fields of summary: `header`, `boxscore`, `plays`, `winprobability` | Game page |
+| Scoreboard | `?board=YYYYMMDD&v=2` | `sb:YYYYMMDD` | Each game's status, teams, score, quarter scores, season record | Fixture list |
+| Day box scores | `?box=YYYYMMDD&v=2` | `bx:YYYYMMDD` | Header and player stat rows for every started game that day | Draft, Stat Picks, Profile day modals |
 
-- `YYYYMMDD`, ESPN'in ve programın kullandığı ABD (New York) günüdür.
-- Hub her veriyi sitenin okuduğu alanlara indirger. Ölçülen boyutlar: 8 maçlık skor tablosu ESPN'de 160 KB, yayında 7 KB; bir maçın kutu skoru tam özette 433 KB, yayında 6 KB.
-- `v=2`, sayfanın yama mesajlarını anladığını söyler. Her yayın yalnızca `v=2` ile açılır; göndermeyen bağlantı 400 alır ve sayfa polling'e geçer.
+- `YYYYMMDD` is the US (New York) game day used by ESPN and the schedule.
+- The hub strips each payload down to only what the UI reads. Measured sizes: an 8-game scoreboard drops from 160 KB (ESPN) to 7 KB; a game's box score drops from 433 KB (full summary) to 6 KB.
+- `v=2` declares patch support. Connections without `v=2` get 400 and fall back to polling.
 
-## 4. Mesajlar
+## 4. Wire Messages & Patching
 
-| Tür | Ne zaman | İçerik |
+| Type | When | Payload |
 | :--- | :--- | :--- |
-| `full` | Bağlanınca; hub hafızasını ve deposunu kaybetmişse | Bütün veri ve sıra numarası (`seq`) |
-| `patch` | Veri her değiştiğinde | `from` (önceki sıra), `seq` (yeni sıra), `patch` (yalnızca değişen alanlar) |
-| `beat` | 30 saniyede bir | Boş; aradaki proxy'lerin sessiz bağlantıyı kapatmaması için |
-| `error` | Bağlanınca ESPN cevap vermezse | Hata metni; sayfa polling'e geçer |
+| `full` | On connect, or if hub lost memory + snapshot | Full feed payload + sequence number (`seq`) |
+| `patch` | Whenever data changes | `from` (previous `seq`), `seq` (new), `patch` (changed fields only) |
+| `beat` | Every 30s | Empty keep-alive so intermediate proxies don't close quiet sockets |
+| `error` | If ESPN fails on initial connect | Error message; client falls back to polling |
 
-**Yama biçimi** (`hub.js` `diff`, `livePush.ts` `applyPatch`):
-- `{"=": değer}` alanı tamamen değiştirir.
-- `{"o": {anahtar: yama}, "x": [silinen anahtarlar]}` bir nesnenin yalnızca değişen anahtarlarını taşır.
-- `{"a": {sıra: yama}, "l": uzunluk}` bir dizinin değişen elemanlarını ve yeni uzunluğunu taşır; sona eklenenler değiştirme olarak gelir.
-- Bir dizinin yaması dizinin kendisinden büyükse dizi bütün olarak gönderilir.
+**Patch format** (`hub.js` `diff`, `livePush.ts` `applyPatch`):
+- `{"=": value}` replaces a field completely.
+- `{"o": {key: patch}, "x": [deleted keys]}` updates only changed object keys.
+- `{"a": {index: patch}, "l": length}` updates changed array slots and new length; appended items arrive as replacements.
+- If an array's patch is larger than the array itself, the whole array is sent instead.
 
-**Kayma olmaz:** Sayfa her yamada `from` değerinin elindeki sıra numarasıyla aynı olduğunu kontrol eder. Bir mesaj kaçmışsa bağlantıyı kapatır, yeniden bağlanır ve `full` ile baştan başlar. Tekrar oynatıcıda ve canlıda yeniden kurulan veri, ESPN'den doğrudan çekilenle karşılaştırıldı: birebir aynı.
+**No silent drift:** On every patch, the browser checks that `from` matches its current `seq`. If a message was missed, it closes, reconnects, and resets from `full`. Reconstructed payloads were diffed against raw ESPN responses in replay and live games: byte-for-byte identical.
 
-**Ölçülen güncelleme boyutları:** maç yayınında gerçek hızda ~0,9 KB (canlı maçta ortalama 1,3 KB, en büyüğü 2,3 KB); kutu skoru yayınında ~0,8 KB.
+**Measured patch sizes:** ~0.9 KB typical on a game feed (1.3 KB live average, 2.3 KB max); ~0.8 KB on a box-score feed.
 
-## 5. Zamanlama
+## 5. Polling Cadence Inside the Hub
 
-Hub, her veriyi ne sıklıkla değişebiliyorsa o sıklıkla sorar (`delayFor`):
+The hub polls each feed only as fast as it can actually change (`delayFor`):
 
-| Veri | Durum | Sıklık |
+| Feed | State | Interval |
 | :--- | :--- | :--- |
-| Maç | Oyun sürüyor | 2 sn |
-| Maç | Çeyrek arası (`STATUS_END_PERIOD`) | 10 sn |
-| Maç | Devre arasının ilk 13 dakikası (`STATUS_HALFTIME`) | hiç |
-| Maç | Devre arasının son 2 dakikası | 10 sn |
-| Maç | Maç öncesi ve sonrası | 30 sn |
-| Skor tablosu | Bir maç sürüyor | 5 sn |
-| Skor tablosu | Bir maçın başlama saati geçti, ESPN'de henüz başlamadı | 30 sn |
-| Skor tablosu | Diğer | 60 sn |
-| Kutu skorları | Bir maç sürüyor | 15 sn (biten maç bir daha çekilmez) |
-| Kutu skorları | Diğer | 60 sn |
+| Game | Live play | 2s |
+| Game | End of quarter (`STATUS_END_PERIOD`) | 10s |
+| Game | First 13 min of halftime (`STATUS_HALFTIME`) | paused |
+| Game | Last 2 min of halftime | 10s |
+| Game | Pre-game and final | 30s |
+| Scoreboard | Any game live | 5s |
+| Scoreboard | Scheduled tip passed, not yet live on ESPN | 30s |
+| Scoreboard | Everything else | 60s |
+| Day box scores | Any game live | 15s (final games are never re-fetched) |
+| Day box scores | Everything else | 60s |
 
-- **Alarm:** Durable Object'in kendine kurduğu çalar saattir. Hub her turun sonunda alarmı, sırası gelen ilk verinin ya da 30 saniyelik `beat` sinyalinin zamanına kurar. Uyanınca sırası gelenleri sorar, değişenleri gönderir ve bir sonraki alarmı kurar. Her uyanma bir istek sayılır.
-- **Tek döngü:** Bütün veriler aynı alarmı paylaşır. Bir maç oynanırken alarm 2 saniyede bir çalar; o sırada liste ve kutu skoru da kendi sıraları geldiğinde aynı uyanmada sorulur. Bu yüzden devre arası seyrekleştirmesi alarm tasarrufunu yalnızca o an tek izlenen maç oysa sağlar. Kalabalık gecelerde kazanılan şey ESPN'e giden istek sayısıdır, kota değil.
-- **Başlama anı:** NBA maçları programdan genelde 5-15 dakika geç başlar. Liste yayına ancak bir maçın programlanan saati geçince bağlandığı için daha erken bir kural gerekmez. Saat geçip maç başlamadıkça skor tablosu 30 saniyede bir sorulur; bu, `beat` sinyaliyle aynı aralık olduğu için fazladan alarm üretmez ve listedeki "Canlı" geçişi en fazla 30 saniye gecikir. Maç sayfası bundan etkilenmez, kendi yayınını izler. (2026-12-13'e kadar başlamaya 15 dakika kala 10 saniyede bir soruluyordu; liste o saatte bağlı olmadığı için o pencere neredeyse hiç işe yaramıyor, saat geçtikten sonra da ESPN'e gereğinden üç kat fazla istek gidiyordu.)
-- **Mola ve challenge:** Bunlar için ayrı bir kural yok. ESPN durumu bunlarda "oyun sürüyor" gösterir; seyrek sormak moladan sonraki ilk sayıyı 20-30 saniye geç gösterirdi.
-- **Yeni bağlantı beklemez:** Biri izlenmeyen bir veriye bağlanırsa hub onu hemen çeker ve alarmı en fazla 2 saniye sonraya çeker.
+- **Alarms:** At the end of each tick, the hub sets one Durable Object alarm for whichever comes first: the next due feed or the 30s `beat`. Each alarm wakeup counts as one DO request.
+- **Shared loop:** All feeds share one alarm. While a game is live, the alarm fires every 2s, and scoreboard/box-score ticks hitchhike on the same wakeup when due. So halftime throttling saves alarms only when that's the only watched game; on busy nights it still cuts outbound ESPN requests.
+- **Tip-off window:** NBA games typically tip 5-15 min after scheduled time. The fixture list only connects once a scheduled tip passes, and the scoreboard polls every 30s (matching `beat`, so zero extra alarms; "Live" transition lags by at most 30s). Individual game pages watch their own feed and aren't affected. (Before 2026-12-13, the scoreboard polled every 10s starting 15 min pre-tip, which wasted 3x ESPN requests.)
+- **Timeouts & challenges:** No special throttle — ESPN still reports live status, and slowing down would delay the first basket out of a timeout by 20-30s.
+- **Immediate first fetch:** When someone connects to an unwatched feed, the hub fetches it immediately and pulls the next alarm to <= 2s.
 
-## 6. Hafıza ve depolama
+## 6. Memory & Hibernation Storage
 
-- **Cloudflare boşta kalan nesneyi hafızadan atar:** Birkaç saniye iş yapmayan nesne hafızadan çıkarılır; WebSocket bağlantıları açık kalır (hibernation). Bu, faturalanan sürenin düşük kalmasını sağlar ama nesnenin değişkenleri kaybolur.
-- **Anlık görüntü:** 8 saniye ya da daha uzun bir beklemeden önce (çeyrek arası, devre arası, kutu skoru, sakin liste) son veri ve sıra numarası nesnenin deposuna yazılır (`snap:<etiket>`). Hafıza kaybolmuşsa sonraki kontrol oradan devam eder ve yine küçük bir yama gönderir. Bu olmadan, her uzun beklemeden sonra bütün izleyicilere tam veri gidiyordu (test sırasında bulundu ve düzeltildi).
-- **Devre arası başlangıcı:** Devre arasının ilk görüldüğü an `half:<id>` anahtarıyla depoya yazılır. Hafıza kaybolsa da 13 dakikalık sessizlik baştan sayılmaz; aksi halde ikinci yarının ilk dakikaları kaçabilirdi.
-- **Temizlik:** Son bağlantı gidince bütün anlık görüntüler silinir. Devre arası kaydı devre arası bitince silinir.
-- **Yazma sayısı:** Anlık görüntü yalnızca veri değiştiyse ve uzun bekleme öncesinde yazılır; dolu bir gecede birkaç bin satır eder. Ücretsiz sınır günde 100.000 satır yazmadır.
+- **Hibernation:** Cloudflare evicts idle Durable Objects from memory after a few seconds while keeping WebSockets open. This keeps billable duration tiny, but in-memory state is wiped.
+- **Snapshots:** Before any wait >= 8s (quarter break, halftime, box-score tick, quiet scoreboard), the hub writes the latest payload and `seq` to DO SQLite (`snap:<tag>`). If memory was evicted, the next tick resumes from storage and still sends a small patch instead of a `full` payload to everyone.
+- **Halftime clock:** The first timestamp halftime is seen is stored under `half:<id>` so hibernation doesn't reset the 13-minute quiet window and miss the start of the 3rd quarter.
+- **Cleanup:** When the last socket closes, all snapshots are deleted. `half:<id>` is deleted when halftime ends.
+- **Write volume:** Snapshots write only when data changed before a long wait — a few thousand row writes on a full slate (free limit: 100,000 row writes/day).
 
-## 7. Tarayıcı tarafı
+## 7. Browser Side
 
-- **Tek kanca:** `useHubFeed` bütün yayınları yönetir. Bağlanır, `full` ve `patch` mesajlarını uygular, sıra boşluğunda yeniden bağlanır. Sekme arka plana geçince bağlantıyı kapatır, öne gelince yeniden açar; böylece arka planda açık duran sekmeler hub'ı çalıştırmaz.
-- **Maç sayfası** (`useLiveGame`): Push açıkken polling yapılmaz. Bağlantı koparsa 3 saniyelik polling devralır. Sayfada hangisinin çalıştığını gösteren bir yazı yoktur (2026-12-13'te kaldırıldı); bakmak için Sorun giderme tablosuna bakın. Geçişte boş sayfa ya da geri giden skor görünmemesi için iki kopyadan oyun sayısı fazla olan gösterilir.
-- **Fikstür listesi** (`useLiveScoreboardState`): Gösterilen gün bugün ya da dünse ve o günün programlanan başlama saati geçmiş, bitmemiş bir maçı varsa skor tablosu yayınına bağlanır; ilk maçın saatinden önce hiç bağlanmaz. Bağlantı yoksa 5 saniyede bir, maç açıkken 30 saniyede bir sorar. Bağlantı yeniden kurulurken son kopyası ekranda kalır.
-- **Draft, İstatistik Tahmini ve profildeki gün pencereleri** (`useDayBoxes`; profilde `useLiveDay` aynı kancayı kullanır): Kutu skoru yayınına yalnızca seçilmiş oyuncusu olan bir maç başlamış ve sonuçlanmamışken bağlanır. Puanı aynı kural ve aynı isim eşleştirmesiyle hesaplar ([`liveLines.ts`](../frontend/src/components/live/liveLines.ts): `liveScoresFrom`, `liveStatLinesFrom`). Bağlantı yoksa eski 30 saniyelik sorgu çalışır. Maç sürerken canlı puanın tek kaynağı budur: sonuçlandırma işi puanı yalnızca maç bitince, final kutu skorundan bir kez yazar (2026-12-13'ten beri); tarayıcı veritabanına yazmaz.
-- **Aralıklar:** Tarayıcıdaki bütün yenileme süreleri (3 sn maç, 5/30 sn fikstür, 30 sn gün kutu skorları, 30 sn'ye uzayan yeniden bağlanma) tek dosyadadır: [`lib/refresh.ts`](../frontend/src/lib/refresh.ts).
-- **Anahtar** (`livePush.ts`):
-  - `PUSH_DEFAULT = true`: push herkese açık.
-  - Adrese `?push=0` eklemek o sekmede kapatır, `?push=1` açar.
-  - `?push=ws://127.0.0.1:8787` yerel `wrangler dev` hub'ına bağlar.
-  - Seçim sekmenin `sessionStorage`'ında (`nba-live-push`) tutulur ve uygulama başlamadan okunur, çünkü yönlendirici bilmediği parametreleri adresten siler.
+- **One hook:** `useHubFeed` manages all feeds (connect, apply `full`/`patch`, reconnect on `seq` gap). When the tab goes to the background, it disconnects and reconnects on focus so background tabs don't keep the hub awake.
+- **Game page (`useLiveGame`):** Zero polling while push is connected; falls back to 3s polling if disconnected. To avoid blank flashes or backward scores during transitions, whichever copy has more plays is displayed.
+- **Fixture list (`useLiveScoreboardState`):** Connects to the scoreboard feed only when viewing today or yesterday and at least one unfinished game has passed its scheduled tip; never connects before the first tip. Fallback polling is 5s (or 30s while a game detail modal is open).
+- **Draft, Stat Picks & Profile day modals (`useDayBoxes`; profile uses `useLiveDay`):** Connects to the day box-score feed only when a game with a drafted/picked player has started and isn't final. Scores are computed with the same rules and name matcher ([`liveLines.ts`](../frontend/src/components/live/liveLines.ts): `liveScoresFrom`, `liveStatLinesFrom`). Fallback is 30s polling. This feed is the sole source of live fantasy/stat scores — the settlement job writes scores to Supabase once, after the game finishes (since 2026-12-13); the browser never writes scores.
+- **Intervals:** All client refresh timers (3s game, 5/30s fixture list, 30s box scores, 30s max reconnect backoff) live in one file: [`lib/refresh.ts`](../frontend/src/lib/refresh.ts).
+- **Override switch (`livePush.ts`):**
+  - `PUSH_DEFAULT = true` (enabled for everyone).
+  - `?push=0` disables push for that tab; `?push=1` forces it on.
+  - `?push=ws://127.0.0.1:8787` points at a local `wrangler dev` hub.
+  - Stored in `sessionStorage` (`nba-live-push`) before the router strips unknown query params.
 
-## 8. Biten maçlar: 7 günlük önbellek
+## 8. Finished Games: 7-Day Cache
 
-Push hub yalnızca süren maçlar içindir. Maçlar sayfasında biten bir maçın detayı açılınca sayfa ESPN'in tam maç verisini hub'dan değil, relay Worker'ın normal `/espn/*` yolundan bir kez ister. Bu veriyle biten maçta da canlı maçtaki parçalar gösterilir: kazanma olasılığı grafiği, şut haritası, "Maç Akışı" sekmesindeki tam play-by-play ve oyuncu fotoğrafları için ESPN oyuncu numarası eşleştirmesi (`matchEspnAthleteId`). ESPN'de bulunmayan eski maçlarda bu parçalar gizlenir; Maç Akışı sekmesi "Tam maç akışı bulunamadı" der.
+The push hub is only for live games. When you open a finished game on the Games page, the browser fetches ESPN's full summary once via the Worker's plain `/espn/*` route to render the win-probability chart, shot chart, full play-by-play tab, and ESPN athlete ID matching for headshots (`matchEspnAthleteId`). Older games missing from ESPN hide those widgets cleanly.
 
-**Akış** (`loadFinishedEspnGame`):
-1. Sayfanın veri deposunda maç bitmiş görünüyorsa ve canlı değilse yükleme başlar. Depo maçları sabah senkronundan sonra, yani o gecenin son maçı bittikten sonra bitmiş sayar.
-2. `/espn/scoreboard?dates=YYYYMMDD&final=1` ile o günün listesi alınır ve ESPN maç numarası takım kısaltmalarıyla bulunur.
-3. `/espn/summary?event=<id>&final=1` ile tam özet (150-430 KB) alınır ve canlı maçla aynı ayrıştırıcıdan geçer (`parseLiveGame`).
+**Flow (`loadFinishedEspnGame`):**
+1. Runs when the local store marks the game final and not live (after morning sync).
+2. Fetches `/espn/scoreboard?dates=YYYYMMDD&final=1` to resolve the ESPN event ID by team abbreviations.
+3. Fetches `/espn/summary?event=<id>&final=1` (150-430 KB) and parses it with the same `parseLiveGame` parser.
 
-**Üç katmanlı önbellek:**
+**Three-layer cache:**
 
-| Katman | Süre | Ne sağlar |
+| Layer | TTL | Effect |
 | :--- | :--- | :--- |
-| Cloudflare kenar önbelleği | 7 gün (`FINAL_CACHE_SECONDS = 604800`) | ESPN'e her veri merkezi için haftada en fazla bir istek gider |
-| Tarayıcı HTTP önbelleği | 7 gün (`Cache-Control: public, max-age=604800`) | Aynı kullanıcı sayfayı yenilese de Worker'a yeniden istek gitmez |
-| Sayfa hafızası | Sekme açık kaldıkça | Aynı maç tekrar açılınca ya da detay ile Maç Akışı sekmesi aynı anda isteyince tek istek yapılır. Bölüm hızlı değiştirilince ortak istek iptal edilmez, yalnızca ayrılan bölüm beklemeyi bırakır (2026-12-13'e kadar iptal ediliyordu ve Maç Akışı "signal is aborted" hatası gösteriyordu) |
+| Cloudflare edge cache | 7 days (`FINAL_CACHE_SECONDS = 604800`) | At most 1 ESPN fetch per week per edge PoP |
+| Browser HTTP cache | 7 days (`Cache-Control: public, max-age=604800`) | Reloading the page doesn't hit the Worker again |
+| In-memory tab cache | Tab lifetime | Re-opening a game or switching tabs shares one in-flight request without aborting it on fast tab switches |
 
-- **Relay'deki değişiklik:** `final=1` önbellek süresini 3 saniyeden 7 güne çıkarır ve ayrı bir önbellek kaydı açar. Hata cevapları (400-599) hiç önbelleğe alınmaz.
-- **Neden güvenli:** Biten maçın verisi değişmez; 7 gün boyunca aynı cevabı vermek doğru sonucu verir.
-- **Maliyet:** Detayı ilk kez açan her tarayıcı 2 Worker isteği harcar (liste ve özet), sonra 7 gün boyunca hiç harcamaz. Hub'ın alarm ve süre kotasına dokunmaz. Kenar önbelleği çalıştığı için ESPN'e giden istek izleyici sayısıyla artmaz.
-- **Doğrulandı (2026-12-12):** Aynı `final=1` isteği ikinci kez gönderildiğinde Cloudflare `cf-cache-status: HIT` döndü.
+- Error responses (400-599) are never cached.
+- **Separate cache key from live:** `final=1` stays on the upstream ESPN query string (ESPN ignores it) so Cloudflare's edge cache keeps 7-day finished-game entries completely separate from the 3-second live cache (fixed right after `5b97d06`).
+- **Verified (2026-12-12):** Second `final=1` request returned `cf-cache-status: HIT`.
 
-**Canlı yoldan ayrı önbellek.** Cloudflare kenar önbelleği kaydı ESPN adresine göre tutar. `final=1` parametresi bu yüzden ESPN adresinde bırakılır (ESPN onu yok sayar; cevaplar birebir aynı olduğu denendi). Böylece biten maç kaydı canlı yolun (relay'in 3 saniyelik yolu, hub, sonuç yazma) kaydından ayrıdır: gün sürerken yapılan bir `final=1` istek bile o günün canlı skorunu, push yayınını ya da sonuç yazmayı 7 gün eski veriyle dolduramaz. 5b97d06'da parametre siliniyordu ve iki yol aynı kaydı paylaşıyordu (bir `final=1` kaydının parametresiz isteğe `age: 10` ile döndüğü görüldü); bu, sonraki commit'te düzeltildi.
+## 9. Cost & Measured Usage
 
-## 9. Maliyet
+**Free-tier limits** ([Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/), [limits](https://developers.cloudflare.com/durable-objects/platform/limits/)):
 
-**Ücretsiz plan sınırları** ([Durable Objects fiyatlandırması](https://developers.cloudflare.com/durable-objects/platform/pricing/), [limitler](https://developers.cloudflare.com/durable-objects/platform/limits/)):
-
-| Kalem | Ne sayılır | Günlük sınır |
+| Quota | What counts | Daily limit |
 | :--- | :--- | :--- |
-| Worker isteği | Her `/espn/*` sorgusu, her `/live/ws` bağlantısı, iki cron tetikleyicisi (günde 576) | 100.000 |
-| Durable Object isteği | Her alarm, her bağlantı; tarayıcıdan gelen WebSocket mesajları (sitemiz göndermez) | 100.000 |
-| Durable Object süresi | Nesnenin iş yaptığı süre | 13.000 GB-sn |
-| Giden veri | Cloudflare ücret almıyor | sınır yok |
+| Worker requests | Each `/espn/*` call, each `/live/ws` upgrade, two cron triggers (576/day) | 100,000 |
+| Durable Object requests | Each alarm, each WS connect, inbound WS messages (we send none) | 100,000 |
+| Durable Object duration | Active compute time (hibernation idle is free) | 13,000 GB-s |
+| Egress | Free on Cloudflare | unlimited |
 
-**Ölçülenler** (Cloudflare paneli, nba-live_LiveHub):
-- 2026-12-11 sabahı (hub'ın ilk saati, çoğu test): 346 istek (320 alarm, 13 bağlantı), 1,48 GB-sn, istek başına ortanca 32 ms, en çok 13,9 MB bellek.
-- 2026-12-11/12 gecesi, kimse maç sayfası açmadan: 0 istek, 0 süre. Worker'da 296 çalışma (~288 cron, kalanı liste ve durum kontrolleri).
-- 2026-12-12 maç gecesinin tamamı (son 24 saat, ölçüm 2026-12-13 11:25 UTC): ~2k istek (~1,8k alarm, 210 bağlantı), 11,51 GB-sn, ~1k giden WebSocket mesajı, 38 satır yazma ve 66 okuma, CPU P50 1,7 ms ve P99 6,5 ms, bellek P99 10 MB, "Exceeded CPU limits" 0. Gelen 209 "hibernatable" WebSocket mesajı bağlantı sayısıyla aynıdır; sitemiz mesaj göndermediği için bunlar kapanış çerçeveleridir.
-- Tahminle karşılaştırma: tahmin, maçların 6 saat boyunca kesintisiz izlendiğini varsayar (~10.800 alarm, ~45 GB-sn). Gerçekte hub yalnızca biri izlerken çalışır; bu gece tahminin ~%17'si kadar alarm ve ~%26'sı kadar süre harcadı. Günlük kotanın istekte %2'si, sürede %0,1'i.
-- Faturalanan süre yalnızca alarmların ve bağlantıların iş süresi; iki alarm arasındaki bekleme faturalanmıyor.
+**Measured (`nba-live_LiveHub` in Cloudflare dashboard):**
+- 2026-12-11 morning (first hour, mostly testing): 346 requests (320 alarms, 13 connects), 1.48 GB-s, median 32 ms, peak 13.9 MB RAM.
+- 2026-12-11/12 overnight, no viewers: 0 DO requests, 0 duration. Worker had 296 invocations (~288 crons + status/list checks).
+- Full 2026-12-12 slate (24h measured 2026-12-13 11:25 UTC): ~2k DO requests (~1.8k alarms, 210 connects), 11.51 GB-s, ~1k outbound WS messages, 38 row writes / 66 reads, CPU P50 1.7 ms / P99 6.5 ms, RAM P99 10 MB, 0 CPU-limit errors. (209 inbound hibernatable WS messages = close frames.) That's ~2% of the daily request quota and ~0.1% of duration.
 
-**Bir gece için tahmin** (6 saat maç, 8 maç):
+**Estimated full night** (6 hours, 8 games):
 
-| Aynı gece | Alarm | Bağlantı | Süre | Kota kullanımı |
+| Viewers | Alarms | Connects | Duration | Quota used |
 | :--- | :--- | :--- | :--- | :--- |
-| 10 kişi | ~10.800 | ~50-100 | ~45 GB-sn | ~%11 |
-| 2.000 kişi | ~10.800 | ~10.000-20.000 | ~45 GB-sn | ~%25-30 |
-| 20.000 kişi | ~10.800 | ~100.000-200.000 | ~45 GB-sn | aşılır (bağlantılardan) |
+| 10 | ~10,800 | ~50-100 | ~45 GB-s | ~11% |
+| 2,000 | ~10,800 | ~10,000-20,000 | ~45 GB-s | ~25-30% |
+| 20,000 | ~10,800 | ~100,000-200,000 | ~45 GB-s | exceeds (connects) |
 
-- Alarm ve süre izleyici sayısından bağımsızdır; artan tek kalem bağlantılardır (kişi başı ~5-10: sayfa değiştirme, sekmeye dönme).
-- Karşılaştırma: aynı 2.000 kişi eski yapıda yalnızca liste ve Draft için 700.000'in üzerinde istek ederdi.
+Alarms and duration don't scale with viewers; only connects do (~5-10 per person). Under the old polling setup, 2,000 viewers would have burned >700,000 requests.
 
-## 10. Sınırlar ve büyüme adımları
+## 10. Limits & Scaling Path
 
-- **Tek nesnenin kapasitesi:** Durable Object tek iş parçacığında çalışır. Her güncellemeyi bütün bağlantılara tek tek yazar. Güncellemeler ~1 KB olduğu için birkaç bin eşzamanlı bağlantı rahattır. Cloudflare kesin bir bağlantı sayısı vermiyor; on binlerde ölçmek gerekir.
-- **Bağlanınca inen tam veri:** Maç yayınında 150-195 KB, kutu skorunda maç başına ~6 KB, listede ~7 KB. Kullanıcı sekmeye her dönüşünde bir kez iner. Asıl veri yükü artık budur.
-- **ESPN'in kendi gecikmesi:** Skor cevabı ESPN'de 7 saniye önbellekte; play-by-play skoru 10-20 saniye geriden izler. Bu kısım bizim elimizde değil.
-- **Büyürse, sırasıyla:**
-  1. 5 dolarlık Workers planı: ayda 10 milyon istek; bağlantı kotası sorunu biter.
-  2. Hub'ı bölmek: ESPN'i tek nesne çeker, bağlantılar 10-20 dağıtıcı nesneye yayılır. Alarm sayısı dağıtıcı sayısıyla artar, izleyiciyle değil.
-  3. Bağlanınca inen tam maç verisini küçültmek (ör. yalnızca son oyunlar, gerisi istenince).
+- **Single-object throughput:** A Durable Object is single-threaded and writes each ~1 KB update to every socket. A few thousand concurrent sockets are comfortable; above 10k, benchmark.
+- **Initial `full` payload:** 150-195 KB for a game, ~6 KB/game for box scores, ~7 KB for scoreboard — sent once per tab focus/connect.
+- **ESPN upstream lag:** ESPN caches scoreboards ~7s; play-by-play trails score by 10-20s. Outside our control.
+- **If traffic outgrows free tier:**
+  1. $5/mo Workers paid plan (10M requests/month) eliminates the connection quota bottleneck.
+  2. Split the hub: one fetcher DO pulls ESPN, 10-20 fan-out DOs hold sockets.
+  3. Trim initial `full` game payload (e.g. send recent plays first, lazy-load older plays).
 
-## 11. İşletim
+## 11. Operations & Troubleshooting
 
-**Kurulum:** Worker GitHub'a bağlıdır (Workers Builds); main'e gelen ve `cloudflare/live-relay/` altında bir dosyayı değiştiren push'ta Cloudflare kendisi kurar (Build watch paths, 2026-12-13'ten beri). Site, veri ya da doküman push'ları Worker'ı yeniden kurmaz, böylece canlı bağlantılar düşmez. Önceden her push kuruluyordu: 2026-12-12/13'te 24 saatte 52 sürüm. Sunucu kurulumu genelde siteden (Pages) önce biter. Yeni bir mesaj biçimi eklerken eski hub'ın onu reddetmesi sayfayı polling'e düşürmelidir, dondurmamalıdır: yeni parametreler bu yüzden eski hub'da 400 alır ve sayfa polling'e geçer.
+**Deploy:** Connected to GitHub via Workers Builds with Build watch paths set to `cloudflare/live-relay/*` (since 2026-12-13). Frontend, data, and doc pushes do not redeploy the Worker, so live WebSocket viewers aren't dropped. Previously every push deployed (52 deploys in 24h on 2026-12-12/13).
 
-**Panelde bakılacak yer:** Cloudflare → Workers & Pages → Durable Objects → nba-live_LiveHub → Metrics. "Requests by type" (Alarm, HTTP), "WebSocket messages", "Billable duration", "Storage operations". "Errors" sayısı bağlantı (HTTP) sayısına eşittir: Cloudflare kapanan her WebSocket bağlantısını hata sayar (bir kısmı "Client disconnected" diye ayrılır). Gerçek hata "Worker threw exception", "Internal", CPU ya da bellek aşımı satırlarındadır; 2026-12-13'te hepsi 0'dı.
+**Dashboard metrics:** Cloudflare -> Workers & Pages -> Durable Objects -> `nba-live_LiveHub` -> Metrics (`Requests by type`, `WebSocket messages`, `Billable duration`, `Storage operations`). Note that Cloudflare counts every closed WebSocket as an "Error" (usually "Client disconnected"); real errors show under `Worker threw exception`, `Internal`, CPU, or memory limits (all 0 on 2026-12-13).
 
-**Yerelde denemek** (`.claude/launch.json` yapılandırmaları):
-1. `live-hub`: `npx wrangler@4 dev --config cloudflare/live-relay/wrangler.toml --port 8787 --ip 127.0.0.1`.
-2. `api` ve `frontend`, sonra `http://localhost:5173/?push=ws://127.0.0.1:8787`.
+**Local testing** (`.claude/launch.json`):
+1. `live-hub`: `npx wrangler@4 dev --config cloudflare/live-relay/wrangler.toml --port 8787 --ip 127.0.0.1`
+2. Start `api` and `frontend`, then open `http://localhost:5173/?push=ws://127.0.0.1:8787`.
 
-**Sorun giderme:**
+**Troubleshooting:**
 
-| Belirti | Bakılacak yer |
+| Symptom | Where to check |
 | :--- | :--- |
-| Canlı maç push yerine polling ile geliyor | Tarayıcı geliştirici araçları, Ağ sekmesi: açık bir `/live/ws` WebSocket bağlantısı olmalı. Onun yerine 3 saniyede bir `/espn/summary` isteği görünüyorsa push kapalı ya da bağlantı kurulamadı. `sessionStorage` içindeki `nba-live-push` değerine ve konsoldaki WebSocket hatasına bakın; `/live/ws` Upgrade olmadan 426 dönmeli. |
-| Skor donuyor, polling de yok | Sayfa açık bir bağlantıda mesaj alamıyor. Sekmeyi yenilemek yeni bir `full` getirir. Panelde Alarm sayısının arttığını kontrol edin. |
-| Her güncellemede büyük mesaj | Hub hafızayı kaybediyor ve anlık görüntüyü okuyamıyor; panelde "Storage operations" sıfırsa yazma hatası vardır (Worker loglarında `hub: snapshot`). |
-| Devre arasından sonra ikinci yarı geç geliyor | `half:<id>` kaydı; 13 dakikalık sessizlik ilk görülen andan sayılır. |
-| Kotaya yaklaşılıyor | Panelde HTTP (bağlantı) sayısına bakın; alarm sayısı izleyiciyle artmaz. |
-| Biten maçta grafik, şut haritası ya da Maç Akışı yok | Maç ESPN'de bulunamadı (eski arşiv maçı ya da takım kısaltması eşleşmedi). Tarayıcıda `/espn/scoreboard?dates=...&final=1` cevabına bakın. |
-| Push'u herkes için kapatmak | `livePush.ts` içinde `PUSH_DEFAULT = false` yapıp main'e gönderin; sayfalar polling'e döner. |
+| Live game is polling instead of pushing | DevTools Network tab: look for an open `/live/ws` WebSocket. If you see `/espn/summary` every 3s, check `sessionStorage["nba-live-push"]` and console WS errors; `/live/ws` without `Upgrade` should return 426. |
+| Score freezes and doesn't fall back | Socket is open but quiet; refresh tab for a new `full`, and check if Alarm count is rising in Cloudflare Metrics. |
+| Every update is a huge payload | Hub is hibernating without reading snapshots; check `Storage operations` (if 0, look for `hub: snapshot` errors in Worker logs). |
+| 3rd quarter starts late after halftime | Check `half:<id>` storage key; the 13-min quiet period counts from first halftime observation. |
+| Approaching daily quota | Check HTTP (connect) count in Metrics; alarms don't grow with viewers. |
+| Finished game missing chart / shot chart / PBP | Game not on ESPN (old archive or team abbr mismatch). Check `/espn/scoreboard?dates=...&final=1`. |
+| Emergency kill switch for push | Set `PUSH_DEFAULT = false` in `livePush.ts` and push to `main`; all browsers fall back to polling. |
 
-## 12. Açık işler
+## 12. Change History
 
-Yok.
-
-## 13. Değişiklik geçmişi
-
-| Commit | Tarih | Değişiklik |
+| Commit | Date | Change |
 | :--- | :--- | :--- |
-| `3a6d60c` | 2026-12-11 | Açık maç 5 yerine 3 saniyede bir sorulur |
-| `e7aa042` | 2026-12-11 | Hub ve maç yayını, anahtarın arkasında |
-| `c7742e8` | 2026-12-11 | Atanı belli olmayan şutta sayfanın çökmesi düzeltildi; `?push` anahtarı yönlendiriciden önce okunur |
-| `42d9500` | 2026-12-11 | Push herkese açık (canlı maçta doğrulandıktan sonra) |
-| `a7a3e02` | 2026-12-11 | Aralarda seyrek sorma, devre arası sessizliği; maç açıkken liste sorgusu durur |
-| `311423e` | 2026-12-11 | Yalnızca değişen alanları taşıyan yamalar, sıra numarası |
-| `f732fc2` | 2026-12-11 | Aynı anda bağlanan ikinci sayfanın ilk mesajı alamaması düzeltildi |
-| `74241a3` | 2026-12-12 | Fikstür listesi skor tablosu yayınına geçti |
-| `63b8c32` | 2026-12-12 | Draft ve İstatistik Tahmini kutu skoru yayınına geçti; uzun beklemeler öncesi anlık görüntü |
-| `5b97d06` | 2026-12-12 | Biten maçlar ESPN detayını relay'den `final=1` ile alır; 7 günlük kenar ve tarayıcı önbelleği; biten maçta Maç Akışı sekmesi |
-| 5b97d06 sonrası | 2026-12-12 | `final=1` ESPN adresinde kalır; biten maç önbelleği canlı yoldan ayrıldı |
-| `c2e7aac` | 2026-12-13 | Hub değişmedi; Worker'ın cron'u ikiye bölündü (sonuç işi ve zamanlayıcı ayrı çalışır), Bölüm 9'daki istek satırı buna göre |
-| `6259730` ve sonrası | 2026-12-13 | Hub değişmedi; draft ve stat pick puanları veritabanına maç sırasında değil, maç bitince bir kez yazılır, canlı puan yalnızca bu yayından gelir. Profildeki gün pencereleri de kutu skoru yayınına bağlanır (yeni tüketici, mesaj biçimi aynı). Ölçülen etki: sonuç işinin maç sırasındaki CPU'su 10-15 ms'den 6 ms'ye indi |
-| devre arası 13 dk | 2026-12-13 | Devre arası sessizliği 10 dakikadan 13 dakikaya çıktı (`HALFTIME_QUIET_MS`); son 2 dakika 10 saniyede bir sorgulanır |
-| skor tablosu başlama kuralı | 2026-12-13 | Skor tablosundaki "15 dakika içinde başlayacak maç: 10 sn" kuralı kalktı; başlama saati geçmiş ama başlamamış maç varken 30 sn (`BOARD_DUE_MS`) |
-| `42ad1e3`, `515de40` | 2026-12-13 | Hub değişmedi; tarayıcı tarafı tek yerde toplandı (`useDayBoxes`, `liveLines.ts`, `lib/refresh.ts`), biten maç isteği hızlı bölüm değişiminde iptal edilmez |
-| Workers Builds izleme yolu | 2026-12-13 | Panelde Build watch paths "Include paths" `*` yerine `cloudflare/live-relay/*`. Her kurulum Durable Object'i yeniden başlatıp açık WebSocket'leri kapattığı için, Worker'a dokunmayan push'lar (frontend, snapshot ve morning sync bot commit'leri) artık canlı izleyenlerin bağlantısını düşürmez. |
-| canlı belgeler | 2026-12-13 | Hub değişmedi; Worker'a `/docs` yolları ve üçüncü Durable Object (`DocStore`) eklendi: sitenin kurulumlar arasında değişen dosyaları (defter, sakatlık raporu, tahminler). Ayrıntı ve maliyet: [cloud_services.md](cloud_services.md) "Canlı belgeler" |
-| eski `delta` yolu | 2026-12-13 | Silindi (`legacyMessage`, `FULL_EVERY`, `PATCH_TAG`): `v=2` olmayan bağlantı 400 alır, sayfa polling'e düşer. Yama biçimi ve sayfalar değişmedi |
+| `3a6d60c` | 2026-12-11 | Sped up open-game polling from 5s to 3s |
+| `e7aa042` | 2026-12-11 | Added `LiveHub` and game feed behind feature flag |
+| `c7742e8` | 2026-12-11 | Fixed crash on shots without shooter; read `?push` before router strips params |
+| `42d9500` | 2026-12-11 | Enabled push by default after live game verification |
+| `a7a3e02` | 2026-12-11 | Added break throttling, halftime quiet window; paused list polling while game open |
+| `311423e` | 2026-12-11 | Switched to minimal field patches with `seq` checks |
+| `f732fc2` | 2026-12-11 | Fixed race where a second simultaneous viewer missed the initial message |
+| `74241a3` | 2026-12-12 | Moved fixture list onto scoreboard WebSocket feed |
+| `63b8c32` | 2026-12-12 | Moved Draft & Stat Picks onto day box-score feed; added pre-hibernation snapshots |
+| `5b97d06` | 2026-12-12 | Added 7-day edge/browser cache for finished games (`final=1`) and PBP tab |
+| post-`5b97d06` | 2026-12-12 | Kept `final=1` on upstream ESPN URL to isolate finished cache from live cache |
+| `c2e7aac` | 2026-12-13 | Split Worker cron into separate dispatcher and settler triggers |
+| `6259730`+ | 2026-12-13 | Moved Draft/Stat Pick DB writes to post-final only; live scores come strictly from push feed (settler CPU dropped 10-15 ms -> 6 ms); connected profile day modals |
+| halftime 13m | 2026-12-13 | Extended halftime quiet window from 10 to 13 min (`HALFTIME_QUIET_MS`) |
+| scoreboard due | 2026-12-13 | Replaced 15m pre-tip 10s rule with 30s post-scheduled-tip rule (`BOARD_DUE_MS`) |
+| `42ad1e3`, `515de40` | 2026-12-13 | Consolidated browser hooks (`useDayBoxes`, `liveLines.ts`, `lib/refresh.ts`); stopped aborting shared finished-game fetches on fast tab switch |
+| watch paths | 2026-12-13 | Scoped Workers Builds watch path to `cloudflare/live-relay/*` so non-Worker pushes don't drop live viewers |
+| live docs | 2026-12-13 | Added `/docs` routes and `DocStore` DO for between-build live files (see [cloud_services.md](cloud_services.md)) |
+| drop legacy `delta` | 2026-12-13 | Removed legacy `delta` path; non-`v=2` connections get 400 and fall back to polling |

@@ -146,3 +146,14 @@ def verdict_higher_better(ci: Optional[dict]) -> str:
     if ci["ci_high"] < 0:
         return "baseline daha iyi (CI sıfırın altında)"
     return "fark anlamlı değil (CI sıfırı kapsıyor)"
+
+
+def verdict_higher_better_en(ci: Optional[dict]) -> str:
+    """English ``verdict_higher_better`` for higher-is-better metrics (AUC, hit rate)."""
+    if not ci:
+        return "not enough data"
+    if ci["ci_low"] > 0:
+        return "model better (CI above zero)"
+    if ci["ci_high"] < 0:
+        return "baseline better (CI below zero)"
+    return "not significant (CI includes zero)"

@@ -1,47 +1,44 @@
-# nbaModelApp Mimari Dokümantasyonu (`/docs`)
+# Docs Map (`/docs`)
 
-Bu dizin, modül README'lerinin ötesine geçen, birden fazla modülü kesen mimari konuları, artifact envanterini ve model tasarım raporlarını içerir. Modül iş kuralları `src/<module>/README.md` ve `frontend/src/<module>/README.md` içindedir.
+Cross-module guides, artifact inventory, and the three model docs live here. Module-specific rules live next to the code in `src/<module>/README.md` and `frontend/src/<module>/README.md`.
 
----
+## Status & Inventory
 
-## Doküman Haritası
-
-### Yönetişim, Durum ve Envanter
-| Doküman | Kapsam |
+| Doc | What it covers |
 | :--- | :--- |
-| **[artifact_registry.md](artifact_registry.md)** | Üretim model artifact'ları (`v17`), training veri setleri, frontend SQLite store dosyaları ve denetim envanteri. |
-| **[project_status.md](project_status.md)** | Güncel release durumu, kilitli `2026-27` sezon paper trading özeti, bilinen canlı kadro sınırları ve sonraki adımlar. |
-| **[reporting_and_validation_guide.md](reporting_and_validation_guide.md)** | Veri tazeliği denetimi, model yapı özetleri, sezon değerlendirme CLI'ları ve drift/leakage kontrol rehberi. |
+| **[artifact_registry.md](artifact_registry.md)** | Shipped `v17` model files, training datasets, SQLite stores, and report paths. |
+| **[project_status.md](project_status.md)** | Current release, locked `2026-27` paper-trading summary, known limits, and next steps. |
+| **[reporting_and_validation_guide.md](reporting_and_validation_guide.md)** | Data freshness checks, evaluation CLIs, drift/leakage scripts, and backtest harnesses. |
 
-### Veri Pipeline ve Inference Mimarisi
-| Doküman | Kapsam |
+## Pipeline, Serving & Cloud
+
+| Doc | What it covers |
 | :--- | :--- |
-| **[pipeline_overview.md](pipeline_overview.md)** | Uçtan uca ingestion, temizlik, CSV veri katmanı, SQLite frontend store, `shift(1)` feature engineering ve inference akışı. |
-| **[early_season_transitions.md](early_season_transitions.md)** | Sezon başındaki ilk 3-6 maçta WIN, SCORE ve PLAYER modellerinin prior handover ve Elo blend mekanizması. |
-| **[season_onboarding_guide.md](season_onboarding_guide.md)** | Yeni bir NBA sezonunu sıfırdan ingest etme, kadro/stint çıkarımı, dataset derleme ve store hazırlama runbook'u. |
-| **[nba_prediction_integration.md](nba_prediction_integration.md)** | FastAPI ML servisi (`/predict/*`, `/frontend-data-api/*`), servis başlatma, rate limiting ve CORS yapılandırması. |
-| **[cloud_services.md](cloud_services.md)** | Cloudflare Pages ve DNS (site barındırma, alan adı, kayıtlar, yayın token'ı), Cloudflare Worker (canlı skor relay'i, sitenin canlı belgeleri, paylaşım linkleri, oyun sonuçlarının işlenmesi, GitHub iş akışı zamanlayıcısı) ve Supabase (Google/e-posta girişi, coin oyunları: pick'em, handikap, günlük draft, istatistik tahmini): panel kurulumu, kodla bağlantı, senkron ve ödeme işleri, GitHub Actions kullanımı, sorun giderme. |
-| **[live_data_flow.md](live_data_flow.md)** | Canlı verinin push hub'ı (tek Durable Object, WebSocket): maç, skor tablosu ve kutu skoru yayınları, yama protokolü, zamanlama, depolama, maliyet ölçümleri, sınırlar, işletim ve sorun giderme. |
-| **[ai_compact_game_payload.md](ai_compact_game_payload.md)** | LLM context bütçesini koruyan kompakt maç ve boxscore JSON payload formatı. |
+| **[pipeline_overview.md](pipeline_overview.md)** | End-to-end ingestion, cleaning, CSVs, SQLite store, `shift(1)` features, and inference flow. |
+| **[early_season_transitions.md](early_season_transitions.md)** | How WIN, SCORE, and PLAYER blend last season's priors during the first 3-6 games. |
+| **[season_onboarding_guide.md](season_onboarding_guide.md)** | Runbook for bootstrapping a new NBA season from scratch. |
+| **[nba_prediction_integration.md](nba_prediction_integration.md)** | FastAPI service (`/predict/*`, `/frontend-data-api/*`), startup, rate limits, and CORS. |
+| **[cloud_services.md](cloud_services.md)** | Cloudflare Pages/Worker, Supabase auth and coin games, GitHub Actions workflows, and troubleshooting. |
+| **[live_data_flow.md](live_data_flow.md)** | Single Durable Object WebSocket push hub for live scores, box scores, and patch protocol. |
+| **[ai_compact_game_payload.md](ai_compact_game_payload.md)** | Compact JSON game/boxscore format for LLM context budgets. |
 
-### Üretim Model Mimari Raporları
-| Doküman | Kapsam |
+## Production Models
+
+| Doc | What it covers |
 | :--- | :--- |
-| **[reports/models/win_probability_model.md](reports/models/win_probability_model.md)** | `WIN` (maç kazananı) modelinin tek açıklama yeri: veriden rapora iş akışı, 11 özellik, otomatik walk-forward ve 2026-27 defter blokları, bilinen sınırlar, karar geçmişi. |
-| **[reports/models/score_model.md](reports/models/score_model.md)** | `SCORE` (toplam skor ve sayı farkı) modelinin tek açıklama yeri: alt modeller, otomatik walk-forward ve 2026-27 defter blokları, bilinen sınırlar, karar geçmişi. |
-| **[reports/models/player_props_model.md](reports/models/player_props_model.md)** | 24 özellikli LightGBM L1 medyan PTS/REB/AST modelleri, pozisyon eşleşmesi ve takım rotasyon bağlamı. |
+| **[reports/models/win_probability_model.md](reports/models/win_probability_model.md)** | `WIN` (game winner): how it trains and serves, 11 features, auto-updated walk-forward & `2026-27` ledger numbers, limits, and decision log. |
+| **[reports/models/score_model.md](reports/models/score_model.md)** | `SCORE` (total & margin): pace/rating/margin Ridge sub-models, playoff-only total residual, conformal intervals, limits, and decision log. |
+| **[reports/models/player_props_model.md](reports/models/player_props_model.md)** | `PLAYER` (PTS/REB/AST): 24-feature L1 LightGBM models, carry-forward rotation context, reconciliation chain, limits, and decision log. |
 
----
+## Generated Reports & Experiment Logs (`/reports`)
 
-## Üretilmiş Benchmarklar ve Tarihsel Kayıtlar (`/reports`)
+See [`reports/README.md`](../reports/README.md) for the full list of auto-generated reports and dated experiment folders:
+- **[multi_season_walk_forward_backtest.md](../reports/evaluation/multi_season_walk_forward_backtest.md)** — 5-season expanding walk-forward benchmark with date-block bootstrap intervals.
+- **[paper_ledger_2026_27.md](../reports/evaluation/paper_ledger_2026_27.md)** — Locked `2026-27` prospective pre-tip track record.
 
-Otomatik üretilen değerlendirmeler ve tarih damgalı deney/audit kayıtları [`reports/README.md`](../reports/README.md) altında yönetilir:
-- **[multi_season_walk_forward_backtest.md](../reports/evaluation/multi_season_walk_forward_backtest.md)** — 5 sezonluk expanding walk-forward benchmark ve date-block bootstrap güven aralıkları.
-- **[paper_ledger_2026_27.md](../reports/evaluation/paper_ledger_2026_27.md)** — Kilitli `2026-27` sezonu prospektif maç öncesi dondurulmuş tahmin karnesi.
+## Ground Rules
 
-## Temel Mimari Prensipler
-
-1. **Sıfır Sızıntı (`shift(1)`) ve Train-Serve Parity:** Offline eğitim ve canlı API tahminleri aynı `build_features`, `build_absence_deltas` ve `add_player_matchup_features` fonksiyonlarını kullanır.
-2. **Kilitli Sezon Disiplini (`2026-27`):** Aktif sezon yalnızca prospektif paper trading (`paper_ledger_2026_27.jsonl`) içindir; eğitim ve tuning kararlarında kullanılmaz.
-3. **Tek Kaynak ve Otomatik Senkronizasyon:** Metrik tabloları `scripts/refresh_reports.py` tarafından JSON raporlardan üretilir; el ile düzenlenmez ve `tests/test_docs_consistency.py` ile doğrulanır.
-4. **Atomik Veri Yazımı ve Contract Kontrolü:** Ham ingestion ve frontend SQLite store dosyaları geçici dosyaya yazılıp `os.replace` ile atomik olarak devreye alınır.
+1. **No leakage (`shift(1)`) & train-serve parity:** Offline training and live serving call the same feature builders (`build_features`, `build_absence_deltas`, `add_player_matchup_features`).
+2. **Locked `2026-27` season:** Never train, tune, or pick features on the active season; it's strictly for prospective paper trading.
+3. **No hand-copied metrics:** Metric tables and headlines are rewritten by `scripts/refresh_reports.py` from JSON reports and checked by `tests/test_docs_consistency.py`.
+4. **Atomic writes:** Raw ingestion and SQLite frontend stores write to a temp file and swap via `os.replace`.

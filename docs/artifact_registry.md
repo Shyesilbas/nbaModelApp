@@ -1,71 +1,71 @@
-# Artifact Registry — NBA Model App
+# Artifact Registry
 
-> **Canonical Source of Truth** for all data, model, and report paths. Never overwrite production paths listed here without explicit user approval.
+Canonical list of shipped model files, training datasets, SQLite stores, and reports. Never overwrite production paths listed here without explicit approval.
 
 ---
 
-## 1. Production Model Artifacts
+## 1. Production Model Artifacts (`v17`)
 
-| Model Family | Artifact Path | Release / Ver | Features / Spec | Status | Rapor / Doküman |
+| Model | Path | Release | Spec | Status | Doc |
 |---|---|---|---|:---:|---|
-| **WIN Probability** | `models/production/win_model.pkl` | **v17** | 11 özellik (Lojistik Regresyon) | **ACTIVE** | [`docs/reports/models/win_probability_model.md`](reports/models/win_probability_model.md) |
-| **WIN Feature List** | `models/production/win_features.json` | **v17** | 11 özellik listesi | **ACTIVE** | [`config/features/win.yaml`](../config/features/win.yaml) |
-| **WIN Metadata** | `models/production/win_metadata.json` | **v17** | Eğitim tarihi, manifest, CV ve holdout metrikleri | **ACTIVE** | [`models/production/win_metadata.json`](../models/production/win_metadata.json) |
-| **SCORE Home Rtg** | `models/production/score_model_home_rtg.pkl` | **v17** | RidgeCV (4 özellik: `OFF_RTG_LAST_10`, `OPP_DEF_RTG_LAST_10`, `ABS_DELTA`, `OPP_ABS_DELTA`) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Away Rtg** | `models/production/score_model_away_rtg.pkl` | **v17** | RidgeCV (aynı 4 özellik, deplasman tarafından) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Pace** | `models/production/score_model_pace.pkl` | **v17** | RidgeCV (2 özellik: Pace, Opp Pace) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Margin** | `models/production/score_model_margin.pkl` | **v17** | RidgeCV (11 özellik: Elo farkı, temiz net reyting, galibiyet oranı, iki tarafın dinlenmesi ve B2B'si, dört kadro özelliği; artık düzeltmesi yok) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Total Residual** | `models/production/score_model_ridge_total.pkl` | **v17** | Temporal OOF playoff toplam düzeltmesi (`is_playoff`) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Metadata** | `models/production/score_metadata.json` | **v17** | Metrikler ve conformal eşikleri | **ACTIVE** | [`models/production/score_metadata.json`](../models/production/score_metadata.json) |
-| **PLAYER PTS** | `models/production/player_model_pts.pkl` | **v17** | LightGBM L1 (24 özellik: form + carry-forward rotasyon + leaves=20) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
-| **PLAYER REB** | `models/production/player_model_reb.pkl` | **v17** | LightGBM L1 (24 özellik: form + carry-forward rotasyon + medyan L1) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
-| **PLAYER AST** | `models/production/player_model_ast.pkl` | **v17** | LightGBM L1 (24 özellik: form + carry-forward rotasyon + medyan L1) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
-| **PLAYER Features** | `models/production/player_features.pkl` | **v17** | 24 özellik listesi (`rotation_availability: carry_forward`) | **ACTIVE** | [`config/features/player.yaml`](../config/features/player.yaml) |
-| **Holdout Metrikleri** | `models/production/clean_holdout_metrics.json` | **v17** | Aktif sürümü üreten eğitim çalışmasının `run_id`'si ve holdout metrikleri | **ACTIVE** | [`reports/evaluation/training_run_20261216_194733.md`](../reports/evaluation/training_run_20261216_194733.md) |
-| **Önceki Sürüm Yedekleri** | `models/production/backup/<run_id>/` | - | Terfi öncesi artifact kopyaları (geri dönüş için) | **ARCHIVE** | - |
-| **PLAYER Metadata** | `models/production/player_metadata.json` | **v17** | MAE metrikleri, `rotation_availability` ve hiperparametreler | **ACTIVE** | [`models/production/player_metadata.json`](../models/production/player_metadata.json) |
+| **WIN Model** | `models/production/win_model.pkl` | **v17** | 11 features (uncalibrated Logistic Regression) | **ACTIVE** | [`docs/reports/models/win_probability_model.md`](reports/models/win_probability_model.md) |
+| **WIN Features** | `models/production/win_features.json` | **v17** | Explicit 11-feature order | **ACTIVE** | [`config/features/win.yaml`](../config/features/win.yaml) |
+| **WIN Metadata** | `models/production/win_metadata.json` | **v17** | Training date, manifest, CV & holdout metrics | **ACTIVE** | [`models/production/win_metadata.json`](../models/production/win_metadata.json) |
+| **SCORE Home Rtg** | `models/production/score_model_home_rtg.pkl` | **v17** | RidgeCV (4 features: `OFF_RTG_LAST_10`, `OPP_DEF_RTG_LAST_10`, `ABS_DELTA`, `OPP_ABS_DELTA`) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Away Rtg** | `models/production/score_model_away_rtg.pkl` | **v17** | RidgeCV (same 4 features, away perspective) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Pace** | `models/production/score_model_pace.pkl` | **v17** | RidgeCV (2 features: `PACE_LAST_10`, `OPP_PACE_LAST_10`) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Margin** | `models/production/score_model_margin.pkl` | **v17** | RidgeCV (11 features: Elo, clean net rating, win rate, rest/B2B, 4 roster features; no margin residual layer) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Total Residual** | `models/production/score_model_ridge_total.pkl` | **v17** | Temporal OOF playoff-only total adjustment (`is_playoff`) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Metadata** | `models/production/score_metadata.json` | **v17** | Metrics, coefficients, and conformal offsets | **ACTIVE** | [`models/production/score_metadata.json`](../models/production/score_metadata.json) |
+| **PLAYER PTS** | `models/production/player_model_pts.pkl` | **v17** | LightGBM L1 (24 features: form + carry-forward rotation) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
+| **PLAYER REB** | `models/production/player_model_reb.pkl` | **v17** | LightGBM L1 (24 features: form + carry-forward rotation) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
+| **PLAYER AST** | `models/production/player_model_ast.pkl` | **v17** | LightGBM L1 (24 features: form + carry-forward rotation) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
+| **PLAYER Features** | `models/production/player_features.pkl` | **v17** | Explicit 24-feature list (`rotation_availability: carry_forward`) | **ACTIVE** | [`config/features/player.yaml`](../config/features/player.yaml) |
+| **PLAYER Metadata** | `models/production/player_metadata.json` | **v17** | Holdout MAE, `rotation_availability`, and hyperparameters | **ACTIVE** | [`models/production/player_metadata.json`](../models/production/player_metadata.json) |
+| **Clean Holdout Metrics** | `models/production/clean_holdout_metrics.json` | **v17** | Active release `run_id` and promotion-gate holdout metrics | **ACTIVE** | [`reports/evaluation/training_run_20261216_194733.md`](../reports/evaluation/training_run_20261216_194733.md) |
+| **Release Backups** | `models/production/backup/<run_id>/` | - | Pre-promotion backups for rollback | **ARCHIVE** | - |
 
 ---
 
-## 2. Core Datasets & Processing Layer
+## 2. Core Datasets
 
-| Dataset | Yol | Satır / Boyut | Rolü |
+| Dataset | Path | Size / Scope | Role |
 |---|---|---:|---|
-| **Takım Model Verisi (V3)** | `data/training/team_model_ready_{YYYY_YY}.csv` | 2.500+ / sezon | Continuous Elo, Dean Oliver Four Factors, Kadro Devamlılığı ve Ayrıştırılmış Eksik Dakika (`v12`) |
-| **Oyuncu Model Verisi (V4)** | `data/training/player_model_ready.csv` | 165.988 satır | 6 sezonluk oyuncu form, kullanım, pozisyon ve rakip izin özellikleri |
-| **Sezonluk Takım Özellikleri** | `data/season={YYYY-YY}/features/team_features.csv` | Sezonluk | Maç öncesi `shift(1)` taktiksel ve tempo özellikleri |
-| **Sezonluk Oyuncu Özellikleri** | `data/season={YYYY-YY}/features/player_features.csv` | Sezonluk | Maç öncesi oyuncu form ve dakika özellikleri |
-| **İlk 5 / Starter Bayrakları** | `data/season={YYYY-YY}/raw/player_starters.csv` | Maç başı 10 satır | BoxScoreTraditionalV3 teyitli ilk 5 oyuncuları |
-| **Kadro Analizi & Çekirdek** | `data/season={YYYY-YY}/analysis/core_players.csv` | Takım başı | Takımların ana rotasyon oyuncuları |
-| **Açılış Elo Puanları** | `data/season=2026-27/analysis/team_elo_initial.json` | 30 takım | Önceki sezon zinciri + 2 sezonluk yetenek düzeltmesi |
+| **Team Training Data** | `data/training/team_model_ready_{YYYY_YY}.csv` | 2,500+ / season | Pre-game Elo, Four Factors, rest/B2B, and decoupled rotation features |
+| **Player Training Data** | `data/training/player_model_ready.csv` | 165,988 rows | 6 seasons of player form, usage, position flags, opponent allowances, and rotation context |
+| **Season Team Features** | `data/season={YYYY-YY}/features/team_features.csv` | Per season | Pre-game `shift(1)` team rolling stats |
+| **Season Player Features** | `data/season={YYYY-YY}/features/player_features.csv` | Per season | Pre-game player form and minutes features |
+| **Confirmed Starters** | `data/season={YYYY-YY}/raw/player_starters.csv` | 10 / game | Starters parsed from BoxScoreTraditionalV3 |
+| **Core Rotation Players** | `data/season={YYYY-YY}/analysis/core_players.csv` | Per team | Top rotation players per team |
+| **Opening Elo Ratings** | `data/season=2026-27/analysis/team_elo_initial.json` | 30 teams | Prior-season carry-over plus 2-season roster talent adjustment |
 
 ---
 
-## 3. Frontend Store & Servis Veritabanları
+## 3. Stores, Ledgers & Cloud State
 
-| Depo | Yol | Durum | Açıklama |
+| Store | Path | Status | Purpose |
 |---|---|:---:|---|
-| **Sezon SQLite Veritabanı** | `data/frontend_store/season_{YYYY_YY}.db` | **ACTIVE** | Maçlar, detaylı kutu istatistikleri, oyuncu formları ve PBP anları |
-| **Küresel SQLite Veritabanı** | `data/frontend_store/global.db` | **ACTIVE** | Oyuncu profilleri, takas geçmişi ve lig geneli özetler |
-| **Canlı Tahmin Kaydı** | `data/predictions/shadow_predictions_log.jsonl` | **ACTIVE** | API çağrılarının tahmin kaydı (tip-off öncesi garanti edilmez; prospektif ölçüm defterden yapılır) |
-| **Paper Trading Defteri** | `data/predictions/paper_ledger_2026_27.jsonl` | **ACTIVE** | 2026-27 kilitli sezon maç öncesi dondurulmuş tahminler; 2026-11-16 sonrası kayıtlar model girdilerini (`features`), oyuncu projeksiyonlarını (`players`) ve gölge aday olasılıklarını (`shadow`) da taşır |
-| **İnce Oyuncu Geçmişi** | `data/training/player_history_slim.csv` | **ACTIVE** | `player_model_ready.csv` dosyasının ham maç satırları (24 MB); bulut snapshot oyuncu projeksiyonlarını bununla üretir (`src/processing/player_history_slim.py`, yayın sırasında yenilenir) |
-| **WIN Gölge Adayı** | `models/experimental/win_live_roster_shadow.pkl` | **SHADOW** | Kadro özellikleri canlı varsayımla eğitilmiş lojistik regresyon; yalnızca deftere ikinci olasılık olarak yazılır, servis edilmez |
-| **Statik Site Durumu (bulut)** | GitHub release `demo-data`: `stores-closed.tar.gz`, `static-api.tar.gz` | **ACTIVE** | Kapanmış sezon store'ları ve önceki statik dışa aktarım; `pages.yml` her çalışmada okur ve dışa aktarımı geri yükler ([`cloud_services.md`](cloud_services.md)) |
-| **Canlı Site Belgeleri (bulut)** | Worker `nba-live`, Durable Object `DocStore` | **ACTIVE** | Defter, günün sakatlık raporu, bugün ve yarının tahminleri; `scripts/ops/live_docs.py` yazar, site önce buradan okur |
-| **Oyun Veritabanı (bulut)** | Supabase (`supabase/migrations/`) | **ACTIVE** | Maçlar ve model oranları, pick'em, handikap, draft, istatistik tahmini, coin bakiyeleri ([`supabase/README.md`](../supabase/README.md)) |
+| **Season SQLite Store** | `data/frontend_store/season_{YYYY_YY}.db` | **ACTIVE** | Games, box scores, player form, and play-by-play |
+| **Global SQLite Store** | `data/frontend_store/global.db` | **ACTIVE** | Player profiles, trade history, and league summaries |
+| **Live Prediction Log** | `data/predictions/shadow_predictions_log.jsonl` | **ACTIVE** | API call log (not guaranteed pre-tip; prospective grading uses the paper ledger) |
+| **Paper Trading Ledger** | `data/predictions/paper_ledger_2026_27.jsonl` | **ACTIVE** | Locked `2026-27` pre-tip frozen predictions, inputs, player projections, and shadow WIN probabilities |
+| **Slim Player History** | `data/training/player_history_slim.csv` | **ACTIVE** | Compact raw player game rows (~24 MB) used by cloud snapshots (`src/processing/player_history_slim.py`) |
+| **Shadow WIN Candidate** | `models/experimental/win_live_roster_shadow.pkl` | **SHADOW** | Carry-forward-trained logistic regression; logged to ledger only, never served |
+| **Static Site State (cloud)** | GitHub release `demo-data`: `stores-closed.tar.gz`, `static-api.tar.gz` | **ACTIVE** | Closed-season stores and prior static export restored by `pages.yml` ([`cloud_services.md`](cloud_services.md)) |
+| **Live Site Docs (cloud)** | Worker `nba-live`, Durable Object `DocStore` | **ACTIVE** | Same-day ledger, injury report, and today/tomorrow predictions written by `scripts/ops/live_docs.py` |
+| **Game Database (cloud)** | Supabase (`supabase/migrations/`) | **ACTIVE** | Games, model odds, pick'em, handicap, draft, stat picks, and virtual coins ([`supabase/README.md`](../supabase/README.md)) |
 
 ---
 
-## 4. Rapor ve Denetim Envanteri
+## 4. Reports & Audits
 
-| Rapor | Yol | Kapsam |
+| Report | Path | Scope |
 |---|---|---|
-| **Walk-Forward Benchmark (otomatik)** | [`reports/evaluation/multi_season_walk_forward_backtest.md`](../reports/evaluation/multi_season_walk_forward_backtest.md) | 5 sezonluk expanding walk-forward, baseline'lar ve bootstrap CI (`scripts/walk_forward_benchmark.py`) |
-| **Paper Trading Raporu (otomatik)** | [`reports/evaluation/paper_ledger_2026_27.md`](../reports/evaluation/paper_ledger_2026_27.md) | 2026-27 dondurulmuş tahminler vs saf Elo / son-10, sürüm bazında (`scripts/paper_ledger_report.py`) |
-| **WIN Modeli Raporu** | [`docs/reports/models/win_probability_model.md`](reports/models/win_probability_model.md) | WIN modelinin tek açıklama yeri: iş akışı, özellikler, walk-forward ve canlı sezon blokları (otomatik), sınırlar, karar geçmişi |
-| **SCORE Modeli Raporu** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) | SCORE modelinin tek açıklama yeri: alt modeller, walk-forward ve canlı sezon blokları (otomatik), sınırlar, karar geçmişi |
-| **PLAYER Modeli Raporu** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) | PLAYER'ın tek açıklama yeri: iş akışı ve servis zinciri, özellikler, canlıya yakın sonuç, 2026-27 defter bloğu, karar geçmişi |
-| **Erken Sezon Geçiş Raporu** | [`docs/early_season_transitions.md`](early_season_transitions.md) | Sezon başı prior devir kuralları |
+| **Walk-Forward Benchmark (auto)** | [`reports/evaluation/multi_season_walk_forward_backtest.md`](../reports/evaluation/multi_season_walk_forward_backtest.md) | 5-season expanding walk-forward vs baselines with date-block bootstrap CIs (`scripts/walk_forward_benchmark.py`) |
+| **Paper Trading Report (auto)** | [`reports/evaluation/paper_ledger_2026_27.md`](../reports/evaluation/paper_ledger_2026_27.md) | Locked `2026-27` pre-tip calls vs pure Elo & last-10, split by release (`scripts/paper_ledger_report.py`) |
+| **WIN Model Doc** | [`docs/reports/models/win_probability_model.md`](reports/models/win_probability_model.md) | Single home for WIN: pipeline, features, auto-updated walk-forward & ledger blocks, limits, decision log |
+| **SCORE Model Doc** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) | Single home for SCORE: sub-models, auto-updated walk-forward & ledger blocks, limits, decision log |
+| **PLAYER Model Doc** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) | Single home for PLAYER: serving chain, features, live-like audit, ledger block, decision log |
+| **Early-Season Transitions** | [`docs/early_season_transitions.md`](early_season_transitions.md) | Prior-season blending rules for the first 3-6 games |
 
-Tarih damgalı tüm deney (`reports/backtests/`) ve denetim (`reports/audits/`) kayıtları ilgili model dokümanlarının karar geçmişi tablolarından bağlanır; rapor üretme kuralları [`reports/README.md`](../reports/README.md) içindedir.
+All dated experiment folders (`reports/backtests/`) and audits (`reports/audits/`) are linked from each model doc's decision log; see [`reports/README.md`](../reports/README.md) for generation rules.

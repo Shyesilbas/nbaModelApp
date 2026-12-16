@@ -174,62 +174,62 @@ def _sig_tr(ci: dict | None) -> str:
 
 
 def win_doc_ledger(ledger: dict) -> str:
-    """Locked-season WIN record for docs/reports/models/win_probability_model.md (Turkish, like that doc)."""
+    """Locked-season WIN record for docs/reports/models/win_probability_model.md."""
     cur, rel = ledger["current_live"], ledger["production_release"]
     src = f"`reports/evaluation/paper_ledger_{season_to_file_token(ledger['season'])}.md`"
     if not cur.get("games"):
-        return f"Kaynak: {src} ({ledger['generated_utc'][:10]}). `{rel}` için henüz sonuçlanmış canlı maç yok."
+        return f"Source: {src} ({ledger['generated_utc'][:10]}). No graded live games for `{rel}` yet."
     ci = cur.get("brier_vs_elo")
     lines = [
-        f"Kaynak: {src} ({ledger['generated_utc'][:10]}, son maç {ledger['last_game_date']}). Maç önü dondurulmuş "
-        f"`{rel}` canlı çağrıları, {cur['games']} maç: Brier `{cur['brier']:.4f}` (saf Elo `{cur.get('elo_brier', float('nan')):.4f}`), "
-        f"ROC-AUC `{cur['roc_auc']:.4f}` (Elo `{cur.get('elo_auc', float('nan')):.4f}`), doğruluk %{cur['accuracy'] * 100:.1f}.",
-        f"- Brier, model eksi Elo: {_sig_tr(ci)} -> {verdict(ci)}.",
+        f"Source: {src} ({ledger['generated_utc'][:10]}, last game {ledger['last_game_date']}). Pre-tip frozen "
+        f"`{rel}` live calls, {cur['games']} games: Brier `{cur['brier']:.4f}` (pure Elo `{cur.get('elo_brier', float('nan')):.4f}`), "
+        f"ROC-AUC `{cur['roc_auc']:.4f}` (Elo `{cur.get('elo_auc', float('nan')):.4f}`), accuracy {cur['accuracy'] * 100:.1f}%.",
+        f"- Brier, model minus Elo: {_sig(ci)} ({verdict_en(ci)}).",
     ]
     bands = cur.get("bands") or []
     if bands:
-        lines.append("- Güven bantları (ortalama güven / gerçekleşen): " + ", ".join(
-            f"{b['label']} {b['games']} maç %{b['mean_confidence'] * 100:.1f} / %{b['accuracy'] * 100:.1f}" for b in bands) + ".")
+        lines.append("- Confidence bands (avg confidence / actual): " + ", ".join(
+            f"{b['label']} ({b['games']} games) {b['mean_confidence'] * 100:.1f}% / {b['accuracy'] * 100:.1f}%" for b in bands) + ".")
     for name, sh in (ledger.get("shadow_current_live") or {}).items():
-        lines.append(f"- Gölge aday `{name}`: {sh['games']} maç, aday eksi üretim Brier {_sig_tr(sh.get('shadow_vs_production'))} "
-                     f"-> {verdict(sh.get('shadow_vs_production'))} (karar kuralı: normal sezon sonu ve en az 600 ortak maç).")
+        lines.append(f"- Shadow candidate `{name}`: {sh['games']} games, candidate minus prod Brier {_sig(sh.get('shadow_vs_production'))} "
+                     f"({verdict_en(sh.get('shadow_vs_production'))}; decision rule: end of regular season and >= 600 shared games).")
     return "\n".join(lines)
 
 
 def score_doc_ledger(ledger: dict) -> str:
-    """Locked-season SCORE record for docs/reports/models/score_model.md (Turkish, like that doc)."""
+    """Locked-season SCORE record for docs/reports/models/score_model.md."""
     cur, rel = ledger["current_live"], ledger["production_release"]
     src = f"`reports/evaluation/paper_ledger_{season_to_file_token(ledger['season'])}.md`"
     if not cur.get("games"):
-        return f"Kaynak: {src} ({ledger['generated_utc'][:10]}). `{rel}` için henüz sonuçlanmış canlı maç yok."
+        return f"Source: {src} ({ledger['generated_utc'][:10]}). No graded live games for `{rel}` yet."
     ci_t, ci_m = cur.get("total_vs_last10"), cur.get("margin_vs_last10")
     lines = [
-        f"Kaynak: {src} ({ledger['generated_utc'][:10]}, son maç {ledger['last_game_date']}). Maç önü dondurulmuş "
-        f"`{rel}` canlı çağrıları, {cur['games']} maç: toplam MAE `{cur['mae_total']:.2f}` "
-        f"(son-10 `{cur.get('base_mae_total', float('nan')):.2f}`), fark MAE `{cur['mae_margin']:.2f}` "
-        f"(son-10 `{cur.get('base_mae_margin', float('nan')):.2f}`).",
-        f"- Toplam MAE, model eksi son-10: {_sig_tr(ci_t)} -> {verdict(ci_t)}.",
-        f"- Fark MAE, model eksi son-10: {_sig_tr(ci_m)} -> {verdict(ci_m)}.",
+        f"Source: {src} ({ledger['generated_utc'][:10]}, last game {ledger['last_game_date']}). Pre-tip frozen "
+        f"`{rel}` live calls, {cur['games']} games: total MAE `{cur['mae_total']:.2f}` "
+        f"(last-10 `{cur.get('base_mae_total', float('nan')):.2f}`), margin MAE `{cur['mae_margin']:.2f}` "
+        f"(last-10 `{cur.get('base_mae_margin', float('nan')):.2f}`).",
+        f"- Total MAE, model minus last-10: {_sig(ci_t)} ({verdict_en(ci_t)}).",
+        f"- Margin MAE, model minus last-10: {_sig(ci_m)} ({verdict_en(ci_m)}).",
     ]
     return "\n".join(lines)
 
 
 def player_doc_ledger(ledger: dict) -> str:
-    """Locked-season PLAYER record for docs/reports/models/player_props_model.md (Turkish, like that doc)."""
+    """Locked-season PLAYER record for docs/reports/models/player_props_model.md."""
     pl, rel = ledger.get("players_current_live"), ledger["production_release"]
     src = f"`reports/evaluation/paper_ledger_{season_to_file_token(ledger['season'])}.md`"
     if not pl:
-        return f"Kaynak: {src} ({ledger['generated_utc'][:10]}). `{rel}` için henüz notlanmış oyuncu satırı yok."
+        return f"Source: {src} ({ledger['generated_utc'][:10]}). No graded player rows for `{rel}` yet."
     lines = [
-        f"Kaynak: {src} ({ledger['generated_utc'][:10]}). Maç önü dondurulmuş `{rel}` projeksiyonları, {pl['games']} maç, "
-        f"oynaması beklenen ve oynayan {pl['rows']:,} oyuncu satırı (beklenenlerin %{(pl['played_share_of_projected'] or 0) * 100:.1f}'i oynadı). "
-        f"Dakika MAE `{pl['minutes_mae']:.2f}`; takım skoruna uzlaştırmadan önceki sayı MAE `{pl['raw_pts_mae']:.3f}`.",
+        f"Source: {src} ({ledger['generated_utc'][:10]}). Pre-tip frozen `{rel}` projections, {pl['games']} games, "
+        f"{pl['rows']:,} projected players who played ({(pl['played_share_of_projected'] or 0) * 100:.1f}% of projected). "
+        f"Minutes MAE `{pl['minutes_mae']:.2f}`; raw points MAE before team-score reconciliation `{pl['raw_pts_mae']:.3f}`.",
     ]
     for s, st in pl["stats"].items():
         if st.get("model_mae") is None:
             continue
         ci = st.get("model_vs_ema10")
-        lines.append(f"- {s.upper()}: model `{st['model_mae']:.3f}`, EMA-10 `{st['ema10_mae']:.3f}`; fark {_sig_tr(ci)} -> {verdict(ci)}.")
+        lines.append(f"- {s.upper()}: model `{st['model_mae']:.3f}`, EMA-10 `{st['ema10_mae']:.3f}`; diff {_sig(ci)} ({verdict_en(ci)}).")
     return "\n".join(lines)
 
 

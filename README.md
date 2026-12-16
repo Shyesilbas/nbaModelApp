@@ -1,18 +1,18 @@
 # NBA Prediction Platform
 
-Predicts every NBA game before tip-off: who wins (probability), the final score and margin, and each player's points, rebounds and assists. Features use only games played before the one being predicted. Live at [nbamodel.app](https://nbamodel.app/).
+Pre-game NBA predictions built on public box scores, play-by-play, and official injury reports: win probabilities, final scores/margins, and player PTS/REB/AST projections. Every feature is strictly pre-game (`shift(1)` — nothing from the game being predicted leaks in). Live at [nbamodel.app](https://nbamodel.app/).
 
-> Contributors and AI agents: start with [`AGENTS.md`](AGENTS.md). All other docs: [`docs/README.md`](docs/README.md).
+> Working on the repo? Start with [`AGENTS.md`](AGENTS.md). All architecture and model docs live in [`docs/README.md`](docs/README.md).
 
-## What is in it
+## What it does
 
-- **Models** (`src/`, `models/production/`): a logistic regression for the winner ([WIN](docs/reports/models/win_probability_model.md)), ridge models for score and margin ([SCORE](docs/reports/models/score_model.md)), LightGBM for player stats ([PLAYER](docs/reports/models/player_props_model.md)).
-- **Data pipeline**: NBA game logs, box scores, play-by-play and the official injury report, stored as CSV per season and served from one SQLite file per season (`data/frontend_store/`).
-- **Dashboard** (`frontend/`, React): fixtures with live scores, game pages, players, teams, stats, injuries, predictions and the model's track record.
-- **Coin games** (Supabase): pick the winner or the model's handicap line at the model's odds, a daily 5-player draft and stat picks, with a weekly leaderboard.
-- **Paper trading**: for the 2026-27 season every prediction is frozen before tip-off and graded afterwards. The models are never trained or tuned on this season.
+- **Models** (`src/`, `models/production/`): uncalibrated logistic regression for game winners ([WIN](docs/reports/models/win_probability_model.md)), Ridge models for pace/ratings/margin ([SCORE](docs/reports/models/score_model.md)), and L1 LightGBM models for player stats ([PLAYER](docs/reports/models/player_props_model.md)).
+- **Data pipeline**: pulls NBA game logs, box scores, play-by-play, and the 15-minute official injury PDF; writes per-season CSVs and builds one SQLite store per season (`data/frontend_store/`).
+- **Dashboard** (`frontend/`, React + TypeScript): live scores, game pages, team/player explorers, injuries, predictions, and model track record.
+- **Free coin games** (Supabase): pick'em (winner & model spread), daily 5-player draft, stat picks, and a weekly leaderboard — no real money.
+- **Paper trading**: for the locked `2026-27` season, every prediction is frozen ~30 minutes before tip-off and graded after the final. Nothing is ever trained or tuned on `2026-27`.
 
-## How good are the models
+## How the models perform
 
 <!-- BEGIN GENERATED: walk-forward-table (scripts/refresh_reports.py; do not edit) -->
 Release `v17`, 5 seasons (2021-22 to 2025-26, 6,276 games), each season predicted by models trained only on the seasons before it. Lower is better for Brier and for the errors.
@@ -29,9 +29,9 @@ Release `v17`, 5 seasons (2021-22 to 2025-26, 6,276 games), each season predicte
 Brier is the squared error of the win probability (0.25 = coin flip). "Real difference" means the 95% bootstrap interval of model minus baseline stays below zero. One caveat: in training the roster features come from each game's own box score, while live the model only knows the injury report, so the live winner gain over Elo is smaller (`-0.0026` instead of `-0.0063`). Per-season tables: `reports/evaluation/multi_season_walk_forward_backtest.md`.
 <!-- END GENERATED: walk-forward-significance -->
 
-The live 2026-27 record against the same baselines: [`reports/evaluation/paper_ledger_2026_27.md`](reports/evaluation/paper_ledger_2026_27.md) and the "Model takibi" page of the site. Both blocks above are rewritten by `scripts/refresh_reports.py`.
+Live `2026-27` paper-trading numbers against the same baselines live in [`reports/evaluation/paper_ledger_2026_27.md`](reports/evaluation/paper_ledger_2026_27.md) and on the site's track-record page. Both blocks above are auto-updated by `scripts/refresh_reports.py`.
 
-## Running it locally
+## Running locally
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
@@ -39,57 +39,42 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ./scripts/start_all.sh
 ```
 
-This starts the API on http://127.0.0.1:8001 (`/docs` lists the endpoints) and the dashboard on http://localhost:5173. The daily data update runs in the cloud; at startup and every 30 minutes the API pulls it and rebuilds the local store (`scripts/ops/local_catch_up.py`). For frontend work with hot reload run `cd frontend && npm run dev` instead.
+That starts the FastAPI service on `http://127.0.0.1:8001` (`/docs` for endpoints) and the dashboard on `http://localhost:5173`. Daily data updates run in the cloud; on startup and every 30 minutes the local API catches up from the cloud store (`scripts/ops/local_catch_up.py`). For frontend hot reload, run `cd frontend && npm run dev`.
 
-Every command, with a short description of each script:
-
-```bash
-PYTHONPATH=. python3 main.py --help
-```
-
-The ones used most:
+See every CLI command with `PYTHONPATH=. python3 main.py --help`. The ones you'll actually use:
 
 | Task | Command |
 | :--- | :--- |
-| Catch up with the cloud data now | `PYTHONPATH=. python3 scripts/ops/local_catch_up.py` |
-| Update the data on this machine instead | `PYTHONPATH=. python3 main.py --update-data` |
-| Rebuild the dashboard's SQLite store | `PYTHONPATH=. python3 scripts/build_frontend_store.py [--season YYYY-YY] [--force]` |
+| Pull latest cloud data locally | `PYTHONPATH=. python3 scripts/ops/local_catch_up.py` |
+| Run data update locally | `PYTHONPATH=. python3 main.py --update-data` |
+| Rebuild SQLite frontend store | `PYTHONPATH=. python3 scripts/build_frontend_store.py [--season YYYY-YY] [--force]` |
 | Predict one game | `PYTHONPATH=. python3 scripts/predict_matchup.py --home LAL --away BOS --prediction-date YYYY-MM-DD` |
-| Predict a day's games | `PYTHONPATH=. python3 scripts/predict_daily_schedule.py --date YYYY-MM-DD --season 2026-27` |
-| Retrain and compare with production | `PYTHONPATH=. python3 scripts/retrain_pipeline.py --dry-run` |
-| Refresh the reports and the numbers above | `PYTHONPATH=. python3 scripts/refresh_reports.py` |
-| Tests | `PYTHONPATH=. python3 -m pytest tests -q` |
-| All checks before a commit | `./scripts/verify.sh` |
+| Predict a full slate | `PYTHONPATH=. python3 scripts/predict_daily_schedule.py --date YYYY-MM-DD --season 2026-27` |
+| Dry-run retrain vs production | `PYTHONPATH=. python3 scripts/retrain_pipeline.py --dry-run` |
+| Refresh reports and doc blocks | `PYTHONPATH=. python3 scripts/refresh_reports.py` |
+| Run tests | `PYTHONPATH=. python3 -m pytest tests -q` |
+| Full pre-commit check | `./scripts/verify.sh` |
 
-## How it runs in the cloud
+## How it runs in production (zero servers)
 
-No server of our own runs; everything is on free tiers.
+Everything runs on free tiers, hands-off:
 
-- **GitHub Actions** fetches the night's results each morning, freezes predictions before every tip-off (paper trading) and builds the site.
-- **Cloudflare Pages** hosts the site as static JSON files; **Cloudflare Worker** `nba-live` relays ESPN live scores to every open page over one WebSocket, keeps the few files that change during the day fresh, settles the coin games and starts the GitHub workflows around tip-offs.
-- **Supabase** holds sign-in, coins and the games' rules.
+- **GitHub Actions** pulls last night's results every morning, freezes pre-tip predictions for paper trading, and builds the static site.
+- **Cloudflare Pages + Worker (`nba-live`)** hosts the site, fans out ESPN live scores to open tabs over one WebSocket, refreshes same-day docs (ledger, injuries, predictions) between builds, settles coin games, and triggers the GitHub workflows around tip-offs.
+- **Supabase** handles Google/email sign-in, virtual coins, and game entries.
 
-Setup, secrets and troubleshooting: [`docs/cloud_services.md`](docs/cloud_services.md); the live score flow: [`docs/live_data_flow.md`](docs/live_data_flow.md).
+Setup and troubleshooting live in [`docs/cloud_services.md`](docs/cloud_services.md) and [`docs/live_data_flow.md`](docs/live_data_flow.md).
 
-## Repository layout
+## Repo layout
 
 ```text
-src/                     Python: ingestion, features, training, inference, evaluation, API (FastAPI)
+src/                     Python backend: ingestion, features, training, inference, evaluation, FastAPI
 frontend/                React 19 + TypeScript dashboard
-scripts/                 Command-line entry points (listed by main.py --help)
-models/production/       Active model files (release in config/production_artifacts.yaml)
-data/                    Local data, mostly gitignored (layout: docs/artifact_registry.md)
-reports/                 Generated evaluations and frozen experiment records
-docs/                    Guides, registries and model reports
-cloudflare/live-relay/   Cloudflare Worker
-supabase/migrations/     Coin game tables and rules
-.github/workflows/       Morning sync, pre-tip snapshot, site build
+scripts/                 CLI entry points (listed by main.py --help)
+models/production/       Shipped model artifacts (release tracked in config/production_artifacts.yaml)
+config/                  Feature contracts, training manifest, production artifact manifest
+data/                    Local CSVs, SQLite stores, and pre-tip paper ledger (mostly gitignored)
+docs/                    Architecture guides and per-model docs
+reports/                 Generated benchmarks, ledger reports, and frozen experiment logs
+tests/                   Unit, parity, contract, and doc consistency tests
 ```
-
-## Further reading
-
-- [`docs/project_status.md`](docs/project_status.md): current release, milestones and next steps.
-- [`docs/artifact_registry.md`](docs/artifact_registry.md): every model file, dataset and report and where it lives.
-- [`docs/pipeline_overview.md`](docs/pipeline_overview.md): how data flows from the NBA to the site.
-- [`docs/season_onboarding_guide.md`](docs/season_onboarding_guide.md): adding a new season.
-- [`reports/README.md`](reports/README.md): which reports are generated and by which script.

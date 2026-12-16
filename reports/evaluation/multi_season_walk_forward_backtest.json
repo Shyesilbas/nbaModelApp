@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-12-16T19:50:55Z",
+  "timestamp": "2026-12-16T20:23:24Z",
   "provenance": {
     "win": {
       "version": "v17",
@@ -13,7 +13,7 @@
       "version": "v17",
       "trained_at": "2026-12-16T19:48:46.191423Z"
     },
-    "git_commit": "c5ec84d"
+    "git_commit": "be5214b"
   },
   "total_unseen_games": 6276,
   "folds_evaluated": 5,

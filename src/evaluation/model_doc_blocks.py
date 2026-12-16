@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from src.evaluation.bootstrap import verdict
+from src.evaluation.bootstrap import verdict_en
 
 BEGIN = "<!-- BEGIN GENERATED: walk-forward (scripts/walk_forward_benchmark.py; do not edit) -->"
 END = "<!-- END GENERATED: walk-forward -->"
@@ -26,23 +26,23 @@ def _header(summary: dict, family: str) -> str:
     prov = summary.get("provenance", {})
     version = prov.get(family, {}).get("version", "?")
     return (
-        f"## Güncel Walk-Forward Sonuçları (`{version}`)\n\n"
-        f"Kaynak: `reports/evaluation/multi_season_walk_forward_backtest.json` "
-        f"(üretim: {summary.get('timestamp', '?')}, commit `{prov.get('git_commit', '?')}`). "
-        f"{summary.get('folds_evaluated', 0)} genişleyen pencere sezonu, "
-        f"{summary.get('total_unseen_games', 0):,} görülmemiş maç."
+        f"## Walk-Forward Results (`{version}`)\n\n"
+        f"From `reports/evaluation/multi_season_walk_forward_backtest.json` "
+        f"(generated {summary.get('timestamp', '?')}, commit `{prov.get('git_commit', '?')}`). "
+        f"{summary.get('folds_evaluated', 0)} expanding-window seasons, "
+        f"{summary.get('total_unseen_games', 0):,} unseen games."
     )
 
 
 def _ci_line(name: str, ci: dict | None, digits: int) -> str:
     if not ci:
-        return f"- {name}: yetersiz veri"
-    return (f"- {name}: ortalama fark {ci['mean_diff']:+.{digits}f}, %95 CI "
-            f"[{ci['ci_low']:+.{digits}f}, {ci['ci_high']:+.{digits}f}] -> {verdict(ci)}")
+        return f"- {name}: not enough data"
+    return (f"- {name}: mean diff {ci['mean_diff']:+.{digits}f}, 95% CI "
+            f"[{ci['ci_low']:+.{digits}f}, {ci['ci_high']:+.{digits}f}] ({verdict_en(ci)})")
 
 
 def _win(summary: dict) -> str:
-    rows = ["| Sezon | Maç | Model Brier | Elo Brier | Fark | Model Log-Loss | Elo Log-Loss | AUC | Doğruluk |",
+    rows = ["| Season | Games | Model Brier | Elo Brier | Diff | Model Log-Loss | Elo Log-Loss | AUC | Accuracy |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     won = 0
     for f in summary["folds"]:
@@ -52,28 +52,28 @@ def _win(summary: dict) -> str:
                     f"{m['brier'] - e['brier']:+.4f} | {m['log_loss']:.4f} | {e['log_loss']:.4f} | "
                     f"{m['roc_auc']:.4f} | {m['accuracy']:.2%} |")
     a = summary["aggregate_win"]
-    rows.append(f"| **Toplam** | **{summary['total_unseen_games']:,}** | **{a['production_brier']:.4f}** | "
+    rows.append(f"| **Total** | **{summary['total_unseen_games']:,}** | **{a['production_brier']:.4f}** | "
                 f"**{a['elo_brier']:.4f}** | **{a['production_brier'] - a['elo_brier']:+.4f}** | - | - | "
                 f"**{a['production_auc']:.4f}** | **{a['production_accuracy']:.2%}** |")
     sig = summary.get("significance_vs_baseline", {})
     lines = [
         "\n".join(rows), "",
-        f"Model, saf Elo'dan (ev sahibi avantajlı) {won}/{len(summary['folds'])} sezonda daha düşük Brier verdi.",
-        _ci_line("Brier, model eksi Elo (tarih blok bootstrap)", sig.get("win_brier"), 4),
+        f"Beats pure Elo + home court in {won}/{len(summary['folds'])} seasons.",
+        _ci_line("Brier, model minus Elo (date-block bootstrap)", sig.get("win_brier"), 4),
     ]
     audit = summary.get("win_availability_audit", {})
     if {"live_like_serve", "live_like_retrain", "no_availability"} <= set(audit):
         lines += [
-            f"- Canlıya yakın kadro (önceki maçta oynayan oynar, sakatlık raporu yok): Brier "
-            f"{audit['live_like_serve']['brier']:.4f} (bu varsayımla yeniden eğitilince "
-            f"{audit['live_like_retrain']['brier']:.4f}; dört kadro özelliği olmadan {audit['no_availability']['brier']:.4f}).",
-            _ci_line("Brier, canlıya yakın model eksi Elo", sig.get("win_brier_live_like"), 4),
+            f"- Live-like roster (carry-forward default, no injury report): Brier "
+            f"{audit['live_like_serve']['brier']:.4f} (retrained on it: "
+            f"{audit['live_like_retrain']['brier']:.4f}; without the 4 roster features: {audit['no_availability']['brier']:.4f}).",
+            _ci_line("Brier, live-like model minus Elo", sig.get("win_brier_live_like"), 4),
         ]
     return "\n".join(lines)
 
 
 def _score(summary: dict) -> str:
-    rows = ["| Sezon | Maç | Toplam MAE | Son-10 Toplam MAE | Fark MAE | Son-10 Fark MAE | %80 Kapsama (toplam / fark) |",
+    rows = ["| Season | Games | Total MAE | Last-10 Total MAE | Margin MAE | Last-10 Margin MAE | 80% Coverage (total / margin) |",
             "|---|---:|---:|---:|---:|---:|---:|"]
     won_t = won_m = 0
     for f in summary["folds"]:
@@ -82,26 +82,26 @@ def _score(summary: dict) -> str:
         won_m += m["margin_mae"] < b["margin_mae"]
         rows.append(f"| {f['test_season']} | {f['test_games']:,} | {m['total_mae']:.2f} | {b['total_mae']:.2f} | "
                     f"{m['margin_mae']:.2f} | {b['margin_mae']:.2f} | "
-                    f"%{m.get('conformal_80_total_coverage', float('nan')):.1f} / "
-                    f"%{m.get('conformal_80_margin_coverage', float('nan')):.1f} |")
+                    f"{m.get('conformal_80_total_coverage', float('nan')):.1f}% / "
+                    f"{m.get('conformal_80_margin_coverage', float('nan')):.1f}% |")
     a = summary["aggregate_score"]
-    rows.append(f"| **Ortalama** | **{summary['total_unseen_games']:,}** | **{a['model_total_mae']:.2f}** | "
+    rows.append(f"| **Average** | **{summary['total_unseen_games']:,}** | **{a['model_total_mae']:.2f}** | "
                 f"**{a['baseline_total_mae']:.2f}** | **{a['model_margin_mae']:.2f}** | "
-                f"**{a['baseline_margin_mae']:.2f}** | **%{a['average_conformal_80_coverage']:.1f}** (toplam) |")
+                f"**{a['baseline_margin_mae']:.2f}** | **{a['average_conformal_80_coverage']:.1f}%** (total) |")
     sig = summary.get("significance_vs_baseline", {})
     n = len(summary["folds"])
     return "\n".join([
         "\n".join(rows), "",
-        f"Son-10 baseline'ı toplamda {won_t}/{n}, farkta {won_m}/{n} sezonda geçildi. "
-        "SCORE, üretim hattıyla ölçülür (OOF artık düzeltmesi dahil); yarıçaplar her katta yalnızca eğitim sezonlarından öğrenilir.",
-        _ci_line("Toplam MAE, model eksi son-10", sig.get("score_total"), 3),
-        _ci_line("Fark MAE, model eksi son-10", sig.get("score_margin"), 3),
+        f"Beats the last-10 baseline in {won_t}/{n} seasons on total and {won_m}/{n} on margin. "
+        "Measured on the full production pipeline (including playoff-only total residual correction); conformal radii are learned only from each fold's training seasons.",
+        _ci_line("Total MAE, model minus last-10", sig.get("score_total"), 3),
+        _ci_line("Margin MAE, model minus last-10", sig.get("score_margin"), 3),
     ])
 
 
 def _player(summary: dict) -> str:
     stats = ("pts", "reb", "ast")
-    rows = ["| Sezon | Satır | " + " | ".join(f"{s.upper()} MAE (EMA-10)" for s in stats) + " |",
+    rows = ["| Season | Rows | " + " | ".join(f"{s.upper()} MAE (EMA-10)" for s in stats) + " |",
             "|---|---:|" + "---:|" * len(stats)]
     for f in summary["folds"]:
         p = f["player"]
@@ -109,23 +109,23 @@ def _player(summary: dict) -> str:
         rows.append(f"| {f['test_season']} | {p['pts']['samples']:,} | {cells} |")
     a = summary["aggregate_player"]
     cells = " | ".join(f"**{a[s]['model_mae']:.3f}** ({a[s]['baseline_mae']:.3f})" for s in stats)
-    rows.append(f"| **Toplam** | **{a['pts']['total_samples']:,}** | {cells} |")
+    rows.append(f"| **Total** | **{a['pts']['total_samples']:,}** | {cells} |")
     won = {s: sum(f["player"][s]["model_mae"] < f["player"][s]["baseline_mae"] for f in summary["folds"])
            for s in stats}
     n = len(summary["folds"])
     lines = [
         "\n".join(rows), "",
-        "EMA-10 baseline'ı geçilen sezon sayısı: " + ", ".join(f"{s.upper()} {won[s]}/{n}" for s in stats) + ".",
+        "Seasons better than EMA-10: " + ", ".join(f"{s.upper()} {won[s]}/{n}" for s in stats) + ".",
     ]
     audit = summary.get("player_rotation_audit", {})
     if all({"live_like_serve", "live_like_retrain", "no_rotation"} <= set(audit.get(s, {})) for s in stats):
         lines += [
             "",
-            "Canlıya yakın (üç rotasyon özelliği \"önceki maçta oynayan oynar\" varsayımıyla): "
-            + "; ".join(f"{s.upper()} üretim modeli `{audit[s]['live_like_serve']:.3f}`, rotasyon özelliksiz "
-                        f"`{audit[s]['no_rotation']:.3f}`, canlı varsayımla yeniden eğitim `{audit[s]['live_like_retrain']:.3f}`"
+            "Live-like check (carry-forward rotation default): "
+            + "; ".join(f"{s.upper()} prod `{audit[s]['live_like_serve']:.3f}`, no-rotation "
+                        f"`{audit[s]['no_rotation']:.3f}`, carry-forward retrain `{audit[s]['live_like_retrain']:.3f}`"
                         for s in stats) + ".",
-        ] + [_ci_line(f"{s.upper()} MAE, canlı varsayımla yeniden eğitim eksi üretim", audit[s].get("retrain_vs_serve"), 3)
+        ] + [_ci_line(f"{s.upper()} MAE, live-like retrain minus prod", audit[s].get("retrain_vs_serve"), 3)
              for s in stats]
     return "\n".join(lines)
 
