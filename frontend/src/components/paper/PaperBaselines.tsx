@@ -218,6 +218,9 @@ export function VersionTable({ evaluation }: { evaluation: Evaluation }) {
   const rows = useMemo<VersionRow[]>(() => {
     const byVer = new Map<string, GroupSummary[]>();
     for (const item of evaluation.by_version) byVer.set(item.version, [...(byVer.get(item.version) ?? []), item]);
+    if (evaluation.production_release && !byVer.has(evaluation.production_release)) {
+      byVer.set(evaluation.production_release, []);
+    }
     const weighted = (items: GroupSummary[], get: (x: GroupSummary) => number | undefined) => {
       let sum = 0;
       let w = 0;
@@ -239,7 +242,7 @@ export function VersionTable({ evaluation }: { evaluation: Evaluation }) {
         mae_total: weighted(items, (x) => x.mae_total),
         mae_margin: weighted(items, (x) => x.mae_margin),
       }));
-  }, [evaluation.by_version]);
+  }, [evaluation.by_version, evaluation.production_release]);
 
   if (rows.length === 0) return null;
   const head = tr

@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   Calendar,
+  History,
   Search,
 } from "lucide-react";
 
@@ -33,6 +34,7 @@ import {
   InjuryReportPanel,
   InjuryChangesList,
   InjuryReportStamp,
+  ModelChangelogModal,
   type InjuryReportSummary,
   type InjuryChange,
 } from "./prediction";
@@ -72,6 +74,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
   } | null>(null);
   const [selectorOpen, setSelectorOpen] = useState(true);
   const [activeResultTab, setActiveResultTab] = useState<"overview" | "explanation" | "players">("overview");
+  const [changelogOpen, setChangelogOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -276,36 +279,47 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
       <PageHeader
         title={t.menu.predictions}
         actions={
-          home && away && date ? (
-            <div className="flex items-center gap-2">
-              {result && result.win_probability && !result.win_probability.error && (
-                <ShareButton
-                  getPayload={() => ({
-                    kind: "model-prediction",
-                    dateLabel: formatDate(date),
-                    awayTeam: away,
-                    homeTeam: home,
-                    awayName: awayInfo.name,
-                    homeName: homeInfo.name,
-                    homeWinProb: result.win_probability?.home_win_probability ?? 0.5,
-                    awayWinProb: result.win_probability?.away_win_probability ?? 0.5,
-                    predHomeScore: result.score_prediction?.predicted_home_score ?? 110,
-                    predAwayScore: result.score_prediction?.predicted_away_score ?? 108,
-                  })}
-                />
-              )}
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={handleBackToGames}
-                leftIcon={<ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />}
-              >
-                {tr ? "Maçlara dön" : "Back to games"}
-              </Button>
-            </div>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setChangelogOpen(true)}
+              leftIcon={<History size={15} strokeWidth={1.5} aria-hidden="true" />}
+            >
+              {tr ? "Değişiklik notları (v16)" : "Changelog (v16)"}
+            </Button>
+            {home && away && date && (
+              <>
+                {result && result.win_probability && !result.win_probability.error && (
+                  <ShareButton
+                    getPayload={() => ({
+                      kind: "model-prediction",
+                      dateLabel: formatDate(date),
+                      awayTeam: away,
+                      homeTeam: home,
+                      awayName: awayInfo.name,
+                      homeName: homeInfo.name,
+                      homeWinProb: result.win_probability?.home_win_probability ?? 0.5,
+                      awayWinProb: result.win_probability?.away_win_probability ?? 0.5,
+                      predHomeScore: result.score_prediction?.predicted_home_score ?? 110,
+                      predAwayScore: result.score_prediction?.predicted_away_score ?? 108,
+                    })}
+                  />
+                )}
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={handleBackToGames}
+                  leftIcon={<ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />}
+                >
+                  {tr ? "Maçlara dön" : "Back to games"}
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
+      <ModelChangelogModal isOpen={changelogOpen} onClose={() => setChangelogOpen(false)} />
 
       {loadingData ? (
         <div className="space-y-5" aria-busy="true" aria-label={t.predictions.loadingEngine}>

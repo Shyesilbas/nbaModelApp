@@ -7,3 +7,4 @@ export { InjuryReportPanel, type InjuryReportSummary } from "./InjuryReportPanel
 export type { TeamInfo } from "./types";
 export { InjuryChangesList, type InjuryChange } from "./InjuryChangesList";
 export { InjuryReportStamp } from "./InjuryReportStamp";
+export { ModelChangelogModal } from "./ModelChangelogModal";

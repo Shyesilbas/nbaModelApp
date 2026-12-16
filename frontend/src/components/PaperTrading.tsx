@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronRight, ClipboardCheck, HelpCircle, Lock } from "lucide-react";
+import { ChevronRight, ClipboardCheck, HelpCircle, History, Lock } from "lucide-react";
 import { Button, Card, DatePicker, EmptyState, InlineError, Skeleton, PageHeader, SegmentedControl, Tabs } from "./common";
 import TeamLogo from "./TeamLogo";
 import { TEAM_NAME_BY_ABBR, getTeamShortName } from "../lib/nbaTeams";
@@ -7,6 +7,7 @@ import { CalibrationChart, RollingAccuracyChart } from "./paper/PaperCharts";
 import { BaselineComparison, VersionTable, type Evaluation } from "./paper/PaperBaselines";
 import BacktestCalibration from "./paper/BacktestCalibration";
 import MarginBands from "./paper/MarginBands";
+import { ModelChangelogModal } from "./prediction/ModelChangelogModal";
 import PublishSnapshotButton from "./PublishSnapshotButton";
 import { STATIC_DATA } from "../lib/staticData";
 import { loadPrivateApiFresh } from "../lib/dataCache";
@@ -173,6 +174,7 @@ export default function PaperTrading() {
   const [sectionTab, setSectionTab] = useState<SectionTab>("games");
   const [gameFilter, setGameFilter] = useState<GameStatusFilter>("all");
   const [showGuide, setShowGuide] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
@@ -361,6 +363,14 @@ export default function PaperTrading() {
           <Button
             variant="secondary"
             size="sm"
+            leftIcon={<History size={15} strokeWidth={1.5} aria-hidden="true" />}
+            onClick={() => setChangelogOpen(true)}
+          >
+            {tr ? "Değişiklik notları (v16)" : "Changelog (v16)"}
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             aria-expanded={showGuide}
             leftIcon={<HelpCircle size={15} strokeWidth={1.5} />}
             onClick={() => setShowGuide((prev) => !prev)}
@@ -370,6 +380,7 @@ export default function PaperTrading() {
           {!STATIC_DATA && <PublishSnapshotButton />}
         </div>
       </div>
+      <ModelChangelogModal isOpen={changelogOpen} onClose={() => setChangelogOpen(false)} />
 
       {/* On-demand Methodology Panel */}
       {showGuide && (
