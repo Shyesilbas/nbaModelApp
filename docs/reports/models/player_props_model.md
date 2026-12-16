@@ -4,7 +4,7 @@ Maçta süre alması beklenen her oyuncunun sayı, ribaund ve asistini tahmin ed
 
 | | |
 |---|---|
-| Sürüm | `v16` (`config/production_artifacts.yaml`) |
+| Sürüm | `v17` (`config/production_artifacts.yaml`; `carry_forward` rotasyon `v16`'da terfi etti, `v17`'de manifest ile yeniden eğitildi) |
 | Artefaktlar | `models/production/player_model_{pts,reb,ast}.pkl`, `player_features.pkl`, `player_metadata.json` |
 | Algoritma | LightGBM, L1 (medyan) amaç, `SimpleImputer` (ortalama) ile; üç hedef için ayrı model |
 | Özellik sözleşmesi | `config/features/player.yaml` (24 özellik, açık liste) |
@@ -12,9 +12,9 @@ Maçta süre alması beklenen her oyuncunun sayı, ribaund ve asistini tahmin ed
 | Baz çizgi | Oyuncunun maç öncesi EMA-10 ortalaması |
 
 <!-- BEGIN GENERATED: walk-forward (scripts/walk_forward_benchmark.py; do not edit) -->
-## Güncel Walk-Forward Sonuçları (`v16`)
+## Güncel Walk-Forward Sonuçları (`v17`)
 
-Kaynak: `reports/evaluation/multi_season_walk_forward_backtest.json` (üretim: 2026-12-16T12:54:13Z, commit `0668bff`). 5 genişleyen pencere sezonu, 6,276 görülmemiş maç.
+Kaynak: `reports/evaluation/multi_season_walk_forward_backtest.json` (üretim: 2026-12-16T19:50:55Z, commit `c5ec84d`). 5 genişleyen pencere sezonu, 6,276 görülmemiş maç.
 
 | Sezon | Satır | PTS MAE (EMA-10) | REB MAE (EMA-10) | AST MAE (EMA-10) |
 |---|---:|---:|---:|---:|
@@ -36,7 +36,7 @@ Canlıya yakın (üç rotasyon özelliği "önceki maçta oynayan oynar" varsay�
 ## Kilitli Sezon 2026-27 (prospektif, otomatik)
 
 <!-- BEGIN GENERATED: ledger-player (scripts/refresh_reports.py; do not edit) -->
-Kaynak: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-16). `v16` için henüz notlanmış oyuncu satırı yok.
+Kaynak: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-16). `v17` için henüz notlanmış oyuncu satırı yok.
 <!-- END GENERATED: ledger-player -->
 
 ---
@@ -72,7 +72,7 @@ Kaynak: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-16). `v16` için h
 1. **Tarihsel sakatlık raporu yokluğu (kısmen çözüldü):** `v14`/`v15`'te üç rotasyon özelliği eğitimde maçın kendi kutu skorundan geliyordu ve canlı varsayımla servis edildiğinde rotasyon özelliksiz modelden kötü sonuç veriyordu (`4.559` vs `4.537`). `v16` ile eğitimde de `rotation_availability: carry_forward` ("önceki maçta oynayan oynar") kullanılarak ileriye bakış kaldırıldı; canlıya yakın 5 sezonluk walk-forward'da PTS `4.531`, REB `1.885`, AST `1.289` ile hem EMA-10 hem de rotasyon özelliksiz model (`4.537` / `1.886` / `1.290`) geçildi. Geçmiş sezonlar için eksiksiz maç önü sakatlık raporu arşivi olmadığı için eğitim hâlâ canlı raporun alt sınırını görür; canlıda sakatlık raporu bunun üzerine ek bilgi taşır.
 2. **Ham toplam takım skorunu aşar:** ham oyuncu sayılarının toplamı takım başına yaklaşık 130, gerçekleşen yaklaşık 110 sayıdır. Uzlaştırma bunu düzeltir (defterde ham MAE yukarıdaki blokta); kural `reports/backtests/2026-12-10_player_reconciliation/` ile seçildi.
 3. **Walk-forward yalnızca modeli ölçer:** satırlar maçta oynayan oyunculardır; dakika tahmini, sakatlık raporu, sezon başı karışımı ve uzlaştırma yalnızca kilitli sezon defterinde ölçülür.
-4. **İki ayrı holdout:** `player_metadata.json` içindeki metrikler trainer'ın iç holdout'udur, `2024-25` (`carry_forward` üzerinde PTS `4.547` / EMA-10 `4.675`, REB `1.890` / `1.946`, AST `1.300` / `1.351`). `scripts/retrain_pipeline.py`'nin terfi kapısı ise 2025-26'yı görmeyen kopyayı o sezonda `carry_forward` üzerinde ölçer (playoff dahil; `reports/evaluation/training_run_20261216_125134.md`, PTS `4.505`, REB `1.867`, AST `1.302`). İkisi farklı sezonlardır; güncel karşılaştırma için walk-forward bloğu esastır.
+4. **İki ayrı holdout:** `player_metadata.json` içindeki metrikler trainer'ın iç holdout'udur, `2024-25` (`carry_forward` üzerinde PTS `4.547` / EMA-10 `4.675`, REB `1.890` / `1.946`, AST `1.300` / `1.351`). `scripts/retrain_pipeline.py`'nin terfi kapısı ise 2025-26'yı görmeyen kopyayı o sezonda `carry_forward` üzerinde ölçer (playoff dahil; `reports/evaluation/training_run_20261216_194733.md`, PTS `4.505`, REB `1.867`, AST `1.302`). İkisi farklı sezonlardır; güncel karşılaştırma için walk-forward bloğu esastır.
 
 ## 4. Karar Geçmişi
 
@@ -81,7 +81,7 @@ Kaynak: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-16). `v16` için h
 | `v13` | 21 özellik: form, verimlilik, pozisyon ve rakip izinleri | walk-forward PTS `4.537` |
 | `v14` (2026-10-25) | 3 takım rotasyon özelliği (24) | `reports/backtests/2026-10-25_player_rotation_features/` (kutu skoruyla ölçüldü, bkz. Sınır 1) |
 | `v15` (2026-10-25) | L1 (medyan) amaç, üç hedefte | `reports/backtests/2026-10-25_player_l1_objectives/`: REB `-0.020`, AST `-0.026`, PTS `-0.001`, 5/5 sezon |
-| `v16` (2026-12-16) | 3 rotasyon özelliği eğitimde `carry_forward` (`config/features/player.yaml`) | Canlıya yakın walk-forward PTS `4.559 -> 4.531` (`-0.028`), REB `1.892 -> 1.885` (`-0.007`), AST `1.295 -> 1.289` (`-0.005`), 5/5 sezon EMA-10'un önünde; terfi: `reports/evaluation/training_run_20261216_125134.md` |
+| `v16` (2026-12-16) | 3 rotasyon özelliği eğitimde `carry_forward` (`config/features/player.yaml`) | Canlıya yakın walk-forward PTS `4.559 -> 4.531` (`-0.028`), REB `1.892 -> 1.885` (`-0.007`), AST `1.295 -> 1.289` (`-0.005`), 5/5 sezon EMA-10'un önünde |
 | 2026-10 | Sezon başı oyuncu önceliği ve taban | `reports/backtests/2026-10-21_early_season/`, `reports/backtests/2026-10-23_prior_floor/` |
 | 2026-12-10 | Uzlaştırma kuralı korundu (tekdüze ölçek daha kötü) | `reports/backtests/2026-12-10_player_reconciliation/` |
 

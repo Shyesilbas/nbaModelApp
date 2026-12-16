@@ -6,7 +6,7 @@ Predicts every NBA game before tip-off: who wins (probability), the final score 
 
 ## What is in it
 
-- **Models** (`src/`, `models/production/`): a logistic regression for the winner, ridge models for score and margin, LightGBM for player stats. Details: [`reports/production/model_performance_and_architecture_report.md`](reports/production/model_performance_and_architecture_report.md).
+- **Models** (`src/`, `models/production/`): a logistic regression for the winner ([WIN](docs/reports/models/win_probability_model.md)), ridge models for score and margin ([SCORE](docs/reports/models/score_model.md)), LightGBM for player stats ([PLAYER](docs/reports/models/player_props_model.md)).
 - **Data pipeline**: NBA game logs, box scores, play-by-play and the official injury report, stored as CSV per season and served from one SQLite file per season (`data/frontend_store/`).
 - **Dashboard** (`frontend/`, React): fixtures with live scores, game pages, players, teams, stats, injuries, predictions and the model's track record.
 - **Coin games** (Supabase): pick the winner or the model's handicap line at the model's odds, a daily 5-player draft and stat picks, with a weekly leaderboard.
@@ -15,18 +15,18 @@ Predicts every NBA game before tip-off: who wins (probability), the final score 
 ## How good are the models
 
 <!-- BEGIN GENERATED: walk-forward-table (scripts/refresh_reports.py; do not edit) -->
-Release `v16`, 5 seasons (2021-22 to 2025-26, 6,276 games), each season predicted by models trained only on the seasons before it. Lower is better for Brier and for the errors.
+Release `v17`, 5 seasons (2021-22 to 2025-26, 6,276 games), each season predicted by models trained only on the seasons before it. Lower is better for Brier and for the errors.
 
 | Prediction | Model | Simple baseline | Seasons better | Real difference? |
 | :--- | :--- | :--- | :---: | :---: |
 | Game winner | Brier `0.2094`, right 66.5% of the time | Elo + home court `0.2157` | 5 of 5 | yes |
-| Point margin | off by `10.85` points | last-10 averages `11.41` | 5 of 5 | yes |
-| Total points | off by `14.87` points | last-10 averages `14.95` | 4 of 5 | no |
+| Point margin | off by `10.81` points | last-10 averages `11.41` | 5 of 5 | yes |
+| Total points | off by `14.84` points | last-10 averages `14.95` | 5 of 5 | yes |
 | Player points / rebounds / assists | off by `4.53 / 1.88 / 1.29` | recent form (EMA-10) `4.63 / 1.93 / 1.33` | 5 of 5 | yes |
 <!-- END GENERATED: walk-forward-table -->
 
 <!-- BEGIN GENERATED: walk-forward-significance (scripts/refresh_reports.py; do not edit) -->
-Brier is the squared error of the win probability (0.25 = coin flip). "Real difference" means the 95% bootstrap interval of model minus baseline stays below zero. One caveat: in training the roster features come from each game's own box score, while live the model only knows the injury report, so the live winner gain over Elo is smaller (`-0.0026` instead of `-0.0063`). The model's edge is in the winner, the margin and player stats; for total points it is no better than last-10 averages. Per-season tables: `reports/evaluation/multi_season_walk_forward_backtest.md`.
+Brier is the squared error of the win probability (0.25 = coin flip). "Real difference" means the 95% bootstrap interval of model minus baseline stays below zero. One caveat: in training the roster features come from each game's own box score, while live the model only knows the injury report, so the live winner gain over Elo is smaller (`-0.0026` instead of `-0.0063`). Per-season tables: `reports/evaluation/multi_season_walk_forward_backtest.md`.
 <!-- END GENERATED: walk-forward-significance -->
 
 The live 2026-27 record against the same baselines: [`reports/evaluation/paper_ledger_2026_27.md`](reports/evaluation/paper_ledger_2026_27.md) and the "Model takibi" page of the site. Both blocks above are rewritten by `scripts/refresh_reports.py`.

@@ -1,6 +1,6 @@
 {
-    "version": "v16",
-    "updated_at": "2026-12-16T12:52:43.867962Z",
+    "version": "v17",
+    "updated_at": "2026-12-16T19:48:54.226443Z",
     "training_manifest": {
         "path": "/Users/serhat/PycharmProjects/nbaModelApp/config/training_manifest.yaml",
         "train_seasons": [
@@ -55,24 +55,14 @@
                 "ROT_CONTINUITY_DIFF",
                 "ACTIVE_WT_GS_DIFF"
             ],
-            "margin_extra_features": [
-                "DEF_RTG_LAST_5",
-                "DEF_RTG_LAST_10",
-                "OPP_OFF_RTG_LAST_5",
-                "NET_RTG_LAST_5",
-                "NET_RTG_LAST_10",
-                "OPP_NET_RTG_LAST_5",
-                "NET_RTG_DIFF_LAST_10",
-                "CLEAN_NET_RTG_DIFF_LAST_10",
-                "EFG_DIFF_LAST_10",
-                "THREE_POINT_RATE_DIFF",
-                "FT_MARGIN_LAST_5",
-                "ELO_DIFF"
-            ]
+            "residual_total_features": [
+                "is_playoff"
+            ],
+            "residual_margin_features": []
         }
     },
     "provenance": {
-        "code_revision": "0668bff4a425d0c199df9a25c2d548fb75d4983f",
+        "code_revision": "c5ec84d09a17df8ba7d2c044b60917e31cc8d0ab",
         "python_version": "3.12.4",
         "packages": {
             "numpy": "2.5.4",
@@ -83,8 +73,8 @@
         },
         "feature_contract": {
             "path": "config/features/score.yaml",
-            "sha256": "670cc758f084c790a5efd1f1d0625f83c9f83cacb37d426b4d713e0109c8ba34",
-            "bytes": 2122
+            "sha256": "04638ddf1e89bb2b626dd2dbd7d617dd84b86310b6efa186e9a5f64bceea7756",
+            "bytes": 2163
         },
         "input_snapshots": [
             {
@@ -120,13 +110,13 @@
         ],
         "training_manifest": {
             "path": "config/training_manifest.yaml",
-            "sha256": "bebf2fb1e264ba8e7627eec3a6ee9c7adbb407e77af7274019a136b54a740c73",
+            "sha256": "81c65df0e22278fa362ecc42274e2fdf63c7882f8a8df63f89619b0c128eb7bf",
             "bytes": 1347
         },
         "trainer_source": {
             "path": "src/training/score_trainer.py",
-            "sha256": "cbd7a0f5886e919f8e5a0659f9559cbe878a5351f8822ae580f3a712fd44b75d",
-            "bytes": 30604
+            "sha256": "4c65ede7bac73ffad81666de73dfb35c7d8749332e66c926050bbd00d575e243",
+            "bytes": 27801
         },
         "artifacts": [
             {
@@ -151,18 +141,8 @@
             },
             {
                 "path": "models/experimental/score_model_ridge_total.pkl",
-                "sha256": "241720304a139e0f5a621c3d112ff1a8d6edb3831266a01846a1a286d3e4015f",
-                "bytes": 929
-            },
-            {
-                "path": "models/experimental/score_model_ridge_margin.pkl",
-                "sha256": "ecb6f1b3164cd2468ceea26019b04df5c3e2183ef2aee4715826351696d69ea7",
-                "bytes": 929
-            },
-            {
-                "path": "models/experimental/score_oof_margins.parquet",
-                "sha256": "0bbc227edf3bbf45a0c08c98c60d76f8998217698d8d192cbaf4a5fc6d7edceb",
-                "bytes": 75641
+                "sha256": "a0fd836dc87c6909facdf7e7d65af1141ec7cabfee4b87b4e708295037455b2e",
+                "bytes": 817
             }
         ]
     },
@@ -262,27 +242,17 @@
     },
     "ridge_coefs": {
         "total": [
-            6.668645858792718,
-            0.5638815146473156,
-            -0.040914560666487465,
-            -0.15094798085064492,
-            -0.4360895359864989
+            6.684074128327639
         ],
-        "total_intercept": -1.822526568970132,
-        "margin": [
-            -1.6506090353220602,
-            0.6458677761430285,
-            -1.03396421314972,
-            0.5532085537767345,
-            0.09186742580328436
+        "total_intercept": -1.8644877337275834,
+        "total_features": [
+            "is_playoff"
         ],
-        "margin_intercept": -0.09613369165920078,
+        "margin": [],
+        "margin_intercept": 0.0,
+        "margin_features": [],
         "features": [
-            "is_playoff",
-            "home_b2b",
-            "away_b2b",
-            "home_rest_advantage",
-            "away_rest_advantage"
+            "is_playoff"
         ]
     },
     "pace_features": [
@@ -355,8 +325,8 @@
             24.0
         ],
         "margin": [
-            -17.1,
-            17.1
+            -17.2,
+            17.2
         ],
         "home": [
             -15.0,
@@ -369,8 +339,8 @@
     },
     "prediction_interval_offsets_80pct_playoff": {
         "margin": [
-            -19.6,
-            19.6
+            -19.5,
+            19.5
         ]
     },
     "prediction_interval_offsets_90pct": {
@@ -393,8 +363,8 @@
     },
     "prediction_interval_offsets_50pct": {
         "total": [
-            -12.5,
-            12.5
+            -12.6,
+            12.6
         ],
         "margin": [
             -8.8,
@@ -405,8 +375,8 @@
             8.1
         ],
         "away": [
-            -7.6,
-            7.6
+            -7.7,
+            7.7
         ]
     },
     "conformal_prediction_intervals": {
@@ -416,8 +386,8 @@
                 24.0
             ],
             "margin": [
-                -17.1,
-                17.1
+                -17.2,
+                17.2
             ],
             "home": [
                 -15.0,
@@ -448,8 +418,8 @@
         },
         "offsets_50pct": {
             "total": [
-                -12.5,
-                12.5
+                -12.6,
+                12.6
             ],
             "margin": [
                 -8.8,
@@ -460,69 +430,69 @@
                 8.1
             ],
             "away": [
-                -7.6,
-                7.6
+                -7.7,
+                7.7
             ]
         },
         "playoff_offsets_80pct": {
             "margin": [
-                -19.6,
-                19.6
+                -19.5,
+                19.5
             ]
         },
         "empirical_quantiles_80pct": {
             "total": [
-                -23.7,
+                -23.8,
                 24.5
             ],
             "margin": [
-                -17.3,
-                17.0
+                -17.1,
+                17.2
             ],
             "home": [
                 -15.0,
                 15.0
             ],
             "away": [
-                -14.8,
-                14.8
+                -15.0,
+                14.7
             ]
         },
         "empirical_quantiles_90pct": {
             "total": [
                 -30.2,
-                31.7
+                31.6
             ],
             "margin": [
                 -22.4,
-                22.4
+                22.6
             ],
             "home": [
-                -18.8,
-                19.4
+                -18.7,
+                19.6
             ],
             "away": [
-                -19.0,
-                19.2
+                -19.2,
+                19.1
             ]
         },
         "coverage_report": {
             "total": {
                 "std_dev": 18.78,
-                "mae": 14.89,
+                "mae": 14.88,
                 "bias": 0.0,
                 "conformal_80_radius": 24.0,
                 "conformal_80_empirical_coverage": 80.0,
                 "conformal_90_radius": 30.7,
                 "conformal_90_empirical_coverage": 90.0,
-                "conformal_50_radius": 12.5,
+                "conformal_50_radius": 12.6,
                 "conformal_50_empirical_coverage": 50.0
             },
             "margin": {
-                "std_dev": 13.81,
-                "mae": 10.8,
-                "bias": -0.0,
-                "conformal_80_radius": 17.1,
+                "std_dev": 13.82,
+                "mae": 10.81,
+                "bias": 0.15,
+                "conformal_80_radius": 17.2,
                 "conformal_80_empirical_coverage": 80.0,
                 "conformal_90_radius": 22.5,
                 "conformal_90_empirical_coverage": 90.0,
@@ -530,9 +500,9 @@
                 "conformal_50_empirical_coverage": 50.0
             },
             "home": {
-                "std_dev": 11.66,
-                "mae": 9.31,
-                "bias": 0.0,
+                "std_dev": 11.67,
+                "mae": 9.32,
+                "bias": 0.08,
                 "conformal_80_radius": 15.0,
                 "conformal_80_empirical_coverage": 80.0,
                 "conformal_90_radius": 19.1,
@@ -541,14 +511,14 @@
                 "conformal_50_empirical_coverage": 50.0
             },
             "away": {
-                "std_dev": 11.64,
+                "std_dev": 11.65,
                 "mae": 9.26,
-                "bias": 0.0,
+                "bias": -0.08,
                 "conformal_80_radius": 14.8,
                 "conformal_80_empirical_coverage": 80.0,
                 "conformal_90_radius": 19.1,
                 "conformal_90_empirical_coverage": 90.0,
-                "conformal_50_radius": 7.6,
+                "conformal_50_radius": 7.7,
                 "conformal_50_empirical_coverage": 50.0
             }
         },

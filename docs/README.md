@@ -9,7 +9,7 @@ Bu dizin, modül README'lerinin ötesine geçen, birden fazla modülü kesen mim
 ### Yönetişim, Durum ve Envanter
 | Doküman | Kapsam |
 | :--- | :--- |
-| **[artifact_registry.md](artifact_registry.md)** | Üretim model artifact'ları (`v16`), training veri setleri, frontend SQLite store dosyaları ve denetim envanteri. |
+| **[artifact_registry.md](artifact_registry.md)** | Üretim model artifact'ları (`v17`), training veri setleri, frontend SQLite store dosyaları ve denetim envanteri. |
 | **[project_status.md](project_status.md)** | Güncel release durumu, kilitli `2026-27` sezon paper trading özeti, bilinen canlı kadro sınırları ve sonraki adımlar. |
 | **[reporting_and_validation_guide.md](reporting_and_validation_guide.md)** | Veri tazeliği denetimi, model yapı özetleri, sezon değerlendirme CLI'ları ve drift/leakage kontrol rehberi. |
 
@@ -28,7 +28,7 @@ Bu dizin, modül README'lerinin ötesine geçen, birden fazla modülü kesen mim
 | Doküman | Kapsam |
 | :--- | :--- |
 | **[reports/models/win_probability_model.md](reports/models/win_probability_model.md)** | `WIN` (maç kazananı) modelinin tek açıklama yeri: veriden rapora iş akışı, 11 özellik, otomatik walk-forward ve 2026-27 defter blokları, bilinen sınırlar, karar geçmişi. |
-| **[reports/models/score_model.md](reports/models/score_model.md)** | Ridge pace, hücum reytingi, 11 özellikli fark modeli, temporal OOF artık düzeltmesi ve conformal aralıklar. |
+| **[reports/models/score_model.md](reports/models/score_model.md)** | `SCORE` (toplam skor ve sayı farkı) modelinin tek açıklama yeri: alt modeller, otomatik walk-forward ve 2026-27 defter blokları, bilinen sınırlar, karar geçmişi. |
 | **[reports/models/player_props_model.md](reports/models/player_props_model.md)** | 24 özellikli LightGBM L1 medyan PTS/REB/AST modelleri, pozisyon eşleşmesi ve takım rotasyon bağlamı. |
 
 ---
@@ -38,7 +38,6 @@ Bu dizin, modül README'lerinin ötesine geçen, birden fazla modülü kesen mim
 Otomatik üretilen değerlendirmeler ve tarih damgalı deney/audit kayıtları [`reports/README.md`](../reports/README.md) altında yönetilir:
 - **[multi_season_walk_forward_backtest.md](../reports/evaluation/multi_season_walk_forward_backtest.md)** — 5 sezonluk expanding walk-forward benchmark ve date-block bootstrap güven aralıkları.
 - **[paper_ledger_2026_27.md](../reports/evaluation/paper_ledger_2026_27.md)** — Kilitli `2026-27` sezonu prospektif maç öncesi dondurulmuş tahmin karnesi.
-- **[model_performance_and_architecture_report.md](../reports/production/model_performance_and_architecture_report.md)** — Üç model ailesinin uçtan uca mimarisi (sistem genel bakışı), `2026-10-20` denetim değişiklikleri ve bilinen sınırlar; metrik tablosu taşımaz.
 
 ## Temel Mimari Prensipler
 

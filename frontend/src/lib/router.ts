@@ -14,7 +14,9 @@ export interface RouteState {
 
 export function parseUrlRoute(): RouteState {
   const params = new URLSearchParams(window.location.search);
-  const tab = params.get("tab") || "game-results";
+  const path = window.location.pathname.replace(/\/+$/, "");
+  const pathTab = path === "/privacy" ? "privacy" : path === "/terms" ? "terms" : null;
+  const tab = pathTab || params.get("tab") || "game-results";
   const gameId = params.get("gameId");
   const detailTab = params.get("detailTab");
   const playerIdStr = params.get("playerId");
@@ -85,7 +87,13 @@ export function navigateTo(target: Partial<RouteState>, replace = false) {
   }
 
   const qs = params.toString();
-  const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
+  const isLegalPath = window.location.pathname === "/privacy" || window.location.pathname === "/terms";
+  const nextUrl =
+    nextTab === "privacy"
+      ? "/privacy"
+      : nextTab === "terms"
+        ? "/terms"
+        : `${isLegalPath ? "/" : window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`;
   const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
   if (nextUrl === currentUrl) return;

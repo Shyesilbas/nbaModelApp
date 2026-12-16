@@ -92,7 +92,7 @@ class ScorePredictor:
         pred_total = (pred_pace * pred_home_rtg / 100.0) + (pred_pace * pred_away_rtg / 100.0)
         pred_margin = float(self.margin_model.predict(X_margin)[0]) if self.margin_model else 0.0
 
-        if self.ridge_total_model is not None and self.ridge_margin_model is not None:
+        if self.ridge_total_model is not None or self.ridge_margin_model is not None:
             X_ind = pd.DataFrame([[
                 float(features.get("IS_PLAYOFF", 0) == 1),
                 float(features.get("IS_B2B", 0) == 1),
@@ -101,8 +101,12 @@ class ScorePredictor:
                 float(features.get("OPP_DAYS_REST", 0) > features.get("DAYS_REST", 0)),
             ]], columns=["is_playoff", "home_b2b", "away_b2b", "home_rest_advantage", "away_rest_advantage"])
             # Same corrections as the API (src/api/services/score_prediction.py).
-            pred_total -= float(self.ridge_total_model.predict(X_ind)[0])
-            pred_margin -= float(self.ridge_margin_model.predict(X_ind)[0])
+            if self.ridge_total_model is not None:
+                rt_cols = list(getattr(self.ridge_total_model, "feature_names_in_", X_ind.columns))
+                pred_total -= float(self.ridge_total_model.predict(X_ind[rt_cols])[0])
+            if self.ridge_margin_model is not None:
+                rm_cols = list(getattr(self.ridge_margin_model, "feature_names_in_", X_ind.columns))
+                pred_margin -= float(self.ridge_margin_model.predict(X_ind[rm_cols])[0])
 
         pred_home = (pred_total + pred_margin) / 2.0
         pred_away = (pred_total - pred_margin) / 2.0

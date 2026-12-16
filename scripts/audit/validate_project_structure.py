@@ -42,7 +42,6 @@ def main() -> int:
         ROOT / "models/production/score_model_pace.pkl",
         ROOT / "models/production/score_model_margin.pkl",
         ROOT / "models/production/score_model_ridge_total.pkl",
-        ROOT / "models/production/score_model_ridge_margin.pkl",
         ROOT / "models/production/score_metadata.json",
         ROOT / "models/production/player_model_pts.pkl",
         ROOT / "models/production/player_model_reb.pkl",

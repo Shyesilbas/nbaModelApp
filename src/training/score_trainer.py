@@ -15,7 +15,8 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import mean_absolute_error
 from src.training.feature_contract import load_feature_contract
-from src.training.training_manifest import manifest_release
+from src.training.training_manifest import load_training_manifest, manifest_release
+from src.core.data_paths import team_training_csv
 from src.training.feature_guards import check_feature_matrix
 from src.training.validation_utils import chronological_train_test_split, season_holdout_train_test_split
 from src.core.team_locations import NBA_TEAMS_LOCATIONS, haversine, matchup_travel_and_tz
@@ -36,107 +37,37 @@ MIN_PLAYOFF_CALIBRATION_GAMES = 100  # fewer playoff residuals than this give a 
 
 class ScoreModelTrainer:
     def __init__(self, data_pattern=None, output_dir=None, release=None, data_files=None, manifest_metadata=None, holdout_config=None, feature_contract_path=None, player_data_path=None, player_models_dir=None):
-        root = Path(__file__).resolve().parents[2]
-        self.release = release or manifest_release(root=root)
-        self.data_pattern = data_pattern or str(root / "data/training/team_model_ready_*.csv")
+        self.root = Path(__file__).resolve().parents[2]
+        self.release = release or manifest_release(root=self.root)
+        self.data_pattern = data_pattern
         self.data_files = [Path(p) for p in data_files] if data_files else None
-        self.output_dir = Path(output_dir or root / "models/experimental")
-        self.player_data_path = Path(player_data_path or root / "data/training/player_model_ready.csv")
-        self.player_models_dir = Path(player_models_dir or root / "models/production")
+        self.output_dir = Path(output_dir or self.root / "models/experimental")
+        self.player_data_path = Path(player_data_path or self.root / "data/training/player_model_ready.csv")
+        self.player_models_dir = Path(player_models_dir or self.root / "models/production")
         self.manifest_metadata = manifest_metadata or {}
         self.holdout_config = holdout_config or {}
-        self.feature_contract = load_feature_contract(feature_contract_path or root / "config/features/score.yaml", root=root)
+        self.feature_contract = load_feature_contract(feature_contract_path or self.root / "config/features/score.yaml", root=self.root)
         self.pace_features = self.feature_contract.list_value("pace_features")
         self.base_off_rtg_features = self.feature_contract.list_value("base_off_rtg_features")
         self.home_off_rtg_features = self.base_off_rtg_features.copy()
         self.away_off_rtg_features = self.base_off_rtg_features.copy() + self.feature_contract.list_value("away_extra_features")
-        if "margin_features" in self.feature_contract.raw:
-            self.margin_features = self.feature_contract.list_value("margin_features")
-        else:
-            self.margin_features = self.home_off_rtg_features + self.feature_contract.list_value("margin_extra_features")
+        self.margin_features = self.feature_contract.list_value("margin_features")
         for name in ("pace_features", "home_off_rtg_features", "away_off_rtg_features", "margin_features"):
             setattr(self, name, list(dict.fromkeys(getattr(self, name))))
+        default_ind = ["is_playoff", "home_b2b", "away_b2b", "home_rest_advantage", "away_rest_advantage"]
+        self.residual_total_features = (
+            self.feature_contract.list_value("residual_total_features")
+            if "residual_total_features" in self.feature_contract.raw
+            else default_ind
+        )
+        self.residual_margin_features = (
+            self.feature_contract.list_value("residual_margin_features")
+            if "residual_margin_features" in self.feature_contract.raw
+            else default_ind
+        )
         # "ridge" (default since score_v10 r2): standardized RidgeCV. "xgboost": the
         # previous tuned XGBRegressor, kept for comparison runs.
         self.estimator = str(self.feature_contract.raw.get("estimator", "xgboost")).lower()
-
-    def apply_player_projection_enrichment(self, df):
-        if "TEAM_V3_PROJ_PTS_SUM" in df.columns:
-            return df
-        if not self.player_data_path.exists():
-            return df
-        try:
-            player_df = pd.read_csv(self.player_data_path)
-            if "Game_ID" in player_df.columns:
-                player_df = player_df.rename(columns={"Game_ID": "GAME_ID"})
-            player_df["GAME_ID"] = player_df["GAME_ID"].astype(str).apply(lambda x: x.split(".")[0].zfill(10))
-
-            root_models_prod = Path(__file__).resolve().parents[2] / "models/production"
-            candidates = [
-                (self.player_models_dir / "player_features.pkl", self.player_models_dir, "player_model_"),
-                (root_models_prod / "player_features.pkl", root_models_prod, "player_model_"),
-            ]
-            features_path, models_dir, model_prefix = next(
-                ((p, d, prefix) for p, d, prefix in candidates if p.exists()),
-                (None, None, None),
-            )
-            if features_path is None or not features_path.exists():
-                return df
-
-            player_features = joblib.load(features_path)
-            player_df = player_df.dropna(subset=[c for c in player_features if c in player_df.columns])
-
-            targets = ["pts", "reb", "ast"]
-            predictions = {}
-            for t in targets:
-                model_path = models_dir / f"{model_prefix}{t}.pkl"
-                if not model_path.exists():
-                    model_path = root_models_prod / f"{model_prefix}{t}.pkl"
-                if model_path.exists():
-                    model = joblib.load(model_path)
-                    pred = model.predict(player_df[player_features])
-                    player_df[f"PROJ_{t.upper()}"] = pred
-                    predictions[t] = pred
-                else:
-                    return df
-
-            player_df["PROJ_PRA"] = predictions["pts"] + predictions["reb"] + predictions["ast"]
-
-            targets_with_pra = ["pts", "reb", "ast", "pra"]
-            proj_cols = [f"PROJ_{t.upper()}" for t in targets_with_pra]
-            team_agg = player_df.groupby(["GAME_ID", "TEAM_ABBREVIATION"])[proj_cols].agg(["sum", "mean"]).reset_index()
-            team_agg.columns = ["GAME_ID", "TEAM_ABBREVIATION"] + [f"{col}_{agg}" for col, agg in team_agg.columns[2:]]
-
-            team_features_df = team_agg.rename(columns={
-                "PROJ_PTS_sum": "TEAM_V3_PROJ_PTS_SUM",
-                "PROJ_REB_sum": "TEAM_V3_PROJ_REB_SUM",
-                "PROJ_AST_sum": "TEAM_V3_PROJ_AST_SUM",
-                "PROJ_PRA_sum": "TEAM_V3_PROJ_PRA_SUM",
-                "PROJ_PTS_mean": "TEAM_V3_PROJ_PTS_AVG",
-                "PROJ_REB_mean": "TEAM_V3_PROJ_REB_AVG",
-                "PROJ_AST_mean": "TEAM_V3_PROJ_AST_AVG",
-                "PROJ_PRA_mean": "TEAM_V3_PROJ_PRA_AVG",
-            })
-
-            opp_features_df = team_agg.rename(columns={
-                "TEAM_ABBREVIATION": "OPPONENT_ABBREVIATION",
-                "PROJ_PTS_sum": "OPP_V3_PROJ_PTS_SUM",
-                "PROJ_REB_sum": "OPP_V3_PROJ_REB_SUM",
-                "PROJ_AST_sum": "OPP_V3_PROJ_AST_SUM",
-                "PROJ_PRA_sum": "OPP_V3_PROJ_PRA_SUM",
-                "PROJ_PTS_mean": "OPP_V3_PROJ_PTS_AVG",
-                "PROJ_REB_mean": "OPP_V3_PROJ_REB_AVG",
-                "PROJ_AST_mean": "OPP_V3_PROJ_AST_AVG",
-                "PROJ_PRA_mean": "OPP_V3_PROJ_PRA_AVG",
-            })
-
-            df["GAME_ID"] = df["GAME_ID"].astype(str).apply(lambda x: x.split(".")[0].zfill(10))
-            df = df.merge(team_features_df, on=["GAME_ID", "TEAM_ABBREVIATION"], how="inner")
-            df = df.merge(opp_features_df, on=["GAME_ID", "OPPONENT_ABBREVIATION"], how="inner")
-            return df
-        except Exception as e:
-            print(f"Warning: Player projection enrichment failed in score trainer: {e}")
-            return df
 
     def apply_strength_features(self, df):
         if "PACE_COLLISION" in df.columns and "ELO_DIFF" in df.columns:
@@ -247,7 +178,22 @@ class ScoreModelTrainer:
         return predictions
 
     def resolve_dataset_files(self):
-        files = self.data_files if self.data_files is not None else [Path(p) for p in glob.glob(self.data_pattern)]
+        if self.data_files is not None:
+            files = self.data_files
+        elif self.data_pattern is None:
+            # Default: manifest seasons plus validation season, matching WinModelTrainer so a
+            # glob over data/training/ can never accidentally pick up the locked season.
+            manifest = load_training_manifest(root=self.root, validate_player_coverage=False)
+            files = list(manifest.team_dataset_files)
+            validation_file = team_training_csv(manifest.validation_season, root=self.root)
+            if validation_file.exists() and validation_file not in files:
+                files.append(validation_file)
+        elif isinstance(self.data_pattern, Path):
+            files = [self.data_pattern]
+        elif os.path.exists(self.data_pattern) and os.path.isfile(self.data_pattern):
+            files = [Path(self.data_pattern)]
+        else:
+            files = [Path(p) for p in glob.glob(str(self.data_pattern))]
         if not files:
             raise FileNotFoundError(f"No V3 datasets found matching {self.data_pattern}")
         return files
@@ -365,27 +311,20 @@ class ScoreModelTrainer:
         X_ind["home_rest_advantage"] = (df_full_eval["DAYS_REST"] > df_full_eval["OPP_DAYS_REST"]).astype(float)
         X_ind["away_rest_advantage"] = (df_full_eval["OPP_DAYS_REST"] > df_full_eval["DAYS_REST"]).astype(float)
 
-        # Export a historically valid score margin for WIN training. A row's
-        # correction may only use residuals from earlier game dates.
-        oof_dates = pd.to_datetime(df_full_eval["GAME_DATE"], errors="coerce")
-        corrected_oof_margin = pd.Series(index=df_full_eval.index, dtype=float)
-        for date in oof_dates.dropna().sort_values().unique():
-            earlier = oof_dates < date
-            current = oof_dates == date
-            if earlier.sum() >= 30:
-                fold_ridge = Ridge(alpha=1.0).fit(X_ind.loc[earlier], df_full_eval.loc[earlier, "MARGIN_RESIDUAL"])
-                correction = fold_ridge.predict(X_ind.loc[current])
-            else:
-                correction = np.zeros(int(current.sum()))
-            corrected_oof_margin.loc[oof_dates.index[current.to_numpy()]] = (
-                df_full_eval.loc[current, "PRED_MARGIN_MODEL"].to_numpy() - correction
-            )
+        if self.residual_total_features:
+            ridge_total = Ridge(alpha=1.0).fit(X_ind[self.residual_total_features], df_full_eval["TOTAL_RESIDUAL"])
+            pred_total_oof = df_full_eval["PRED_TOTAL_RAW"] - ridge_total.predict(X_ind[self.residual_total_features])
+        else:
+            ridge_total = None
+            pred_total_oof = df_full_eval["PRED_TOTAL_RAW"]
 
-        ridge_total = Ridge(alpha=1.0).fit(X_ind, df_full_eval["TOTAL_RESIDUAL"])
-        ridge_margin = Ridge(alpha=1.0).fit(X_ind, df_full_eval["MARGIN_RESIDUAL"])
+        if self.residual_margin_features:
+            ridge_margin = Ridge(alpha=1.0).fit(X_ind[self.residual_margin_features], df_full_eval["MARGIN_RESIDUAL"])
+            pred_margin_oof = df_full_eval["PRED_MARGIN_MODEL"] - ridge_margin.predict(X_ind[self.residual_margin_features])
+        else:
+            ridge_margin = None
+            pred_margin_oof = df_full_eval["PRED_MARGIN_MODEL"]
 
-        pred_total_oof = df_full_eval["PRED_TOTAL_RAW"] - ridge_total.predict(X_ind)
-        pred_margin_oof = df_full_eval["PRED_MARGIN_MODEL"] - ridge_margin.predict(X_ind)
         pred_home_oof = (pred_total_oof + pred_margin_oof) / 2.0
         pred_away_oof = (pred_total_oof - pred_margin_oof) / 2.0
 
@@ -393,24 +332,29 @@ class ScoreModelTrainer:
             df_full_eval, pred_total_oof, pred_margin_oof, pred_home_oof, pred_away_oof
         )
 
-        df_oof_export = pd.DataFrame({
-            "GAME_ID": df_full_eval["GAME_ID"].astype(str).apply(lambda x: x.split(".")[0].zfill(10)),
-            "SCORE_PRED_MARGIN_OOF": corrected_oof_margin
-        })
-
         os.makedirs(self.output_dir, exist_ok=True)
-        df_oof_export.to_parquet(self.output_dir / f"score_oof_margins.parquet", index=False)
-        joblib.dump(pace_model, self.output_dir / f"score_model_pace.pkl")
-        joblib.dump(home_model, self.output_dir / f"score_model_home_rtg.pkl")
-        joblib.dump(away_model, self.output_dir / f"score_model_away_rtg.pkl")
-        joblib.dump(margin_model, self.output_dir / f"score_model_margin.pkl")
-        joblib.dump(ridge_total, self.output_dir / f"score_model_ridge_total.pkl")
-        joblib.dump(ridge_margin, self.output_dir / f"score_model_ridge_margin.pkl")
-        
+        joblib.dump(pace_model, self.output_dir / "score_model_pace.pkl")
+        joblib.dump(home_model, self.output_dir / "score_model_home_rtg.pkl")
+        joblib.dump(away_model, self.output_dir / "score_model_away_rtg.pkl")
+        joblib.dump(margin_model, self.output_dir / "score_model_margin.pkl")
+
         score_artifacts = [
             self.output_dir / f"score_model_{name}.pkl"
-            for name in ["pace", "home_rtg", "away_rtg", "margin", "ridge_total", "ridge_margin"]
-        ] + [self.output_dir / f"score_oof_margins.parquet"]
+            for name in ["pace", "home_rtg", "away_rtg", "margin"]
+        ]
+        ridge_total_path = self.output_dir / "score_model_ridge_total.pkl"
+        if ridge_total is not None:
+            joblib.dump(ridge_total, ridge_total_path)
+            score_artifacts.append(ridge_total_path)
+        elif ridge_total_path.exists():
+            ridge_total_path.unlink()
+
+        ridge_margin_path = self.output_dir / "score_model_ridge_margin.pkl"
+        if ridge_margin is not None:
+            joblib.dump(ridge_margin, ridge_margin_path)
+            score_artifacts.append(ridge_margin_path)
+        elif ridge_margin_path.exists():
+            ridge_margin_path.unlink()
         metadata = {
             "version": self.release,
             "updated_at": datetime.utcnow().isoformat() + "Z",
@@ -449,11 +393,13 @@ class ScoreModelTrainer:
                 "derived_score_eval_games": int(len(df_eval)),
             },
             "ridge_coefs": {
-                "total": ridge_total.coef_.tolist(),
-                "total_intercept": float(ridge_total.intercept_),
-                "margin": ridge_margin.coef_.tolist(),
-                "margin_intercept": float(ridge_margin.intercept_),
-                "features": X_ind.columns.tolist()
+                "total": ridge_total.coef_.tolist() if ridge_total is not None else [],
+                "total_intercept": float(ridge_total.intercept_) if ridge_total is not None else 0.0,
+                "total_features": list(self.residual_total_features),
+                "margin": ridge_margin.coef_.tolist() if ridge_margin is not None else [],
+                "margin_intercept": float(ridge_margin.intercept_) if ridge_margin is not None else 0.0,
+                "margin_features": list(self.residual_margin_features),
+                "features": list(self.residual_total_features),
             },
             "pace_features": self.pace_features,
             "home_off_rtg_features": self.home_off_rtg_features,

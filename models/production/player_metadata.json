@@ -1,6 +1,6 @@
 {
-    "version": "v16",
-    "updated_at": "2026-12-16T12:52:35.992869Z",
+    "version": "v17",
+    "updated_at": "2026-12-16T19:48:46.191423Z",
     "training_manifest": {
         "path": "/Users/serhat/PycharmProjects/nbaModelApp/config/training_manifest.yaml",
         "train_seasons": [
@@ -89,7 +89,7 @@
         }
     },
     "provenance": {
-        "code_revision": "0668bff4a425d0c199df9a25c2d548fb75d4983f",
+        "code_revision": "c5ec84d09a17df8ba7d2c044b60917e31cc8d0ab",
         "python_version": "3.12.4",
         "packages": {
             "numpy": "2.5.4",
@@ -112,7 +112,7 @@
         ],
         "training_manifest": {
             "path": "config/training_manifest.yaml",
-            "sha256": "bebf2fb1e264ba8e7627eec3a6ee9c7adbb407e77af7274019a136b54a740c73",
+            "sha256": "81c65df0e22278fa362ecc42274e2fdf63c7882f8a8df63f89619b0c128eb7bf",
             "bytes": 1347
         },
         "trainer_source": {

@@ -4,7 +4,7 @@ Loads promoted production artifacts and executes calibrated WIN probability pred
 
 > [!NOTE]
 > **Related Documentation & Runbooks:**
-> - **Architecture Deep Dives:** [`docs/early_season_transitions.md`](../../docs/early_season_transitions.md) · [`docs/nba_prediction_integration.md`](../../docs/nba_prediction_integration.md) · [`reports/production/model_performance_and_architecture_report.md`](../../reports/production/model_performance_and_architecture_report.md)
+> - **Architecture Deep Dives:** [`docs/early_season_transitions.md`](../../docs/early_season_transitions.md) · [`docs/nba_prediction_integration.md`](../../docs/nba_prediction_integration.md) · [`docs/reports/models/win_probability_model.md`](../../docs/reports/models/win_probability_model.md) · [`docs/reports/models/score_model.md`](../../docs/reports/models/score_model.md) · [`docs/reports/models/player_props_model.md`](../../docs/reports/models/player_props_model.md)
 > - **Key Entry Points:** [`win_predictor.py`](win_predictor.py) · [`score_predictor.py`](score_predictor.py) · [`player_predictor.py`](player_predictor.py) · [`win_blend.py`](win_blend.py) · [`team_reconciliation.py`](team_reconciliation.py) · [`shap_explainer.py`](shap_explainer.py)
 
 ## Business Rules & Invariants

@@ -65,6 +65,7 @@ export function AccountButton({ onNavigate }: { onNavigate?: (tab: string) => vo
       <SignInModal
         open={auth.signInOpen && !signedIn}
         onClose={() => openSignIn(false)}
+        onNavigate={onNavigate}
       />
       <AccountModal
         open={accountOpen || needsName}
@@ -78,9 +79,11 @@ export function AccountButton({ onNavigate }: { onNavigate?: (tab: string) => vo
 function SignInModal({
   open,
   onClose,
+  onNavigate,
 }: {
   open: boolean;
   onClose: () => void;
+  onNavigate?: (tab: string) => void;
 }) {
   const { language } = useLanguage();
   const tr = language === "tr";
@@ -167,6 +170,33 @@ function SignInModal({
             </Button>
           </form>
         )}
+        <p className="border-t border-border-light pt-3 text-xs leading-relaxed text-text-tertiary">
+          {tr ? "Giriş yaparak " : "By signing in, you agree to the "}
+          <a
+            href="/privacy"
+            onClick={(e) => {
+              e.preventDefault();
+              onClose();
+              onNavigate?.("privacy");
+            }}
+            className="font-medium text-accent-blue hover:underline"
+          >
+            {tr ? "Gizlilik Politikası" : "Privacy Policy"}
+          </a>
+          {tr ? " ve " : " and "}
+          <a
+            href="/terms"
+            onClick={(e) => {
+              e.preventDefault();
+              onClose();
+              onNavigate?.("terms");
+            }}
+            className="font-medium text-accent-blue hover:underline"
+          >
+            {tr ? "Kullanım Şartları" : "Terms of Use"}
+          </a>
+          {tr ? " metinlerini kabul etmiş olursunuz." : "."}
+        </p>
       </div>
     </Modal>
   );

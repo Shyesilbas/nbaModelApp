@@ -42,17 +42,10 @@ margin_features:
   - MISSING_ROT_MINS_DIFF
   - ROT_CONTINUITY_DIFF
   - ACTIVE_WT_GS_DIFF
-margin_extra_features:
-  - DEF_RTG_LAST_5
-  - DEF_RTG_LAST_10
-  - OPP_OFF_RTG_LAST_5
-  - NET_RTG_LAST_5
-  - NET_RTG_LAST_10
-  - OPP_NET_RTG_LAST_5
-  - NET_RTG_DIFF_LAST_10
-  - CLEAN_NET_RTG_DIFF_LAST_10
-  - EFG_DIFF_LAST_10
-  - THREE_POINT_RATE_DIFF
-  - FT_MARGIN_LAST_5
-  - ELO_DIFF
+# OOF residual correction (2026-12-16 SCORE audit):
+# - Total: playoff-only correction cuts Total MAE by -0.0295 (beats last-10 5/5 seasons, CI < 0).
+# - Margin: disabled (margin_model already includes B2B/rest; removing ridge_margin cuts MAE by -0.0361).
+residual_total_features:
+  - is_playoff
+residual_margin_features: []
 

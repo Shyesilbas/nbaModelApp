@@ -1,4 +1,4 @@
-"""Headline figures of docs/project_status.md, README.md and the WIN model doc, rendered from the generated reports.
+"""Headline figures of docs/project_status.md, README.md and the model docs, rendered from the generated reports.
 
 The hand-written docs carry numbers that go stale on every benchmark run or ledger update. Those
 numbers live between ``<!-- BEGIN GENERATED: <name> -->`` markers and are rewritten from
@@ -196,6 +196,24 @@ def win_doc_ledger(ledger: dict) -> str:
     return "\n".join(lines)
 
 
+def score_doc_ledger(ledger: dict) -> str:
+    """Locked-season SCORE record for docs/reports/models/score_model.md (Turkish, like that doc)."""
+    cur, rel = ledger["current_live"], ledger["production_release"]
+    src = f"`reports/evaluation/paper_ledger_{season_to_file_token(ledger['season'])}.md`"
+    if not cur.get("games"):
+        return f"Kaynak: {src} ({ledger['generated_utc'][:10]}). `{rel}` için henüz sonuçlanmış canlı maç yok."
+    ci_t, ci_m = cur.get("total_vs_last10"), cur.get("margin_vs_last10")
+    lines = [
+        f"Kaynak: {src} ({ledger['generated_utc'][:10]}, son maç {ledger['last_game_date']}). Maç önü dondurulmuş "
+        f"`{rel}` canlı çağrıları, {cur['games']} maç: toplam MAE `{cur['mae_total']:.2f}` "
+        f"(son-10 `{cur.get('base_mae_total', float('nan')):.2f}`), fark MAE `{cur['mae_margin']:.2f}` "
+        f"(son-10 `{cur.get('base_mae_margin', float('nan')):.2f}`).",
+        f"- Toplam MAE, model eksi son-10: {_sig_tr(ci_t)} -> {verdict(ci_t)}.",
+        f"- Fark MAE, model eksi son-10: {_sig_tr(ci_m)} -> {verdict(ci_m)}.",
+    ]
+    return "\n".join(lines)
+
+
 def player_doc_ledger(ledger: dict) -> str:
     """Locked-season PLAYER record for docs/reports/models/player_props_model.md (Turkish, like that doc)."""
     pl, rel = ledger.get("players_current_live"), ledger["production_release"]
@@ -227,6 +245,7 @@ def update_status_docs(root: Path, season: str = LEDGER_SEASON) -> list[Path]:
     }
     if ledger:
         plan["docs/reports/models/win_probability_model.md"] = [("ledger-win", win_doc_ledger(ledger))]
+        plan["docs/reports/models/score_model.md"] = [("ledger-score", score_doc_ledger(ledger))]
         plan["docs/reports/models/player_props_model.md"] = [("ledger-player", player_doc_ledger(ledger))]
     changed = []
     for rel, blocks in plan.items():

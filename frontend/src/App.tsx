@@ -33,6 +33,7 @@ const StatPickTab = lazy(() => import("./components/StatPickTab"));
 const LeaderboardTab = lazy(() => import("./components/LeaderboardTab"));
 const DocsTab = lazy(() => import("./components/DocsTab"));
 const ProfileTab = lazy(() => import("./components/ProfileTab"));
+const LegalPage = lazy(() => import("./components/LegalPage"));
 import { AccountButton } from "./components/pickem/AccountButton";
 import { NotificationBell } from "./components/notifications/NotificationBell";
 const PlayerCompare = lazy(() =>
@@ -107,11 +108,13 @@ const SUB_PAGES: Record<string, { parent: string; labelKey: "playerCompare" }> =
   "player-compare": { parent: "player-profile", labelKey: "playerCompare" },
 };
 
-// "profile" is reached from the account menu, not the sidebar.
+// "profile", "privacy" and "terms" are reached from the account menu or footer, not the sidebar.
 const TAB_IDS: string[] = [
   ...Object.keys(TAB_LABEL_KEYS),
   ...Object.keys(SUB_PAGES),
   "profile",
+  "privacy",
+  "terms",
 ];
 
 export default function App() {
@@ -555,8 +558,50 @@ export default function App() {
                           }}
                         />
                       )}
+                      {(activeTab === "privacy" || activeTab === "terms") && (
+                        <LegalPage
+                          mode={activeTab}
+                          onSwitch={(tab) => {
+                            startTransition(() => setActiveTab(tab));
+                            updateUrlRoute({ tab });
+                          }}
+                        />
+                      )}
                     </Suspense>
                   </ErrorBoundary>
+                  <footer className="mt-10 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border-light pt-4 text-xs text-text-tertiary">
+                    <span>nbamodel.app</span>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                      <a
+                        href="/privacy"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          startTransition(() => setActiveTab("privacy"));
+                          updateUrlRoute({ tab: "privacy" });
+                        }}
+                        className="transition-colors hover:text-text-primary"
+                      >
+                        {language === "tr" ? "Gizlilik Politikası" : "Privacy Policy"}
+                      </a>
+                      <a
+                        href="/terms"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          startTransition(() => setActiveTab("terms"));
+                          updateUrlRoute({ tab: "terms" });
+                        }}
+                        className="transition-colors hover:text-text-primary"
+                      >
+                        {language === "tr" ? "Kullanım Şartları" : "Terms of Use"}
+                      </a>
+                      <a
+                        href="mailto:shyesilbas@gmail.com"
+                        className="transition-colors hover:text-text-primary"
+                      >
+                        shyesilbas@gmail.com
+                      </a>
+                    </div>
+                  </footer>
             </div>
           </main>
 

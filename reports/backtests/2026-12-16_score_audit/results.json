@@ -1,0 +1,234 @@
+{
+  "generated_utc": "2026-12-16T19:41:44Z",
+  "seed": 42,
+  "n_boot": 10000,
+  "games": 6276,
+  "part1_oof_correction": {
+    "total_raw_vs_prod_oof": {
+      "mae": 14.9016,
+      "ref_mae": 14.8724,
+      "mean_diff": 0.0291,
+      "ci_low": -0.0425,
+      "ci_high": 0.1,
+      "p_better": 0.2089,
+      "seasons_better": 2
+    },
+    "total_po_only_vs_prod_oof": {
+      "mae": 14.8429,
+      "ref_mae": 14.8724,
+      "mean_diff": -0.0295,
+      "ci_low": -0.0503,
+      "ci_high": -0.0088,
+      "p_better": 0.998,
+      "seasons_better": 4
+    },
+    "total_po_only_vs_raw": {
+      "mae": 14.8429,
+      "ref_mae": 14.9016,
+      "mean_diff": -0.0587,
+      "ci_low": -0.1255,
+      "ci_high": 0.0098,
+      "p_better": 0.9541,
+      "seasons_better": 5
+    },
+    "total_po_only_vs_last10": {
+      "mae": 14.8429,
+      "ref_mae": 14.9533,
+      "mean_diff": -0.1104,
+      "ci_low": -0.1838,
+      "ci_high": -0.036,
+      "p_better": 0.9982,
+      "seasons_better": 5
+    },
+    "margin_raw_vs_prod_oof": {
+      "mae": 10.8111,
+      "ref_mae": 10.8472,
+      "mean_diff": -0.0361,
+      "ci_low": -0.0647,
+      "ci_high": -0.0075,
+      "p_better": 0.9928,
+      "seasons_better": 3
+    },
+    "margin_raw_vs_last10": {
+      "mae": 10.8111,
+      "ref_mae": 11.4137,
+      "mean_diff": -0.6026,
+      "ci_low": -0.7073,
+      "ci_high": -0.4955,
+      "p_better": 1.0,
+      "seasons_better": 5
+    }
+  },
+  "part2_live_availability": {
+    "total_oof_live_serve_vs_last10": {
+      "mae": 14.8731,
+      "ref_mae": 14.9533,
+      "mean_diff": -0.0803,
+      "ci_low": -0.1573,
+      "ci_high": -0.003,
+      "p_better": 0.979,
+      "seasons_better": 4
+    },
+    "total_oof_live_retrain_vs_serve": {
+      "mae": 14.8638,
+      "ref_mae": 14.8731,
+      "mean_diff": -0.0093,
+      "ci_low": -0.02,
+      "ci_high": 0.0015,
+      "p_better": 0.9561,
+      "seasons_better": 4
+    },
+    "total_oof_no_roster_vs_serve": {
+      "mae": 14.8719,
+      "ref_mae": 14.8731,
+      "mean_diff": -0.0012,
+      "ci_low": -0.0144,
+      "ci_high": 0.0117,
+      "p_better": 0.5803,
+      "seasons_better": 3
+    },
+    "margin_raw_live_serve_vs_last10": {
+      "mae": 10.9436,
+      "ref_mae": 11.4137,
+      "mean_diff": -0.4701,
+      "ci_low": -0.5686,
+      "ci_high": -0.3714,
+      "p_better": 1.0,
+      "seasons_better": 5
+    },
+    "margin_raw_live_retrain_vs_serve": {
+      "mae": 10.9011,
+      "ref_mae": 10.9436,
+      "mean_diff": -0.0424,
+      "ci_low": -0.0687,
+      "ci_high": -0.0164,
+      "p_better": 0.9995,
+      "seasons_better": 5
+    },
+    "margin_raw_no_roster_vs_serve": {
+      "mae": 10.9716,
+      "ref_mae": 10.9436,
+      "mean_diff": 0.028,
+      "ci_low": -0.0341,
+      "ci_high": 0.0895,
+      "p_better": 0.1857,
+      "seasons_better": 1
+    },
+    "margin_raw_live_retrain_vs_no_roster": {
+      "mae": 10.9011,
+      "ref_mae": 10.9716,
+      "mean_diff": -0.0705,
+      "ci_low": -0.1132,
+      "ci_high": -0.0262,
+      "p_better": 0.9994,
+      "seasons_better": 5
+    },
+    "margin_oof_live_retrain_vs_serve": {
+      "mae": 10.9444,
+      "ref_mae": 10.9716,
+      "mean_diff": -0.0272,
+      "ci_low": -0.0547,
+      "ci_high": 0.0002,
+      "p_better": 0.974,
+      "seasons_better": 4
+    },
+    "margin_raw_vs_oof_on_live_serve": {
+      "mae": 10.9436,
+      "ref_mae": 10.9716,
+      "mean_diff": -0.028,
+      "ci_low": -0.057,
+      "ci_high": 0.0003,
+      "p_better": 0.9733,
+      "seasons_better": 3
+    }
+  },
+  "part3_margin_simplification": {
+    "box/margin_drop_abs_10": {
+      "mae": 10.8149,
+      "ref_mae": 10.8111,
+      "mean_diff": 0.0038,
+      "ci_low": 0.0001,
+      "ci_high": 0.0075,
+      "p_better": 0.0214,
+      "seasons_better": 0
+    },
+    "box/margin_drop_rot_10": {
+      "mae": 10.8105,
+      "ref_mae": 10.8111,
+      "mean_diff": -0.0006,
+      "ci_low": -0.0024,
+      "ci_high": 0.0011,
+      "p_better": 0.7476,
+      "seasons_better": 4
+    },
+    "box/margin_drop_both_9": {
+      "mae": 10.8174,
+      "ref_mae": 10.8111,
+      "mean_diff": 0.0063,
+      "ci_low": -0.0008,
+      "ci_high": 0.0133,
+      "p_better": 0.0413,
+      "seasons_better": 0
+    },
+    "cf/margin_drop_abs_10": {
+      "mae": 10.9017,
+      "ref_mae": 10.9011,
+      "mean_diff": 0.0005,
+      "ci_low": -0.0034,
+      "ci_high": 0.0044,
+      "p_better": 0.3967,
+      "seasons_better": 3
+    },
+    "cf/margin_drop_rot_10": {
+      "mae": 10.9,
+      "ref_mae": 10.9011,
+      "mean_diff": -0.0011,
+      "ci_low": -0.0037,
+      "ci_high": 0.0016,
+      "p_better": 0.789,
+      "seasons_better": 4
+    },
+    "cf/margin_drop_both_9": {
+      "mae": 10.894,
+      "ref_mae": 10.9011,
+      "mean_diff": -0.0071,
+      "ci_low": -0.0167,
+      "ci_high": 0.0025,
+      "p_better": 0.927,
+      "seasons_better": 3
+    }
+  },
+  "summary_maes": {
+    "total": {
+      "prod_oof": 14.8724,
+      "raw_no_oof": 14.9016,
+      "oof_playoff_only": 14.8429,
+      "last10_base": 14.9533,
+      "live_serve_oof": 14.8731,
+      "live_serve_raw": 14.8969,
+      "live_retrain_oof": 14.8638,
+      "live_retrain_raw": 14.8993,
+      "no_roster_oof": 14.8719,
+      "no_roster_raw": 14.9011
+    },
+    "margin": {
+      "prod_oof": 10.8472,
+      "raw_no_oof": 10.8111,
+      "last10_base": 11.4137,
+      "live_serve_oof": 10.9716,
+      "live_serve_raw": 10.9436,
+      "live_retrain_oof": 10.9444,
+      "live_retrain_raw": 10.9011,
+      "no_roster_oof": 11.0113,
+      "no_roster_raw": 10.9716,
+      "feat_box/margin_11": 10.8111,
+      "feat_cf/margin_11": 10.9011,
+      "feat_box/margin_drop_abs_10": 10.8149,
+      "feat_cf/margin_drop_abs_10": 10.9017,
+      "feat_box/margin_drop_rot_10": 10.8105,
+      "feat_cf/margin_drop_rot_10": 10.9,
+      "feat_box/margin_drop_both_9": 10.8174,
+      "feat_cf/margin_drop_both_9": 10.894
+    }
+  }
+}

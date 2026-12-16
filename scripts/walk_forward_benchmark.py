@@ -158,11 +158,23 @@ def score_fold(train_data, test_data, pace_features, home_features, away_feature
     oof["ACTUAL_TOTAL"] = oof["ACTUAL_HOME_PTS"] + oof["ACTUAL_AWAY_PTS"]
     oof["ACTUAL_MARGIN"] = oof["ACTUAL_HOME_PTS"] - oof["ACTUAL_AWAY_PTS"]
     oof["PRED_TOTAL_RAW"] = oof["PRED_PACE"] * (oof["PRED_HOME_RTG"] + oof["PRED_AWAY_RTG"]) / 100.0
+    score_cfg = ScoreModelTrainer()
+    res_total_cols = score_cfg.residual_total_features
+    res_margin_cols = score_cfg.residual_margin_features
+
     x_oof = _correction_features(oof)
-    ridge_total = Ridge(alpha=1.0).fit(x_oof, oof["PRED_TOTAL_RAW"] - oof["ACTUAL_TOTAL"])
-    ridge_margin = Ridge(alpha=1.0).fit(x_oof, oof["PRED_MARGIN_MODEL"] - oof["ACTUAL_MARGIN"])
-    total_oof = oof["PRED_TOTAL_RAW"] - ridge_total.predict(x_oof)
-    margin_oof = oof["PRED_MARGIN_MODEL"] - ridge_margin.predict(x_oof)
+    if res_total_cols:
+        ridge_total = Ridge(alpha=1.0).fit(x_oof[res_total_cols], oof["PRED_TOTAL_RAW"] - oof["ACTUAL_TOTAL"])
+        total_oof = oof["PRED_TOTAL_RAW"] - ridge_total.predict(x_oof[res_total_cols])
+    else:
+        ridge_total = None
+        total_oof = oof["PRED_TOTAL_RAW"]
+    if res_margin_cols:
+        ridge_margin = Ridge(alpha=1.0).fit(x_oof[res_margin_cols], oof["PRED_MARGIN_MODEL"] - oof["ACTUAL_MARGIN"])
+        margin_oof = oof["PRED_MARGIN_MODEL"] - ridge_margin.predict(x_oof[res_margin_cols])
+    else:
+        ridge_margin = None
+        margin_oof = oof["PRED_MARGIN_MODEL"]
     radii = ScoreModelTrainer._compute_conformal_intervals(oof, total_oof, margin_oof, (total_oof + margin_oof) / 2.0, (total_oof - margin_oof) / 2.0)
 
     for col, feats, target in home_specs:
@@ -173,8 +185,8 @@ def score_fold(train_data, test_data, pace_features, home_features, away_feature
     merged["ACTUAL_MARGIN"] = merged["ACTUAL_PTS"] - merged["ACTUAL_OPP_PTS"]
     merged["PRED_TOTAL_RAW"] = merged["PRED_PACE"] * (merged["PRED_HOME_RTG"] + merged["PRED_AWAY_RTG"]) / 100.0
     x_te = _correction_features(merged)
-    merged["PRED_TOTAL"] = merged["PRED_TOTAL_RAW"] - ridge_total.predict(x_te)
-    merged["PRED_MARGIN"] = merged["PRED_MARGIN_MODEL"] - ridge_margin.predict(x_te)
+    merged["PRED_TOTAL"] = merged["PRED_TOTAL_RAW"] - ridge_total.predict(x_te[res_total_cols]) if ridge_total is not None else merged["PRED_TOTAL_RAW"]
+    merged["PRED_MARGIN"] = merged["PRED_MARGIN_MODEL"] - ridge_margin.predict(x_te[res_margin_cols]) if ridge_margin is not None else merged["PRED_MARGIN_MODEL"]
     return merged, radii["offsets_80pct"], float((h_tr["ACTUAL_PTS"] - h_tr["ACTUAL_OPP_PTS"]).mean()), radii.get("playoff_offsets_80pct") or None
 
 
@@ -777,7 +789,7 @@ Fark = model kaybı - baseline kaybı (negatif = model daha iyi). %95 aralık, a
         md_content += f"""
 Conformal %80 toplam kapsaması sezonlar arasında %{min(coverages):.1f} - %{max(coverages):.1f} aralığında. Yarıçaplar her fold'da yalnızca o fold'un eğitim sezonlarının temporal OOF artıklarından hesaplanır (test sezonu hiçbir aşamada görülmez); sezon başına yarıçaplar JSON raporunda `conformal_80_radius` altındadır.
 {playoff_note}
-Not: SCORE modeli üretim hattıyla ölçülür: dört ridge modeli, ardından eğitim sezonlarının OOF artıklarından öğrenilen bağlam düzeltmesi (`ridge_total`, `ridge_margin`). Düzeltmesiz ham model: toplam MAE {agg_s['raw_total_mae']:.2f}, margin MAE {agg_s['raw_margin_mae']:.2f}.
+Not: SCORE modeli üretim hattıyla ölçülür: dört ridge modeli, ardından eğitim sezonlarının OOF artıklarından öğrenilen playoff toplam düzeltmesi (`ridge_total`; margin artık düzeltmesi `v17`'de kaldırıldı). Düzeltmesiz ham model: toplam MAE {agg_s['raw_total_mae']:.2f}, margin MAE {agg_s['raw_margin_mae']:.2f}.
 """
 
     audit = summary["win_availability_audit"]
@@ -810,13 +822,13 @@ Eğitim ve backtest, kadro özelliklerini (`ABS_DIFF`, `MISSING_ROT_MINS_DIFF`, 
         md_content += """
 ### PLAYER Rotasyon Bilgisi Denetimi (look-ahead)
 
-PLAYER modelinin üç takım özelliği (`MISSING_ROT_MINS`, `ROT_CONTINUITY`, `ACTIVE_WT_GS`) de eğitimde maçın kendi box score'undan gelir. Aşağıda aynı walk-forward, bu üç özellik canlı varsayımla (önceki maçta oynayan oynar) yeniden kurularak tekrarlanır. Satırlar yine yalnızca maçta oynayan oyunculardır; dakika tahmini ve sakatlık raporu bu denetimin dışındadır (onları kilitli sezon defteri ölçer).
+PLAYER modelinin üç takım özelliği (`MISSING_ROT_MINS`, `ROT_CONTINUITY`, `ACTIVE_WT_GS`) canlıda sakatlık raporu ve "önceki maçta oynayan oynar" (`carry_forward`) varsayımıyla kurulur; `v16` ile birlikte eğitimde de aynı `carry_forward` modu kullanılır. Aşağıda üretim modeli, canlı varsayımla yeniden eğitim, rotasyon özelliksiz model ve EMA-10 karşılaştırılır. Satırlar yalnızca maçta oynayan oyunculardır; dakika tahmini ve sakatlık raporu bu denetimin dışındadır (onları kilitli sezon defteri ölçer).
 
 | Varyant | PTS MAE | REB MAE | AST MAE |
 |---|---:|---:|---:|
 """
         labels = [
-            ("production", "Üretim: maç kaydındaki gerçek kadro (eğitim ve test)"),
+            ("production", "Üretim yapılandırması (`rotation_availability` sözleşmesine göre)"),
             ("live_like_serve", "Üretim modeli, test sezonunda canlı varsayımla"),
             ("live_like_retrain", "Canlı varsayımla yeniden eğitilmiş ve test edilmiş"),
             ("no_rotation", "Rotasyon özellikleri (3 adet) olmadan"),

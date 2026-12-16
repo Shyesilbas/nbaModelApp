@@ -1,16 +1,18 @@
+import { ArrowRight } from "lucide-react";
 import { Button, Modal } from "../common";
 import { useLanguage } from "../../context/useLanguage";
+import { dayLabel, longDayLabel, tipTime } from "../../lib/dates";
 
 interface ModelChangelogModalProps {
   isOpen: boolean;
   onClose: () => void;
 }
 
-interface MetricRow {
+interface TransitionRow {
   label: string;
-  value: string;
+  from?: string;
+  to: string;
   delta?: string;
-  positive?: boolean;
   detail: string;
 }
 
@@ -18,68 +20,99 @@ export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProp
   const { language, t } = useLanguage();
   const tr = language === "tr";
 
-  const playerMetrics: MetricRow[] = [
+  const v17Date = `${longDayLabel("2026-12-16", tr)} · ${tipTime("2026-12-16T19:47:33Z", tr)}`;
+  const v16Date = `${longDayLabel("2026-12-16", tr)} · ${tipTime("2026-12-16T12:51:34Z", tr)}`;
+  const v15Date = longDayLabel("2026-10-25", tr);
+
+  const progressionSteps = [
     {
-      label: tr ? "Sayı (PTS) MAE" : "Points (PTS) MAE",
-      value: "4.531",
-      delta: "-0.028",
-      positive: true,
-      detail: tr ? "v15 canlıya yakın: 4.559 · EMA-10: 4.632 (5/5 sezon)" : "v15 live-like: 4.559 · EMA-10: 4.632 (5/5 seasons)",
+      version: "v15",
+      date: dayLabel("2026-10-25", tr),
+      focus: tr ? "PLAYER L1 medyan" : "PLAYER L1 median",
+      active: false,
     },
     {
-      label: tr ? "Ribaund (REB) MAE" : "Rebounds (REB) MAE",
-      value: "1.885",
-      delta: "-0.007",
-      positive: true,
-      detail: tr ? "v15 canlıya yakın: 1.892 · EMA-10: 1.927 (5/5 sezon)" : "v15 live-like: 1.892 · EMA-10: 1.927 (5/5 seasons)",
+      version: "v16",
+      date: `${dayLabel("2026-12-16", tr)} · ${tipTime("2026-12-16T12:51:34Z", tr)}`,
+      focus: tr ? "PLAYER carry-forward" : "PLAYER carry-forward",
+      active: false,
     },
     {
-      label: tr ? "Asist (AST) MAE" : "Assists (AST) MAE",
-      value: "1.289",
-      delta: "-0.005",
-      positive: true,
-      detail: tr ? "v15 canlıya yakın: 1.295 · EMA-10: 1.332 (5/5 sezon)" : "v15 live-like: 1.295 · EMA-10: 1.332 (5/5 seasons)",
+      version: "v17",
+      date: `${dayLabel("2026-12-16", tr)} · ${tipTime("2026-12-16T19:47:33Z", tr)}`,
+      focus: tr ? "SCORE artık sadeleştirme" : "SCORE residual cleanup",
+      active: true,
     },
   ];
 
-  const winMetrics: MetricRow[] = [
-    {
-      label: "Brier",
-      value: "0.2094",
-      detail: tr ? "Saf Elo: 0.2157 (5/5 sezon) · Canlıya yakın: 0.2131" : "Pure Elo: 0.2157 (5/5 seasons) · Live-like: 0.2131",
-    },
-    {
-      label: "ROC-AUC",
-      value: "0.7218",
-      detail: tr ? "Doğruluk: %66.5 · ECE: 0.0157 (6,276 maç)" : "Accuracy: 66.5% · ECE: 0.0157 (6,276 games)",
-    },
-  ];
-
-  const scoreMetrics: MetricRow[] = [
+  const v17ScoreMetrics: TransitionRow[] = [
     {
       label: tr ? "Skor Farkı (Margin) MAE" : "Margin MAE",
-      value: "10.85",
-      detail: tr ? "Son-10: 11.41 (5/5 sezon) · %80 kapsama: %79.8" : "Last-10: 11.41 (5/5 seasons) · 80% coverage: 79.8%",
+      from: "10.85",
+      to: "10.81",
+      delta: "-0.04",
+      detail: tr ? "Son-10: 11.41 (5/5 sezon) · %80 kapsama: %79.9" : "Last-10: 11.41 (5/5 seasons) · 80% cov: 79.9%",
     },
     {
       label: tr ? "Toplam Skor MAE" : "Total Points MAE",
-      value: "14.87",
-      detail: tr ? "Son-10: 14.95 (4/5 sezon) · %80 kapsama: %79.3" : "Last-10: 14.95 (4/5 seasons) · 80% coverage: 79.3%",
+      from: "14.87",
+      to: "14.84",
+      delta: "-0.03",
+      detail: tr ? "Son-10: 14.95 (5/5 sezon, anlamlı) · %80 kapsama: %79.7" : "Last-10: 14.95 (5/5 seasons, sig.) · 80% cov: 79.7%",
     },
   ];
 
-  const renderMetricList = (rows: MetricRow[]) => (
+  const v17StableMetrics: TransitionRow[] = [
+    {
+      label: tr ? "WIN (1X2) Brier / AUC" : "WIN (1X2) Brier / AUC",
+      to: "0.2094 / 0.7218",
+      detail: tr ? "Saf Elo: 0.2157 (5/5 sezon) · Doğruluk: %66.5" : "Pure Elo: 0.2157 (5/5 seasons) · Acc: 66.5%",
+    },
+    {
+      label: tr ? "PLAYER PTS / REB / AST" : "PLAYER PTS / REB / AST",
+      to: "4.531 / 1.885 / 1.289",
+      detail: tr ? "EMA-10: 4.632 / 1.927 / 1.332 (5/5 sezon)" : "EMA-10: 4.632 / 1.927 / 1.332 (5/5 seasons)",
+    },
+  ];
+
+  const v16PlayerMetrics: TransitionRow[] = [
+    {
+      label: tr ? "Sayı (PTS) MAE" : "Points (PTS) MAE",
+      from: "4.559",
+      to: "4.531",
+      delta: "-0.028",
+      detail: tr ? "Canlıya yakın · EMA-10: 4.632" : "Live-like · EMA-10: 4.632",
+    },
+    {
+      label: tr ? "Ribaund (REB) MAE" : "Rebounds (REB) MAE",
+      from: "1.892",
+      to: "1.885",
+      delta: "-0.007",
+      detail: tr ? "Canlıya yakın · EMA-10: 1.927" : "Live-like · EMA-10: 1.927",
+    },
+    {
+      label: tr ? "Asist (AST) MAE" : "Assists (AST) MAE",
+      from: "1.295",
+      to: "1.289",
+      delta: "-0.005",
+      detail: tr ? "Canlıya yakın · EMA-10: 1.332" : "Live-like · EMA-10: 1.332",
+    },
+  ];
+
+  const renderTransitions = (rows: TransitionRow[]) => (
     <dl className="mt-2.5 divide-y divide-border-light border-t border-border-light">
       {rows.map((m) => (
-        <div key={m.label} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2 text-xs">
+        <div key={m.label} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 text-xs">
           <dt className="font-medium text-text-secondary">{m.label}</dt>
           <dd className="flex flex-wrap items-baseline justify-end gap-x-2 tabular-nums">
-            <span className="text-sm font-semibold text-text-primary">{m.value}</span>
-            {m.delta && (
-              <span className={m.positive ? "font-semibold text-status-success-text" : "text-text-secondary"}>
-                {m.delta}
+            {m.from && (
+              <span className="inline-flex items-center gap-1 text-text-tertiary">
+                <span>{m.from}</span>
+                <ArrowRight className="h-3 w-3 shrink-0" strokeWidth={1.5} aria-hidden="true" />
               </span>
             )}
+            <span className="text-sm font-semibold text-text-primary">{m.to}</span>
+            {m.delta && <span className="font-semibold text-status-success-text">{m.delta}</span>}
             <span className="text-text-tertiary">{m.detail}</span>
           </dd>
         </div>
@@ -95,8 +128,8 @@ export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProp
       title={tr ? "Model Değişiklik Notları" : "Model Changelog"}
       description={
         tr
-          ? "v15'ten v16'ya geçişte etkilenen modeller ve 5 sezonluk walk-forward (2021-22..2025-26) metrikleri."
-          : "Models updated in the v15 to v16 release and 5-season walk-forward (2021-22..2025-26) metrics."
+          ? "Sürümler arası geçişler ve 5 sezonluk expanding walk-forward (2021-22..2025-26, 6,276 maç) sonuçları."
+          : "Release progression and 5-season expanding walk-forward results (2021-22..2025-26, 6,276 games)."
       }
       footer={
         <Button variant="secondary" size="sm" onClick={onClose}>
@@ -104,87 +137,140 @@ export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProp
         </Button>
       }
     >
-      <div className="space-y-5">
-        {/* Release v16 */}
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-2">
-            <div className="flex items-baseline gap-2">
-              <h3 className="text-sm font-semibold text-text-primary">v16</h3>
-              <span className="text-xs font-medium text-accent-blue">{tr ? "güncel" : "current"}</span>
+      <div className="space-y-6">
+        {/* Progression strip */}
+        <nav
+          aria-label={tr ? "Sürüm geçiş özeti" : "Release progression"}
+          className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border-light pb-4"
+        >
+          {progressionSteps.map((step, idx) => (
+            <div key={step.version} className="flex items-center gap-3">
+              {idx > 0 && <ArrowRight className="h-3.5 w-3.5 shrink-0 text-text-tertiary" strokeWidth={1.5} aria-hidden="true" />}
+              <div className="flex flex-col">
+                <div className="flex items-baseline gap-1.5">
+                  <span
+                    className={
+                      step.active
+                        ? "text-sm font-semibold text-accent-blue"
+                        : "text-sm font-semibold text-text-secondary"
+                    }
+                  >
+                    {step.version}
+                  </span>
+                  <span className="text-xs font-medium tabular-nums text-text-tertiary">{step.date}</span>
+                </div>
+                <span className="text-xs text-text-secondary">{step.focus}</span>
+              </div>
             </div>
-            <span className="text-xs tabular-nums text-text-tertiary">2026-12-16</span>
-          </div>
+          ))}
+        </nav>
 
-          {/* 1. PLAYER */}
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h4 className="text-sm font-semibold text-text-primary">
-                {tr ? "Oyuncu Modeli (PLAYER — PTS / REB / AST)" : "Player Model (PLAYER — PTS / REB / AST)"}
-              </h4>
-              <span className="inline-flex items-center gap-1.5 text-xs text-status-success-text">
-                <span className="h-1.5 w-1.5 rounded-full bg-status-success" aria-hidden="true" />
-                {tr ? "Doğrudan güncellendi" : "Directly updated"}
-              </span>
+        {/* Vertical release timeline */}
+        <ol className="relative space-y-7 border-l border-border-light pl-6">
+          {/* Release v17 */}
+          <li className="relative space-y-4">
+            <span
+              className="absolute -left-6 -translate-x-1/2 top-1.5 h-2.5 w-2.5 rounded-full bg-accent-blue"
+              aria-hidden="true"
+            />
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border-light pb-2.5">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <h3 className="text-base font-semibold text-text-primary">v17</h3>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-text-tertiary tabular-nums">
+                  <span>v16</span>
+                  <ArrowRight className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                  <span className="text-accent-blue">v17</span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-blue">
+                  <span className="h-1.5 w-1.5 rounded-full bg-accent-blue" aria-hidden="true" />
+                  {tr ? "Güncel sürüm" : "Current release"}
+                </span>
+              </div>
+              <time dateTime="2026-12-16T19:47:33Z" className="text-sm font-semibold tabular-nums text-text-primary">
+                {v17Date}
+              </time>
             </div>
-            <p className="text-xs leading-relaxed text-text-secondary">
+
+            {/* SCORE directly updated */}
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="text-sm font-semibold text-text-primary">
+                  {tr ? "Skor ve Fark Modeli (SCORE)" : "Score & Margin Model (SCORE)"}
+                </h4>
+                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-status-success-text">
+                  <span className="h-1.5 w-1.5 rounded-full bg-status-success" aria-hidden="true" />
+                  {tr ? "Doğrudan güncellendi" : "Directly updated"}
+                </span>
+              </div>
+              <p className="text-sm leading-relaxed text-text-secondary">
+                {tr
+                  ? "Fark modelindeki B2B ve dinlenme sinyallerini ikinci kez uydurup hatayı artıran OOF margin artık katmanı kaldırıldı. Toplam skor artık düzeltmesi yalnızca playoff göstergesiyle sınırlandı; toplam skor ilk kez 5/5 sezonda son-10 baz çizgisini istatistiksel olarak anlamlı biçimde geçti. Eğitim varsayılan olarak manifest sezonlarına kilitlendi."
+                  : "Retired the OOF margin residual layer that refit B2B and rest indicators already inside the margin model. Restricted the total residual correction to playoff games only, moving Total MAE significantly below the last-10 baseline in all 5 seasons. Trainer now defaults to manifest seasons."}
+              </p>
+              {renderTransitions(v17ScoreMetrics)}
+            </div>
+
+            {/* WIN & PLAYER unchanged */}
+            <div className="space-y-1.5 pt-1">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="text-sm font-medium text-text-secondary">
+                  {tr ? "WIN ve PLAYER Modelleri" : "WIN & PLAYER Models"}
+                </h4>
+                <span className="inline-flex items-center gap-1.5 text-xs text-text-tertiary">
+                  <span className="h-1.5 w-1.5 rounded-full bg-text-muted" aria-hidden="true" />
+                  {tr ? "Mimari korundu, v17 ile yeniden üretildi" : "Unchanged architecture, refit under v17"}
+                </span>
+              </div>
+              {renderTransitions(v17StableMetrics)}
+            </div>
+          </li>
+
+          {/* Release v16 */}
+          <li className="relative space-y-3">
+            <span
+              className="absolute -left-6 -translate-x-1/2 top-1.5 h-2.5 w-2.5 rounded-full bg-border"
+              aria-hidden="true"
+            />
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border-light pb-2">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <h3 className="text-base font-semibold text-text-secondary">v16</h3>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-text-tertiary tabular-nums">
+                  <span>v15</span>
+                  <ArrowRight className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                  <span>v16</span>
+                </span>
+              </div>
+              <time dateTime="2026-12-16T12:51:34Z" className="text-sm font-medium tabular-nums text-text-secondary">
+                {v16Date}
+              </time>
+            </div>
+            <p className="text-sm leading-relaxed text-text-secondary">
               {tr
-                ? "Üç takım rotasyon özelliği (eksik rotasyon dakikası, rotasyon sürekliliği, aktif kadro kalitesi) artık eğitimde maçın kendi kutu skoru yerine canlıdaki \"önceki maçta oynayan oynar\" (carry-forward) varsayımıyla kuruluyor. Canlıda resmi sakatlık raporları bunun üzerine eklenmeye devam ediyor."
-                : "The three team rotation features (missing rotation minutes, rotation continuity, active lineup quality) now train on the live carry-forward default instead of each game's own box score. Official injury reports continue to override live serving on top of this."}
+                ? "PLAYER modelindeki üç takım rotasyon özelliği eğitimde maçın kendi kutu skoru yerine canlıdaki carry-forward (önceki maçta oynayan oynar) varsayımına geçirildi. WIN ve PLAYER eğitimleri varsayılan olarak manifest sezonlarına kilitlendi."
+                : "Switched PLAYER team rotation features in training from each game's box score to the live carry-forward default. Locked WIN and PLAYER trainers to manifest seasons by default."}
             </p>
-            {renderMetricList(playerMetrics)}
-          </div>
+            {renderTransitions(v16PlayerMetrics)}
+          </li>
 
-          {/* 2. WIN */}
-          <div className="space-y-1 border-t border-border-light pt-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h4 className="text-sm font-semibold text-text-primary">
-                {tr ? "Kazanma Olasılığı Modeli (WIN — 1X2)" : "Win Probability Model (WIN — 1X2)"}
-              </h4>
-              <span className="inline-flex items-center gap-1.5 text-xs text-text-tertiary">
-                <span className="h-1.5 w-1.5 rounded-full bg-text-muted" aria-hidden="true" />
-                {tr ? "Manifest ile yeniden eğitildi" : "Refit via manifest"}
-              </span>
+          {/* Release v15 */}
+          <li className="relative space-y-2">
+            <span
+              className="absolute -left-6 -translate-x-1/2 top-1.5 h-2.5 w-2.5 rounded-full bg-border"
+              aria-hidden="true"
+            />
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border-light pb-2">
+              <h3 className="text-base font-semibold text-text-secondary">v15</h3>
+              <time dateTime="2026-10-25" className="text-sm font-medium tabular-nums text-text-secondary">
+                {v15Date}
+              </time>
             </div>
-            <p className="text-xs leading-relaxed text-text-secondary">
+            <p className="text-sm leading-relaxed text-text-secondary">
               {tr
-                ? "11 özellikli kalibrasyonsuz lojistik regresyon mimarisi korundu; v15 üst verisindeki eksik manifest bilgisi retrain pipeline üzerinden yeniden eğitimle tamamlandı ve kilitli sezon (2026-27) koruması varsayılan yapıldı."
-                : "The 11-feature uncalibrated logistic regression architecture is unchanged; retraining through the manifest pipeline populated the missing v15 manifest metadata and enforced locked-season (2026-27) isolation by default."}
+                ? "PLAYER modellerinde PTS, REB ve AST için ortak L1 (medyan) amaç fonksiyonu devreye alındı. WIN (11 özellik, v12) ve SCORE fark modeli (11 özellik, v13) ayrıştırılmış kadro rotasyon özellikleriyle aynı sürüm altında toplandı."
+                : "Unified L1 (median) objectives adopted across PTS, REB, and AST in PLAYER. WIN (11 features, v12) and SCORE margin (11 features, v13) carried the decoupled roster rotation features under the same release."}
             </p>
-            {renderMetricList(winMetrics)}
-          </div>
-
-          {/* 3. SCORE */}
-          <div className="space-y-1 border-t border-border-light pt-4">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h4 className="text-sm font-semibold text-text-primary">
-                {tr ? "Skor ve Fark Modeli (SCORE)" : "Score & Margin Model (SCORE)"}
-              </h4>
-              <span className="inline-flex items-center gap-1.5 text-xs text-text-tertiary">
-                <span className="h-1.5 w-1.5 rounded-full bg-text-muted" aria-hidden="true" />
-                {tr ? "Manifest ile yeniden eğitildi" : "Refit via manifest"}
-              </span>
-            </div>
-            <p className="text-xs leading-relaxed text-text-secondary">
-              {tr
-                ? "Ridge tempo, hücum reytingi, 11 özellikli fark modeli, OOF artık düzeltmesi ve %80 conformal tahmin bantları v16 sürümüyle yeniden üretildi; mimari ve özellik seti değişmedi."
-                : "Ridge pace, offensive rating, 11-feature margin model, OOF residual corrections, and 80% conformal intervals were re-exported under v16 with the same architecture and feature set."}
-            </p>
-            {renderMetricList(scoreMetrics)}
-          </div>
-        </section>
-
-        {/* Previous release v15 */}
-        <section className="space-y-1.5 border-t border-border pt-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="text-sm font-semibold text-text-secondary">v15</h3>
-            <span className="text-xs tabular-nums text-text-tertiary">2026-10-25</span>
-          </div>
-          <p className="text-xs leading-relaxed text-text-secondary">
-            {tr
-              ? "PLAYER modellerinde PTS, REB ve AST için ortak L1 (medyan) amaç fonksiyonu devreye alındı. WIN (11 özellik, v12) ve SCORE fark modeli (11 özellik, v13) ayrıştırılmış kadro rotasyon özellikleriyle aynı sürüm altında toplandı."
-              : "Unified L1 (median) objectives adopted across PTS, REB, and AST in PLAYER. WIN (11 features, v12) and SCORE margin (11 features, v13) carried the decoupled roster rotation features under the same release."}
-          </p>
-        </section>
+          </li>
+        </ol>
       </div>
     </Modal>
   );

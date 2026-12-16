@@ -108,15 +108,17 @@ def evaluate_model_files(model_dir, season, segments=None, player_rotation_avail
                 
                 ridge_total_path = model_dir / "score_model_ridge_total.pkl"
                 ridge_margin_path = model_dir / "score_model_ridge_margin.pkl"
-                
-                if ridge_total_path.exists() and ridge_margin_path.exists():
+                X_ind = get_indicator_df(eval_df) if (ridge_total_path.exists() or ridge_margin_path.exists()) else None
+                if ridge_total_path.exists():
                     ridge_total = joblib.load(ridge_total_path)
-                    ridge_margin = joblib.load(ridge_margin_path)
-                    X_ind = get_indicator_df(eval_df)
-                    eval_df["PRED_TOTAL"] = eval_df["PRED_TOTAL_RAW"] - ridge_total.predict(X_ind)
-                    eval_df["PRED_MARGIN"] = eval_df["PRED_MARGIN"] - ridge_margin.predict(X_ind)
+                    rt_cols = list(getattr(ridge_total, "feature_names_in_", X_ind.columns))
+                    eval_df["PRED_TOTAL"] = eval_df["PRED_TOTAL_RAW"] - ridge_total.predict(X_ind[rt_cols])
                 else:
                     eval_df["PRED_TOTAL"] = eval_df["PRED_TOTAL_RAW"]
+                if ridge_margin_path.exists():
+                    ridge_margin = joblib.load(ridge_margin_path)
+                    rm_cols = list(getattr(ridge_margin, "feature_names_in_", X_ind.columns))
+                    eval_df["PRED_MARGIN"] = eval_df["PRED_MARGIN"] - ridge_margin.predict(X_ind[rm_cols])
                     
                 eval_df["PRED_HOME_PTS"] = (eval_df["PRED_TOTAL"] + eval_df["PRED_MARGIN"]) / 2.0
                 eval_df["PRED_AWAY_PTS"] = (eval_df["PRED_TOTAL"] - eval_df["PRED_MARGIN"]) / 2.0

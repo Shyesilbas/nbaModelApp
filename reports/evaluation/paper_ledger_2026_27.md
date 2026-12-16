@@ -3,13 +3,13 @@
 > Bu dosya `scripts/paper_ledger_report.py` tarafından üretilir; elle düzenlenmez.
 > Kilitli sezon: yalnızca prospektif izleme. Bu sonuçlar model seçimi veya ayar için kullanılmaz.
 
-**Rapor Tarihi:** 2026-12-16T13:06:18Z
-**Üretim Sürümü:** `v16`
+**Rapor Tarihi:** 2026-12-16T19:49:09Z
+**Üretim Sürümü:** `v17`
 **Defter:** 337 kayıt, 337 sonuçlanmış ve geçerli, 0 bekleyen, 0 geç (tip-off sonrası, sayılmaz). Son sonuçlanan maç: 2026-12-15
 
 ---
 
-## 1. Güncel Sürüm, Canlı Kayıtlar (`v16` / live)
+## 1. Güncel Sürüm, Canlı Kayıtlar (`v17` / live)
 
 Henüz sonuçlanmış canlı kayıt yok.
 
@@ -27,7 +27,7 @@ Henüz sonuçlanmış canlı kayıt yok.
 
 ---
 
-## 4. Gölge WIN Adayları (`v16` / live)
+## 4. Gölge WIN Adayları (`v17` / live)
 
 Henüz gölge olasılığı taşıyan sonuçlanmış kayıt yok (alan 2026-11-16 sonrasındaki kayıtlara yazılır).
 
@@ -35,7 +35,7 @@ Karar kuralı (kayıt başlamadan sabitlendi, `reports/backtests/2026-11-16_win_
 
 ---
 
-## 5. Oyuncu Projeksiyonları (`v16` / live)
+## 5. Oyuncu Projeksiyonları (`v17` / live)
 
 Henüz oyuncu projeksiyonu taşıyan sonuçlanmış kayıt yok (alan 2026-11-16 sonrasındaki kayıtlara yazılır).
 

@@ -2,8 +2,8 @@
 
 > Bu dosya `scripts/walk_forward_benchmark.py` tarafından üretilir; elle düzenlenmez.
 
-**Rapor Tarihi:** 2026-12-16T12:54:13Z  
-**Ölçülen Üretim Yapılandırması:** WIN `v16` (eğitim 2026-12-16), SCORE `v16` (eğitim 2026-12-16), PLAYER `v16` (eğitim 2026-12-16); git `0668bff`  
+**Rapor Tarihi:** 2026-12-16T19:50:55Z  
+**Ölçülen Üretim Yapılandırması:** WIN `v17` (eğitim 2026-12-16), SCORE `v17` (eğitim 2026-12-16), PLAYER `v17` (eğitim 2026-12-16); git `c5ec84d`  
 **Yöntem:** Kesintisiz Genişleyen Zaman Pencereleri (Expanding Window). Her sezon yalnızca önceki tamamlanmış sezonlarla eğitilen modellerle test edilmiştir; geleceğe dönük hiçbir bilgi sızıntısı (leakage) bulunmamaktadır.  
 **Toplam Görülmemiş Test Maçı:** 6276 maç (5 ayrı NBA sezonu)
 
@@ -22,9 +22,9 @@
 ### Takım Skoru (SCORE Model) vs. Son 10 Maç Sayıları Baseline
 | Metrik | Model (Çok Sezonlu) | Son 10 Maç Taban Çizgisi | Fark / Kazanım |
 |---|---:|---:|---:|
-| **Toplam Skor MAE** | **14.87 sayı** | 14.95 sayı | **-0.08 sayı** |
-| **Sayı Farkı (Margin) MAE** | **10.85 sayı** | 11.41 sayı | **-0.57 sayı** |
-| **Conformal %80 Kapsama (toplam / margin)** | **%79.3 / %79.8** | - | hedef %80 |
+| **Toplam Skor MAE** | **14.84 sayı** | 14.95 sayı | **-0.11 sayı** |
+| **Sayı Farkı (Margin) MAE** | **10.81 sayı** | 11.41 sayı | **-0.60 sayı** |
+| **Conformal %80 Kapsama (toplam / margin)** | **%79.7 / %79.9** | - | hedef %80 |
 
 ### Oyuncu Tahminleri (PLAYER Model) vs. EMA-10 Ortalaması
 | Hedef İstatistik | LightGBM Modeli MAE | EMA-10 Taban Çizgisi | MAE İyileşmesi | Toplam Test Satırı |
@@ -39,11 +39,11 @@
 
 | Sezon | Test Maçı | WIN Brier (Üretim / Elo) | WIN AUC (Üretim / Elo) | SCORE Total MAE (Mod / Base) | SCORE Margin MAE (Mod / Base) | Conformal 80% | PTS MAE (Mod / Base) | REB MAE (Mod / Base) | AST MAE (Mod / Base) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| **2021-22** | 1256 | 0.2136 / 0.2206 | 0.7126 / 0.6919 | 14.69 / 14.62 | 11.10 / 11.56 | %80.3 | 4.55 / 4.63 | 1.91 / 1.94 | 1.27 / 1.30 |
-| **2022-23** | 1248 | 0.2242 / 0.2290 | 0.6678 / 0.6443 | 14.80 / 14.97 | 10.17 / 10.57 | %77.9 | 4.59 / 4.69 | 1.89 / 1.94 | 1.27 / 1.31 |
-| **2023-24** | 1259 | 0.2057 / 0.2114 | 0.7352 / 0.7169 | 14.69 / 14.78 | 10.96 / 11.58 | %81.3 | 4.46 / 4.57 | 1.86 / 1.90 | 1.30 / 1.35 |
-| **2024-25** | 1256 | 0.2028 / 0.2118 | 0.7440 / 0.7187 | 14.89 / 15.02 | 10.80 / 11.50 | %78.5 | 4.55 / 4.66 | 1.89 / 1.94 | 1.30 / 1.35 |
-| **2025-26** | 1257 | 0.2008 / 0.2058 | 0.7489 / 0.7362 | 15.29 / 15.38 | 11.21 / 11.86 | %78.4 | 4.51 / 4.61 | 1.87 / 1.92 | 1.30 / 1.35 |
+| **2021-22** | 1256 | 0.2136 / 0.2206 | 0.7126 / 0.6919 | 14.58 / 14.62 | 10.98 / 11.56 | %82.3 | 4.55 / 4.63 | 1.91 / 1.94 | 1.27 / 1.30 |
+| **2022-23** | 1248 | 0.2242 / 0.2290 | 0.6678 / 0.6443 | 14.80 / 14.97 | 10.10 / 10.57 | %77.6 | 4.59 / 4.69 | 1.89 / 1.94 | 1.27 / 1.31 |
+| **2023-24** | 1259 | 0.2057 / 0.2114 | 0.7352 / 0.7169 | 14.67 / 14.78 | 10.98 / 11.58 | %81.4 | 4.46 / 4.57 | 1.86 / 1.90 | 1.30 / 1.35 |
+| **2024-25** | 1256 | 0.2028 / 0.2118 | 0.7440 / 0.7187 | 14.89 / 15.02 | 10.82 / 11.50 | %78.6 | 4.55 / 4.66 | 1.89 / 1.94 | 1.30 / 1.35 |
+| **2025-26** | 1257 | 0.2008 / 0.2058 | 0.7489 / 0.7362 | 15.28 / 15.38 | 11.18 / 11.86 | %78.5 | 4.51 / 4.61 | 1.87 / 1.92 | 1.30 / 1.35 |
 
 ---
 
@@ -56,17 +56,17 @@ Fark = model kaybı - baseline kaybı (negatif = model daha iyi). %95 aralık, a
 | WIN Brier vs saf Elo | -0.0063 | [-0.0082, -0.0042] | %100.0 | model daha iyi (CI sıfırın altında) | 5/5 |
 | WIN Brier vs saf Elo (canlı kadro varsayımı) | -0.0026 | [-0.0045, -0.0006] | %99.5 | model daha iyi (CI sıfırın altında) | - |
 | WIN ROC-AUC, model eksi saf Elo (pozitif = model daha iyi) | +0.0195 | [+0.0128, +0.0259] | %100.0 | model daha iyi (CI sıfırın üstünde) | 5/5 |
-| SCORE toplam MAE vs son-10 | -0.081 | [-0.157, +0.001] | %97.5 | fark anlamlı değil (CI sıfırı kapsıyor) | 4/5 |
-| SCORE margin MAE vs son-10 | -0.567 | [-0.674, -0.452] | %100.0 | model daha iyi (CI sıfırın altında) | 5/5 |
+| SCORE toplam MAE vs son-10 | -0.110 | [-0.183, -0.032] | %99.9 | model daha iyi (CI sıfırın altında) | 5/5 |
+| SCORE margin MAE vs son-10 | -0.603 | [-0.705, -0.498] | %100.0 | model daha iyi (CI sıfırın altında) | 5/5 |
 | PLAYER PTS MAE vs EMA-10 | -0.100 | [-0.109, -0.093] | %100.0 | model daha iyi (CI sıfırın altında) | 5/5 |
 | PLAYER REB MAE vs EMA-10 | -0.042 | [-0.045, -0.039] | %100.0 | model daha iyi (CI sıfırın altında) | 5/5 |
 | PLAYER AST MAE vs EMA-10 | -0.042 | [-0.045, -0.040] | %100.0 | model daha iyi (CI sıfırın altında) | 5/5 |
 
-Conformal %80 toplam kapsaması sezonlar arasında %77.9 - %81.3 aralığında. Yarıçaplar her fold'da yalnızca o fold'un eğitim sezonlarının temporal OOF artıklarından hesaplanır (test sezonu hiçbir aşamada görülmez); sezon başına yarıçaplar JSON raporunda `conformal_80_radius` altındadır.
+Conformal %80 toplam kapsaması sezonlar arasında %77.6 - %82.3 aralığında. Yarıçaplar her fold'da yalnızca o fold'un eğitim sezonlarının temporal OOF artıklarından hesaplanır (test sezonu hiçbir aşamada görülmez); sezon başına yarıçaplar JSON raporunda `conformal_80_radius` altındadır.
 
-Playoff maçlarında (toplam 452) margin kapsaması: tek yarıçapla %74.3, playoff'a özel yarıçapla (üretimde sunulan) %77.9. Playoff margin hataları daha büyük olduğu için normal sezon yarıçapı bu maçları hedefin altında kapsıyordu.
+Playoff maçlarında (toplam 452) margin kapsaması: tek yarıçapla %73.9, playoff'a özel yarıçapla (üretimde sunulan) %78.3. Playoff margin hataları daha büyük olduğu için normal sezon yarıçapı bu maçları hedefin altında kapsıyordu.
 
-Not: SCORE modeli üretim hattıyla ölçülür: dört ridge modeli, ardından eğitim sezonlarının OOF artıklarından öğrenilen bağlam düzeltmesi (`ridge_total`, `ridge_margin`). Düzeltmesiz ham model: toplam MAE 14.90, margin MAE 10.81.
+Not: SCORE modeli üretim hattıyla ölçülür: dört ridge modeli, ardından eğitim sezonlarının OOF artıklarından öğrenilen playoff toplam düzeltmesi (`ridge_total`; margin artık düzeltmesi `v17`'de kaldırıldı). Düzeltmesiz ham model: toplam MAE 14.90, margin MAE 10.81.
 
 ---
 
@@ -86,11 +86,11 @@ Canlı varsayımla üretim modeli vs saf Elo: fark -0.0026, %95 CI [-0.0045, -0.
 
 ### PLAYER Rotasyon Bilgisi Denetimi (look-ahead)
 
-PLAYER modelinin üç takım özelliği (`MISSING_ROT_MINS`, `ROT_CONTINUITY`, `ACTIVE_WT_GS`) de eğitimde maçın kendi box score'undan gelir. Aşağıda aynı walk-forward, bu üç özellik canlı varsayımla (önceki maçta oynayan oynar) yeniden kurularak tekrarlanır. Satırlar yine yalnızca maçta oynayan oyunculardır; dakika tahmini ve sakatlık raporu bu denetimin dışındadır (onları kilitli sezon defteri ölçer).
+PLAYER modelinin üç takım özelliği (`MISSING_ROT_MINS`, `ROT_CONTINUITY`, `ACTIVE_WT_GS`) canlıda sakatlık raporu ve "önceki maçta oynayan oynar" (`carry_forward`) varsayımıyla kurulur; `v16` ile birlikte eğitimde de aynı `carry_forward` modu kullanılır. Aşağıda üretim modeli, canlı varsayımla yeniden eğitim, rotasyon özelliksiz model ve EMA-10 karşılaştırılır. Satırlar yalnızca maçta oynayan oyunculardır; dakika tahmini ve sakatlık raporu bu denetimin dışındadır (onları kilitli sezon defteri ölçer).
 
 | Varyant | PTS MAE | REB MAE | AST MAE |
 |---|---:|---:|---:|
-| Üretim: maç kaydındaki gerçek kadro (eğitim ve test) | 4.531 | 1.885 | 1.289 |
+| Üretim yapılandırması (`rotation_availability` sözleşmesine göre) | 4.531 | 1.885 | 1.289 |
 | Üretim modeli, test sezonunda canlı varsayımla | 4.531 | 1.885 | 1.289 |
 | Canlı varsayımla yeniden eğitilmiş ve test edilmiş | 4.531 | 1.885 | 1.289 |
 | Rotasyon özellikleri (3 adet) olmadan | 4.537 | 1.886 | 1.290 |

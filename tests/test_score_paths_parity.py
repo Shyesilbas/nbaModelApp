@@ -135,6 +135,27 @@ def test_missing_model_feature_policy(artifacts, monkeypatch):
     assert np.isfinite(out["predicted_total"])  # ScorePredictor keeps its zero-fill policy
 
 
+def test_playoff_only_total_without_margin_residual_parity(artifacts, monkeypatch):
+    """v17 layout: ridge_total uses only is_playoff, and ridge_margin is absent."""
+    paths, models = artifacts
+    paths["ridge_margin"].unlink()
+    rng = np.random.default_rng(7)
+    po = pd.DataFrame({"is_playoff": rng.integers(0, 2, 300).astype(float)})
+    rt_po = Ridge(alpha=1.0).fit(po, -1.5 + 6.5 * po["is_playoff"] + rng.normal(0, 0.5, 300))
+    joblib.dump(rt_po, paths["ridge_total"])
+
+    f, fa = _features(playoff=1, home_b2b=1, rest=1.0, opp_rest=3.0)
+    sp = score_predictor.ScorePredictor()
+    assert sp.ridge_total_model is not None and sp.ridge_margin_model is None
+    out = sp.predict("AAA", "BBB", "2026-04-25", features=f, away_features=fa)
+    api = _api(monkeypatch, f, fa)
+
+    raw_margin = models["margin"].predict(pd.DataFrame([[f[c] for c in MARGIN]], columns=MARGIN))[0]
+    assert abs(out["predicted_margin"] - raw_margin) < 1e-9
+    assert api.predicted_margin == round(raw_margin, 1)
+    assert api.predicted_total_points == round(out["predicted_total"], 1)
+
+
 def test_missing_indicator_inputs_default_the_same_way(artifacts, monkeypatch):
     f, fa = _features(playoff=1, home_b2b=1, rest=3.0, opp_rest=1.0)
     for k in ("IS_PLAYOFF", "IS_B2B", "OPP_IS_B2B", "DAYS_REST", "OPP_DAYS_REST"):

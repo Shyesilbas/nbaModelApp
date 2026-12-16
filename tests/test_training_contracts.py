@@ -50,3 +50,18 @@ def test_player_trainer_rotation_availability_contract():
 
     with pytest.raises(ValueError, match="rotation_availability"):
         PlayerModelTrainer(rotation_availability="invalid_mode")
+
+
+def test_score_trainer_defaults_to_manifest_seasons(tmp_path, monkeypatch):
+    from src.training import score_trainer
+
+    data = tmp_path / "data" / "training"
+    data.mkdir(parents=True)
+    for token in ("2024_25", "2025_26", "2026_27"):
+        (data / f"team_model_ready_{token}.csv").write_text("GAME_DATE,PACE\n2025-01-01,100\n")
+    manifest = SimpleNamespace(team_dataset_files=[data / "team_model_ready_2024_25.csv"], validation_season="2025-26")
+    monkeypatch.setattr(score_trainer, "load_training_manifest", lambda **_: manifest)
+    trainer = score_trainer.ScoreModelTrainer(output_dir=tmp_path / "out")
+    trainer.root = tmp_path
+    names = [p.name for p in trainer.resolve_dataset_files()]
+    assert names == ["team_model_ready_2024_25.csv", "team_model_ready_2025_26.csv"]

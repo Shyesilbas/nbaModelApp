@@ -111,8 +111,12 @@ def predict_score(seasons, test_season, model_dir: Path) -> pd.DataFrame:
 
     from src.evaluation.generate_report import get_indicator_df
     ind = get_indicator_df(home)
-    total = total - load("ridge_total").predict(ind)
-    margin = margin - load("ridge_margin").predict(ind)
+    if (model_dir / "score_model_ridge_total.pkl").exists():
+        rt = load("ridge_total")
+        total = total - rt.predict(ind[list(getattr(rt, "feature_names_in_", ind.columns))])
+    if (model_dir / "score_model_ridge_margin.pkl").exists():
+        rm = load("ridge_margin")
+        margin = margin - rm.predict(ind[list(getattr(rm, "feature_names_in_", ind.columns))])
 
     pts = real_scores([test_season]).set_index(["GAME_ID", "TEAM_ABBREVIATION"])
     home_pts = pts.loc[list(zip(games, home["TEAM_ABBREVIATION"])), "PTS"].to_numpy()

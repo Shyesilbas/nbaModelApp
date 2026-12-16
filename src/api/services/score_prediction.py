@@ -90,7 +90,7 @@ def predict_score(
     pred_total = (pred_pace * pred_home_rtg / 100.0) + (pred_pace * pred_away_rtg / 100.0)
     pred_margin = float(svc.score_loader.margin_model.predict(X_margin)[0])
 
-    if svc.score_loader.ridge_total_model is not None and svc.score_loader.ridge_margin_model is not None:
+    if svc.score_loader.ridge_total_model is not None or svc.score_loader.ridge_margin_model is not None:
         X_ind = pd.DataFrame([[
             float(features.get("IS_PLAYOFF", 0) == 1),
             float(features.get("IS_B2B", 0) == 1),
@@ -99,8 +99,12 @@ def predict_score(
             float(features.get("OPP_DAYS_REST", 0) > features.get("DAYS_REST", 0)),
         ]], columns=["is_playoff", "home_b2b", "away_b2b", "home_rest_advantage", "away_rest_advantage"])
 
-        pred_total -= float(svc.score_loader.ridge_total_model.predict(X_ind)[0])
-        pred_margin -= float(svc.score_loader.ridge_margin_model.predict(X_ind)[0])
+        if svc.score_loader.ridge_total_model is not None:
+            rt_cols = list(getattr(svc.score_loader.ridge_total_model, "feature_names_in_", X_ind.columns))
+            pred_total -= float(svc.score_loader.ridge_total_model.predict(X_ind[rt_cols])[0])
+        if svc.score_loader.ridge_margin_model is not None:
+            rm_cols = list(getattr(svc.score_loader.ridge_margin_model, "feature_names_in_", X_ind.columns))
+            pred_margin -= float(svc.score_loader.ridge_margin_model.predict(X_ind[rm_cols])[0])
 
     confidence_warning = None
     try:

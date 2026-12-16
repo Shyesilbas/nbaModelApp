@@ -145,12 +145,8 @@ class ScoreModelLoader:
         with open(metadata_path, "r") as f:
             self.metadata = json.load(f)
 
-        if ridge_total_path.exists() and ridge_margin_path.exists():
-            self.ridge_total_model = joblib.load(ridge_total_path)
-            self.ridge_margin_model = joblib.load(ridge_margin_path)
-        else:
-            self.ridge_total_model = None
-            self.ridge_margin_model = None
+        self.ridge_total_model = joblib.load(ridge_total_path) if ridge_total_path.exists() else None
+        self.ridge_margin_model = joblib.load(ridge_margin_path) if ridge_margin_path.exists() else None
 
     def get_version(self) -> Optional[str]:
         if self.metadata:

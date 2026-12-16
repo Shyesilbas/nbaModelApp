@@ -22,10 +22,10 @@ Load the matching skill before modifying code.
 | Frontend UI component, view, chart, table or style | `restrained-ui-design-standard` |
 | Frontend module, tab view, data loader, URL route or form | `frontend-modular-architecture` |
 
-## Active Production Models (`v16`)
-Release `v16` (`config/production_artifacts.yaml`; every `*_metadata.json` carries the same version):
+## Active Production Models (`v17`)
+Release `v17` (`config/production_artifacts.yaml`; every `*_metadata.json` carries the same version):
 - `win_model.pkl` (11 features, uncalibrated Logistic Regression: Elo diff, rest, B2B, clean net rating, `ABS_DIFF`, `MISSING_ROT_MINS_DIFF`, `ROT_CONTINUITY_DIFF`, `ACTIVE_WT_GS_DIFF`).
-- `score_model_*.pkl` (Ridge pace on 2 features, home/away offensive rating on 4 features each, 11-feature margin model, and temporal OOF residual corrections; actual-point targets).
+- `score_model_*.pkl` (Ridge pace on 2 features, home/away offensive rating on 4 features each, 11-feature margin model with no margin residual correction, and playoff-only OOF total residual correction; actual-point targets).
 - `player_model_*.pkl` (24 features, LightGBM with unified L1 median objectives across PTS, REB, AST; position flags, opponent allowances, carry-forward team rotation context).
 
 ## Invariants
