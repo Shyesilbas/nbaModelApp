@@ -9,7 +9,7 @@ from src.core.data_paths import get_data_paths
 
 from src.features.continuous_elo import ContinuousEloEngine
 
-def compute_team_features(seasons):
+def compute_team_features(seasons, rotation_availability="actual"):
     team_dfs = []
     for s in seasons:
         dp = get_data_paths(s)
@@ -48,20 +48,31 @@ def compute_team_features(seasons):
     df_team["TEAM_ELO"] = df_elo_team["PRE_GAME_ELO"]
     df_team["OPP_ELO"] = df_elo_team["OPP_PRE_GAME_ELO"]
     
-    # Merge pre-game rotation absence & continuity features from team_model_ready datasets
-    from src.core.data_paths import team_training_csv
-    team_model_frames = []
-    for s in seasons:
-        f = team_training_csv(s)
-        if f.exists():
-            tf = pd.read_csv(f)
-            if not tf.empty and "MISSING_ROT_MINS" in tf.columns:
-                tf["GAME_ID"] = tf["GAME_ID"].astype(str).str.split(".").str[0].str.zfill(10)
-                keep_c = ["GAME_ID", "TEAM_ABBREVIATION"] + [c for c in ["MISSING_ROT_MINS", "ROT_CONTINUITY", "ACTIVE_WT_GS"] if c in tf.columns]
-                team_model_frames.append(tf[keep_c])
-    if team_model_frames:
-        all_rot = pd.concat(team_model_frames, ignore_index=True).drop_duplicates(subset=["GAME_ID", "TEAM_ABBREVIATION"])
+    # Merge pre-game rotation absence & continuity features.
+    # "actual" reads the team_model_ready columns; "carry_forward" builds them directly from raw
+    # player box scores under the live default (whoever played the team's previous game plays tonight).
+    if rotation_availability == "carry_forward":
+        from src.features.roster_absence import PLAYER_ROTATION_COLUMNS, build_absence_deltas, load_raw_player_games
+
+        raw_logs = load_raw_player_games(seasons)
+        all_rot = build_absence_deltas(raw_logs, availability="carry_forward")[
+            ["GAME_ID", "TEAM_ABBREVIATION", *PLAYER_ROTATION_COLUMNS]
+        ].drop_duplicates(subset=["GAME_ID", "TEAM_ABBREVIATION"])
         df_team = df_team.merge(all_rot, on=["GAME_ID", "TEAM_ABBREVIATION"], how="left")
+    else:
+        from src.core.data_paths import team_training_csv
+        team_model_frames = []
+        for s in seasons:
+            f = team_training_csv(s)
+            if f.exists():
+                tf = pd.read_csv(f)
+                if not tf.empty and "MISSING_ROT_MINS" in tf.columns:
+                    tf["GAME_ID"] = tf["GAME_ID"].astype(str).str.split(".").str[0].str.zfill(10)
+                    keep_c = ["GAME_ID", "TEAM_ABBREVIATION"] + [c for c in ["MISSING_ROT_MINS", "ROT_CONTINUITY", "ACTIVE_WT_GS"] if c in tf.columns]
+                    team_model_frames.append(tf[keep_c])
+        if team_model_frames:
+            all_rot = pd.concat(team_model_frames, ignore_index=True).drop_duplicates(subset=["GAME_ID", "TEAM_ABBREVIATION"])
+            df_team = df_team.merge(all_rot, on=["GAME_ID", "TEAM_ABBREVIATION"], how="left")
 
     cols_to_keep = ["GAME_ID", "TEAM_ABBREVIATION", "TEAM_PACE", "GAME_DATE", "TEAM_ELO", "OPP_ELO"]
     for extra in ("MISSING_ROT_MINS", "ROT_CONTINUITY", "ACTIVE_WT_GS"):
@@ -159,13 +170,13 @@ def allowance_column_names(stat_cols) -> dict:
     return {col: f"OPP_{col.split('_')[1]}_{col.split('_')[0]}_ALLOWED_LAST_{ALLOWANCE_WINDOW}" for col in stat_cols}
 
 
-def build_player_dataset_v4(seasons=None, output_path=None, custom_metadata_df=None):
+def build_player_dataset_v4(seasons=None, output_path=None, custom_metadata_df=None, rotation_availability="actual"):
     if seasons is None:
         seasons = ["2020-21", "2021-22", "2022-23", "2023-24", "2024-25", "2025-26"]
         
     root_dir = Path(__file__).resolve().parents[2]
     
-    df_team_feats, opp_pace = compute_team_features(seasons)
+    df_team_feats, opp_pace = compute_team_features(seasons, rotation_availability=rotation_availability)
     
     df_player = load_player_features(seasons)
     

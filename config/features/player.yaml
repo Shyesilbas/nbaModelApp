@@ -1,4 +1,9 @@
 schema_version: player
+# Live-like team rotation availability: build MISSING_ROT_MINS, ROT_CONTINUITY and ACTIVE_WT_GS
+# from the team's previous game (carry-forward) instead of the game's own box score, matching
+# the live serving default. 5-season live-like walk-forward (2021-22..2025-26, 140k rows):
+# PTS 4.559 -> 4.531 (-0.028), REB 1.892 -> 1.885 (-0.007), AST 1.295 -> 1.289 (-0.005).
+rotation_availability: carry_forward
 targets:
   TARGET_PTS: pts
   TARGET_REB: reb
@@ -33,7 +38,7 @@ features:
   - OPP_POS_PTS_ALLOWED_LAST_10
   - OPP_POS_REB_ALLOWED_LAST_10
   - OPP_POS_AST_ALLOWED_LAST_10
-  # Team rotation absence & chemistry (cuts PTS MAE from 4.537 to 4.461, REB to 1.884, AST to 1.306)
+  # Team rotation absence & chemistry (built with carry_forward since v16 to match live serving)
   - MISSING_ROT_MINS
   - ROT_CONTINUITY
   - ACTIVE_WT_GS

@@ -102,7 +102,7 @@ export function MatchupTacticalHub({
       ? `Kazanma olasılığında en yüksek ağırlığı "${topDriver.info.title}" faktörü taşıyor.`
       : `The largest driver in the win probability model is "${topDriver.info.title}".`
     : tr
-      ? `Kazanma olasılığı ve skor modelleri birbirinden bağımsız özellik setleriyle çalışır.`
+      ? `Kazanma olasılığı ve skor modelleri ayrı tahminciler olarak çalışır.`
       : `Win probability and score models operate as separate estimators.`;
 
   const pillarIcons = [TrendingUp, Activity, Shield] as const;

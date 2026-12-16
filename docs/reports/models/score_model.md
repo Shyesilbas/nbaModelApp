@@ -8,15 +8,15 @@
 > - `models/production/score_model_ridge_total.pkl` (Ridge total points residual correction)
 > - `models/production/score_model_ridge_margin.pkl` (Ridge margin residual correction)
 > **Metadata:** `models/production/score_metadata.json`  
-> **Status:** ACTIVE (Production Release `v15`; margin feature set promoted in `v13`, refit in `v15`. Sections 1 and 3 below are the `v13` promotion record; the generated block above has the current figures.)  
+> **Status:** ACTIVE (Production Release `v16`; margin feature set promoted in `v13`, refit in `v16`. Sections 1 and 3 below are the `v13` promotion record; the generated block above has the current figures.)  
 > **Algorithm:** Ridge regression on Pace, Offensive Ratings, and Margin with Conformal Prediction  
 > **Targets:** Realized match points (`PTS` actual total, `MARGIN` actual home-away difference)
 
 
 <!-- BEGIN GENERATED: walk-forward (scripts/walk_forward_benchmark.py; do not edit) -->
-## Güncel Walk-Forward Sonuçları (`v15`)
+## Güncel Walk-Forward Sonuçları (`v16`)
 
-Kaynak: `reports/evaluation/multi_season_walk_forward_backtest.json` (üretim: 2026-12-16T11:48:09Z, commit `8abcb89`). 5 genişleyen pencere sezonu, 6,276 görülmemiş maç.
+Kaynak: `reports/evaluation/multi_season_walk_forward_backtest.json` (üretim: 2026-12-16T12:54:13Z, commit `0668bff`). 5 genişleyen pencere sezonu, 6,276 görülmemiş maç.
 
 | Sezon | Maç | Toplam MAE | Son-10 Toplam MAE | Fark MAE | Son-10 Fark MAE | %80 Kapsama (toplam / fark) |
 |---|---:|---:|---:|---:|---:|---:|

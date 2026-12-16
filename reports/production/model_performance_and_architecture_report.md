@@ -52,7 +52,7 @@ In player prediction modeling, using the actual minutes played in the game being
 - Game-level models (WIN, SCORE) use no player projections: aggregated player projections were trained on overlapping outcomes and are excluded until date-safe out-of-fold versions exist.
 
 ### 2.4 Known Look-Ahead: Roster Availability in Training
-Four game-level features (`ABS_DIFF`, `MISSING_ROT_MINS_DIFF`, `ROT_CONTINUITY_DIFF`, `ACTIVE_WT_GS_DIFF`) describe who is missing from the rotation. In training and in the backtest they are derived from each game's own box score (who actually played), whereas live serving only has the injury report and the default "whoever played the previous game plays tonight". The injury report is matched to players by team and accent-folded name, and a player who just joined a team is excluded from its rotation in training and live alike. The walk-forward benchmark quantifies the gap: replacing the box-score availability with the live default shrinks the WIN Brier gain over Elo from about 0.006 to about 0.003 (section 4 of the generated report). Treat the backtest numbers as an upper bound for this feature group.
+Four game-level features (`ABS_DIFF`, `MISSING_ROT_MINS_DIFF`, `ROT_CONTINUITY_DIFF`, `ACTIVE_WT_GS_DIFF`) describe who is missing from the rotation. In training and in the backtest they are derived from each game's own box score (who actually played), whereas live serving only has the injury report and the default "whoever played the previous game plays tonight". The injury report is matched to players by team and accent-folded name, and a player who just joined a team is excluded from its rotation in training and live alike. The walk-forward benchmark quantifies the gap: replacing the box-score availability with the live default shrinks the WIN Brier gain over Elo from about 0.006 to about 0.003 (section 4 of the generated report). Treat the backtest numbers as an upper bound for this feature group. The PLAYER model's three team rotation features (`MISSING_ROT_MINS`, `ROT_CONTINUITY`, `ACTIVE_WT_GS`) have the same gap, and there it costs more than it brings: served under the live default, the production PLAYER model is worse than one trained without them, and retraining on live-default rotation features is best (PTS MAE -0.028; `docs/reports/models/player_props_model.md`).
 ---
 
 ## 3. Feature Engineering Design
@@ -105,11 +105,10 @@ All three models are retrained by `scripts/retrain_pipeline.py`. Each run fits a
 - **Intervals**: conformal offsets from out-of-fold residuals against actual points (80%: total +/-24.0, margin +/-17.1 in the shipped release; the backtest learns radii per fold from that fold's training seasons only). Playoff games use a separate margin radius (+/-19.6, from 359 playoff residuals) because playoff margin errors are larger: walk-forward coverage of playoff margins is 77.9% with it and 74.3% with the regular radius (452 playoff games; the 2021-22 fold had too few earlier playoff games to learn one).
 
 ### 4.3 Player Performance Model
-- **Artifacts**: `player_model_{pts,reb,ast}.pkl`, `player_features.pkl`; contract `config/features/player.yaml` (explicit feature list).
-- **Structure**: one LightGBM regressor per target, L1 (median) objective for PTS, REB and AST since `v15` (all scored on MAE).
-- **Features (24)**: last-5 and EMA-10 per stat, per-minute production, minutes (last 3, EMA-10, trend), usage EMA-10, rest, home, playoff, position flags (`IS_GUARD`, `IS_BIG`), the opponent's last-10 allowance to the player's position group (`OPP_POS_{PTS,REB,AST}_ALLOWED_LAST_10`, built by `add_player_matchup_features` for training and inference alike) and team rotation context (`MISSING_ROT_MINS`, `ROT_CONTINUITY`, `ACTIVE_WT_GS`, added in `v14`).
-- **Positions** come from `data/reference/player_metadata.csv`; the primary (first listed) official position decides (F-G -> WING).
-- **No residual correction**: the former Ridge layer raised PTS MAE in every walk-forward season and was retired.
+- **Artifacts**: `player_model_{pts,reb,ast}.pkl`, `player_features.pkl`; contract `config/features/player.yaml` (explicit 24-feature list, `rotation_availability: carry_forward` in `v16`).
+- **Structure**: one LightGBM regressor per target, L1 (median) objective since `v15`, carry-forward team rotation context since `v16`; no residual correction (the former Ridge layer raised PTS MAE and was retired).
+- **Serving**: early-season blend with last season's averages, role minutes and usage redistribution, then reconciliation down to the SCORE team score.
+- Workflow, serving chain, feature table, limits and decision history: `docs/reports/models/player_props_model.md` (the one home for the PLAYER model).
 
 ---
 

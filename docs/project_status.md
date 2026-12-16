@@ -4,11 +4,11 @@ This file tracks the overall status of the project, active releases, and product
 
 ## Current Release & Phase
 
-**Release: v15** (Active production artifacts: WIN `v15`, SCORE `v15`, PLAYER `v15`; `config/production_artifacts.yaml`). Current walk-forward numbers are in the generated block below; the figures in this list are the ones measured when each change was promoted.
-- WIN: the roster absence signal split into missing rotation minutes (`MISSING_ROT_MINS_DIFF`), lineup continuity (`ROT_CONTINUITY_DIFF`) and active lineup quality (`ACTIVE_WT_GS_DIFF`) in `v12`; promoted on 5-season walk-forward log-loss `0.6065` vs `0.6088` (paired bootstrap, model better in 96.7% of resamples).
+**Release: v16** (Active production artifacts: WIN `v16`, SCORE `v16`, PLAYER `v16`; `config/production_artifacts.yaml`). Current walk-forward numbers are in the generated block below; the figures in this list are the ones measured when each change was promoted.
+- WIN: the roster absence signal split into missing rotation minutes (`MISSING_ROT_MINS_DIFF`), lineup continuity (`ROT_CONTINUITY_DIFF`) and active lineup quality (`ACTIVE_WT_GS_DIFF`) in `v12`; promoted on 5-season walk-forward log-loss `0.6065` vs `0.6088` (paired bootstrap, model better in 96.7% of resamples). Re-trained cleanly via manifest in `v16`.
 - SCORE: the same rotation features added to the margin model in `v13` (promotion run: margin MAE `10.809` vs `10.832`, 4 of 5 seasons better). The production pipeline with the OOF residual correction scores `10.85` in the benchmark below (raw ridge `10.81`).
-- PLAYER: unified L1 median objectives in `v15` (promotion run: PTS `4.460`, REB `1.864`, AST `1.279`, 5 of 5 seasons better than `v14`).
-- Offline training and live serving call the same feature builders. The four roster availability features are the exception in their inputs: training uses each game's own box score, live serving the injury report plus "whoever played the previous game plays" (measured below).
+- PLAYER: unified L1 median objectives (`v15`) + live-like carry-forward team rotation availability (`rotation_availability: carry_forward` in `v16`, cutting live-like 5-season walk-forward MAE from `4.559` to `4.531` PTS, `1.892` to `1.885` REB, and `1.295` to `1.289` AST across 140,378 rows).
+- Offline training and live serving call the same feature builders. For PLAYER, `v16` builds the three team rotation features with carry-forward in training to match the live serving default. For WIN and SCORE, training still uses each game's own box score while live serving uses the injury report plus carry-forward (measured below).
 
 ---
 
@@ -16,9 +16,9 @@ This file tracks the overall status of the project, active releases, and product
 
 | Model | Artifact | Status | Release | Architecture & Features |
 |---|---|:---:|:---:|---|
-| **WIN** | `models/production/win_model.pkl` | **ACTIVE** | **v15** | Uncalibrated Logistic Regression, 11 features (Elo diff, home, clean net rtg diff, win-rate diff, rest diff, B2B flags, `ABS_DIFF`, `MISSING_ROT_MINS_DIFF`, `ROT_CONTINUITY_DIFF`, `ACTIVE_WT_GS_DIFF`) |
-| **SCORE** | `models/production/score_model_*.pkl` | **ACTIVE** | **v15** | Ridge pace (2 feats), Off-Rtg (4 feats each), Ridge margin on 11 features (WIN inputs + rotation continuity), Ridge residual corrections; actual-point targets |
-| **PLAYER** | `models/production/player_model_*.pkl` | **ACTIVE** | **v15** | LightGBM per target with unified L1 median objectives, 24 explicit features (16 form/role + 5 opponent allowances + 3 team rotation context features) |
+| **WIN** | `models/production/win_model.pkl` | **ACTIVE** | **v16** | Uncalibrated Logistic Regression, 11 features (Elo diff, home, clean net rtg diff, win-rate diff, rest diff, B2B flags, `ABS_DIFF`, `MISSING_ROT_MINS_DIFF`, `ROT_CONTINUITY_DIFF`, `ACTIVE_WT_GS_DIFF`) |
+| **SCORE** | `models/production/score_model_*.pkl` | **ACTIVE** | **v16** | Ridge pace (2 feats), Off-Rtg (4 feats each), Ridge margin on 11 features (WIN inputs + rotation continuity), Ridge residual corrections; actual-point targets |
+| **PLAYER** | `models/production/player_model_*.pkl` | **ACTIVE** | **v16** | LightGBM per target with unified L1 median objectives, 24 explicit features (16 form/role + 5 opponent allowances + 3 carry-forward team rotation context features) |
 
 All three model families are trained on 2020-21 through 2025-26.
 <!-- BEGIN GENERATED: walk-forward-headline (scripts/refresh_reports.py; do not edit) -->
@@ -26,18 +26,18 @@ Expanding walk-forward evaluation across 5 unseen seasons (`2021-22` to `2025-26
 - **WIN**: Brier **`0.2094`** (vs Elo baseline `0.2157`, CI of the difference `[-0.0082, -0.0042]`, 5/5 seasons), ROC-AUC **`0.7218`**, Accuracy **`66.48%`** (6,276 games). ECE `0.0157`.
 - **WIN, live-like availability**: training and backtest build the four roster features (`ABS_DIFF`, `MISSING_ROT_MINS_DIFF`, `ROT_CONTINUITY_DIFF`, `ACTIVE_WT_GS_DIFF`) from each game's own box score, while live serving only has the injury report and "whoever played the previous game plays". With that default and no injury report the same model scores Brier `0.2131` (retrained on it: `0.2120`), a gain of `0.0026` over Elo (CI `[-0.0045, -0.0006]`) instead of `0.0063`; without the four features `0.2137`. The injury report adds some of the remaining gap live. Section 4 of the walk-forward report.
 - **SCORE** (production pipeline incl. OOF residual correction, per-fold conformal radii): Total MAE **`14.87 pts`** (vs last-10 `14.95 pts`, CI `[-0.157, +0.001]`: not significant), Margin MAE **`10.85 pts`** (vs last-10 `11.41 pts`, CI `[-0.674, -0.452]`), Conformal 80% coverage **`79.3%`** total / **`79.8%`** margin, radii learned only from each fold's training seasons. The raw ridge outputs (no correction) score `14.90` / `10.81`.
-- **PLAYER**: PTS MAE **`4.460`** (vs EMA-10 `4.632`, CI of the difference `[-0.182, -0.161]`), REB MAE **`1.864`** (vs EMA-10 `1.927`), AST MAE **`1.279`** (vs EMA-10 `1.332`) (140,378 rows).
+- **PLAYER**: PTS MAE **`4.531`** (vs EMA-10 `4.632`, CI of the difference `[-0.109, -0.093]`), REB MAE **`1.885`** (vs EMA-10 `1.927`), AST MAE **`1.289`** (vs EMA-10 `1.332`) (140,378 rows).
 <!-- END GENERATED: walk-forward-headline -->
 
 ## Locked Season 2026-27 (prospective)
 
 <!-- BEGIN GENERATED: ledger-headline (scripts/refresh_reports.py; do not edit) -->
-Generated by `scripts/paper_ledger_report.py` (`reports/evaluation/paper_ledger_2026_27.md`) on 2026-12-16: 380 frozen predictions graded, 0 pending, last game 2026-12-15. `v15` live, 336 games: Brier `0.2182` vs pure Elo `0.2200` (difference -0.0018, 95% CI [-0.0105, +0.0077]: not significant (CI includes zero)), total MAE `15.23` vs last-10 `14.85`, margin MAE `11.16` vs `11.45`. Enough games for a first read of the difference.
+Generated by `scripts/paper_ledger_report.py` (`reports/evaluation/paper_ledger_2026_27.md`) on 2026-12-16: 380 frozen predictions graded, 0 pending, last game 2026-12-15. No graded live games for `v16` yet.
 <!-- END GENERATED: ledger-headline -->
 
 ### Known limits of the live roster features
 
-- The PLAYER model has the same look-ahead as WIN in its three team rotation features. Served with the live default instead of the box score, the walk-forward PTS MAE is `4.559` instead of `4.460` (EMA-10 `4.632`); a model without those three features scores `4.537` and one retrained on the live default `4.531`. The live gain over EMA-10 is therefore about `0.07` points, not `0.17`. The injury report recovers part of the gap; the ledger's player section measures the served result. Source: the PLAYER rotation audit in section 4 of the walk-forward report.
+- In `v14`/`v15`, the PLAYER model had the same box-score look-ahead as WIN in its three team rotation features (served live-like PTS MAE was `4.559` vs `4.537` without rotation features). `v16` resolved this by training PLAYER with `rotation_availability: carry_forward`, bringing live-like walk-forward PTS MAE to `4.531` (vs EMA-10 `4.632`, gain ~`0.10` pts). Live injury reports add further signal on top of the carry-forward default.
 
 - A player traded since the last box scores has no games for his new team, so he is outside that team's rotation window and a report entry for him moves no feature. Training behaves the same way (a new arrival counts only after his first game for the team), so this is consistent, not a bug; using his old-team minutes would need a feature change in training as well. About a quarter of the 2026-27 ledger rows list such a player.
 - Report names are matched to player ids by (team, accent-folded name). Names without a box score yet (rookies, two-way signings) fall back to the lower-cased name and have no rotation effect anyway.
@@ -49,7 +49,7 @@ Generated by `scripts/paper_ledger_report.py` (`reports/evaluation/paper_ledger_
 - [X] Decoupled rotation continuity, missing minutes and lineup Game Score weighting engineered (`v12`).
 - [X] WIN model promoted with 5-season walk-forward validation and paired bootstrap significance audit (model better in 96.7% of resamples).
 - [X] SCORE margin model enhanced with decoupled rotation features, reducing Margin MAE to `10.809` pts and promoted to `v13`.
-- [X] PLAYER models enhanced with team rotation context, cutting PTS MAE to `4.461`, REB MAE to `1.884`, AST MAE to `1.306` across 140,378 games (`v14`).
+- [X] PLAYER models enhanced with team rotation context, cutting PTS MAE to `4.461`, REB MAE to `1.884`, AST MAE to `1.306` across 140,378 games (`v14`; measured with box-score rotation features, live-like gain is smaller, see the 2026-12-16 PLAYER audit below).
 - [X] PLAYER models promoted with unified L1 median objectives, cutting REB MAE to `1.864` and AST MAE to `1.279` across 140k games (`v15`).
 - [X] Train-serve parity guaranteed across `build_absence_deltas` and `live_roster_metrics` for team and player pipelines.
 - [X] Continuous Elo engine scale alignment between training and live inference.
@@ -73,6 +73,7 @@ Generated by `scripts/paper_ledger_report.py` (`reports/evaluation/paper_ledger_
 - [X] Telegram notifications for new ledger rows, graded finals and failed workflows.
 - [X] WIN audit (2026-12-16): benchmark now fits WIN on both team rows like the trainer (walk-forward Brier `0.2098` -> `0.2094`, same production model); `config/features/win.yaml` is an explicit 11-feature list; the trainer reads only manifest seasons; the CLIs predict through the API service (the daily schedule CLI used to replace the WIN probability with one derived from the score margin); the WIN model doc carries a generated 2026-27 ledger block (`reports/backtests/2026-12-16_win_feature_audit/README.md`).
 - [X] WIN and SCORE coupling (2026-12-16): neither model feeds the other and every winner call comes from WIN; the two share 9 margin inputs (correlation 0.98) and name different winners only in coin-flip games (6.8% walk-forward, 1.2% in the 2026-27 ledger), where each is right half the time. The site now labels the margin with the score model's leader, shows a bilingual toss-up note instead of the English divergence warning, and uses the backend's four confidence bands (`reports/backtests/2026-12-16_win_score_coupling/README.md`).
+- [X] PLAYER audit & `v16` promotion (2026-12-16): the model doc is rewritten as the single home; the trainer reads only manifest seasons by default; the three team rotation features now train with `rotation_availability: carry_forward` (`config/features/player.yaml`, `apply_player_rotation_availability` in `src/features/roster_absence.py`), cutting live-like 5-season walk-forward MAE to PTS `4.531` (`-0.028`), REB `1.885` (`-0.007`), AST `1.289` (`-0.005`) and beating both EMA-10 (5/5 seasons) and no-rotation (`4.537`). All three model families were cleanly re-promoted under `v16` via `scripts/retrain_pipeline.py` (`reports/evaluation/training_run_20261216_125134.md`), also populating `training_manifest` on `win_metadata.json`.
 
 ---
 

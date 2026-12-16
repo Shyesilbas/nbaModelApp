@@ -15,14 +15,14 @@ Predicts every NBA game before tip-off: who wins (probability), the final score 
 ## How good are the models
 
 <!-- BEGIN GENERATED: walk-forward-table (scripts/refresh_reports.py; do not edit) -->
-Release `v15`, 5 seasons (2021-22 to 2025-26, 6,276 games), each season predicted by models trained only on the seasons before it. Lower is better for Brier and for the errors.
+Release `v16`, 5 seasons (2021-22 to 2025-26, 6,276 games), each season predicted by models trained only on the seasons before it. Lower is better for Brier and for the errors.
 
 | Prediction | Model | Simple baseline | Seasons better | Real difference? |
 | :--- | :--- | :--- | :---: | :---: |
 | Game winner | Brier `0.2094`, right 66.5% of the time | Elo + home court `0.2157` | 5 of 5 | yes |
 | Point margin | off by `10.85` points | last-10 averages `11.41` | 5 of 5 | yes |
 | Total points | off by `14.87` points | last-10 averages `14.95` | 4 of 5 | no |
-| Player points / rebounds / assists | off by `4.46 / 1.86 / 1.28` | recent form (EMA-10) `4.63 / 1.93 / 1.33` | 5 of 5 | yes |
+| Player points / rebounds / assists | off by `4.53 / 1.88 / 1.29` | recent form (EMA-10) `4.63 / 1.93 / 1.33` | 5 of 5 | yes |
 <!-- END GENERATED: walk-forward-table -->
 
 <!-- BEGIN GENERATED: walk-forward-significance (scripts/refresh_reports.py; do not edit) -->

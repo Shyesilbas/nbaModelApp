@@ -30,7 +30,12 @@ from sklearn.preprocessing import StandardScaler
 
 from src.api.services.paper_trading import CONFIDENCE_BANDS
 from src.core.data_paths import PLAYER_TRAINING_CSV, get_data_paths, team_training_csv
-from src.features.roster_absence import add_absence_columns, build_absence_deltas
+from src.features.roster_absence import (
+    PLAYER_ROTATION_COLUMNS,
+    add_absence_columns,
+    build_absence_deltas,
+    load_raw_player_games,
+)
 from src.features.win_strength_features import add_win_strength_features, attach_actual_points
 from src.features.continuous_elo import HOME_COURT_ADVANTAGE
 from src.training.score_trainer import ScoreModelTrainer, get_location_features
@@ -106,7 +111,7 @@ def _evaluate_player(actual: pd.Series, pred: np.ndarray, baseline: pd.Series) -
 
 
 AVAILABILITY_FEATURES = ["ABS_DIFF", "MISSING_ROT_MINS_DIFF", "ROT_CONTINUITY_DIFF", "ACTIVE_WT_GS_DIFF"]
-PLAYER_ROTATION_FEATURES = ["MISSING_ROT_MINS", "ROT_CONTINUITY", "ACTIVE_WT_GS"]
+PLAYER_ROTATION_FEATURES = list(PLAYER_ROTATION_COLUMNS)
 PLAYER_AUDIT_VARIANTS = ("production", "live_like_serve", "live_like_retrain", "no_rotation", "ema10")
 RELIABILITY_BINS = [0.0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0]
 
@@ -255,12 +260,7 @@ def _player_carry_forward(player_data: pd.DataFrame) -> pd.DataFrame:
     """The three team rotation features of the PLAYER model under the live default (whoever played
     the team's previous game plays tonight), aligned to ``player_data`` rows. The dataset itself
     carries them built from the game's own box score."""
-    frames = []
-    for s in SEASONS:
-        path = Path(get_data_paths(s).player_games_raw)
-        if path.exists():
-            frames.append(pd.read_csv(path, dtype={"Game_ID": str}))
-    logs = pd.concat(frames, ignore_index=True)
+    logs = load_raw_player_games(SEASONS)
     keys = pd.DataFrame({
         "GAME_ID": player_data["GAME_ID"].astype(str).str.split(".").str[0].str.zfill(10).to_numpy(),
         "TEAM_ABBREVIATION": player_data["TEAM_ABBREVIATION"].to_numpy(),
@@ -345,8 +345,9 @@ def run_walk_forward_backtest():
     no_avail_features = [f for f in win_features if f not in AVAILABILITY_FEATURES]
     pooled = {k: ([], []) for k in ("production", "live_like_serve", "live_like_retrain", "no_availability", "elo")}
     win_dates = []
+    player_rot_mode = PlayerModelTrainer().rotation_availability
     audit_players = not player_data.empty and all(f in player_features for f in PLAYER_ROTATION_FEATURES)
-    player_cf = _player_carry_forward(player_data) if audit_players else None
+    player_cf = _player_carry_forward(player_data) if (audit_players or player_rot_mode == "carry_forward") else None
     no_rot_features = [f for f in player_features if f not in PLAYER_ROTATION_FEATURES]
     # Absolute errors per variant, pooled over folds, plus paired differences for the bootstrap.
     player_pooled = {t: {v: [] for v in PLAYER_AUDIT_VARIANTS} for t in ("pts", "reb", "ast")}
@@ -467,29 +468,41 @@ def run_walk_forward_backtest():
                 base_col = f"{target_name.upper()}_EMA_10"
                 p_tr = p_train.dropna(subset=[target_col])
                 p_te = p_test.dropna(subset=[target_col, base_col])
+                tr_cf, te_cf = p_tr.copy(), p_te.copy()
+                if player_cf is not None:
+                    tr_cf[PLAYER_ROTATION_FEATURES] = player_cf.loc[p_tr.index]
+                    te_cf[PLAYER_ROTATION_FEATURES] = player_cf.loc[p_te.index]
+
+                # Match the production contract: when rotation_availability == "carry_forward" (v16+),
+                # both training and evaluation use carry-forward rotation features (no box-score look-ahead).
+                fit_tr = tr_cf if player_rot_mode == "carry_forward" else p_tr
+                eval_te = te_cf if player_rot_mode == "carry_forward" else p_te
 
                 m_p = PlayerModelTrainer()._model_pipeline(target_name)  # production LightGBM settings
-                m_p.fit(p_tr[player_features], p_tr[target_col])
-                pred_p = m_p.predict(p_te[player_features])
+                m_p.fit(fit_tr[player_features], fit_tr[target_col])
+                pred_p = m_p.predict(eval_te[player_features])
                 
-                player_eval_fold[target_name] = _evaluate_player(p_te[target_col], pred_p, p_te[base_col])
+                player_eval_fold[target_name] = _evaluate_player(eval_te[target_col], pred_p, eval_te[base_col])
                 paired[f"player_{target_name}"].append(pd.DataFrame({
-                    "date": p_te["GAME_DATE"].to_numpy(),
-                    "diff": np.abs(p_te[target_col].to_numpy() - pred_p) - np.abs(p_te[target_col].to_numpy() - p_te[base_col].to_numpy()),
+                    "date": eval_te["GAME_DATE"].to_numpy(),
+                    "diff": np.abs(eval_te[target_col].to_numpy() - pred_p) - np.abs(eval_te[target_col].to_numpy() - eval_te[base_col].to_numpy()),
                 }))
 
                 if audit_players:
                     # Rotation audit: production model served with the live default, retrained on it,
                     # and without the three rotation features (same idea as the WIN audit).
                     y_te = p_te[target_col].to_numpy(dtype=float)
-                    te_cf, tr_cf = p_te.copy(), p_tr.copy()
-                    te_cf[PLAYER_ROTATION_FEATURES] = player_cf.loc[p_te.index]
-                    tr_cf[PLAYER_ROTATION_FEATURES] = player_cf.loc[p_tr.index]
                     trainer = PlayerModelTrainer()
+                    live_serve_err = np.abs(y_te - m_p.predict(te_cf[player_features]))
+                    live_retrain_err = (
+                        live_serve_err
+                        if player_rot_mode == "carry_forward"
+                        else np.abs(y_te - trainer._model_pipeline(target_name).fit(tr_cf[player_features], tr_cf[target_col]).predict(te_cf[player_features]))
+                    )
                     errs = {
                         "production": np.abs(y_te - pred_p),
-                        "live_like_serve": np.abs(y_te - m_p.predict(te_cf[player_features])),
-                        "live_like_retrain": np.abs(y_te - trainer._model_pipeline(target_name).fit(tr_cf[player_features], tr_cf[target_col]).predict(te_cf[player_features])),
+                        "live_like_serve": live_serve_err,
+                        "live_like_retrain": live_retrain_err,
                         "no_rotation": np.abs(y_te - trainer._model_pipeline(target_name).fit(p_tr[no_rot_features], p_tr[target_col]).predict(p_te[no_rot_features])),
                         "ema10": np.abs(y_te - p_te[base_col].to_numpy(dtype=float)),
                     }

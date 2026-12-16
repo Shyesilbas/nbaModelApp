@@ -11,20 +11,31 @@ from sklearn.pipeline import Pipeline
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 import lightgbm as lgb
 from src.training.feature_contract import load_feature_contract
-from src.training.training_manifest import manifest_release
+from src.training.training_manifest import load_training_manifest, manifest_release
 from src.training.feature_guards import check_feature_matrix
 from src.training.validation_utils import chronological_train_test_split, season_holdout_train_test_split
 from src.features.player_form import add_player_matchup_features
+from src.features.roster_absence import (
+    AVAILABILITY_MODES,
+    apply_player_rotation_availability,
+    load_raw_player_games,
+)
 from src.training.provenance import build_training_provenance
 
 warnings.filterwarnings("ignore")
 
 class PlayerModelTrainer:
-    def __init__(self, data_path=None, output_dir=None, release=None, manifest_metadata=None, holdout_config=None, feature_contract_path=None):
+    def __init__(self, data_path=None, output_dir=None, release=None, manifest_metadata=None, holdout_config=None, feature_contract_path=None, rotation_availability=None, raw_player_games=None):
         root = Path(__file__).resolve().parents[2]
         self.release = release or manifest_release(root=root)
-        self.data_path = Path(data_path or root / "data/training/player_model_ready.csv")
         self.output_dir = Path(output_dir or root / "models/experimental")
+        if data_path is None and not manifest_metadata:
+            # Default run: train only on the manifest's seasons, so a locked season in the file is never read.
+            manifest = load_training_manifest(root=root, validate_player_coverage=False)
+            manifest_metadata = {"train_seasons": list(manifest.train_seasons),
+                                 "calibration_season": manifest.calibration_season,
+                                 "validation_season": manifest.validation_season}
+        self.data_path = Path(data_path or root / "data/training/player_model_ready.csv")
         self.manifest_metadata = manifest_metadata or {}
         self.holdout_config = holdout_config or {}
         self.feature_contract = load_feature_contract(feature_contract_path or root / "config/features/player.yaml", root=root)
@@ -32,6 +43,11 @@ class PlayerModelTrainer:
         self.feature_list = self.feature_contract.list_value("features")
         self.required_context_cols = self.feature_contract.list_value("required_context_columns")
         self.targets_map = self.feature_contract.dict_value("targets")
+        resolved_availability = rotation_availability if rotation_availability is not None else self.feature_contract.raw.get("rotation_availability")
+        if resolved_availability is not None and resolved_availability not in AVAILABILITY_MODES:
+            raise ValueError(f"rotation_availability must be one of {AVAILABILITY_MODES}, got {resolved_availability!r}")
+        self.rotation_availability = resolved_availability
+        self.raw_player_games = raw_player_games
         self.training_season_ids = self._eligible_season_ids()
 
     def _eligible_season_ids(self):
@@ -121,11 +137,26 @@ class PlayerModelTrainer:
             raise ValueError(f"Player dataset has no rows for training SEASON_ID values: {self.training_season_ids}")
         return train_df
 
+    def _seasons_in_frame(self, df: pd.DataFrame) -> list[str]:
+        season_ids = pd.to_numeric(df["SEASON_ID"], errors="coerce").dropna().astype(int).unique()
+        years = sorted({int(str(sid)[1:]) for sid in season_ids if len(str(sid)) >= 5})
+        return [f"{y}-{str(y + 1)[-2:]}" for y in years]
+
+    def _apply_rotation_availability(self, train_df: pd.DataFrame) -> pd.DataFrame:
+        if self.rotation_availability is None:
+            return train_df
+        raw_logs = self.raw_player_games
+        if raw_logs is None:
+            seasons = self._seasons_in_frame(train_df)
+            raw_logs = load_raw_player_games(seasons)
+        return apply_player_rotation_availability(train_df, raw_logs, availability=self.rotation_availability)
+
     def train_and_export(self):
         df = self.load_dataset()
         self.validate_dataset_contract(df)
         df = add_player_matchup_features(df)
         train_df = self.filter_training_rows(df)
+        train_df = self._apply_rotation_availability(train_df)
         if "GAME_DATE" not in train_df.columns:
             raise ValueError("Player model training requires GAME_DATE for time-safe validation.")
         train_df["GAME_DATE"] = pd.to_datetime(train_df["GAME_DATE"], errors="coerce")
@@ -224,7 +255,8 @@ class PlayerModelTrainer:
             "features_count": len(features),
             "targets": list(self.targets_map.keys()),
             "features": features,
-            "evaluation": "chronological_holdout",
+            "rotation_availability": self.rotation_availability or "dataset_default",
+            "evaluation": self.holdout_config.get("strategy") or "chronological_holdout",
             "evaluation_metrics": metadata_metrics
         }
         

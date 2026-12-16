@@ -1,6 +1,6 @@
 # Release of the models below (set by scripts/retrain_pipeline.py on promotion).
 # File names carry no version; the release lives here and in each metadata file.
-release: v15
+release: v16
 
 win_model:
   model_path: models/production/win_model.pkl
@@ -27,4 +27,4 @@ player_model:
   feature_columns_path: models/production/player_features.pkl
   metadata_path: models/production/player_metadata.json
   status: production
-  notes: "LightGBM per target (L1 objective for PTS, REB and AST) on 24 features including position flags and the opponent allowance to the player position; no residual correction."
+  notes: "LightGBM per target (L1 objective for PTS, REB and AST) on 24 features including position flags, opponent allowances, and carry-forward team rotation context; no residual correction."

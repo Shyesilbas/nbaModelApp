@@ -800,7 +800,7 @@ def get_player_predictions(
     is_preseason: bool = None,
 ):
     """
-    Generate player predictions for home and away teams using the V9 LightGBM models.
+    Generate player predictions for home and away teams with the production LightGBM models (median, L1).
     Respects prediction_date to prevent future data leakage and use accurate historical rosters.
     Applies player injury/status overrides and redistributes scoring usage when players are out/restricted.
     """

@@ -28,3 +28,25 @@ def test_default_training_files_come_from_the_manifest(tmp_path, monkeypatch):
     trainer.root = tmp_path
     names = [p.name for p in trainer.resolve_dataset_files()]
     assert names == ["team_model_ready_2024_25.csv", "team_model_ready_2025_26.csv"]
+
+
+def test_player_trainer_defaults_to_manifest_seasons():
+    from src.training.player_trainer import PlayerModelTrainer
+    from src.training.training_manifest import load_training_manifest
+
+    manifest = load_training_manifest(validate_player_coverage=False)
+    ids = PlayerModelTrainer().training_season_ids
+    assert ids, "default player training must be limited to manifest seasons"
+    assert all(str(i)[1:] != "2026" for i in ids), "locked season 2026-27 must never be a training season"
+    assert int("2" + manifest.validation_season[:4]) in ids
+
+
+def test_player_trainer_rotation_availability_contract():
+    import pytest
+    from src.training.player_trainer import PlayerModelTrainer
+
+    trainer = PlayerModelTrainer(rotation_availability="carry_forward")
+    assert trainer.rotation_availability == "carry_forward"
+
+    with pytest.raises(ValueError, match="rotation_availability"):
+        PlayerModelTrainer(rotation_availability="invalid_mode")

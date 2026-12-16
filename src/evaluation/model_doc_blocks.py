@@ -113,10 +113,21 @@ def _player(summary: dict) -> str:
     won = {s: sum(f["player"][s]["model_mae"] < f["player"][s]["baseline_mae"] for f in summary["folds"])
            for s in stats}
     n = len(summary["folds"])
-    return "\n".join([
+    lines = [
         "\n".join(rows), "",
         "EMA-10 baseline'ı geçilen sezon sayısı: " + ", ".join(f"{s.upper()} {won[s]}/{n}" for s in stats) + ".",
-    ])
+    ]
+    audit = summary.get("player_rotation_audit", {})
+    if all({"live_like_serve", "live_like_retrain", "no_rotation"} <= set(audit.get(s, {})) for s in stats):
+        lines += [
+            "",
+            "Canlıya yakın (üç rotasyon özelliği \"önceki maçta oynayan oynar\" varsayımıyla): "
+            + "; ".join(f"{s.upper()} üretim modeli `{audit[s]['live_like_serve']:.3f}`, rotasyon özelliksiz "
+                        f"`{audit[s]['no_rotation']:.3f}`, canlı varsayımla yeniden eğitim `{audit[s]['live_like_retrain']:.3f}`"
+                        for s in stats) + ".",
+        ] + [_ci_line(f"{s.upper()} MAE, canlı varsayımla yeniden eğitim eksi üretim", audit[s].get("retrain_vs_serve"), 3)
+             for s in stats]
+    return "\n".join(lines)
 
 
 _RENDER = {"win": _win, "score": _score, "player": _player}

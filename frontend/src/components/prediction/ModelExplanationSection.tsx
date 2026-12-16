@@ -57,7 +57,9 @@ function ReasonRow({
             <span>{tr ? "Değişken" : "Feature"}: <strong>{feature.feature_name}</strong></span>
             <span>{tr ? "Ham değer" : "Raw value"}: <strong>{feature.value}</strong></span>
             <span>
-              {feature.source ? (tr ? "Katkı (sayı)" : "Contribution (pts)") : "SHAP"}:{" "}
+              {feature.source
+                ? (tr ? "Katkı (sayı)" : "Contribution (pts)")
+                : (tr ? "Katkı (log-odds)" : "Contribution (log-odds)")}:{" "}
               <strong className={feature.contribution >= 0 ? "text-status-success-text" : "text-status-error-text"}>
                 {feature.contribution >= 0 ? "+" : ""}
                 {feature.contribution.toFixed(feature.source ? 2 : 4)}
@@ -218,18 +220,36 @@ export function ModelExplanationSection({
     <section className="space-y-5">
       {top1Insight && top2Insight && (
         <div className="flex items-start gap-4">
-          <TeamLogo abbr={favoredTeam.abbr} name={favoredTeam.name} size={44} />
+          {activeTab === "win" && (
+            <TeamLogo abbr={favoredTeam.abbr} name={favoredTeam.name} size={44} />
+          )}
           <div className="min-w-0">
-            <p className="text-xs text-text-muted">{tr ? "Modelin özeti" : "Model summary"}</p>
+            <p className="text-xs text-text-muted">
+              {activeTab === "win"
+                ? (tr ? "Modelin özeti" : "Model summary")
+                : (tr ? "Skor ve tempo özeti" : "Score and pace summary")}
+            </p>
             <p className="mt-0.5 text-base leading-relaxed text-text-primary">
-              {tr ? (
+              {activeTab === "win" ? (
+                tr ? (
+                  <>
+                    Model <strong>{favoredTeam.name}</strong> tarafını tutuyor; en belirleyici nedenler{" "}
+                    <strong>{top1Insight.title}</strong> ve <strong>{top2Insight.title}</strong>.
+                  </>
+                ) : (
+                  <>
+                    The model leans <strong>{favoredTeam.name}</strong>, mainly because of{" "}
+                    <strong>{top1Insight.title}</strong> and <strong>{top2Insight.title}</strong>.
+                  </>
+                )
+              ) : tr ? (
                 <>
-                  Model <strong>{favoredTeam.name}</strong> tarafını tutuyor; en belirleyici nedenler{" "}
+                  Skor ve tempo tahmininde en belirleyici etkenler{" "}
                   <strong>{top1Insight.title}</strong> ve <strong>{top2Insight.title}</strong>.
                 </>
               ) : (
                 <>
-                  The model leans <strong>{favoredTeam.name}</strong>, mainly because of{" "}
+                  The top drivers of the score and pace projection are{" "}
                   <strong>{top1Insight.title}</strong> and <strong>{top2Insight.title}</strong>.
                 </>
               )}

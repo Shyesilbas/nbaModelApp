@@ -161,3 +161,26 @@ def test_carry_forward_availability_cannot_see_tonights_absence():
     assert carried.loc[last] > actual.loc[last] + 5  # the live default does not: he played the previous game
     with pytest.raises(ValueError):
         build_absence_deltas(logs, availability="injury_report")
+
+
+def test_apply_player_rotation_availability_replaces_columns_without_lookahead():
+    from src.features.roster_absence import PLAYER_ROTATION_COLUMNS, apply_player_rotation_availability
+
+    logs = _logs(star_plays_last=False)
+    actual = build_absence_deltas(logs, availability="actual")
+    last_gid = actual["GAME_ID"].iloc[-1]
+    player_df = pd.DataFrame(
+        [
+            {"GAME_ID": last_gid, "TEAM_ABBREVIATION": "AAA", "MISSING_ROT_MINS": 99.0, "ROT_CONTINUITY": 0.1, "ACTIVE_WT_GS": 1.0},
+            {"GAME_ID": last_gid, "TEAM_ABBREVIATION": "AAA", "MISSING_ROT_MINS": 99.0, "ROT_CONTINUITY": 0.1, "ACTIVE_WT_GS": 1.0},
+        ],
+        index=[10, 25],
+    )
+    updated = apply_player_rotation_availability(player_df, logs, availability="carry_forward")
+    assert list(updated.index) == [10, 25]
+    assert len(updated) == 2
+    assert (updated["MISSING_ROT_MINS"] == 0.0).all()  # star played previous game, so live default expects him
+    assert (updated["ROT_CONTINUITY"] > 0.9).all()
+    assert all(col in updated.columns for col in PLAYER_ROTATION_COLUMNS)
+    # Original frame untouched
+    assert (player_df["MISSING_ROT_MINS"] == 99.0).all()

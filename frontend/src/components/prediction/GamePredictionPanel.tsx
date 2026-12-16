@@ -9,6 +9,7 @@ import { ModelExplanationSection } from "./ModelExplanationSection";
 import { PlayerSpotlight } from "./PlayerSpotlight";
 import { InjuryReportPanel } from "./InjuryReportPanel";
 import { InjuryReportStamp } from "./InjuryReportStamp";
+import { confidenceLabel } from "./confidence";
 
 type Section = "overview" | "explanation" | "players";
 
@@ -65,10 +66,27 @@ export function GamePredictionPanel({ home, away, date }: { home: string; away: 
   const awayInfo = teamInfo(away);
   const winnerAbbr = result.win_probability?.predicted_winner || result.predicted_winner;
   const winnerInfo = winnerAbbr ? teamInfo(winnerAbbr) : null;
+  const predMargin = result.score_prediction?.predicted_margin;
+  const scoreLeader = predMargin == null ? null : predMargin >= 0 ? homeInfo.abbr : awayInfo.abbr;
+  const modelsSplit = Boolean(winnerAbbr && scoreLeader && scoreLeader !== winnerAbbr);
 
   return (
     <Card padding="none">
       <WinSplit result={result} homeInfo={homeInfo} awayInfo={awayInfo} />
+      {modelsSplit && winnerAbbr && scoreLeader && predMargin != null && (
+        <div className="border-b border-border-light px-4 py-3 sm:px-5">
+          <div className="flex items-start gap-2.5 border-l-2 border-status-info pl-3">
+            <div className="space-y-0.5">
+              <p className="m-0 text-sm font-medium text-text-primary">{tr ? "Başabaş maç" : "Toss-up game"}</p>
+              <p className="m-0 text-xs leading-relaxed text-text-secondary">
+                {tr
+                  ? `Kazanma modeli ${winnerAbbr} tarafını, skor modeli ise ${scoreLeader} tarafını ${Math.abs(predMargin).toFixed(1)} sayı önde görüyor. Kazanan tahmini kazanma modelinden gelir.`
+                  : `The win model favors ${winnerAbbr}, while the score model has ${scoreLeader} ahead by ${Math.abs(predMargin).toFixed(1)} points. The pick comes from the win model.`}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-light px-4 py-3 sm:px-5">
         <SegmentedControl
           ariaLabel={tr ? "Tahmin bölümleri" : "Prediction sections"}
@@ -126,6 +144,7 @@ function WinSplit({ result, homeInfo, awayInfo }: { result: NormalizedPrediction
   const margin = score?.predicted_margin;
   const marginTeam = (margin ?? 0) >= 0 ? homeInfo.abbr : awayInfo.abbr;
   const homeFav = homeProb >= awayProb;
+  const confidence = confidenceLabel(win.confidence_bucket, tr);
 
   const side = (info: Info, p: number, fav: boolean, alignEnd: boolean) => (
     <div className={alignEnd ? "text-right" : ""}>
@@ -138,7 +157,13 @@ function WinSplit({ result, homeInfo, awayInfo }: { result: NormalizedPrediction
     <div className="space-y-3 border-b border-border-light px-4 py-4 sm:px-5">
       <div className="flex items-end justify-between gap-4">
         {side(awayInfo, awayProb, !homeFav, false)}
-        <p className="pb-1 text-xs text-text-tertiary">{tr ? "Kazanma olasılığı" : "Win probability"}</p>
+        <div className="pb-1 text-center">
+          <p className="text-xs text-text-tertiary">{tr ? "Kazanma olasılığı" : "Win probability"}</p>
+          <p className="mt-0.5 text-xs tabular-nums text-text-muted">
+            {confidence}
+            {win.model_version ? ` · Model ${win.model_version}` : ""}
+          </p>
+        </div>
         {side(homeInfo, homeProb, homeFav, true)}
       </div>
       <div className="flex h-2 w-full overflow-hidden rounded-full bg-background-tertiary" aria-hidden>

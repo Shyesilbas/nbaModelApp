@@ -9,7 +9,7 @@ Bu dizin, modül README'lerinin ötesine geçen, birden fazla modülü kesen mim
 ### Yönetişim, Durum ve Envanter
 | Doküman | Kapsam |
 | :--- | :--- |
-| **[artifact_registry.md](artifact_registry.md)** | Üretim model artifact'ları (`v15`), training veri setleri, frontend SQLite store dosyaları ve denetim envanteri. |
+| **[artifact_registry.md](artifact_registry.md)** | Üretim model artifact'ları (`v16`), training veri setleri, frontend SQLite store dosyaları ve denetim envanteri. |
 | **[project_status.md](project_status.md)** | Güncel release durumu, kilitli `2026-27` sezon paper trading özeti, bilinen canlı kadro sınırları ve sonraki adımlar. |
 | **[reporting_and_validation_guide.md](reporting_and_validation_guide.md)** | Veri tazeliği denetimi, model yapı özetleri, sezon değerlendirme CLI'ları ve drift/leakage kontrol rehberi. |
 

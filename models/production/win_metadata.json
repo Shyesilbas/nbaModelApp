@@ -1,201 +1,68 @@
 {
   "model_name": "logistic_regression",
-  "version": "v15",
-  "training_date": "2026-10-25T09:51:57.043564Z",
+  "version": "v16",
+  "training_date": "2026-12-16T12:52:46.034828Z",
   "number_of_rows": 14780,
   "number_of_features": 11,
-  "training_manifest": {},
+  "training_manifest": {
+    "path": "/Users/serhat/PycharmProjects/nbaModelApp/config/training_manifest.yaml",
+    "train_seasons": [
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+    ],
+    "calibration_season": "2024-25",
+    "validation_season": "2025-26",
+    "holdout": {
+      "strategy": "season_holdout",
+      "test_size": 0.2,
+      "date_col": "GAME_DATE",
+      "calibration_season": "2024-25",
+      "final_refit_scope": "all_eligible_rows"
+    }
+  },
   "feature_contract": {
     "path": "/Users/serhat/PycharmProjects/nbaModelApp/config/features/win.yaml",
     "schema_version": "win",
     "config": {
       "schema_version": "win",
       "target": "WIN",
-      "base_feature_file": "config/features/win_base_columns.json",
-      "derived_features": [
-        "PRE_GAME_ELO",
-        "OPP_PRE_GAME_ELO",
-        "ELO_DIFF",
-        "ABS_ELO_DIFF",
-        "WINRATE_DIFF_LAST_10",
-        "ABS_WINRATE_DIFF_LAST_10",
-        "REST_DIFF",
-        "IS_CLOSE_STRENGTH",
-        "PLAYOFF_ELO_DIFF",
-        "PLAYOFF_ABS_ELO_DIFF",
-        "PLAYOFF_REST_DIFF",
-        "CLOSE_STRENGTH_REST_DIFF",
-        "NET_RTG_DIFF_LAST_10",
-        "CLEAN_NET_RTG_DIFF_LAST_10",
-        "CLUTCH_NET_RTG_DIFF_LAST_10",
-        "EFG_DIFF_LAST_10",
-        "THREE_POINT_RATE_DIFF",
-        "TOV_FORCED_DIFF",
-        "REBOUND_CONTROL_DIFF",
-        "PACE_COLLISION",
-        "AST_TO_TOV_DIFF_LAST_5",
-        "HAVOC_RATE_DIFF_LAST_5",
-        "FT_MARGIN_DIFF_LAST_5",
-        "FG3_REGRESSION_DIFF",
-        "SCORE_PRED_MARGIN",
-        "MISSING_ROT_MINS_DIFF",
-        "ROT_CONTINUITY_DIFF",
-        "ACTIVE_WT_GS_DIFF"
-      ],
-      "static_venue_split_features": [
-        "HOME_WINRATE_LAST_5",
-        "HOME_PTS_LAST_5",
-        "HOME_PTS_ALLOWED_LAST_5",
-        "AWAY_WINRATE_LAST_5",
-        "AWAY_PTS_LAST_5",
-        "AWAY_PTS_ALLOWED_LAST_5",
-        "OPP_HOME_WINRATE_LAST_5",
-        "OPP_HOME_PTS_LAST_5",
-        "OPP_HOME_PTS_ALLOWED_LAST_5",
-        "OPP_AWAY_WINRATE_LAST_5",
-        "OPP_AWAY_PTS_LAST_5",
-        "OPP_AWAY_PTS_ALLOWED_LAST_5"
-      ],
-      "required_features": [
+      "features": [
+        "IS_HOME",
+        "IS_B2B",
+        "OPP_IS_B2B",
         "ABS_DIFF",
         "MISSING_ROT_MINS_DIFF",
         "ROT_CONTINUITY_DIFF",
-        "ACTIVE_WT_GS_DIFF"
-      ],
-      "excluded_features": [
-        "DAYS_REST",
-        "OPP_DAYS_REST",
-        "WINRATE_LAST_10",
-        "OPP_WINRATE_LAST_10",
-        "PTS_LAST_5",
-        "OPP_PTS_LAST_5",
-        "PTS_ALLOWED_LAST_5",
-        "OPP_PTS_ALLOWED_LAST_5",
-        "H2H_WINRATE_LAST_5",
-        "H2H_PTS_LAST_5",
-        "H2H_PTS_ALLOWED_LAST_5",
-        "CURRENT_VENUE_WINRATE_LAST_5",
-        "CURRENT_VENUE_PTS_LAST_5",
-        "CURRENT_VENUE_PTS_ALLOWED_LAST_5",
-        "OPP_CURRENT_VENUE_WINRATE_LAST_5",
-        "OPP_CURRENT_VENUE_PTS_LAST_5",
-        "OPP_CURRENT_VENUE_PTS_ALLOWED_LAST_5",
-        "EFG_DIFF_LAST_10",
-        "THREE_POINT_RATE_DIFF",
-        "TOV_FORCED_DIFF",
-        "REBOUND_CONTROL_DIFF",
-        "TEAM_V3_PROJ_PTS_SUM",
-        "TEAM_V3_PROJ_PTS_AVG",
-        "TEAM_V3_PROJ_REB_SUM",
-        "TEAM_V3_PROJ_REB_AVG",
-        "TEAM_V3_PROJ_AST_SUM",
-        "TEAM_V3_PROJ_AST_AVG",
-        "TEAM_V3_PROJ_PRA_SUM",
-        "TEAM_V3_PROJ_PRA_AVG",
-        "OPP_V3_PROJ_PTS_SUM",
-        "OPP_V3_PROJ_PTS_AVG",
-        "OPP_V3_PROJ_REB_SUM",
-        "OPP_V3_PROJ_REB_AVG",
-        "OPP_V3_PROJ_AST_SUM",
-        "OPP_V3_PROJ_AST_AVG",
-        "OPP_V3_PROJ_PRA_SUM",
-        "OPP_V3_PROJ_PRA_AVG",
-        "H2H_GAMES_LAST_5",
-        "OPP_H2H_GAMES_LAST_5",
-        "OPP_H2H_WINRATE_LAST_5",
-        "CAN_CLINCH_SERIES",
-        "IS_ELIMINATION_GAME",
-        "IS_CLOSE_STRENGTH",
-        "CLOSE_STRENGTH_REST_DIFF",
-        "PLAYOFF_REST_DIFF",
-        "PLAYOFF_ELO_DIFF",
-        "PLAYOFF_ABS_ELO_DIFF",
-        "ABS_ELO_DIFF",
-        "ABS_WINRATE_DIFF_LAST_10",
-        "PRE_GAME_ELO",
-        "OPP_PRE_GAME_ELO",
-        "OPP_H2H_PTS_ALLOWED_LAST_5",
-        "OPP_H2H_PTS_LAST_5",
-        "NET_RTG_DIFF_LAST_10",
-        "CLUTCH_NET_RTG_DIFF_LAST_10",
-        "IS_PLAYOFF",
-        "PTS_LAST_10",
-        "PTS_ALLOWED_LAST_10",
-        "OPP_PTS_LAST_10",
-        "OPP_PTS_ALLOWED_LAST_10",
-        "SCORE_PRED_MARGIN",
-        "WINRATE_LAST_5",
-        "OPP_WINRATE_LAST_5",
-        "FG3_REGRESSION_DELTA",
-        "OPP_FG3_REGRESSION_DELTA",
-        "FG3_REGRESSION_DIFF",
-        "HAVOC_RATE_LAST_5",
-        "OPP_HAVOC_RATE_LAST_5",
-        "HAVOC_RATE_DIFF_LAST_5",
-        "FOUL_RATE_LAST_5",
-        "OPP_FOUL_RATE_LAST_5",
-        "FT_MARGIN_LAST_5",
-        "OPP_FT_MARGIN_LAST_5",
-        "FT_MARGIN_DIFF_LAST_5",
-        "AST_TO_TOV_LAST_5",
-        "OPP_AST_TO_TOV_LAST_5",
-        "AST_TO_TOV_DIFF_LAST_5",
-        "PACE_COLLISION"
+        "ACTIVE_WT_GS_DIFF",
+        "ELO_DIFF",
+        "WINRATE_DIFF_LAST_10",
+        "REST_DIFF",
+        "CLEAN_NET_RTG_DIFF_LAST_10"
       ],
       "defaultable_features": {
         "ABS_DIFF": 0.0,
         "MISSING_ROT_MINS_DIFF": 0.0,
         "ROT_CONTINUITY_DIFF": 0.0,
-        "ACTIVE_WT_GS_DIFF": 0.0,
-        "IS_ELIMINATION_GAME": 0,
-        "CAN_CLINCH_SERIES": 0,
-        "H2H_GAMES_LAST_5": 0,
-        "OPP_H2H_GAMES_LAST_5": 0,
-        "NET_RTG_DIFF_LAST_10": 0.0,
-        "EFG_DIFF_LAST_10": 0.0,
-        "THREE_POINT_RATE_DIFF": 0.0,
-        "TOV_FORCED_DIFF": 0.0,
-        "REBOUND_CONTROL_DIFF": 0.0,
-        "PACE_COLLISION": 100.0,
-        "IS_CLOSE_STRENGTH": 0,
-        "GARBAGE_TIME_SHARE": 0.0,
-        "CLUTCH_MARGIN": 0.0,
-        "SCORE_PRED_MARGIN": 0.0,
-        "AST_TO_TOV_DIFF_LAST_5": 0.0,
-        "HAVOC_RATE_DIFF_LAST_5": 0.0,
-        "FT_MARGIN_DIFF_LAST_5": 0.0,
-        "FG3_REGRESSION_DIFF": 0.0,
-        "FG3_REGRESSION_DELTA": 0.0,
-        "OPP_FG3_REGRESSION_DELTA": 0.0,
-        "AST_TO_TOV_LAST_5": 1.8,
-        "OPP_AST_TO_TOV_LAST_5": 1.8,
-        "HAVOC_RATE_LAST_5": 0.12,
-        "OPP_HAVOC_RATE_LAST_5": 0.12,
-        "FOUL_RATE_LAST_5": 0.19,
-        "OPP_FOUL_RATE_LAST_5": 0.19,
-        "FT_MARGIN_LAST_5": 0.0,
-        "OPP_FT_MARGIN_LAST_5": 0.0,
-        "PTS_SHARE_3PT_LAST_5": 0.33,
-        "OPP_PTS_SHARE_3PT_LAST_5": 0.33,
-        "PTS_SHARE_PAINT_LAST_5": 0.45,
-        "OPP_PTS_SHARE_PAINT_LAST_5": 0.45
+        "ACTIVE_WT_GS_DIFF": 0.0
       }
     }
   },
   "provenance": {
-    "code_revision": "6c00c2eebd68a9e5fc245a47f798ef0071d695e2",
+    "code_revision": "0668bff4a425d0c199df9a25c2d548fb75d4983f",
     "python_version": "3.12.4",
     "packages": {
-      "numpy": "1.26.4",
-      "pandas": "2.2.3",
+      "numpy": "2.5.4",
+      "pandas": "3.0.6",
       "scikit-learn": "1.5.2",
-      "xgboost": "3.2.0",
-      "lightgbm": "4.6.0"
+      "xgboost": "3.4.1",
+      "lightgbm": "4.7.0"
     },
     "feature_contract": {
       "path": "config/features/win.yaml",
-      "sha256": "503eb5cec1a981c4ec643656d3eaa77bb0a60ed451057203aa560639c6c322e1",
-      "bytes": 5626
+      "sha256": "0eb8294de1f6ddfe4c443a8b5db151b6ecefa474ca18099b28356ebfe4be5321",
+      "bytes": 1726
     },
     "input_snapshots": [
       {
@@ -204,19 +71,14 @@
         "bytes": 4066009
       },
       {
+        "path": "data/training/team_model_ready_2021_22.csv",
+        "sha256": "5498e6242cc24f1e2e1d8a2dfdb03ef513fa0727fbb74fa11d5240b0195dbbe5",
+        "bytes": 4630109
+      },
+      {
         "path": "data/training/team_model_ready_2022_23.csv",
         "sha256": "d0488ec0524c58a1fa2b26165003f0448bb7ffdddd2e766b46c23362b0023cb8",
         "bytes": 4615769
-      },
-      {
-        "path": "data/training/team_model_ready_2024_25.csv",
-        "sha256": "b06a1897ed498e76f1611a8cb711b2a1e894b06c4e22e5226faa256795f871e0",
-        "bytes": 4763158
-      },
-      {
-        "path": "data/training/team_model_ready_2026_27.csv",
-        "sha256": "06e758a87314a59a31fcd604c76d66fa98f1bd429b80cb612da61c2c90792c27",
-        "bytes": 4318
       },
       {
         "path": "data/training/team_model_ready_2023_24.csv",
@@ -224,9 +86,9 @@
         "bytes": 4681462
       },
       {
-        "path": "data/training/team_model_ready_2021_22.csv",
-        "sha256": "5498e6242cc24f1e2e1d8a2dfdb03ef513fa0727fbb74fa11d5240b0195dbbe5",
-        "bytes": 4630109
+        "path": "data/training/team_model_ready_2024_25.csv",
+        "sha256": "b06a1897ed498e76f1611a8cb711b2a1e894b06c4e22e5226faa256795f871e0",
+        "bytes": 4763158
       },
       {
         "path": "data/training/team_model_ready_2025_26.csv",
@@ -234,19 +96,24 @@
         "bytes": 4722484
       }
     ],
+    "training_manifest": {
+      "path": "config/training_manifest.yaml",
+      "sha256": "bebf2fb1e264ba8e7627eec3a6ee9c7adbb407e77af7274019a136b54a740c73",
+      "bytes": 1347
+    },
     "trainer_source": {
       "path": "src/training/win_trainer.py",
-      "sha256": "99f1023dd7ae17c2bf069d643ac7c4b23e81d39ed8251533150b22826f4ee3bb",
-      "bytes": 34270
+      "sha256": "66241fe4a731c199fbcc5a4071fd1e5f3bde99a9caeee56ab1dc7ca49edc72d3",
+      "bytes": 19154
     },
     "artifacts": [
       {
-        "path": "models/production/win_model.pkl",
-        "sha256": "ce94afb4dadd6211c2313db3bad1577651dd554bf61dfd73512e0b9e0409295b",
-        "bytes": 2542
+        "path": "models/experimental/win_model.pkl",
+        "sha256": "9e624fd853507c42d1dbec29fb88fd00fc8151c4123cb041d62ed709dcec77e1",
+        "bytes": 2462
       },
       {
-        "path": "models/production/win_features.json",
+        "path": "models/experimental/win_features.json",
         "sha256": "43cbe502585a8d71c13ffdde758b0710baf5b14efc96c2ecc830472859308e6e",
         "bytes": 219
       }
@@ -254,19 +121,18 @@
   },
   "input_files": [
     "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2020_21.csv",
-    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2022_23.csv",
-    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2024_25.csv",
-    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2026_27.csv",
-    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2023_24.csv",
     "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2021_22.csv",
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2022_23.csv",
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2023_24.csv",
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2024_25.csv",
     "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2025_26.csv"
   ],
   "row_counts_by_file": {
     "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2020_21.csv": 2210,
-    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2022_23.csv": 2496,
-    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2024_25.csv": 2522,
-    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2023_24.csv": 2518,
     "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2021_22.csv": 2512,
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2022_23.csv": 2496,
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2023_24.csv": 2518,
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2024_25.csv": 2522,
     "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2025_26.csv": 2522
   },
   "player_projection_enrichment": {
@@ -274,7 +140,6 @@
     "reason": "disabled_until_date_safe_player_oof_predictions_exist"
   },
   "imputed_missing_required_features": [],
-  "dropped_without_historical_score_oof": 0,
   "final_refit": {
     "enabled": true,
     "rows": 14780,
@@ -283,124 +148,118 @@
   },
   "evaluation": "inner_temporal_model_selection_then_locked_season_holdout",
   "split": {
-    "strategy": "chronological_quantile",
-    "split_date": "2025-03-29",
-    "train_rows": 11836,
-    "test_rows": 2944,
-    "train_seasons": null,
-    "test_seasons": null
+    "strategy": "season_holdout",
+    "split_date": null,
+    "train_rows": 12258,
+    "test_rows": 2522,
+    "train_seasons": [
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24",
+      "2024-25"
+    ],
+    "test_seasons": [
+      "2025-26"
+    ]
   },
-  "dropped_static_venue_split_features": [
-    "AWAY_PTS_ALLOWED_LAST_5",
-    "AWAY_PTS_LAST_5",
-    "AWAY_WINRATE_LAST_5",
-    "HOME_PTS_ALLOWED_LAST_5",
-    "HOME_PTS_LAST_5",
-    "HOME_WINRATE_LAST_5",
-    "OPP_AWAY_PTS_ALLOWED_LAST_5",
-    "OPP_AWAY_PTS_LAST_5",
-    "OPP_AWAY_WINRATE_LAST_5",
-    "OPP_HOME_PTS_ALLOWED_LAST_5",
-    "OPP_HOME_PTS_LAST_5",
-    "OPP_HOME_WINRATE_LAST_5"
-  ],
   "model_selection_metrics_inner_holdout": {
     "logistic_regression_uncalibrated": {
-      "accuracy": 0.6781305114638448,
-      "precision": 0.6781305114638448,
-      "recall": 0.6781305114638448,
-      "f1": 0.6781305114638448,
-      "roc_auc": 0.7449345078680764,
-      "brier_score": 0.2049502113759228
+      "accuracy": 0.687041564792176,
+      "precision": 0.687041564792176,
+      "recall": 0.687041564792176,
+      "f1": 0.687041564792176,
+      "roc_auc": 0.7524770363108249,
+      "brier_score": 0.20208239590165164
     },
     "logistic_regression_sigmoid": {
-      "accuracy": 0.6754850088183422,
-      "precision": 0.6754850088183422,
-      "recall": 0.6754850088183422,
-      "f1": 0.6754850088183422,
-      "roc_auc": 0.7430456407528719,
-      "brier_score": 0.20545833280796252
+      "accuracy": 0.6829665851670742,
+      "precision": 0.6829665851670742,
+      "recall": 0.6829665851670742,
+      "f1": 0.6829665851670742,
+      "roc_auc": 0.7512967202890146,
+      "brier_score": 0.20236088907102007
     },
     "logistic_regression_isotonic": {
-      "accuracy": 0.6785714285714286,
-      "precision": 0.6732249786142002,
-      "recall": 0.6940035273368607,
-      "f1": 0.6834563612679114,
-      "roc_auc": 0.7431642295692855,
-      "brier_score": 0.2054168339090698
+      "accuracy": 0.6809290953545232,
+      "precision": 0.6694656488549618,
+      "recall": 0.7147514262428688,
+      "f1": 0.6913677571935357,
+      "roc_auc": 0.7499300910178415,
+      "brier_score": 0.20260217750187914
     },
     "logistic_l1_uncalibrated": {
-      "accuracy": 0.6772486772486772,
-      "precision": 0.6772486772486772,
-      "recall": 0.6772486772486772,
-      "f1": 0.6772486772486772,
-      "roc_auc": 0.7434391223338901,
-      "brier_score": 0.20541206320881533
+      "accuracy": 0.6837815810920945,
+      "precision": 0.6837815810920945,
+      "recall": 0.6837815810920945,
+      "f1": 0.6837815810920945,
+      "roc_auc": 0.7515099343818684,
+      "brier_score": 0.20238074221136348
     },
     "logistic_l1_sigmoid": {
-      "accuracy": 0.6763668430335097,
-      "precision": 0.6763668430335097,
-      "recall": 0.6763668430335097,
-      "f1": 0.6763668430335097,
-      "roc_auc": 0.7404685696866765,
-      "brier_score": 0.20640558819237648
+      "accuracy": 0.6837815810920945,
+      "precision": 0.6837815810920945,
+      "recall": 0.6837815810920945,
+      "f1": 0.6837815810920945,
+      "roc_auc": 0.7496627431288272,
+      "brier_score": 0.20299629380189207
     },
     "logistic_l1_isotonic": {
-      "accuracy": 0.673721340388007,
-      "precision": 0.6630794701986755,
-      "recall": 0.7063492063492064,
-      "f1": 0.6840307429547395,
-      "roc_auc": 0.7401649045534996,
-      "brier_score": 0.20642513153886202
+      "accuracy": 0.6784841075794621,
+      "precision": 0.6639221556886228,
+      "recall": 0.7229013854930725,
+      "f1": 0.6921576277799454,
+      "roc_auc": 0.7486209166346183,
+      "brier_score": 0.20314102442867654
     },
     "lightgbm_uncalibrated": {
-      "accuracy": 0.6794532627865961,
-      "precision": 0.6786654960491659,
-      "recall": 0.681657848324515,
-      "f1": 0.6801583809942807,
-      "roc_auc": 0.7370742078267064,
-      "brier_score": 0.2079594070621881
+      "accuracy": 0.6784841075794621,
+      "precision": 0.679214402618658,
+      "recall": 0.6764466177669112,
+      "f1": 0.6778276847692936,
+      "roc_auc": 0.7452483479228895,
+      "brier_score": 0.20489642291385782
     },
     "lightgbm_sigmoid": {
-      "accuracy": 0.6684303350970018,
-      "precision": 0.6690265486725664,
-      "recall": 0.6666666666666666,
-      "f1": 0.6678445229681979,
-      "roc_auc": 0.7329115459626924,
-      "brier_score": 0.20946181689636556
+      "accuracy": 0.6792991035044825,
+      "precision": 0.6797385620915033,
+      "recall": 0.6780766096169519,
+      "f1": 0.67890656874745,
+      "roc_auc": 0.7419777367290832,
+      "brier_score": 0.20604744147620974
     },
     "lightgbm_isotonic": {
-      "accuracy": 0.6688712522045855,
-      "precision": 0.6705253784505788,
-      "recall": 0.6640211640211641,
-      "f1": 0.667257421355782,
-      "roc_auc": 0.731112495295329,
-      "brier_score": 0.20984807903140437
+      "accuracy": 0.676039119804401,
+      "precision": 0.6791044776119403,
+      "recall": 0.6674816625916871,
+      "f1": 0.6732429099876696,
+      "roc_auc": 0.7412029260147097,
+      "brier_score": 0.20622986911403676
     }
   },
   "model_family_selection_fold_brier": {
-    "logistic_regression": 0.21202277505973194,
-    "logistic_l1": 0.21248552761144088,
-    "lightgbm": 0.21547220527851768
+    "logistic_regression": 0.2112004375087931,
+    "logistic_l1": 0.211550477951803,
+    "lightgbm": 0.21489152649868748
   },
   "holdout_metrics": {
-    "accuracy": 0.6841032608695652,
-    "precision": 0.6843537414965987,
-    "recall": 0.6834239130434783,
-    "f1": 0.6838885112168592,
-    "roc_auc": 0.7556613857218809,
-    "brier_score": 0.20053280076539495
+    "accuracy": 0.6859635210150674,
+    "precision": 0.6862589356632248,
+    "recall": 0.6851704996034893,
+    "f1": 0.6857142857142857,
+    "roc_auc": 0.7544061112330447,
+    "brier_score": 0.20109924772507043
   },
   "selected_model": "logistic_regression_uncalibrated",
   "selected_family": "logistic_regression",
   "selected_calibration": "uncalibrated",
   "selected_metrics": {
-    "accuracy": 0.6841032608695652,
-    "precision": 0.6843537414965987,
-    "recall": 0.6834239130434783,
-    "f1": 0.6838885112168592,
-    "roc_auc": 0.7556613857218809,
-    "brier_score": 0.20053280076539495
+    "accuracy": 0.6859635210150674,
+    "precision": 0.6862589356632248,
+    "recall": 0.6851704996034893,
+    "f1": 0.6857142857142857,
+    "roc_auc": 0.7544061112330447,
+    "brier_score": 0.20109924772507043
   },
   "feature_guard": {
     "n_features": 11,
@@ -412,58 +271,58 @@
     "holdout_permutation_log_loss": [
       {
         "feature": "ELO_DIFF",
-        "loss_increase": 0.147868,
-        "std": 0.005003
+        "loss_increase": 0.147234,
+        "std": 0.004457
       },
       {
         "feature": "CLEAN_NET_RTG_DIFF_LAST_10",
-        "loss_increase": 0.019132,
-        "std": 0.001388
+        "loss_increase": 0.014403,
+        "std": 0.000889
       },
       {
         "feature": "IS_HOME",
-        "loss_increase": 0.010187,
-        "std": 0.001391
-      },
-      {
-        "feature": "MISSING_ROT_MINS_DIFF",
-        "loss_increase": 0.009467,
-        "std": 0.001512
+        "loss_increase": 0.011128,
+        "std": 0.000774
       },
       {
         "feature": "WINRATE_DIFF_LAST_10",
-        "loss_increase": 0.007373,
-        "std": 0.001458
+        "loss_increase": 0.008924,
+        "std": 0.000645
+      },
+      {
+        "feature": "MISSING_ROT_MINS_DIFF",
+        "loss_increase": 0.007253,
+        "std": 0.001025
       },
       {
         "feature": "ACTIVE_WT_GS_DIFF",
-        "loss_increase": 0.006856,
-        "std": 0.001497
+        "loss_increase": 0.006749,
+        "std": 0.001328
       },
       {
         "feature": "ABS_DIFF",
-        "loss_increase": 0.002026,
-        "std": 0.000211
-      },
-      {
-        "feature": "IS_B2B",
-        "loss_increase": 0.000401,
-        "std": 0.00037
-      },
-      {
-        "feature": "OPP_IS_B2B",
-        "loss_increase": 0.0003,
-        "std": 0.000502
+        "loss_increase": 0.000749,
+        "std": 0.000469
       },
       {
         "feature": "ROT_CONTINUITY_DIFF",
-        "loss_increase": 0.000179,
-        "std": 6.5e-05
+        "loss_increase": -1.3e-05,
+        "std": 8.6e-05
       },
       {
         "feature": "REST_DIFF",
-        "loss_increase": -0.000245,
-        "std": 0.000185
+        "loss_increase": -0.000571,
+        "std": 0.000452
+      },
+      {
+        "feature": "OPP_IS_B2B",
+        "loss_increase": -0.000608,
+        "std": 0.000631
+      },
+      {
+        "feature": "IS_B2B",
+        "loss_increase": -0.000644,
+        "std": 0.000616
       }
     ]
   },

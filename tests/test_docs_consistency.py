@@ -108,6 +108,7 @@ def test_status_doc_blocks_match_reports():
         ledger = json.loads(ledger_path.read_text())
         expected["docs/project_status.md"]["ledger-headline"] = sb.status_ledger(ledger)
         expected["docs/reports/models/win_probability_model.md"] = {"ledger-win": sb.win_doc_ledger(ledger)}
+        expected["docs/reports/models/player_props_model.md"] = {"ledger-player": sb.player_doc_ledger(ledger)}
     for doc, blocks in expected.items():
         text = (ROOT / doc).read_text()
         for name, body in blocks.items():

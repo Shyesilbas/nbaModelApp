@@ -104,7 +104,7 @@ export function formatFeatureInsight(
     };
   }
 
-  // 2. Roster Availability & Rotation Context (v15)
+  // 2. Roster Availability & Rotation Context (v16)
   if (key === "ABS_DIFF") {
     const pts = Math.abs(value).toFixed(1);
     return {
@@ -170,13 +170,13 @@ export function formatFeatureInsight(
   if (key === "ACTIVE_WT_GS_DIFF") {
     const gap = Math.abs(value).toFixed(2);
     return {
-      title: tr ? "Aktif İlk Beş Deneyimi" : "Active Starter Continuity",
+      title: tr ? "Aktif Kadro Kalitesi" : "Active Lineup Quality",
       category: tr ? "Kadro & Güç" : "Roster & Strength",
       categoryIcon: "trophy",
-      simpleValue: `${gap}`,
+      simpleValue: `+${gap} GS`,
       insight: tr
-        ? `Sahaya çıkacak oyuncuların dakika ağırlıklı ilk beş başlangıç profili ${favoredTeam.name} lehine öne çıkıyor.`
-        : `Minute-weighted starting experience among active players favors ${favoredTeam.name}.`,
+        ? `Sahada yer alacak rotasyon oyuncularının dakika ağırlıklı verimlilik (Game Score) ortalaması ${favoredTeam.name} lehine daha yüksek.`
+        : `Minute-weighted Game Score among active rotation players favors ${favoredTeam.name}.`,
     };
   }
 
@@ -288,14 +288,26 @@ export function formatFeatureInsight(
   // 5. Rest & Schedule
   if (key === "DAYS_REST" || key === "OPP_DAYS_REST" || key === "REST_DIFF") {
     const days = Math.abs(value).toFixed(0);
+    if (key === "DAYS_REST" || key === "OPP_DAYS_REST") {
+      const team = key === "OPP_DAYS_REST" ? awayInfo : homeInfo;
+      return {
+        title: `${team.abbr} ${tr ? "Dinlenme Süresi" : "Rest Days"}`,
+        category: tr ? "Fikstür & Kondisyon" : "Venue & Schedule",
+        categoryIcon: "clock",
+        simpleValue: tr ? `${days} Gün` : `${days}d Rest`,
+        insight: tr
+          ? `${team.name} son maçının üzerinden ${days} gün dinlenerek sahaya çıkıyor.`
+          : `${team.name} enters this game on ${days} days of rest.`,
+      };
+    }
     return {
       title: tr ? "Dinlenme Süresi Avantajı" : "Rest Advantage",
       category: tr ? "Fikstür & Kondisyon" : "Venue & Schedule",
       categoryIcon: "clock",
-      simpleValue: tr ? `${days} Gün` : `${days}d Rest`,
+      simpleValue: tr ? `${days} Gün Fark` : `${days}d Rest Gap`,
       insight: tr
-        ? `${favoredTeam.name}, maç takviminde dinlenme günü açısından daha elverişli bir konumda sahaya çıkıyor.`
-        : `${favoredTeam.name} benefits from the rest schedule ahead of this matchup.`,
+        ? `${favoredTeam.name}, maç takviminde dinlenme günü açısından rakibinden ${days} gün daha avantajlı durumda.`
+        : `${favoredTeam.name} holds a ${days}-day rest edge ahead of this matchup.`,
     };
   }
 

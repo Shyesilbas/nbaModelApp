@@ -5,16 +5,16 @@ WIN modeli her maç için ev sahibinin kazanma olasılığını verir (NBA'de be
 | | |
 |---|---|
 | Artefakt | `models/production/win_model.pkl`, özellik sırası `models/production/win_features.json`, üst veri `models/production/win_metadata.json` |
-| Sözleşme | `config/features/win.yaml` (açık özellik listesi; `tests/test_win_contract.py` artefaktla aynı olduğunu denetler) |
+| Sözleşme | `config/features/win.yaml` (açık özellik listesi; `tests/test_training_contracts.py` artefaktla aynı olduğunu denetler) |
 | Algoritma | `SimpleImputer(mean)` + `StandardScaler` + `LogisticRegression(C=1)`, kalibrasyonsuz |
 | Hedef | `WIN` (takım satırı kazandı mı); servis ev sahibi satırından olasılık verir |
 | Eğitim verisi | 2020-21 .. 2025-26, her maçın iki takım satırı (14,780 satır); kilitli `2026-27` hiç okunmaz |
-| Sürüm | `v15` (11 özellikli set `v12`'de terfi etti, `v15` sürümüyle aynı veride yeniden yazıldı) |
+| Sürüm | `v16` (11 özellikli set `v12`'de terfi etti, `v16` sürümüyle manifest üzerinden yeniden eğitildi) |
 
 <!-- BEGIN GENERATED: walk-forward (scripts/walk_forward_benchmark.py; do not edit) -->
-## Güncel Walk-Forward Sonuçları (`v15`)
+## Güncel Walk-Forward Sonuçları (`v16`)
 
-Kaynak: `reports/evaluation/multi_season_walk_forward_backtest.json` (üretim: 2026-12-16T11:48:09Z, commit `8abcb89`). 5 genişleyen pencere sezonu, 6,276 görülmemiş maç.
+Kaynak: `reports/evaluation/multi_season_walk_forward_backtest.json` (üretim: 2026-12-16T12:54:13Z, commit `0668bff`). 5 genişleyen pencere sezonu, 6,276 görülmemiş maç.
 
 | Sezon | Maç | Model Brier | Elo Brier | Fark | Model Log-Loss | Elo Log-Loss | AUC | Doğruluk |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -34,10 +34,7 @@ Model, saf Elo'dan (ev sahibi avantajlı) 5/5 sezonda daha düşük Brier verdi.
 ## Kilitli Sezon 2026-27 (prospektif, otomatik)
 
 <!-- BEGIN GENERATED: ledger-win (scripts/refresh_reports.py; do not edit) -->
-Kaynak: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-16, son maç 2026-12-15). Maç önü dondurulmuş `v15` canlı çağrıları, 336 maç: Brier `0.2182` (saf Elo `0.2200`), ROC-AUC `0.7110` (Elo `0.7050`), doğruluk %65.2.
-- Brier, model eksi Elo: -0.0018, %95 CI [-0.0105, +0.0077] -> fark anlamlı değil (CI sıfırı kapsıyor).
-- Güven bantları (ortalama güven / gerçekleşen): 50-60% 102 maç %54.5 / %53.9, 60-70% 104 maç %64.5 / %65.4, 70-80% 93 maç %74.9 / %71.0, 80-100% 37 maç %84.4 / %81.1.
-- Gölge aday `win_live_roster_v1`: 183 maç, aday eksi üretim Brier +0.0005, %95 CI [-0.0025, +0.0035] -> fark anlamlı değil (CI sıfırı kapsıyor) (karar kuralı: normal sezon sonu ve en az 600 ortak maç).
+Kaynak: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-16). `v16` için henüz sonuçlanmış canlı maç yok.
 <!-- END GENERATED: ledger-win -->
 
 ---
@@ -53,7 +50,7 @@ Kaynak: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-16, son maç 2026-
 
 ## 2. Özellikler (11)
 
-Katsayılar `v15` artefaktından (standartlaştırılmış girdiler, intercept `0.0000`); permütasyon, `win_metadata.json` içindeki holdout ölçümüdür (log-loss artışı, büyük = önemli).
+Katsayılar aktif artefakttan (`v16`, standartlaştırılmış girdiler, intercept `0.0000`); permütasyon, `win_metadata.json` içindeki holdout ölçümüdür (log-loss artışı, büyük = önemli).
 
 | Özellik | Anlamı | Katsayı | Permütasyon |
 |---|---|---:|---:|
@@ -75,7 +72,7 @@ Modelin gücü neredeyse tamamen Elo, net rating ve iki kadro özelliğinden gel
 1. **Kadro özelliklerinde ileriye bakış:** Eğitim ve benchmark dört kadro özelliğini maçın kendi kutu skorundan (kim oynadı) kurar; canlı servis yalnızca sakatlık raporunu ve "önceki maçta oynayan oynar" varsayımını bilir. Benchmark'ın ana Brier'i bu yüzden üst sınırdır; canlıya yakın satır yukarıdaki blokta. Bu boşluğu kapatmak için eğitilen gölge aday (`win_live_roster_v1`, `reports/backtests/2026-11-16_win_live_roster_shadow/`) yalnızca deftere yazılır.
 2. **Tavana yakın:** Elo'ya göre kazanç canlıya yakın koşulda yaklaşık `0.003` Brier (yukarıdaki blok); 2026-27 defterindeki fark henüz anlamlı değil. Daha fazla doğruluk yeni bilgi gerektirir (daha iyi kadro/dakika verisi); piyasa oranları tasarım gereği kullanılmaz.
 3. **2025-26 doğrulama sezonu** birçok kararda kullanıldı; beş sezonluk walk-forward ortalaması daha güvenilir tahmindir.
-4. **`v15` artefaktının üst verisi:** artefakt `retrain_pipeline.py` yerine doğrudan trainer ile üretildi (`training_manifest` boş, holdout bölmesi `2025-03-29` tarihli kronolojik %80/%20). Veri ve özellikler aynıdır: 2026-12-16'da bugünkü kodla yeniden eğitim aynı katsayıları verdi (en büyük fark `2e-15`). Bir sonraki sürüm manifest yoluyla eğitilmeli.
+4. **Manifest üst verisi (`v16`'da giderildi):** `v15` artefaktı `retrain_pipeline.py` yerine doğrudan trainer ile üretildiği için `training_manifest` alanı boştu; `v16` yeniden eğitimi `retrain_pipeline.py` ve `config/training_manifest.yaml` üzerinden yapılarak üst veri eksiksiz dolduruldu (`reports/evaluation/training_run_20261216_125134.md`).
 5. **SCORE ile ilişki:** WIN, SCORE'dan girdi almaz; SCORE da WIN'den girdi almaz. Kazanan her yerde (API, defter, pick'em, site) WIN'den gelir. SCORE fark modeli WIN'in 11 özelliğinden 9'unu paylaşır, bu yüzden iki model büyük ölçüde aynı sinyalin iki okumasıdır (walk-forward korelasyonu 0.98). Kazanan yalnızca başabaş maçlarda çelişir (yaklaşık %7, 2026-27 defterinde %1); bu maçlarda iki model eşit sıklıkla haklı çıkar. Site bu durumu "Başabaş maç" notuyla gösterir (`reports/backtests/2026-12-16_win_score_coupling/`).
 
 ## 4. Karar Geçmişi

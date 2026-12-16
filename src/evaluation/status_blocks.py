@@ -196,6 +196,25 @@ def win_doc_ledger(ledger: dict) -> str:
     return "\n".join(lines)
 
 
+def player_doc_ledger(ledger: dict) -> str:
+    """Locked-season PLAYER record for docs/reports/models/player_props_model.md (Turkish, like that doc)."""
+    pl, rel = ledger.get("players_current_live"), ledger["production_release"]
+    src = f"`reports/evaluation/paper_ledger_{season_to_file_token(ledger['season'])}.md`"
+    if not pl:
+        return f"Kaynak: {src} ({ledger['generated_utc'][:10]}). `{rel}` için henüz notlanmış oyuncu satırı yok."
+    lines = [
+        f"Kaynak: {src} ({ledger['generated_utc'][:10]}). Maç önü dondurulmuş `{rel}` projeksiyonları, {pl['games']} maç, "
+        f"oynaması beklenen ve oynayan {pl['rows']:,} oyuncu satırı (beklenenlerin %{(pl['played_share_of_projected'] or 0) * 100:.1f}'i oynadı). "
+        f"Dakika MAE `{pl['minutes_mae']:.2f}`; takım skoruna uzlaştırmadan önceki sayı MAE `{pl['raw_pts_mae']:.3f}`.",
+    ]
+    for s, st in pl["stats"].items():
+        if st.get("model_mae") is None:
+            continue
+        ci = st.get("model_vs_ema10")
+        lines.append(f"- {s.upper()}: model `{st['model_mae']:.3f}`, EMA-10 `{st['ema10_mae']:.3f}`; fark {_sig_tr(ci)} -> {verdict(ci)}.")
+    return "\n".join(lines)
+
+
 def update_status_docs(root: Path, season: str = LEDGER_SEASON) -> list[Path]:
     """Rewrite the named generated blocks (project status, README, WIN doc ledger); returns the files that changed."""
     wf = json.loads((root / WALK_FORWARD_JSON).read_text())
@@ -208,6 +227,7 @@ def update_status_docs(root: Path, season: str = LEDGER_SEASON) -> list[Path]:
     }
     if ledger:
         plan["docs/reports/models/win_probability_model.md"] = [("ledger-win", win_doc_ledger(ledger))]
+        plan["docs/reports/models/player_props_model.md"] = [("ledger-player", player_doc_ledger(ledger))]
     changed = []
     for rel, blocks in plan.items():
         path = root / rel

@@ -23,7 +23,8 @@ import logging
 import os
 import weakref
 from functools import lru_cache
-from typing import Mapping, Optional
+from pathlib import Path
+from typing import Mapping, Optional, Sequence
 
 import numpy as np
 import pandas as pd
@@ -148,6 +149,61 @@ ROTATION_COLUMNS = (
     "ROT_CONTINUITY", "OPP_ROT_CONTINUITY", "ROT_CONTINUITY_DIFF",
     "ACTIVE_WT_GS", "OPP_ACTIVE_WT_GS", "ACTIVE_WT_GS_DIFF",
 )
+
+PLAYER_ROTATION_COLUMNS = (
+    "MISSING_ROT_MINS",
+    "ROT_CONTINUITY",
+    "ACTIVE_WT_GS",
+)
+
+PLAYER_ROTATION_DEFAULTS = {
+    "MISSING_ROT_MINS": 0.0,
+    "ROT_CONTINUITY": 1.0,
+    "ACTIVE_WT_GS": 10.0,
+}
+
+
+def load_raw_player_games(seasons: Sequence[str]) -> pd.DataFrame:
+    """Load and concatenate raw per-game player box scores for the given season labels."""
+    from src.core.data_paths import get_data_paths
+
+    frames = []
+    for season in seasons:
+        path = Path(get_data_paths(season).player_games_raw)
+        if path.exists():
+            frames.append(pd.read_csv(path, dtype={"Game_ID": str}))
+    if not frames:
+        raise FileNotFoundError(f"No raw player game logs found for seasons: {list(seasons)}")
+    return pd.concat(frames, ignore_index=True)
+
+
+def apply_player_rotation_availability(
+    player_df: pd.DataFrame,
+    player_games: pd.DataFrame,
+    availability: str = "carry_forward",
+) -> pd.DataFrame:
+    """Replace the three team rotation columns on ``player_df`` using ``build_absence_deltas``.
+
+    ``availability="carry_forward"`` aligns offline PLAYER training/evaluation with the live
+    serving default (whoever played the team's previous game plays tonight) instead of reading
+    the game's own box score.
+    """
+    if availability not in AVAILABILITY_MODES:
+        raise ValueError(f"availability must be one of {AVAILABILITY_MODES}")
+    deltas = build_absence_deltas(player_games, availability)[
+        ["GAME_ID", "TEAM_ABBREVIATION", *PLAYER_ROTATION_COLUMNS]
+    ].drop_duplicates(subset=["GAME_ID", "TEAM_ABBREVIATION"])
+    keys = pd.DataFrame({
+        "GAME_ID": player_df["GAME_ID"].astype(str).str.split(".").str[0].str.zfill(10).to_numpy(),
+        "TEAM_ABBREVIATION": player_df["TEAM_ABBREVIATION"].to_numpy(),
+    })
+    merged = keys.merge(deltas, on=["GAME_ID", "TEAM_ABBREVIATION"], how="left")
+    if len(merged) != len(player_df):
+        raise ValueError(f"Rotation merge changed row count: {len(player_df)} -> {len(merged)}")
+    out = player_df.copy()
+    for col in PLAYER_ROTATION_COLUMNS:
+        out[col] = merged[col].fillna(PLAYER_ROTATION_DEFAULTS[col]).to_numpy()
+    return out
 
 
 def add_absence_columns(model_df: pd.DataFrame, player_games: pd.DataFrame, availability: str = "actual") -> pd.DataFrame:

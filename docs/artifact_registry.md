@@ -8,22 +8,22 @@
 
 | Model Family | Artifact Path | Release / Ver | Features / Spec | Status | Rapor / Doküman |
 |---|---|---|---|:---:|---|
-| **WIN Probability** | `models/production/win_model.pkl` | **v15** | 11 özellik (Lojistik Regresyon) | **ACTIVE** | [`docs/reports/models/win_probability_model.md`](reports/models/win_probability_model.md) |
-| **WIN Feature List** | `models/production/win_features.json` | **v15** | 11 özellik listesi | **ACTIVE** | [`config/features/win.yaml`](../config/features/win.yaml) |
-| **WIN Metadata** | `models/production/win_metadata.json` | **v15** | Eğitim tarihi, CV ve holdout metrikleri | **ACTIVE** | [`models/production/win_metadata.json`](../models/production/win_metadata.json) |
-| **SCORE Home Rtg** | `models/production/score_model_home_rtg.pkl` | **v15** | RidgeCV (4 özellik: `OFF_RTG_LAST_10`, `OPP_DEF_RTG_LAST_10`, `ABS_DELTA`, `OPP_ABS_DELTA`) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Away Rtg** | `models/production/score_model_away_rtg.pkl` | **v15** | RidgeCV (aynı 4 özellik, deplasman tarafından) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Pace** | `models/production/score_model_pace.pkl` | **v15** | RidgeCV (2 özellik: Pace, Opp Pace) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Margin** | `models/production/score_model_margin.pkl` | **v15** | RidgeCV (11 özellik: Elo farkı, temiz net reyting, galibiyet oranı, iki tarafın dinlenmesi ve B2B'si, dört kadro özelliği) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Residuals** | `models/production/score_model_ridge_total.pkl` / `score_model_ridge_margin.pkl` | **v15** | Temporal OOF artık düzeltmesi (playoff, B2B, dinlenme avantajı) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Metadata** | `models/production/score_metadata.json` | **v15** | Metrikler ve conformal eşikleri | **ACTIVE** | [`models/production/score_metadata.json`](../models/production/score_metadata.json) |
-| **PLAYER PTS** | `models/production/player_model_pts.pkl` | **v15** | LightGBM L1 (24 özellik: form + rotasyon + leaves=20) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
-| **PLAYER REB** | `models/production/player_model_reb.pkl` | **v15** | LightGBM L1 (24 özellik: form + rotasyon + medyan L1) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
-| **PLAYER AST** | `models/production/player_model_ast.pkl` | **v15** | LightGBM L1 (24 özellik: form + rotasyon + medyan L1) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
-| **PLAYER Features** | `models/production/player_features.pkl` | **v15** | 24 özellik listesi | **ACTIVE** | [`config/features/player.yaml`](../config/features/player.yaml) |
-| **Holdout Metrikleri** | `models/production/clean_holdout_metrics.json` | **v15** | Aktif sürümü üreten eğitim çalışmasının `run_id`'si ve holdout metrikleri | **ACTIVE** | [`reports/evaluation/training_run_20261025_110110.md`](../reports/evaluation/training_run_20261025_110110.md) |
+| **WIN Probability** | `models/production/win_model.pkl` | **v16** | 11 özellik (Lojistik Regresyon) | **ACTIVE** | [`docs/reports/models/win_probability_model.md`](reports/models/win_probability_model.md) |
+| **WIN Feature List** | `models/production/win_features.json` | **v16** | 11 özellik listesi | **ACTIVE** | [`config/features/win.yaml`](../config/features/win.yaml) |
+| **WIN Metadata** | `models/production/win_metadata.json` | **v16** | Eğitim tarihi, manifest, CV ve holdout metrikleri | **ACTIVE** | [`models/production/win_metadata.json`](../models/production/win_metadata.json) |
+| **SCORE Home Rtg** | `models/production/score_model_home_rtg.pkl` | **v16** | RidgeCV (4 özellik: `OFF_RTG_LAST_10`, `OPP_DEF_RTG_LAST_10`, `ABS_DELTA`, `OPP_ABS_DELTA`) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Away Rtg** | `models/production/score_model_away_rtg.pkl` | **v16** | RidgeCV (aynı 4 özellik, deplasman tarafından) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Pace** | `models/production/score_model_pace.pkl` | **v16** | RidgeCV (2 özellik: Pace, Opp Pace) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Margin** | `models/production/score_model_margin.pkl` | **v16** | RidgeCV (11 özellik: Elo farkı, temiz net reyting, galibiyet oranı, iki tarafın dinlenmesi ve B2B'si, dört kadro özelliği) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Residuals** | `models/production/score_model_ridge_total.pkl` / `score_model_ridge_margin.pkl` | **v16** | Temporal OOF artık düzeltmesi (playoff, B2B, dinlenme avantajı) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Metadata** | `models/production/score_metadata.json` | **v16** | Metrikler ve conformal eşikleri | **ACTIVE** | [`models/production/score_metadata.json`](../models/production/score_metadata.json) |
+| **PLAYER PTS** | `models/production/player_model_pts.pkl` | **v16** | LightGBM L1 (24 özellik: form + carry-forward rotasyon + leaves=20) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
+| **PLAYER REB** | `models/production/player_model_reb.pkl` | **v16** | LightGBM L1 (24 özellik: form + carry-forward rotasyon + medyan L1) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
+| **PLAYER AST** | `models/production/player_model_ast.pkl` | **v16** | LightGBM L1 (24 özellik: form + carry-forward rotasyon + medyan L1) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
+| **PLAYER Features** | `models/production/player_features.pkl` | **v16** | 24 özellik listesi (`rotation_availability: carry_forward`) | **ACTIVE** | [`config/features/player.yaml`](../config/features/player.yaml) |
+| **Holdout Metrikleri** | `models/production/clean_holdout_metrics.json` | **v16** | Aktif sürümü üreten eğitim çalışmasının `run_id`'si ve holdout metrikleri | **ACTIVE** | [`reports/evaluation/training_run_20261216_125134.md`](../reports/evaluation/training_run_20261216_125134.md) |
 | **Önceki Sürüm Yedekleri** | `models/production/backup/<run_id>/` | - | Terfi öncesi artifact kopyaları (geri dönüş için) | **ARCHIVE** | - |
-| **PLAYER Metadata** | `models/production/player_metadata.json` | **v15** | MAE metrikleri ve hiperparametreler | **ACTIVE** | [`models/production/player_metadata.json`](../models/production/player_metadata.json) |
+| **PLAYER Metadata** | `models/production/player_metadata.json` | **v16** | MAE metrikleri, `rotation_availability` ve hiperparametreler | **ACTIVE** | [`models/production/player_metadata.json`](../models/production/player_metadata.json) |
 
 ---
 
@@ -66,7 +66,7 @@
 | **Paper Trading Raporu (otomatik)** | [`reports/evaluation/paper_ledger_2026_27.md`](../reports/evaluation/paper_ledger_2026_27.md) | 2026-27 dondurulmuş tahminler vs saf Elo / son-10, sürüm bazında (`scripts/paper_ledger_report.py`) |
 | **WIN Modeli Raporu** | [`docs/reports/models/win_probability_model.md`](reports/models/win_probability_model.md) | WIN modelinin tek açıklama yeri: iş akışı, özellikler, walk-forward ve canlı sezon blokları (otomatik), sınırlar, karar geçmişi |
 | **SCORE Modeli Raporu** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) | Tempo, hücum reytingi ve fark modelleri |
-| **PLAYER Modeli Raporu** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) | PTS/REB/AST modelleri ve rakip izinleri |
+| **PLAYER Modeli Raporu** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) | PLAYER'ın tek açıklama yeri: iş akışı ve servis zinciri, özellikler, canlıya yakın sonuç, 2026-27 defter bloğu, karar geçmişi |
 | **Rotasyon Ayrıştırma Deneyi**| [`reports/backtests/2026-10-25_win_rotation_continuity/README.md`](../reports/backtests/2026-10-25_win_rotation_continuity/README.md) | `v12` rotasyon devamlılığı ve eksik dakika deneyi |
 | **WIN ve SCORE Etkileşimi (2026-12-16)** | [`reports/backtests/2026-12-16_win_score_coupling/README.md`](../reports/backtests/2026-12-16_win_score_coupling/README.md) | WIN olasılığının SCORE tarafından etkilenmediğinin kanıtı, kazanan çelişkisi oranı ve kimin haklı çıktığı |
 | **WIN Özellik Denetimi (2026-12-16)** | [`reports/backtests/2026-12-16_win_feature_audit/README.md`](../reports/backtests/2026-12-16_win_feature_audit/README.md) | 9 / 10 / 11 özellikli set karşılaştırması ve benchmark'ın iki takım satırıyla hizalanması |
