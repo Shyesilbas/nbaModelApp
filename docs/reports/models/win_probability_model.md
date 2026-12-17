@@ -34,7 +34,10 @@ Beats pure Elo + home court in 5/5 seasons.
 ## Locked Season 2026-27 (Live Paper Trading)
 
 <!-- BEGIN GENERATED: ledger-win (scripts/refresh_reports.py; do not edit) -->
-Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-16). No graded live games for `v17` yet.
+Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-17, last game 2026-12-16). Pre-tip frozen `v17` live calls, 13 games: Brier `0.1713` (pure Elo `0.1907`), ROC-AUC `0.8333` (Elo `0.7619`), accuracy 76.9%.
+- Brier, model minus Elo: n/a (not enough data).
+- Confidence bands (avg confidence / actual): 50-60% (3 games) 57.0% / 66.7%, 60-70% (7 games) 62.5% / 71.4%, 80-100% (3 games) 85.7% / 100.0%.
+- Shadow candidate `win_live_roster_v1`: 13 games, candidate minus prod Brier n/a (not enough data; decision rule: end of regular season and >= 600 shared games).
 <!-- END GENERATED: ledger-win -->
 
 ---
