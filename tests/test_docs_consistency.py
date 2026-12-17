@@ -35,11 +35,18 @@ def _meta(family: str) -> dict:
     return json.loads((ROOT / f"models/production/{family}_metadata.json").read_text())
 
 
+def _release_num(version: str) -> int:
+    m = re.search(r"(\d+)", str(version))
+    return int(m.group(1)) if m else -1
+
+
 def test_metadata_versions_match_release():
     release = production_release()
     assert release
-    for family in ("win", "score", "player"):
-        assert _meta(family)["version"] == release, family
+    versions = {family: _meta(family)["version"] for family in ("win", "score", "player")}
+    assert release in versions.values(), f"no model metadata carries release {release}: {versions}"
+    for family, ver in versions.items():
+        assert _release_num(ver) <= _release_num(release), f"{family} metadata {ver} exceeds release {release}"
 
 
 @pytest.mark.parametrize("doc", ["README.md", "AGENTS.md", "docs/artifact_registry.md", "docs/project_status.md"])
@@ -60,8 +67,11 @@ def test_walk_forward_report_measures_current_release():
     prov = report.get("provenance") or {}
     release = production_release()
     stale = {fam: prov.get(fam, {}).get("version") for fam in ("win", "score", "player")
-             if prov.get(fam, {}).get("version") != release}
-    assert not stale, f"walk-forward report predates {release}: {stale}; rerun scripts/walk_forward_benchmark.py"
+             if prov.get(fam, {}).get("version") != _meta(fam)["version"]}
+    assert not stale, f"walk-forward report disagrees with production metadata: {stale}; rerun scripts/walk_forward_benchmark.py"
+    assert any(prov.get(fam, {}).get("version") == release for fam in ("win", "score", "player")), (
+        f"walk-forward report predates {release}: {prov}; rerun scripts/walk_forward_benchmark.py"
+    )
 
 
 def _referenced_paths(doc: Path):

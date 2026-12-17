@@ -4,25 +4,25 @@ Canonical list of shipped model files, training datasets, SQLite stores, and rep
 
 ---
 
-## 1. Production Model Artifacts (`v17`)
+## 1. Production Model Artifacts (`v18`)
 
 | Model | Path | Release | Spec | Status | Doc |
 |---|---|---|---|:---:|---|
 | **WIN Model** | `models/production/win_model.pkl` | **v17** | 11 features (uncalibrated Logistic Regression) | **ACTIVE** | [`docs/reports/models/win_probability_model.md`](reports/models/win_probability_model.md) |
 | **WIN Features** | `models/production/win_features.json` | **v17** | Explicit 11-feature order | **ACTIVE** | [`config/features/win.yaml`](../config/features/win.yaml) |
 | **WIN Metadata** | `models/production/win_metadata.json` | **v17** | Training date, manifest, CV & holdout metrics | **ACTIVE** | [`models/production/win_metadata.json`](../models/production/win_metadata.json) |
-| **SCORE Home Rtg** | `models/production/score_model_home_rtg.pkl` | **v17** | RidgeCV (4 features: `OFF_RTG_LAST_10`, `OPP_DEF_RTG_LAST_10`, `ABS_DELTA`, `OPP_ABS_DELTA`) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Away Rtg** | `models/production/score_model_away_rtg.pkl` | **v17** | RidgeCV (same 4 features, away perspective) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Pace** | `models/production/score_model_pace.pkl` | **v17** | RidgeCV (2 features: `PACE_LAST_10`, `OPP_PACE_LAST_10`) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Margin** | `models/production/score_model_margin.pkl` | **v17** | RidgeCV (11 features: Elo, clean net rating, win rate, rest/B2B, 4 roster features; no margin residual layer) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Total Residual** | `models/production/score_model_ridge_total.pkl` | **v17** | Temporal OOF playoff-only total adjustment (`is_playoff`) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
-| **SCORE Metadata** | `models/production/score_metadata.json` | **v17** | Metrics, coefficients, and conformal offsets | **ACTIVE** | [`models/production/score_metadata.json`](../models/production/score_metadata.json) |
+| **SCORE Home Rtg** | `models/production/score_model_home_rtg.pkl` | **v18** | RidgeCV (4 features: `OFF_RTG_LAST_10`, `OPP_DEF_RTG_LAST_10`, `ABS_DELTA`, `OPP_ABS_DELTA`; carry-forward roster) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Away Rtg** | `models/production/score_model_away_rtg.pkl` | **v18** | RidgeCV (same 4 features, away perspective; carry-forward roster) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Pace** | `models/production/score_model_pace.pkl` | **v18** | RidgeCV (2 features: `PACE_LAST_10`, `OPP_PACE_LAST_10`) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Margin** | `models/production/score_model_margin.pkl` | **v18** | RidgeCV (11 features: Elo, clean net rating, win rate, rest/B2B, 4 carry-forward roster features; no margin residual layer) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Total Residual** | `models/production/score_model_ridge_total.pkl` | **v18** | Temporal OOF playoff-only total adjustment (`is_playoff`) | **ACTIVE** | [`docs/reports/models/score_model.md`](reports/models/score_model.md) |
+| **SCORE Metadata** | `models/production/score_metadata.json` | **v18** | Metrics, coefficients, `rotation_availability`, and conformal offsets | **ACTIVE** | [`models/production/score_metadata.json`](../models/production/score_metadata.json) |
 | **PLAYER PTS** | `models/production/player_model_pts.pkl` | **v17** | LightGBM L1 (24 features: form + carry-forward rotation) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
 | **PLAYER REB** | `models/production/player_model_reb.pkl` | **v17** | LightGBM L1 (24 features: form + carry-forward rotation) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
 | **PLAYER AST** | `models/production/player_model_ast.pkl` | **v17** | LightGBM L1 (24 features: form + carry-forward rotation) | **ACTIVE** | [`docs/reports/models/player_props_model.md`](reports/models/player_props_model.md) |
 | **PLAYER Features** | `models/production/player_features.pkl` | **v17** | Explicit 24-feature list (`rotation_availability: carry_forward`) | **ACTIVE** | [`config/features/player.yaml`](../config/features/player.yaml) |
 | **PLAYER Metadata** | `models/production/player_metadata.json` | **v17** | Holdout MAE, `rotation_availability`, and hyperparameters | **ACTIVE** | [`models/production/player_metadata.json`](../models/production/player_metadata.json) |
-| **Clean Holdout Metrics** | `models/production/clean_holdout_metrics.json` | **v17** | Active release `run_id` and promotion-gate holdout metrics | **ACTIVE** | [`reports/evaluation/training_run_20261216_194733.md`](../reports/evaluation/training_run_20261216_194733.md) |
+| **Clean Holdout Metrics** | `models/production/clean_holdout_metrics.json` | **v18** | Active release `run_id` and promotion-gate holdout metrics | **ACTIVE** | [`reports/evaluation/training_run_20261217_114009.md`](../reports/evaluation/training_run_20261217_114009.md) |
 | **Release Backups** | `models/production/backup/<run_id>/` | - | Pre-promotion backups for rollback | **ARCHIVE** | - |
 
 ---

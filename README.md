@@ -15,12 +15,12 @@ Pre-game NBA predictions built on public box scores, play-by-play, and official 
 ## How the models perform
 
 <!-- BEGIN GENERATED: walk-forward-table (scripts/refresh_reports.py; do not edit) -->
-Release `v17`, 5 seasons (2021-22 to 2025-26, 6,276 games), each season predicted by models trained only on the seasons before it. Lower is better for Brier and for the errors.
+Release `v18`, 5 seasons (2021-22 to 2025-26, 6,276 games), each season predicted by models trained only on the seasons before it. Lower is better for Brier and for the errors.
 
 | Prediction | Model | Simple baseline | Seasons better | Real difference? |
 | :--- | :--- | :--- | :---: | :---: |
 | Game winner | Brier `0.2094`, right 66.5% of the time | Elo + home court `0.2157` | 5 of 5 | yes |
-| Point margin | off by `10.81` points | last-10 averages `11.41` | 5 of 5 | yes |
+| Point margin | off by `10.90` points | last-10 averages `11.41` | 5 of 5 | yes |
 | Total points | off by `14.84` points | last-10 averages `14.95` | 5 of 5 | yes |
 | Player points / rebounds / assists | off by `4.53 / 1.88 / 1.29` | recent form (EMA-10) `4.63 / 1.93 / 1.33` | 5 of 5 | yes |
 <!-- END GENERATED: walk-forward-table -->

@@ -357,6 +357,7 @@ def run_walk_forward_backtest():
     no_avail_features = [f for f in win_features if f not in AVAILABILITY_FEATURES]
     pooled = {k: ([], []) for k in ("production", "live_like_serve", "live_like_retrain", "no_availability", "elo")}
     win_dates = []
+    score_rot_mode = ScoreModelTrainer().rotation_availability
     player_rot_mode = PlayerModelTrainer().rotation_availability
     audit_players = not player_data.empty and all(f in player_features for f in PLAYER_ROTATION_FEATURES)
     player_cf = _player_carry_forward(player_data) if (audit_players or player_rot_mode == "carry_forward") else None
@@ -443,7 +444,13 @@ def run_walk_forward_backtest():
         # ----------------------------------------------------
         # 2. SCORE MODEL WALK-FORWARD
         # ----------------------------------------------------
-        merged_test, fold_offsets_80, home_edge, fold_playoff_offsets_80 = score_fold(train_data, test_data, pace_features, home_features, away_features, margin_features)
+        # Match the production contract: when rotation_availability == "carry_forward" (v18+),
+        # both training and evaluation use carry-forward roster features (no box-score look-ahead).
+        score_train = data_cf.loc[train_data.index] if score_rot_mode == "carry_forward" else train_data
+        score_test = data_cf.loc[test_data.index] if score_rot_mode == "carry_forward" else test_data
+        merged_test, fold_offsets_80, home_edge, fold_playoff_offsets_80 = score_fold(
+            score_train, score_test, pace_features, home_features, away_features, margin_features
+        )
         pred_total_model, pred_margin_model = merged_test["PRED_TOTAL"], merged_test["PRED_MARGIN"]
 
         # Baselines from recent real points: both teams' last-10 scoring and allowing, plus the training home edge.
@@ -666,6 +673,7 @@ def run_walk_forward_backtest():
             "playoff_margin_coverage_single_radius": round(cov_playoff_single, 1) if cov_playoff_single is not None else None,
             "raw_total_mae": round(avg_raw_total_mae, 4),
             "raw_margin_mae": round(avg_raw_margin_mae, 4),
+            "rotation_availability": score_rot_mode or "dataset_default",
         },
         "aggregate_player": player_summary,
         "folds": folds,
@@ -788,7 +796,7 @@ Diff = model loss minus baseline loss (negative = model is better). 95% CIs use 
         md_content += f"""
 Conformal 80% total coverage ranges from {min(coverages):.1f}% to {max(coverages):.1f}% across seasons. Radii are learned per fold strictly from earlier training seasons' temporal OOF residuals (never touching the test season); per-season radii are in the JSON under `conformal_80_radius`.
 {playoff_note}
-Note: SCORE is evaluated on the full production pipeline (four Ridge sub-models + playoff-only OOF total adjustment; margin residual correction was retired in `v17`). Raw unadjusted sub-models score {agg_s['raw_total_mae']:.2f} total MAE and {agg_s['raw_margin_mae']:.2f} margin MAE.
+Note: SCORE is evaluated on the full production pipeline (four Ridge sub-models + playoff-only OOF total adjustment; margin residual correction was retired in `v17`{"; roster features built with live carry-forward default since `v18`" if score_rot_mode == "carry_forward" else ""}). Raw unadjusted sub-models score {agg_s['raw_total_mae']:.2f} total MAE and {agg_s['raw_margin_mae']:.2f} margin MAE.
 """
 
     audit = summary["win_availability_audit"]

@@ -1,19 +1,19 @@
 {
-  "timestamp": "2026-12-16T20:23:24Z",
+  "timestamp": "2026-12-17T11:43:21Z",
   "provenance": {
     "win": {
       "version": "v17",
       "trained_at": "2026-12-16T19:48:57.437413Z"
     },
     "score": {
-      "version": "v17",
-      "trained_at": "2026-12-16T19:48:54.226443Z"
+      "version": "v18",
+      "trained_at": "2026-12-17T11:40:46.212866Z"
     },
     "player": {
       "version": "v17",
       "trained_at": "2026-12-16T19:48:46.191423Z"
     },
-    "git_commit": "be5214b"
+    "git_commit": "e9118f3"
   },
   "total_unseen_games": 6276,
   "folds_evaluated": 5,
@@ -37,18 +37,18 @@
       "p_model_better": 0.995
     },
     "score_total": {
-      "mean_diff": -0.11042,
-      "ci_low": -0.18349,
-      "ci_high": -0.03183,
+      "mean_diff": -0.11462,
+      "ci_low": -0.18878,
+      "ci_high": -0.03561,
       "level": 0.95,
       "n": 6276,
       "blocks": 1017,
       "p_model_better": 0.9985
     },
     "score_margin": {
-      "mean_diff": -0.60262,
-      "ci_low": -0.705,
-      "ci_high": -0.49751,
+      "mean_diff": -0.51256,
+      "ci_low": -0.59725,
+      "ci_high": -0.42666,
       "level": 0.95,
       "n": 6276,
       "blocks": 1017,
@@ -460,19 +460,20 @@
     "prod_brier_improvement_vs_elo": 0.0063
   },
   "aggregate_score": {
-    "model_total_mae": 14.8429,
+    "model_total_mae": 14.8387,
     "baseline_total_mae": 14.9534,
-    "total_mae_reduction": 0.1104,
-    "model_margin_mae": 10.8111,
+    "total_mae_reduction": 0.1146,
+    "model_margin_mae": 10.9011,
     "baseline_margin_mae": 11.4137,
-    "margin_mae_reduction": 0.6026,
-    "average_conformal_80_coverage": 79.7,
-    "average_conformal_80_margin_coverage": 79.9,
+    "margin_mae_reduction": 0.5125,
+    "average_conformal_80_coverage": 79.9,
+    "average_conformal_80_margin_coverage": 79.7,
     "playoff_games": 452,
-    "playoff_margin_coverage": 78.3,
-    "playoff_margin_coverage_single_radius": 73.9,
-    "raw_total_mae": 14.9016,
-    "raw_margin_mae": 10.8111
+    "playoff_margin_coverage": 78.7,
+    "playoff_margin_coverage_single_radius": 74.5,
+    "raw_total_mae": 14.8992,
+    "raw_margin_mae": 10.9011,
+    "rotation_availability": "carry_forward"
   },
   "aggregate_player": {
     "pts": {
@@ -510,8 +511,8 @@
         "production": {
           "accuracy": 0.6664012738853503,
           "roc_auc": 0.7125607765039381,
-          "brier": 0.21363169363165632,
-          "log_loss": 0.6163870432416101,
+          "brier": 0.21363169363165635,
+          "log_loss": 0.6163870432416102,
           "samples": 1256
         },
         "logistic_benchmark": {
@@ -539,26 +540,26 @@
       },
       "score": {
         "model": {
-          "total_mae": 14.5849,
-          "total_bias": -0.3389,
-          "margin_mae": 10.9796,
-          "margin_bias": 0.4455,
+          "total_mae": 14.5787,
+          "total_bias": -0.4872,
+          "margin_mae": 11.0919,
+          "margin_bias": 0.5311,
           "samples": 1256,
-          "conformal_80_total_coverage": 82.3,
-          "conformal_80_margin_coverage": 80.2,
+          "conformal_80_total_coverage": 81.8,
+          "conformal_80_margin_coverage": 80.3,
           "playoff_games": 93,
-          "conformal_80_playoff_margin_coverage_single_radius": 73.1,
-          "conformal_80_playoff_margin_coverage": 73.1,
+          "conformal_80_playoff_margin_coverage_single_radius": 72.0,
+          "conformal_80_playoff_margin_coverage": 72.0,
           "conformal_80_radius": {
             "total": 24.4,
-            "margin": 17.4
+            "margin": 17.6
           }
         },
         "model_raw": {
-          "total_mae": 14.6911,
-          "total_bias": 1.3205,
-          "margin_mae": 10.9796,
-          "margin_bias": 0.4455,
+          "total_mae": 14.6888,
+          "total_bias": 1.2779,
+          "margin_mae": 11.0919,
+          "margin_bias": 0.5311,
           "samples": 1256
         },
         "rolling_baseline": {
@@ -607,15 +608,15 @@
         "production": {
           "accuracy": 0.6209935897435898,
           "roc_auc": 0.6678153197655272,
-          "brier": 0.2242490403896872,
-          "log_loss": 0.6399332965201964,
+          "brier": 0.22424904038968718,
+          "log_loss": 0.6399332965201961,
           "samples": 1248
         },
         "logistic_benchmark": {
           "accuracy": 0.624198717948718,
           "roc_auc": 0.6676388065599683,
-          "brier": 0.22447909330790536,
-          "log_loss": 0.6403084706703182,
+          "brier": 0.2244790933079054,
+          "log_loss": 0.640308470670318,
           "samples": 1248
         },
         "pregame_elo": {
@@ -636,27 +637,27 @@
       },
       "score": {
         "model": {
-          "total_mae": 14.7984,
-          "total_bias": 0.398,
-          "margin_mae": 10.096,
-          "margin_bias": 0.7763,
+          "total_mae": 14.7818,
+          "total_bias": 0.4633,
+          "margin_mae": 10.2287,
+          "margin_bias": 0.9392,
           "samples": 1248,
-          "conformal_80_total_coverage": 77.6,
+          "conformal_80_total_coverage": 78.3,
           "conformal_80_margin_coverage": 83.7,
           "playoff_games": 90,
-          "conformal_80_playoff_margin_coverage_single_radius": 77.8,
-          "conformal_80_playoff_margin_coverage": 82.2,
+          "conformal_80_playoff_margin_coverage_single_radius": 81.1,
+          "conformal_80_playoff_margin_coverage": 84.4,
           "conformal_80_radius": {
-            "total": 23.2,
-            "margin": 17.3,
-            "margin_playoff": 18.7
+            "total": 23.5,
+            "margin": 17.4,
+            "margin_playoff": 19.2
           }
         },
         "model_raw": {
-          "total_mae": 14.8834,
-          "total_bias": 1.991,
-          "margin_mae": 10.096,
-          "margin_bias": 0.7763,
+          "total_mae": 14.8813,
+          "total_bias": 2.0421,
+          "margin_mae": 10.2287,
+          "margin_bias": 0.9392,
           "samples": 1248
         },
         "rolling_baseline": {
@@ -713,8 +714,8 @@
         "logistic_benchmark": {
           "accuracy": 0.6695790309769658,
           "roc_auc": 0.7332504433256558,
-          "brier": 0.20634175238008767,
-          "log_loss": 0.5984674950903985,
+          "brier": 0.20634175239520305,
+          "log_loss": 0.5984674951372376,
           "samples": 1259
         },
         "pregame_elo": {
@@ -735,27 +736,27 @@
       },
       "score": {
         "model": {
-          "total_mae": 14.6668,
-          "total_bias": -0.6927,
-          "margin_mae": 10.9777,
-          "margin_bias": 0.5714,
+          "total_mae": 14.6663,
+          "total_bias": -0.6848,
+          "margin_mae": 10.9848,
+          "margin_bias": 0.5509,
           "samples": 1259,
-          "conformal_80_total_coverage": 81.4,
-          "conformal_80_margin_coverage": 78.1,
+          "conformal_80_total_coverage": 81.5,
+          "conformal_80_margin_coverage": 78.3,
           "playoff_games": 88,
-          "conformal_80_playoff_margin_coverage_single_radius": 73.9,
+          "conformal_80_playoff_margin_coverage_single_radius": 75.0,
           "conformal_80_playoff_margin_coverage": 78.4,
           "conformal_80_radius": {
-            "total": 23.8,
-            "margin": 16.7,
-            "margin_playoff": 19.0
+            "total": 23.9,
+            "margin": 16.9,
+            "margin_playoff": 18.9
           }
         },
         "model_raw": {
-          "total_mae": 14.733,
-          "total_bias": 1.5972,
-          "margin_mae": 10.9777,
-          "margin_bias": 0.5714,
+          "total_mae": 14.73,
+          "total_bias": 1.6107,
+          "margin_mae": 10.9848,
+          "margin_bias": 0.5509,
           "samples": 1259
         },
         "rolling_baseline": {
@@ -806,7 +807,7 @@
         "production": {
           "accuracy": 0.6847133757961783,
           "roc_auc": 0.7439813298395022,
-          "brier": 0.20284479900797683,
+          "brier": 0.2028447990079768,
           "log_loss": 0.5901452323549835,
           "samples": 1256
         },
@@ -835,27 +836,27 @@
       },
       "score": {
         "model": {
-          "total_mae": 14.8854,
-          "total_bias": -0.7799,
-          "margin_mae": 10.8207,
-          "margin_bias": -0.0995,
+          "total_mae": 14.8806,
+          "total_bias": -0.8159,
+          "margin_mae": 10.8991,
+          "margin_bias": -0.124,
           "samples": 1256,
-          "conformal_80_total_coverage": 78.6,
-          "conformal_80_margin_coverage": 79.5,
+          "conformal_80_total_coverage": 79.4,
+          "conformal_80_margin_coverage": 78.6,
           "playoff_games": 90,
           "conformal_80_playoff_margin_coverage_single_radius": 71.1,
           "conformal_80_playoff_margin_coverage": 78.9,
           "conformal_80_radius": {
-            "total": 23.5,
-            "margin": 16.9,
+            "total": 23.7,
+            "margin": 17.1,
             "margin_playoff": 19.0
           }
         },
         "model_raw": {
-          "total_mae": 14.9121,
-          "total_bias": 1.1169,
-          "margin_mae": 10.8207,
-          "margin_bias": -0.0995,
+          "total_mae": 14.9029,
+          "total_bias": 1.0996,
+          "margin_mae": 10.8991,
+          "margin_bias": -0.124,
           "samples": 1256
         },
         "rolling_baseline": {
@@ -907,15 +908,15 @@
         "production": {
           "accuracy": 0.6865552903739062,
           "roc_auc": 0.7488674812270617,
-          "brier": 0.20082421973751186,
+          "brier": 0.20082421973751188,
           "log_loss": 0.5851544821409338,
           "samples": 1257
         },
         "logistic_benchmark": {
           "accuracy": 0.6881463802704852,
           "roc_auc": 0.74948172869713,
-          "brier": 0.20078578143542875,
-          "log_loss": 0.5851870057255536,
+          "brier": 0.20078578143542924,
+          "log_loss": 0.5851870057255547,
           "samples": 1257
         },
         "pregame_elo": {
@@ -936,27 +937,27 @@
       },
       "score": {
         "model": {
-          "total_mae": 15.279,
-          "total_bias": -0.7843,
-          "margin_mae": 11.1762,
-          "margin_bias": -0.3056,
+          "total_mae": 15.2859,
+          "total_bias": -0.7876,
+          "margin_mae": 11.2964,
+          "margin_bias": -0.3854,
           "samples": 1257,
-          "conformal_80_total_coverage": 78.5,
-          "conformal_80_margin_coverage": 78.0,
+          "conformal_80_total_coverage": 78.6,
+          "conformal_80_margin_coverage": 77.8,
           "playoff_games": 91,
           "conformal_80_playoff_margin_coverage_single_radius": 73.6,
-          "conformal_80_playoff_margin_coverage": 79.1,
+          "conformal_80_playoff_margin_coverage": 80.2,
           "conformal_80_radius": {
             "total": 23.8,
-            "margin": 17.0,
-            "margin_playoff": 19.9
+            "margin": 17.2,
+            "margin_playoff": 19.8
           }
         },
         "model_raw": {
-          "total_mae": 15.2883,
-          "total_bias": 0.7118,
-          "margin_mae": 11.1762,
-          "margin_bias": -0.3056,
+          "total_mae": 15.2932,
+          "total_bias": 0.7189,
+          "margin_mae": 11.2964,
+          "margin_bias": -0.3854,
           "samples": 1257
         },
         "rolling_baseline": {

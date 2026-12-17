@@ -67,6 +67,20 @@ def test_score_trainer_defaults_to_manifest_seasons(tmp_path, monkeypatch):
     assert names == ["team_model_ready_2024_25.csv", "team_model_ready_2025_26.csv"]
 
 
+def test_score_trainer_rotation_availability_contract():
+    import pytest
+    from src.training.score_trainer import ScoreModelTrainer
+
+    default_trainer = ScoreModelTrainer()
+    assert default_trainer.rotation_availability == "carry_forward"
+
+    override_trainer = ScoreModelTrainer(rotation_availability="actual")
+    assert override_trainer.rotation_availability == "actual"
+
+    with pytest.raises(ValueError, match="rotation_availability"):
+        ScoreModelTrainer(rotation_availability="invalid_mode")
+
+
 def test_win_ledger_releases_follow_same_model_since(monkeypatch):
     import src.core.artifact_paths as ap
 

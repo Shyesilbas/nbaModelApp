@@ -1,4 +1,10 @@
 schema_version: score
+# Live-like team roster availability: rebuild ABS_DELTA, MISSING_ROT_MINS, ROT_CONTINUITY,
+# ACTIVE_WT_GS and their diffs from each team's previous game (carry-forward) instead of
+# the game's own box score, matching the live serving default. 5-season live-like walk-forward
+# (2021-22..2025-26, reports/backtests/2026-12-16_score_audit/): Margin MAE 10.944 -> 10.901
+# (-0.042, 95% CI [-0.069, -0.016], 5/5 seasons); Total MAE virtually unchanged.
+rotation_availability: carry_forward
 # Standardized RidgeCV beat the tuned XGBRegressor on every target in
 # walk-forward tests (pace 3.62 vs 3.75, rating 9.31 vs 9.45 MAE).
 estimator: ridge

@@ -11,6 +11,7 @@ import json
 import re
 from pathlib import Path
 
+from src.core.artifact_paths import production_release
 from src.core.season_utils import season_to_file_token
 from src.evaluation.bootstrap import verdict, verdict_en
 
@@ -48,7 +49,7 @@ def _yes_no(ci: dict | None) -> str:
 
 def readme_table(wf: dict) -> str:
     """Plain-language results table: model vs the simple baseline, seasons won, whether the gap is real."""
-    version = wf["provenance"]["win"]["version"]
+    version = production_release() or wf["provenance"]["win"]["version"]
     folds = wf["folds"]
     aw, as_, ap = wf["aggregate_win"], wf["aggregate_score"], wf["aggregate_player"]
     sig = wf["significance_vs_baseline"]
@@ -155,20 +156,22 @@ def status_ledger(ledger: dict) -> str:
             f"{season_to_file_token(ledger['season'])}.md`) on {ledger['generated_utc'][:10]}: "
             f"{ledger['graded']} frozen predictions graded, {ledger['pending']} pending, last game "
             f"{ledger['last_game_date']}.")
-    if not cur.get("games"):
-        return head + f" No graded live games for `{rel}` yet."
+    # WIN keeps its record across releases that re-promote it unchanged, so it can have games when the
+    # new release has none yet.
     win, win_rel = _win_record(ledger)
-    ci = win.get("brier_vs_elo")
-    verdict_text = verdict_en(ci) if ci else "no comparison"
-    sample = ("Too few games to separate the model from Elo yet; "
-              f"re-check after ~{LEDGER_MIN_GAMES} games." if win["games"] < LEDGER_MIN_GAMES
-              else "Enough games for a first read of the difference.")
-    return (
-        f"{head} WIN {win_rel} live, {win['games']} games: Brier `{win['brier']:.4f}` vs pure Elo "
-        f"`{win.get('elo_brier', float('nan')):.4f}` (difference {_sig(ci)}: {verdict_text}). {sample} "
-        f"SCORE `{rel}` live, {cur['games']} games: total MAE "
-        f"`{cur['mae_total']:.2f}` vs last-10 `{cur.get('base_mae_total', float('nan')):.2f}`, margin MAE "
-        f"`{cur['mae_margin']:.2f}` vs `{cur.get('base_mae_margin', float('nan')):.2f}`.")
+    if win.get("games"):
+        ci = win.get("brier_vs_elo")
+        verdict_text = verdict_en(ci) if ci else "no comparison"
+        sample = ("Too few games to separate the model from Elo yet; "
+                  f"re-check after ~{LEDGER_MIN_GAMES} games." if win["games"] < LEDGER_MIN_GAMES
+                  else "Enough games for a first read of the difference.")
+        head += (f" WIN {win_rel} live, {win['games']} games: Brier `{win['brier']:.4f}` vs pure Elo "
+                 f"`{win.get('elo_brier', float('nan')):.4f}` (difference {_sig(ci)}: {verdict_text}). {sample}")
+    if not cur.get("games"):
+        return head + f" SCORE `{rel}`: no graded live games yet."
+    return (f"{head} SCORE `{rel}` live, {cur['games']} games: total MAE "
+            f"`{cur['mae_total']:.2f}` vs last-10 `{cur.get('base_mae_total', float('nan')):.2f}`, margin MAE "
+            f"`{cur['mae_margin']:.2f}` vs `{cur.get('base_mae_margin', float('nan')):.2f}`.")
 
 
 def _sig_tr(ci: dict | None) -> str:

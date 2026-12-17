@@ -90,10 +90,15 @@ def _score(summary: dict) -> str:
                 f"**{a['baseline_margin_mae']:.2f}** | **{a['average_conformal_80_coverage']:.1f}%** (total) |")
     sig = summary.get("significance_vs_baseline", {})
     n = len(summary["folds"])
+    rot_note = (
+        " Roster availability features are built with the live carry-forward default in training and in this backtest (no box-score look-ahead)."
+        if a.get("rotation_availability") == "carry_forward"
+        else ""
+    )
     return "\n".join([
         "\n".join(rows), "",
         f"Beats the last-10 baseline in {won_t}/{n} seasons on total and {won_m}/{n} on margin. "
-        "Measured on the full production pipeline (including playoff-only total residual correction); conformal radii are learned only from each fold's training seasons.",
+        f"Measured on the full production pipeline (including playoff-only total residual correction); conformal radii are learned only from each fold's training seasons.{rot_note}",
         _ci_line("Total MAE, model minus last-10", sig.get("score_total"), 3),
         _ci_line("Margin MAE, model minus last-10", sig.get("score_margin"), 3),
     ])

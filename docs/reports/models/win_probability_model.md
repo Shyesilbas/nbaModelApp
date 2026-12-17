@@ -14,7 +14,7 @@ Outputs the home team's win probability for each NBA game (no draws). This is th
 <!-- BEGIN GENERATED: walk-forward (scripts/walk_forward_benchmark.py; do not edit) -->
 ## Walk-Forward Results (`v17`)
 
-From `reports/evaluation/multi_season_walk_forward_backtest.json` (generated 2026-12-16T20:23:24Z, commit `be5214b`). 5 expanding-window seasons, 6,276 unseen games.
+From `reports/evaluation/multi_season_walk_forward_backtest.json` (generated 2026-12-17T11:43:21Z, commit `e9118f3`). 5 expanding-window seasons, 6,276 unseen games.
 
 | Season | Games | Model Brier | Elo Brier | Diff | Model Log-Loss | Elo Log-Loss | AUC | Accuracy |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|

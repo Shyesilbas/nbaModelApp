@@ -17,6 +17,12 @@ from sklearn.metrics import mean_absolute_error
 from src.training.feature_contract import load_feature_contract
 from src.training.training_manifest import load_training_manifest, manifest_release
 from src.core.data_paths import team_training_csv
+from src.core.season_utils import season_labels
+from src.features.roster_absence import (
+    AVAILABILITY_MODES,
+    add_absence_columns,
+    load_raw_player_games,
+)
 from src.training.feature_guards import check_feature_matrix
 from src.training.validation_utils import chronological_train_test_split, season_holdout_train_test_split
 from src.core.team_locations import NBA_TEAMS_LOCATIONS, haversine, matchup_travel_and_tz
@@ -36,7 +42,7 @@ MIN_PLAYOFF_CALIBRATION_GAMES = 100  # fewer playoff residuals than this give a 
 
 
 class ScoreModelTrainer:
-    def __init__(self, data_pattern=None, output_dir=None, release=None, data_files=None, manifest_metadata=None, holdout_config=None, feature_contract_path=None, player_data_path=None, player_models_dir=None):
+    def __init__(self, data_pattern=None, output_dir=None, release=None, data_files=None, manifest_metadata=None, holdout_config=None, feature_contract_path=None, player_data_path=None, player_models_dir=None, rotation_availability=None, raw_player_games=None):
         self.root = Path(__file__).resolve().parents[2]
         self.release = release or manifest_release(root=self.root)
         self.data_pattern = data_pattern
@@ -47,6 +53,11 @@ class ScoreModelTrainer:
         self.manifest_metadata = manifest_metadata or {}
         self.holdout_config = holdout_config or {}
         self.feature_contract = load_feature_contract(feature_contract_path or self.root / "config/features/score.yaml", root=self.root)
+        resolved_availability = rotation_availability if rotation_availability is not None else self.feature_contract.raw.get("rotation_availability")
+        if resolved_availability is not None and resolved_availability not in AVAILABILITY_MODES:
+            raise ValueError(f"rotation_availability must be one of {AVAILABILITY_MODES}, got {resolved_availability!r}")
+        self.rotation_availability = resolved_availability
+        self.raw_player_games = raw_player_games
         self.pace_features = self.feature_contract.list_value("pace_features")
         self.base_off_rtg_features = self.feature_contract.list_value("base_off_rtg_features")
         self.home_off_rtg_features = self.base_off_rtg_features.copy()
@@ -217,6 +228,19 @@ class ScoreModelTrainer:
         if df.empty:
             raise ValueError("Score dataset is empty after load.")
 
+    def _apply_rotation_availability(self, df: pd.DataFrame) -> pd.DataFrame:
+        if self.rotation_availability is None:
+            return df
+        raw_logs = self.raw_player_games
+        if raw_logs is None:
+            seasons = sorted(season_labels(df["GAME_DATE"]).dropna().unique().tolist())
+            raw_logs = load_raw_player_games(seasons)
+        out = add_absence_columns(df, raw_logs, availability=self.rotation_availability)
+        if len(out) != len(df):
+            raise ValueError(f"Score rotation merge changed row count: {len(df)} -> {len(out)}")
+        out.index = df.index
+        return out
+
     def prepare_frame(self, df):
         """Strength, location and date preparation shared by training and the backtest harness."""
         df = self.apply_strength_features(df)
@@ -232,7 +256,8 @@ class ScoreModelTrainer:
         if "GAME_DATE" not in df.columns:
             raise ValueError("Score training requires GAME_DATE for time-safe evaluation.")
         df["GAME_DATE"] = pd.to_datetime(df["GAME_DATE"], errors="coerce")
-        return df.dropna(subset=["GAME_DATE"]).sort_values(["GAME_DATE", "GAME_ID"], kind="stable")
+        df = df.dropna(subset=["GAME_DATE"]).sort_values(["GAME_DATE", "GAME_ID"], kind="stable")
+        return self._apply_rotation_availability(df)
 
     def train_and_export(self):
         from sklearn.linear_model import Ridge
@@ -412,6 +437,7 @@ class ScoreModelTrainer:
                 "margin": check_feature_matrix(df_home[self.margin_features], "SCORE margin"),
             },
             "estimator": self.estimator,
+            "rotation_availability": self.rotation_availability or "dataset_default",
             "prediction_interval_offsets_80pct": conformal_stats.get("offsets_80pct", {}),
             "prediction_interval_offsets_80pct_playoff": conformal_stats.get("playoff_offsets_80pct", {}),
             "prediction_interval_offsets_90pct": conformal_stats.get("offsets_90pct", {}),

@@ -27,7 +27,7 @@ from src.core.data_paths import PLAYER_TRAINING_CSV, get_data_paths, team_traini
 from src.evaluation.generate_report import add_location_features, get_indicator_df
 from src.features.win_strength_features import attach_actual_points
 from src.features.player_form import add_player_matchup_features
-from src.features.roster_absence import apply_player_rotation_availability, load_raw_player_games
+from src.features.roster_absence import add_absence_columns, apply_player_rotation_availability, load_raw_player_games
 
 CLEAN_HOLDOUT_METRICS_FILE = "clean_holdout_metrics.json"
 
@@ -76,7 +76,7 @@ def _season_to_season_ids(season):
     base_year = season.split("-")[0]
     return [int(prefix + base_year) for prefix in ("2", "4", "5")]
 
-def evaluate_model_files(model_dir, season, segments=None, player_rotation_availability=None):
+def evaluate_model_files(model_dir, season, segments=None, player_rotation_availability=None, score_rotation_availability=None):
     segments = segments or ["overall"]
     model_dir = Path(model_dir)
     dp = get_data_paths(season)
@@ -109,9 +109,15 @@ def evaluate_model_files(model_dir, season, segments=None, player_rotation_avail
         away_model = joblib.load(away_rtg_path)
         margin_model = joblib.load(margin_path)
         
-        df = add_location_features(df)
-        home_df = df[df["IS_HOME"].astype(bool)].copy()
-        away_df = df[~df["IS_HOME"].astype(bool)].copy()
+        score_df = add_location_features(df)
+        if score_rotation_availability is not None:
+            score_df = add_absence_columns(
+                score_df,
+                load_raw_player_games([season]),
+                availability=score_rotation_availability,
+            )
+        home_df = score_df[score_df["IS_HOME"].astype(bool)].copy()
+        away_df = score_df[~score_df["IS_HOME"].astype(bool)].copy()
         
         req_cols = ["PACE", "OFF_RTG", "DEF_RTG"] + meta["pace_features"] + meta["home_off_rtg_features"] + meta["margin_features"]
         home_df = home_df.dropna(subset=[c for c in req_cols if c in home_df.columns])
@@ -373,6 +379,7 @@ def main():
     parser.add_argument("--replace-leaky-champion", action="store_true", help="Replace a known leakage-tainted production champion when all clean candidates beat their pregame baselines")
     parser.add_argument("--models", nargs="+", choices=["win", "score", "player"], default=None, help="Optionally override which models to train")
     parser.add_argument("--player-rotation-availability", choices=["actual", "carry_forward"], default=None, help="Override how PLAYER's 3 team rotation features are built during training and holdout evaluation")
+    parser.add_argument("--score-rotation-availability", choices=["actual", "carry_forward"], default=None, help="Override how SCORE's roster availability features are built during training and holdout evaluation")
     args = parser.parse_args()
     
     print("==================================================")
@@ -441,6 +448,7 @@ def main():
                 manifest_metadata=manifest_metadata,
                 holdout_config=holdout,
                 feature_contract_path=manifest.feature_contracts.get("score"),
+                rotation_availability=args.score_rotation_availability,
             ).train_and_export()
 
         if is_model_enabled("win"):
@@ -483,21 +491,28 @@ def main():
     print("\n[2/3] Evaluating Champion vs Challenger...")
 
     eval_player_rot = args.player_rotation_availability
-    if eval_player_rot is None and is_model_enabled("player"):
+    if eval_player_rot is None:
         eval_player_rot = PlayerModelTrainer(
             feature_contract_path=manifest.feature_contracts.get("player"),
+        ).rotation_availability
+    eval_score_rot = args.score_rotation_availability
+    if eval_score_rot is None:
+        eval_score_rot = ScoreModelTrainer(
+            feature_contract_path=manifest.feature_contracts.get("score"),
         ).rotation_availability
     chall_metrics = evaluate_model_files(
         eval_dir,
         validation_season,
         manifest.required_segments,
         player_rotation_availability=eval_player_rot,
+        score_rotation_availability=eval_score_rot,
     )
     clean_champion_path = production_dir / CLEAN_HOLDOUT_METRICS_FILE
     champion_record = json.loads(clean_champion_path.read_text()) if clean_champion_path.exists() else {}
     champion_is_clean = (
         champion_record.get("validation_season") == validation_season
-        and champion_record.get("player_rotation_availability") == eval_player_rot
+        and (not is_model_enabled("player") or champion_record.get("player_rotation_availability") == eval_player_rot)
+        and (not is_model_enabled("score") or champion_record.get("score_rotation_availability") == eval_score_rot)
     )
     if champion_is_clean:
         champ_metrics = champion_record["metrics"]
@@ -508,6 +523,7 @@ def main():
             validation_season,
             manifest.required_segments,
             player_rotation_availability=eval_player_rot,
+            score_rotation_availability=eval_score_rot,
         )
         print(
             f"Champion metrics: no clean holdout record for {validation_season}; the champion is scored on a "
@@ -650,7 +666,12 @@ def main():
             (production_dir / CLEAN_HOLDOUT_METRICS_FILE).write_text(json.dumps({
                 "run_id": run_id,
                 "validation_season": validation_season,
-                "player_rotation_availability": eval_player_rot,
+                "player_rotation_availability": (
+                    eval_player_rot if is_model_enabled("player") else champion_record.get("player_rotation_availability")
+                ),
+                "score_rotation_availability": (
+                    eval_score_rot if is_model_enabled("score") else champion_record.get("score_rotation_availability")
+                ),
                 "note": "Metrics of copies fitted without the validation season; the next retrain's gate compares against these.",
                 "metrics": clean_metrics,
             }, indent=2, default=float))

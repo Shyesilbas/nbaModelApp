@@ -14,7 +14,7 @@ Projects points, rebounds, and assists for every player expected to play. This i
 <!-- BEGIN GENERATED: walk-forward (scripts/walk_forward_benchmark.py; do not edit) -->
 ## Walk-Forward Results (`v17`)
 
-From `reports/evaluation/multi_season_walk_forward_backtest.json` (generated 2026-12-16T20:23:24Z, commit `be5214b`). 5 expanding-window seasons, 6,276 unseen games.
+From `reports/evaluation/multi_season_walk_forward_backtest.json` (generated 2026-12-17T11:43:21Z, commit `e9118f3`). 5 expanding-window seasons, 6,276 unseen games.
 
 | Season | Rows | PTS MAE (EMA-10) | REB MAE (EMA-10) | AST MAE (EMA-10) |
 |---|---:|---:|---:|---:|
@@ -33,10 +33,7 @@ The three rotation features are built with the live carry-forward default in tra
 ## Locked Season 2026-27 (Live Paper Trading)
 
 <!-- BEGIN GENERATED: ledger-player (scripts/refresh_reports.py; do not edit) -->
-Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-17). Pre-tip frozen `v17` projections, 13 games, 262 projected players who played (94.2% of projected). Minutes MAE `4.51`; raw points MAE before team-score reconciliation `4.717`.
-- PTS: model `4.126`, EMA-10 `4.311`; diff n/a (not enough data).
-- REB: model `1.884`, EMA-10 `1.891`; diff n/a (not enough data).
-- AST: model `1.360`, EMA-10 `1.392`; diff n/a (not enough data).
+Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-17). No graded player rows for `v18` yet.
 <!-- END GENERATED: ledger-player -->
 
 ---

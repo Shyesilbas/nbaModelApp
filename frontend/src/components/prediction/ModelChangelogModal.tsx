@@ -20,6 +20,7 @@ export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProp
   const { language, t } = useLanguage();
   const tr = language === "tr";
 
+  const v18Date = `${longDayLabel("2026-12-17", tr)} · ${tipTime("2026-12-17T11:40:09Z", tr)}`;
   const v17Date = `${longDayLabel("2026-12-16", tr)} · ${tipTime("2026-12-16T19:47:33Z", tr)}`;
   const v16Date = `${longDayLabel("2026-12-16", tr)} · ${tipTime("2026-12-16T12:51:34Z", tr)}`;
   const v15Date = longDayLabel("2026-10-25", tr);
@@ -41,7 +42,41 @@ export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProp
       version: "v17",
       date: `${dayLabel("2026-12-16", tr)} · ${tipTime("2026-12-16T19:47:33Z", tr)}`,
       focus: tr ? "SCORE artık sadeleştirme" : "SCORE residual cleanup",
+      active: false,
+    },
+    {
+      version: "v18",
+      date: `${dayLabel("2026-12-17", tr)} · ${tipTime("2026-12-17T11:40:09Z", tr)}`,
+      focus: tr ? "SCORE carry-forward" : "SCORE carry-forward",
       active: true,
+    },
+  ];
+
+  const v18ScoreMetrics: TransitionRow[] = [
+    {
+      label: tr ? "Skor Farkı (Margin) MAE" : "Margin MAE",
+      from: "10.94",
+      to: "10.90",
+      delta: "-0.04",
+      detail: tr ? "Canlıya yakın · Son-10: 11.41 (5/5 sezon) · %80 kapsama: %79.7" : "Live-like · Last-10: 11.41 (5/5 seasons) · 80% cov: 79.7%",
+    },
+    {
+      label: tr ? "Toplam Skor MAE" : "Total Points MAE",
+      to: "14.84",
+      detail: tr ? "Son-10: 14.95 (5/5 sezon, anlamlı) · %80 kapsama: %79.9" : "Last-10: 14.95 (5/5 seasons, sig.) · 80% cov: 79.9%",
+    },
+  ];
+
+  const v18StableMetrics: TransitionRow[] = [
+    {
+      label: tr ? "WIN (1X2) Brier / AUC" : "WIN (1X2) Brier / AUC",
+      to: "0.2094 / 0.7218",
+      detail: tr ? "Saf Elo: 0.2157 (5/5 sezon) · v15'ten beri aynı model" : "Pure Elo: 0.2157 (5/5 seasons) · same model since v15",
+    },
+    {
+      label: tr ? "PLAYER PTS / REB / AST" : "PLAYER PTS / REB / AST",
+      to: "4.531 / 1.885 / 1.289",
+      detail: tr ? "EMA-10: 4.632 / 1.927 / 1.332 (5/5 sezon)" : "EMA-10: 4.632 / 1.927 / 1.332 (5/5 seasons)",
     },
   ];
 
@@ -59,19 +94,6 @@ export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProp
       to: "14.84",
       delta: "-0.03",
       detail: tr ? "Son-10: 14.95 (5/5 sezon, anlamlı) · %80 kapsama: %79.7" : "Last-10: 14.95 (5/5 seasons, sig.) · 80% cov: 79.7%",
-    },
-  ];
-
-  const v17StableMetrics: TransitionRow[] = [
-    {
-      label: tr ? "WIN (1X2) Brier / AUC" : "WIN (1X2) Brier / AUC",
-      to: "0.2094 / 0.7218",
-      detail: tr ? "Saf Elo: 0.2157 (5/5 sezon) · Doğruluk: %66.5" : "Pure Elo: 0.2157 (5/5 seasons) · Acc: 66.5%",
-    },
-    {
-      label: tr ? "PLAYER PTS / REB / AST" : "PLAYER PTS / REB / AST",
-      to: "4.531 / 1.885 / 1.289",
-      detail: tr ? "EMA-10: 4.632 / 1.927 / 1.332 (5/5 sezon)" : "EMA-10: 4.632 / 1.927 / 1.332 (5/5 seasons)",
     },
   ];
 
@@ -167,7 +189,7 @@ export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProp
 
         {/* Vertical release timeline */}
         <ol className="relative space-y-7 border-l border-border-light pl-6">
-          {/* Release v17 */}
+          {/* Release v18 */}
           <li className="relative space-y-4">
             <span
               className="absolute -left-6 -translate-x-1/2 top-1.5 h-2.5 w-2.5 rounded-full bg-accent-blue"
@@ -175,19 +197,19 @@ export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProp
             />
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border-light pb-2.5">
               <div className="flex flex-wrap items-baseline gap-2.5">
-                <h3 className="text-base font-semibold text-text-primary">v17</h3>
+                <h3 className="text-base font-semibold text-text-primary">v18</h3>
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-text-tertiary tabular-nums">
-                  <span>v16</span>
+                  <span>v17</span>
                   <ArrowRight className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
-                  <span className="text-accent-blue">v17</span>
+                  <span className="text-accent-blue">v18</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-blue">
                   <span className="h-1.5 w-1.5 rounded-full bg-accent-blue" aria-hidden="true" />
                   {tr ? "Güncel sürüm" : "Current release"}
                 </span>
               </div>
-              <time dateTime="2026-12-16T19:47:33Z" className="text-sm font-semibold tabular-nums text-text-primary">
-                {v17Date}
+              <time dateTime="2026-12-17T11:40:09Z" className="text-sm font-semibold tabular-nums text-text-primary">
+                {v18Date}
               </time>
             </div>
 
@@ -204,10 +226,10 @@ export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProp
               </div>
               <p className="text-sm leading-relaxed text-text-secondary">
                 {tr
-                  ? "Fark modelindeki B2B ve dinlenme sinyallerini ikinci kez uydurup hatayı artıran OOF margin artık katmanı kaldırıldı. Toplam skor artık düzeltmesi yalnızca playoff göstergesiyle sınırlandı; toplam skor ilk kez 5/5 sezonda son-10 baz çizgisini istatistiksel olarak anlamlı biçimde geçti. Eğitim varsayılan olarak manifest sezonlarına kilitlendi."
-                  : "Retired the OOF margin residual layer that refit B2B and rest indicators already inside the margin model. Restricted the total residual correction to playoff games only, moving Total MAE significantly below the last-10 baseline in all 5 seasons. Trainer now defaults to manifest seasons."}
+                  ? "SCORE eğitimindeki kadro ve rotasyon özellikleri maçın kendi kutu skoru yerine canlıdaki carry-forward (önceki maçta oynayan oynar) varsayımına geçirildi. Canlıya yakın fark MAE'si 10.94'ten 10.90'a indi (5/5 sezon); toplam skor son-10 baz çizgisini geçmeye devam ediyor."
+                  : "Switched SCORE roster and rotation features in training from each game's box score to the live carry-forward default. Live-like Margin MAE improved from 10.94 to 10.90 (5/5 seasons), while Total MAE continues to beat the last-10 baseline in all 5 seasons."}
               </p>
-              {renderTransitions(v17ScoreMetrics)}
+              {renderTransitions(v18ScoreMetrics)}
             </div>
 
             {/* WIN & PLAYER unchanged */}
@@ -218,11 +240,38 @@ export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProp
                 </h4>
                 <span className="inline-flex items-center gap-1.5 text-xs text-text-tertiary">
                   <span className="h-1.5 w-1.5 rounded-full bg-text-muted" aria-hidden="true" />
-                  {tr ? "Mimari korundu, v17 ile yeniden üretildi" : "Unchanged architecture, refit under v17"}
+                  {tr ? "Değişmedi (v17 korundu)" : "Unchanged (kept at v17)"}
                 </span>
               </div>
-              {renderTransitions(v17StableMetrics)}
+              {renderTransitions(v18StableMetrics)}
             </div>
+          </li>
+
+          {/* Release v17 */}
+          <li className="relative space-y-3">
+            <span
+              className="absolute -left-6 -translate-x-1/2 top-1.5 h-2.5 w-2.5 rounded-full bg-border"
+              aria-hidden="true"
+            />
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-border-light pb-2">
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <h3 className="text-base font-semibold text-text-secondary">v17</h3>
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-text-tertiary tabular-nums">
+                  <span>v16</span>
+                  <ArrowRight className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
+                  <span>v17</span>
+                </span>
+              </div>
+              <time dateTime="2026-12-16T19:47:33Z" className="text-sm font-medium tabular-nums text-text-secondary">
+                {v17Date}
+              </time>
+            </div>
+            <p className="text-sm leading-relaxed text-text-secondary">
+              {tr
+                ? "Fark modelindeki B2B ve dinlenme sinyallerini ikinci kez uydurup hatayı artıran OOF margin artık katmanı kaldırıldı. Toplam skor artık düzeltmesi yalnızca playoff göstergesiyle sınırlandı; toplam skor ilk kez 5/5 sezonda son-10 baz çizgisini istatistiksel olarak anlamlı biçimde geçti. Eğitim varsayılan olarak manifest sezonlarına kilitlendi."
+                : "Retired the OOF margin residual layer that refit B2B and rest indicators already inside the margin model. Restricted the total residual correction to playoff games only, moving Total MAE significantly below the last-10 baseline in all 5 seasons. Trainer now defaults to manifest seasons."}
+            </p>
+            {renderTransitions(v17ScoreMetrics)}
           </li>
 
           {/* Release v16 */}

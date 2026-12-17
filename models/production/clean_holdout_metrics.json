@@ -1,7 +1,8 @@
 {
-  "run_id": "20261216_194733",
+  "run_id": "20261217_114009",
   "validation_season": "2025-26",
   "player_rotation_availability": "carry_forward",
+  "score_rotation_availability": "carry_forward",
   "note": "Metrics of copies fitted without the validation season; the next retrain's gate compares against these.",
   "metrics": {
     "win": {
@@ -84,62 +85,62 @@
       }
     },
     "score": {
-      "total_mae": 15.278958254831286,
-      "total_bias": 0.7843488987327645,
-      "margin_mae": 11.176172844472601,
-      "margin_bias": 0.30562182123853987,
+      "total_mae": 15.285921747061233,
+      "total_bias": 0.7876301991350446,
+      "margin_mae": 11.296388066247767,
+      "margin_bias": 0.3853900835025442,
       "samples": 1257,
       "segments": {
         "overall": {
-          "total_mae": 15.278958254831286,
-          "total_bias": 0.7843488987327645,
-          "margin_mae": 11.176172844472601,
-          "margin_bias": 0.30562182123853987,
+          "total_mae": 15.285921747061233,
+          "total_bias": 0.7876301991350446,
+          "margin_mae": 11.296388066247767,
+          "margin_bias": 0.3853900835025442,
           "samples": 1257
         },
         "regular_season": {
-          "total_mae": 15.344963153032033,
-          "total_bias": 0.789484592704439,
-          "margin_mae": 11.076628833071922,
-          "margin_bias": 0.3193912415369539,
+          "total_mae": 15.362127464491575,
+          "total_bias": 0.8011004874001101,
+          "margin_mae": 11.208057117056763,
+          "margin_bias": 0.4173977810170432,
           "samples": 1166
         },
         "playoffs": {
-          "total_mae": 14.433225163599765,
-          "total_bias": 0.7185442924583416,
-          "margin_mae": 12.451648858683502,
-          "margin_bias": 0.1291916666456749,
+          "total_mae": 14.309483653393352,
+          "total_bias": 0.6150328791672826,
+          "margin_mae": 12.428189019618204,
+          "margin_bias": -0.024730524210706213,
           "samples": 91
         },
         "home": {
-          "total_mae": 15.278958254831286,
-          "total_bias": 0.7843488987327645,
-          "margin_mae": 11.176172844472601,
-          "margin_bias": 0.30562182123853987,
+          "total_mae": 15.285921747061233,
+          "total_bias": 0.7876301991350446,
+          "margin_mae": 11.296388066247767,
+          "margin_bias": 0.3853900835025442,
           "samples": 1257
         },
         "away": {
           "samples": 0
         },
         "close_games": {
-          "total_mae": 15.594637171104711,
-          "total_bias": 0.4227572191806423,
-          "margin_mae": 5.301874731122834,
-          "margin_bias": 1.6892035714055915,
+          "total_mae": 15.5956126919969,
+          "total_bias": 0.3917994916400882,
+          "margin_mae": 5.206652396410835,
+          "margin_bias": 1.6681342053776687,
           "samples": 302
         },
         "favorites": {
-          "total_mae": 15.400741479913378,
-          "total_bias": 1.5515671832536826,
-          "margin_mae": 10.95349004686426,
-          "margin_bias": -0.7948857620424883,
+          "total_mae": 15.389504545914116,
+          "total_bias": 1.522358809953337,
+          "margin_mae": 11.030454124803605,
+          "margin_bias": -0.6898515436912929,
           "samples": 638
         },
         "underdogs": {
-          "total_mae": 15.153436933987388,
-          "total_bias": -0.006418896944692394,
-          "margin_mae": 11.405690816805595,
-          "margin_bias": 1.4399091203230245,
+          "total_mae": 15.17915950850204,
+          "total_bias": 0.030349336934607316,
+          "margin_mae": 11.570484761952736,
+          "margin_bias": 1.4936358963453036,
           "samples": 619
         }
       },
