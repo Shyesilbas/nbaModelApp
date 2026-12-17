@@ -44,6 +44,8 @@ export function LivePlayerGameView({
   const tr = language === "tr";
   const [viewTab, setViewTab] = useState<ViewTab>("overview");
   const [logFilter, setLogFilter] = useState<LogFilter>("all");
+  const [selectedPeriod, setSelectedPeriod] = useState<string>("total");
+  const [selectedStint, setSelectedStint] = useState<string>("total");
 
   const stats = useMemo(() => computeLivePlayerStats(game, athleteId, entries), [game, athleteId, entries]);
   const espnFloor = Object.values(game.athletes).some((a) => a.onCourt);
@@ -355,84 +357,104 @@ export function LivePlayerGameView({
           </div>
 
           {/* Quarter-by-quarter breakdown */}
-          {stats.periods.length > 0 && (
-            <Card padding="none">
-              <div className="px-4 py-3 sm:px-5">
-                <h3 className="text-sm font-semibold text-text-primary">
-                  {tr ? "Çeyrek bazlı performans" : "Quarter-by-quarter"}
-                </h3>
-              </div>
-              <div className="overflow-x-auto border-t border-border-light">
-                <table className="w-full min-w-full border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-border-light bg-background-secondary text-text-tertiary">
-                      <th className="px-4 py-2 font-medium sm:px-5">{tr ? "Periyot" : "Period"}</th>
-                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "SAYI" : "PTS"}</th>
-                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "ŞUT" : "FG"}</th>
-                      <th className="px-2.5 py-2 text-right font-medium">3PT</th>
-                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "SA" : "FT"}</th>
-                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "RİB" : "REB"}</th>
-                      <th className="px-2.5 py-2 text-right font-medium">AST</th>
-                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "TÇ" : "STL"}</th>
-                      <th className="px-2.5 py-2 text-right font-medium">BLK</th>
-                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "TK" : "TOV"}</th>
-                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "FAUL" : "PF"}</th>
-                      <th className="px-4 py-2 text-right font-medium sm:px-5">FP</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border-light tabular-nums">
-                    {stats.periods.map(({ period, counts: pc }) => {
-                      const periodFp = calcFantasyPoints({
-                        pts: pc.pts,
-                        fgm: pc.fgm,
-                        fga: pc.fga,
-                        fg3m: pc.fg3m,
-                        ftm: pc.ftm,
-                        fta: pc.fta,
-                        reb: pc.oreb + pc.dreb,
-                        ast: pc.ast,
-                        stl: pc.stl,
-                        blk: pc.blk,
-                        tov: pc.tov,
-                      });
-                      return (
-                      <tr key={period} className="text-text-secondary">
-                        <td className="px-4 py-2 font-medium text-text-primary sm:px-5">{periodShort(period, tr)}</td>
-                        <td className={`px-2.5 py-2 text-right font-semibold ${pc.pts > 0 ? "text-accent-blue" : "text-text-primary"}`}>
+          {stats.periods.length > 0 && (() => {
+            const activePeriod =
+              selectedPeriod !== "total" && stats.periods.some((p) => String(p.period) === selectedPeriod)
+                ? selectedPeriod
+                : "total";
+            const periodTabItems = [
+              { id: "total", label: tr ? "Toplam" : "Total" },
+              ...stats.periods.map(({ period }) => ({
+                id: String(period),
+                label: periodShort(period, tr),
+              })),
+            ];
+            const selectedEntry =
+              activePeriod === "total"
+                ? null
+                : stats.periods.find((p) => String(p.period) === activePeriod) ?? null;
+            const pc = selectedEntry ? selectedEntry.counts : counts;
+            const periodReb = selectedEntry ? pc.oreb + pc.dreb : reb;
+            const periodFp = selectedEntry
+              ? calcFantasyPoints({
+                  pts: pc.pts,
+                  fgm: pc.fgm,
+                  fga: pc.fga,
+                  fg3m: pc.fg3m,
+                  ftm: pc.ftm,
+                  fta: pc.fta,
+                  reb: periodReb,
+                  ast: pc.ast,
+                  stl: pc.stl,
+                  blk: pc.blk,
+                  tov: pc.tov,
+                })
+              : fantasyPoints;
+            const activeLabel = selectedEntry ? periodShort(selectedEntry.period, tr) : tr ? "Toplam" : "Total";
+            const isTotal = !selectedEntry;
+
+            return (
+              <Card padding="none">
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
+                  <h3 className="text-sm font-semibold text-text-primary">
+                    {tr ? "Çeyrek bazlı performans" : "Quarter-by-quarter"}
+                  </h3>
+                  <Tabs
+                    variant="segmented"
+                    ariaLabel={tr ? "Periyot seçimi" : "Select period"}
+                    activeKey={activePeriod}
+                    onChange={setSelectedPeriod}
+                    items={periodTabItems}
+                  />
+                </div>
+                <div
+                  role="tabpanel"
+                  aria-label={`${tr ? "Çeyrek bazlı performans" : "Quarter-by-quarter"}: ${activeLabel}`}
+                  tabIndex={0}
+                  className="overflow-x-auto border-t border-border-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
+                >
+                  <table className="w-full min-w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border-light bg-background-secondary text-text-tertiary">
+                        <th className="px-4 py-2 font-medium sm:px-5">{tr ? "Periyot" : "Period"}</th>
+                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "SAYI" : "PTS"}</th>
+                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "ŞUT" : "FG"}</th>
+                        <th className="px-2.5 py-2 text-right font-medium">3PT</th>
+                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "SA" : "FT"}</th>
+                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "RİB" : "REB"}</th>
+                        <th className="px-2.5 py-2 text-right font-medium">AST</th>
+                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "TÇ" : "STL"}</th>
+                        <th className="px-2.5 py-2 text-right font-medium">BLK</th>
+                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "TK" : "TOV"}</th>
+                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "FAUL" : "PF"}</th>
+                        <th className="px-4 py-2 text-right font-medium sm:px-5">FP</th>
+                      </tr>
+                    </thead>
+                    <tbody className="tabular-nums">
+                      <tr className={isTotal ? "font-semibold text-text-primary" : "text-text-secondary"}>
+                        <td className="px-4 py-2.5 font-medium text-text-primary sm:px-5">{activeLabel}</td>
+                        <td className={`px-2.5 py-2.5 text-right font-semibold ${isTotal || pc.pts > 0 ? "text-accent-blue" : "text-text-primary"}`}>
                           {pc.pts}
                         </td>
-                        <td className="px-2.5 py-2 text-right">{pc.fgm}/{pc.fga}</td>
-                        <td className="px-2.5 py-2 text-right">{pc.fg3m}/{pc.fg3a}</td>
-                        <td className="px-2.5 py-2 text-right">{pc.ftm}/{pc.fta}</td>
-                        <td className="px-2.5 py-2 text-right">{pc.oreb + pc.dreb}</td>
-                        <td className="px-2.5 py-2 text-right">{pc.ast}</td>
-                        <td className="px-2.5 py-2 text-right">{pc.stl}</td>
-                        <td className="px-2.5 py-2 text-right">{pc.blk}</td>
-                        <td className="px-2.5 py-2 text-right">{pc.tov}</td>
-                        <td className="px-2.5 py-2 text-right">{pc.pf}</td>
-                        <td className="px-4 py-2 text-right font-medium text-text-primary sm:px-5">{periodFp}</td>
+                        <td className="px-2.5 py-2.5 text-right">{pc.fgm}/{pc.fga}</td>
+                        <td className="px-2.5 py-2.5 text-right">{pc.fg3m}/{pc.fg3a}</td>
+                        <td className="px-2.5 py-2.5 text-right">{pc.ftm}/{pc.fta}</td>
+                        <td className="px-2.5 py-2.5 text-right">{periodReb}</td>
+                        <td className="px-2.5 py-2.5 text-right">{pc.ast}</td>
+                        <td className="px-2.5 py-2.5 text-right">{pc.stl}</td>
+                        <td className="px-2.5 py-2.5 text-right">{pc.blk}</td>
+                        <td className="px-2.5 py-2.5 text-right">{pc.tov}</td>
+                        <td className="px-2.5 py-2.5 text-right">{pc.pf}</td>
+                        <td className={`px-4 py-2.5 text-right sm:px-5 ${isTotal ? "font-semibold text-accent-blue" : "font-medium text-text-primary"}`}>
+                          {periodFp}
+                        </td>
                       </tr>
-                      );
-                    })}
-                    <tr className="bg-background-secondary font-semibold text-text-primary">
-                      <td className="px-4 py-2 sm:px-5">{tr ? "Toplam" : "Total"}</td>
-                      <td className="px-2.5 py-2 text-right text-accent-blue">{counts.pts}</td>
-                      <td className="px-2.5 py-2 text-right">{counts.fgm}/{counts.fga}</td>
-                      <td className="px-2.5 py-2 text-right">{counts.fg3m}/{counts.fg3a}</td>
-                      <td className="px-2.5 py-2 text-right">{counts.ftm}/{counts.fta}</td>
-                      <td className="px-2.5 py-2 text-right">{reb}</td>
-                      <td className="px-2.5 py-2 text-right">{counts.ast}</td>
-                      <td className="px-2.5 py-2 text-right">{counts.stl}</td>
-                      <td className="px-2.5 py-2 text-right">{counts.blk}</td>
-                      <td className="px-2.5 py-2 text-right">{counts.tov}</td>
-                      <td className="px-2.5 py-2 text-right">{counts.pf}</td>
-                      <td className="px-4 py-2 text-right text-accent-blue sm:px-5">{fantasyPoints}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-          )}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            );
+          })()}
 
           {/* Direct rotation stint list */}
           {stats.stints.length > 0 && (() => {
@@ -441,17 +463,60 @@ export function LivePlayerGameView({
               const m = Math.floor(s / 60);
               return `${m}:${String(s % 60).padStart(2, "0")}`;
             };
+            const activeStint =
+              selectedStint !== "total" && Number(selectedStint) >= 1 && Number(selectedStint) <= stats.stints.length
+                ? selectedStint
+                : "total";
+            const stintTabItems = [
+              { id: "total", label: tr ? "Toplam" : "Total" },
+              ...stats.stints.map((_, idx) => ({
+                id: String(idx + 1),
+                label: `#${idx + 1}`,
+              })),
+            ];
+            const isTotal = activeStint === "total";
+            const st = isTotal ? null : stats.stints[Number(activeStint) - 1];
+            const rowLabel = isTotal ? (tr ? "Toplam" : "Total") : `#${activeStint}`;
+            const startElapsed = st ? st.startElapsed : stats.stints[0].startElapsed;
+            const endElapsed = st ? st.endElapsed : stats.stints[stats.stints.length - 1].endElapsed;
+            const durationSec = st
+              ? st.endElapsed - st.startElapsed
+              : stats.stints.reduce((acc, item) => acc + Math.max(0, item.endElapsed - item.startElapsed), 0);
+            const plusMinusVal = st
+              ? st.plusMinus
+              : stats.stints.reduce((acc, item) => acc + item.plusMinus, 0);
+            const pmClass =
+              plusMinusVal > 0
+                ? "text-status-success-text"
+                : plusMinusVal < 0
+                  ? "text-status-error-text"
+                  : "text-text-secondary";
+
             return (
               <Card padding="none">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
-                  <h3 className="text-sm font-semibold text-text-primary">
-                    {tr ? "Sahada kalma süreleri" : "Rotation stints"}
-                  </h3>
-                  <span className="text-xs tabular-nums text-text-tertiary">
-                    {stats.stints.length} {tr ? "dönem" : stats.stints.length === 1 ? "stint" : "stints"} · {stats.minutesDisplay}
-                  </span>
+                  <div className="flex flex-wrap items-baseline gap-2">
+                    <h3 className="text-sm font-semibold text-text-primary">
+                      {tr ? "Sahada kalma süreleri" : "Rotation stints"}
+                    </h3>
+                    <span className="text-xs tabular-nums text-text-tertiary">
+                      {stats.stints.length} {tr ? "dönem" : stats.stints.length === 1 ? "stint" : "stints"} · {stats.minutesDisplay}
+                    </span>
+                  </div>
+                  <Tabs
+                    variant="segmented"
+                    ariaLabel={tr ? "Dönem seçimi" : "Select stint"}
+                    activeKey={activeStint}
+                    onChange={setSelectedStint}
+                    items={stintTabItems}
+                  />
                 </div>
-                <div className="overflow-x-auto border-t border-border-light">
+                <div
+                  role="tabpanel"
+                  aria-label={`${tr ? "Sahada kalma süreleri" : "Rotation stints"}: ${rowLabel}`}
+                  tabIndex={0}
+                  className="overflow-x-auto border-t border-border-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
+                >
                   <table className="w-full text-left text-xs tabular-nums">
                     <thead>
                       <tr className="border-b border-border-light bg-background-secondary text-text-tertiary">
@@ -462,24 +527,16 @@ export function LivePlayerGameView({
                         <th className="px-4 py-2 text-right font-medium sm:px-5">+/-</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border-light">
-                      {stats.stints.map((st, idx) => {
-                        const pmClass =
-                          st.plusMinus > 0
-                            ? "text-status-success-text"
-                            : st.plusMinus < 0
-                              ? "text-status-error-text"
-                              : "text-text-secondary";
-                        return (
-                          <tr key={`${st.startElapsed}-${st.endElapsed}`}>
-                            <td className="px-4 py-2 text-text-tertiary sm:px-5">{idx + 1}</td>
-                            <td className="px-3 py-2 font-medium text-text-primary">{formatElapsedStamp(st.startElapsed, tr)}</td>
-                            <td className="px-3 py-2 font-medium text-text-primary">{formatElapsedStamp(st.endElapsed, tr)}</td>
-                            <td className="px-3 py-2 text-right text-text-secondary">{formatDur(st.endElapsed - st.startElapsed)}</td>
-                            <td className={`px-4 py-2 text-right font-semibold sm:px-5 ${pmClass}`}>{signed(st.plusMinus)}</td>
-                          </tr>
-                        );
-                      })}
+                    <tbody>
+                      <tr className={isTotal ? "font-semibold" : ""}>
+                        <td className={`px-4 py-2.5 sm:px-5 ${isTotal ? "text-text-primary" : "text-text-tertiary"}`}>
+                          {rowLabel}
+                        </td>
+                        <td className="px-3 py-2.5 font-medium text-text-primary">{formatElapsedStamp(startElapsed, tr)}</td>
+                        <td className="px-3 py-2.5 font-medium text-text-primary">{formatElapsedStamp(endElapsed, tr)}</td>
+                        <td className="px-3 py-2.5 text-right text-text-secondary">{formatDur(durationSec)}</td>
+                        <td className={`px-4 py-2.5 text-right font-semibold sm:px-5 ${pmClass}`}>{signed(plusMinusVal)}</td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>

@@ -2,6 +2,7 @@ export interface RouteState {
   tab: string;
   gameId?: string | null;
   detailTab?: string | null;
+  athleteId?: string | null;
   playerId?: number | null;
   playerGameId?: string | null;
   team?: string | null;
@@ -12,6 +13,37 @@ export interface RouteState {
   compareP2?: number | null;
 }
 
+// Track the in-app history depth via `history.state.__navIdx` so in-page Back buttons can use
+// `window.history.back()` when a previous in-app page exists and fall back cleanly on direct links.
+let currentNavIdx = 0;
+
+if (typeof window !== "undefined") {
+  const existing = window.history.state as { __navIdx?: unknown } | null;
+  if (typeof existing?.__navIdx === "number") {
+    currentNavIdx = existing.__navIdx;
+  } else {
+    window.history.replaceState({ ...(existing ?? {}), __navIdx: 0 }, "", window.location.href);
+  }
+  window.addEventListener("popstate", (event) => {
+    const st = event.state as { __navIdx?: unknown } | null;
+    if (typeof st?.__navIdx === "number") {
+      currentNavIdx = st.__navIdx;
+    }
+  });
+}
+
+export function canGoBackInApp(): boolean {
+  return currentNavIdx > 0;
+}
+
+export function goBackOr(fallback: Partial<RouteState>): void {
+  if (canGoBackInApp()) {
+    window.history.back();
+  } else {
+    navigateTo(fallback, true);
+  }
+}
+
 export function parseUrlRoute(): RouteState {
   const params = new URLSearchParams(window.location.search);
   const path = window.location.pathname.replace(/\/+$/, "");
@@ -19,6 +51,7 @@ export function parseUrlRoute(): RouteState {
   const tab = pathTab || params.get("tab") || "game-results";
   const gameId = params.get("gameId");
   const detailTab = params.get("detailTab");
+  const athleteId = params.get("athleteId");
   const playerIdStr = params.get("playerId");
   const playerId = playerIdStr ? Number(playerIdStr) : null;
   const playerGameId = params.get("playerGameId");
@@ -35,6 +68,7 @@ export function parseUrlRoute(): RouteState {
     tab,
     gameId,
     detailTab,
+    athleteId,
     playerId: playerId && !isNaN(playerId) ? playerId : null,
     playerGameId,
     team,
@@ -62,13 +96,19 @@ export function navigateTo(target: Partial<RouteState>, replace = false) {
   if (nextTab === "game-results") {
     const gameId = target.gameId !== undefined ? target.gameId : isSameTab ? current.gameId : null;
     const detailTab = target.detailTab !== undefined ? target.detailTab : isSameTab ? current.detailTab : null;
-    if (gameId) params.set("gameId", gameId);
-    if (detailTab && detailTab !== "game") params.set("detailTab", detailTab);
+    const athleteId = target.athleteId !== undefined ? target.athleteId : isSameTab ? current.athleteId : null;
+    if (gameId) {
+      params.set("gameId", gameId);
+      if (detailTab && detailTab !== "game") params.set("detailTab", detailTab);
+      if (athleteId) params.set("athleteId", athleteId);
+    }
   } else if (nextTab === "player-profile") {
     const playerId = target.playerId !== undefined ? target.playerId : isSameTab ? current.playerId : null;
     const playerGameId = target.playerGameId !== undefined ? target.playerGameId : isSameTab ? current.playerGameId : null;
-    if (playerId != null) params.set("playerId", String(playerId));
-    if (playerGameId) params.set("playerGameId", playerGameId);
+    if (playerId != null) {
+      params.set("playerId", String(playerId));
+      if (playerGameId) params.set("playerGameId", playerGameId);
+    }
   } else if (nextTab === "team-explorer") {
     const team = target.team !== undefined ? target.team : isSameTab ? current.team : null;
     if (team) params.set("team", team);
@@ -99,9 +139,10 @@ export function navigateTo(target: Partial<RouteState>, replace = false) {
   if (nextUrl === currentUrl) return;
 
   if (replace) {
-    window.history.replaceState({ ...current, ...target, tab: nextTab }, "", nextUrl);
+    window.history.replaceState({ ...current, ...target, tab: nextTab, __navIdx: currentNavIdx }, "", nextUrl);
   } else {
-    window.history.pushState({ ...current, ...target, tab: nextTab }, "", nextUrl);
+    currentNavIdx += 1;
+    window.history.pushState({ ...current, ...target, tab: nextTab, __navIdx: currentNavIdx }, "", nextUrl);
   }
 
   window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));

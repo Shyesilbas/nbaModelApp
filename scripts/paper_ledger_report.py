@@ -121,6 +121,23 @@ Note: model MAE covers all games; the last-10 baseline covers games where both t
                 md += (f"\n\nExpected rates assume errors follow historical spread (normal std {mt['sigma']:.1f} pts from walk-forward margin MAE).")
             md += "\n\nBecause the line comes from the model itself, an unbiased model has 'line held' near 50%; systematic drift shows over- or under-stating margins in that band.\n"
 
+    win = rep.get("win_current_live") or {}
+    wrels = rep.get("win_releases") or []
+    if win.get("games") and len(wrels) > 1:
+        md += (f"\n### WIN Across Releases With the Same Model ({', '.join(f'`{v}`' for v in wrels)})\n\n"
+               "These releases serve identical WIN coefficients (`win_model.same_model_since` in "
+               "`config/production_artifacts.yaml`), so their live WIN calls form one record.\n\n"
+               "| Metric | Model | Pure Elo |\n|---|---:|---:|\n"
+               f"| Games | {win['games']} | {win.get('elo_games', '-')} |\n"
+               f"| Accuracy | {win['accuracy'] * 100:.1f}% | {(win.get('elo_accuracy') or 0) * 100:.1f}% |\n"
+               f"| Brier | {_fmt(win['brier'])} | {_fmt(win.get('elo_brier'))} |\n"
+               f"| ROC-AUC | {_fmt(win.get('roc_auc'))} | {_fmt(win.get('elo_auc'))} |\n\n"
+               "| Comparison | Mean Diff | 95% CI | P(Model Better) | Verdict |\n|---|---:|---:|---:|---|\n")
+        md += _ci_row("Brier vs. pure Elo", win.get("brier_vs_elo"), 4)
+        md += "\n| Confidence Band | Games | Avg Confidence | Realized Accuracy |\n|---|---:|---:|---:|\n"
+        for b in win.get("bands") or []:
+            md += f"| {b['label']} | {b['games']} | {b['mean_confidence'] * 100:.1f}% | {b['accuracy'] * 100:.1f}% |\n"
+
     md += "\n---\n\n## 2. Breakdown by Release & Origin\n\n| Release / Origin | Games | Accuracy | Brier | Elo Brier | Total MAE | Margin MAE |\n|---|---:|---:|---:|---:|---:|---:|\n"
     for key, s in rep["by_version"].items():
         md += f"| `{key}` | {s['games']} | {s['accuracy'] * 100:.1f}% | {_fmt(s['brier'])} | {_fmt(s.get('elo_brier'))} | {_fmt(s['mae_total'], 2)} | {_fmt(s['mae_margin'], 2)} |\n"
@@ -134,7 +151,7 @@ Note: model MAE covers all games; the last-10 baseline covers games where both t
         for w in rep["weekly_current_live"]:
             md += f"| {w['week']} | {w['games']} | {w['accuracy'] * 100:.1f}% | {_fmt(w['brier'])} | {_fmt(w['elo_brier'])} | {_fmt(w['mae_total'], 2)} | {_fmt(w['mae_margin'], 2)} |\n"
 
-    md += f"\n---\n\n## 4. Shadow WIN Candidates (`{rel}` / live)\n\n"
+    md += f"\n---\n\n## 4. Shadow WIN Candidates ({', '.join(f'`{v}`' for v in (rep.get('win_releases') or [rel]))} / live)\n\n"
     shadow = rep.get("shadow_current_live") or {}
     if not shadow:
         md += "No graded rows with shadow probabilities yet (field logged after 2026-11-16).\n"

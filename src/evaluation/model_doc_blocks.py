@@ -119,14 +119,25 @@ def _player(summary: dict) -> str:
     ]
     audit = summary.get("player_rotation_audit", {})
     if all({"live_like_serve", "live_like_retrain", "no_rotation"} <= set(audit.get(s, {})) for s in stats):
-        lines += [
-            "",
-            "Live-like check (carry-forward rotation default): "
-            + "; ".join(f"{s.upper()} prod `{audit[s]['live_like_serve']:.3f}`, no-rotation "
-                        f"`{audit[s]['no_rotation']:.3f}`, carry-forward retrain `{audit[s]['live_like_retrain']:.3f}`"
-                        for s in stats) + ".",
-        ] + [_ci_line(f"{s.upper()} MAE, live-like retrain minus prod", audit[s].get("retrain_vs_serve"), 3)
-             for s in stats]
+        trained_live_like = all(abs(audit[s]["production"] - audit[s]["live_like_retrain"]) < 1e-9 for s in stats)
+        if trained_live_like:
+            # Production already builds the rotation features with the carry-forward default, so the
+            # table above is the live-like figure and a serve-vs-retrain comparison would be all zeros.
+            lines += [
+                "",
+                "The three rotation features are built with the live carry-forward default in training and in this "
+                "backtest, so the table above is already the live-like figure (no box-score look-ahead). Without the "
+                "rotation features: " + ", ".join(f"{s.upper()} `{audit[s]['no_rotation']:.3f}`" for s in stats) + ".",
+            ]
+        else:
+            lines += [
+                "",
+                "Live-like check (carry-forward rotation default): "
+                + "; ".join(f"{s.upper()} prod `{audit[s]['live_like_serve']:.3f}`, no-rotation "
+                            f"`{audit[s]['no_rotation']:.3f}`, carry-forward retrain `{audit[s]['live_like_retrain']:.3f}`"
+                            for s in stats) + ".",
+            ] + [_ci_line(f"{s.upper()} MAE, live-like retrain minus prod", audit[s].get("retrain_vs_serve"), 3)
+                 for s in stats]
     return "\n".join(lines)
 
 

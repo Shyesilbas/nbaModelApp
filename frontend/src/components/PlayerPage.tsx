@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Search, ArrowLeft, Calendar, ArrowLeftRight, X, User } from "lucide-react";
 import { loadPrivateApi } from "../lib/dataCache";
 import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../lib/nbaTeams";
-import { updateUrlRoute, parseUrlRoute } from "../lib/router";
+import { goBackOr, parseUrlRoute, updateUrlRoute } from "../lib/router";
 import PlayerPhoto from "./PlayerPhoto";
 import PlayerHeroCard from "./player/PlayerHeroCard";
 import PlayerGameCard from "./player/PlayerGameCard";
@@ -26,7 +26,7 @@ export default function PlayerPage({
   onCompare,
 }: {
   initialPlayerId?: number | null;
-  onSelectGame?: (gameId: string) => void;
+  onSelectGame?: (gameId: string, season?: string) => void;
   /** Opens head-to-head with this player on the left. */
   onCompare?: (playerId: number) => void;
 }) {
@@ -64,7 +64,7 @@ export default function PlayerPage({
     (player: PlayerProfile | null) => setPlayerOverride({ forInitialId: initialPlayerId, player }),
     [initialPlayerId]
   );
-  const [openGame, setOpenGame] = useState<GameRow | null>(null);
+  const [openGameId, setOpenGameId] = useState<string | null>(() => parseUrlRoute().playerGameId ?? null);
   const [selectedSeason, setSelectedSeason] = useState("2026-27");
   const [opponentSearch, setOpponentSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "RS" | "PO">("all");
@@ -130,7 +130,7 @@ export default function PlayerPage({
   const handleSelectPlayer = useCallback(
     (p: PlayerProfile) => {
       setSelectedPlayer(p);
-      setOpenGame(null);
+      setOpenGameId(null);
       setOpponentSearch("");
       setSearch("");
       setShowDropdown(false);
@@ -180,22 +180,36 @@ export default function PlayerPage({
     const handlePopState = () => {
       const route = parseUrlRoute();
       if (route.tab === "player-profile") {
+        setOpenGameId(route.playerGameId ?? null);
         if (route.playerId == null) {
           setSelectedPlayer(null);
         } else if (profiles.length > 0) {
           const target = profiles.find((profile) => profile.PLAYER_ID === route.playerId);
           if (target && target.PLAYER_ID !== selectedPlayer?.PLAYER_ID) {
-            handleSelectPlayer(target);
+            setSelectedPlayer(target);
+            setOpponentSearch("");
+            setSearch("");
+            setShowDropdown(false);
           }
         }
       }
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [handleSelectPlayer, profiles, selectedPlayer?.PLAYER_ID, setSelectedPlayer]);
+  }, [profiles, selectedPlayer?.PLAYER_ID, setSelectedPlayer]);
 
   const pid = selectedPlayer ? String(selectedPlayer.PLAYER_ID) : null;
   const playerGames = useMemo(() => (pid ? gamesData[pid] ?? {} : {}), [pid, gamesData]);
+  const openGame = useMemo<GameRow | null>(() => {
+    if (!openGameId) return null;
+    const inSelected = playerGames[selectedSeason]?.find((g) => g.GAME_ID === openGameId);
+    if (inSelected) return inSelected;
+    for (const list of Object.values(playerGames)) {
+      const found = list.find((g) => g.GAME_ID === openGameId);
+      if (found) return found;
+    }
+    return null;
+  }, [openGameId, playerGames, selectedSeason]);
   const playerAvgs = useMemo(() => (pid ? averagesData[pid] ?? {} : {}), [pid, averagesData]);
   const availableSeasons = useMemo(() => {
     return seasonsList.filter(
@@ -362,15 +376,13 @@ export default function PlayerPage({
             playerId={selectedPlayer.PLAYER_ID}
             playerName={selectedPlayer.PLAYER_NAME ?? ""}
             onClose={() => {
-              setOpenGame(null);
-              updateUrlRoute({ playerGameId: null });
+              goBackOr({ tab: "player-profile", playerId: selectedPlayer.PLAYER_ID, playerGameId: null });
             }}
             onOpenGame={(gameId) => {
-              setOpenGame(null);
               if (onSelectGame) {
-                onSelectGame(gameId);
+                onSelectGame(gameId, openGame.SEASON || selectedSeason);
               } else {
-                updateUrlRoute({ tab: "game-results", gameId });
+                updateUrlRoute({ tab: "game-results", gameId, detailTab: null, athleteId: null });
               }
             }}
           />
@@ -381,7 +393,7 @@ export default function PlayerPage({
             size="sm"
             onClick={() => {
               setSelectedPlayer(null);
-              setOpenGame(null);
+              setOpenGameId(null);
               setSearch("");
               updateUrlRoute({ playerId: null, playerGameId: null });
             }}
@@ -580,7 +592,7 @@ export default function PlayerPage({
                         games={currentGames}
                         currentTeam={selectedSeason === "2026-27" ? selectedPlayer?.CURRENT_TEAM : null}
                         onGameClick={(g) => {
-                          setOpenGame(g);
+                          setOpenGameId(g.GAME_ID);
                           updateUrlRoute({ playerGameId: g.GAME_ID });
                           window.scrollTo({ top: 0 });
                         }}

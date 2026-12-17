@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import TeamLogo from "../TeamLogo";
 import type { GameFeedRow, GameDetail } from "../../types/gameFeed";
 import type { TeamBoxScore, PlayerBoxScore } from "./types";
@@ -14,7 +14,7 @@ import { PlayByPlayTab } from "./PlayByPlayTab";
 import { FinishedModelSummary } from "./FinishedModelSummary";
 import { matchEspnAthleteId } from "../../lib/finishedEspn";
 import { Card, EmptyState, InlineError, Skeleton } from "../common";
-import { updateUrlRoute } from "../../lib/router";
+import { goBackOr, parseUrlRoute, updateUrlRoute } from "../../lib/router";
 import { useLanguage } from "../../context/useLanguage";
 import type { LiveAthlete, LiveGameDetail } from "../../api/liveGame";
 import { getTeamShortName } from "../../lib/nbaTeams";
@@ -126,9 +126,53 @@ export function GameCardDetail({
   const resolveNbaId = lv ? nbaIdResolver(lv, teamRosters) : null;
   const liveBox = lv && resolveNbaId ? buildLiveBox(lv, resolveNbaId) : null;
   const liveEntries = useMemo(() => (espnDetail ? buildFeed(espnDetail) : []), [espnDetail]);
-  const [selectedLiveAthleteId, setSelectedLiveAthleteId] = useState<string | null>(null);
+  const [selectedLiveAthleteId, setSelectedLiveAthleteId] = useState<string | null>(
+    () => parseUrlRoute().athleteId ?? null
+  );
   const activeLiveAthleteId =
     espnDetail && selectedLiveAthleteId && espnDetail.athletes[selectedLiveAthleteId] ? selectedLiveAthleteId : null;
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const route = parseUrlRoute();
+      if (route.tab === "game-results") {
+        setSelectedLiveAthleteId(route.athleteId ?? null);
+        if (
+          route.detailTab === "game" ||
+          route.detailTab === "home" ||
+          route.detailTab === "away" ||
+          route.detailTab === "highlights" ||
+          route.detailTab === "pbp" ||
+          route.detailTab === "prediction" ||
+          route.detailTab === "pick" ||
+          route.detailTab === "feed"
+        ) {
+          setActiveTab(route.detailTab);
+        }
+      }
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  const openLiveAthlete = (id: string) => {
+    setSelectedLiveAthleteId(id);
+    updateUrlRoute({ athleteId: id });
+  };
+
+  const switchLiveAthlete = (id: string) => {
+    setSelectedLiveAthleteId(id);
+    updateUrlRoute({ athleteId: id }, true);
+  };
+
+  const closeLiveAthlete = () => {
+    goBackOr({
+      tab: "game-results",
+      gameId: game.GAME_ID,
+      detailTab: activeTab !== "game" ? activeTab : null,
+      athleteId: null,
+    });
+  };
   const photoFor = (a: LiveAthlete | undefined) => {
     const id = resolveNbaId?.(a) ?? null;
     return { playerId: id ?? 0, src: id ? null : a?.headshot ?? null };
@@ -329,7 +373,7 @@ export function GameCardDetail({
                 espnDetail
                   ? (p) => {
                       const espnId = p.ESPN_ATHLETE_ID ?? matchEspnAthleteId(espnDetail, p.PLAYER_NAME ?? "", abbr);
-                      if (espnId) setSelectedLiveAthleteId(espnId);
+                      if (espnId) openLiveAthlete(espnId);
                       else if (p.PLAYER_ID) updateUrlRoute({ tab: "player-profile", playerId: p.PLAYER_ID });
                     }
                   : undefined
@@ -396,6 +440,7 @@ export function GameCardDetail({
           setActiveTab(id);
           setPeriod("total");
           setSelectedLiveAthleteId(null);
+          updateUrlRoute({ detailTab: id !== "game" ? id : null, athleteId: null }, true);
         }}
       />
 
@@ -408,15 +453,15 @@ export function GameCardDetail({
               entries={liveEntries}
               athleteId={activeLiveAthleteId}
               photoFor={photoFor}
-              onBack={() => setSelectedLiveAthleteId(null)}
-              onSelectAthlete={setSelectedLiveAthleteId}
+              onBack={closeLiveAthlete}
+              onSelectAthlete={switchLiveAthlete}
             />
           ) : (
             <LiveFeed
               game={lv}
               freshIds={live.freshIds}
               photoFor={photoFor}
-              onSelectAthlete={setSelectedLiveAthleteId}
+              onSelectAthlete={openLiveAthlete}
             />
           )}
         </div>
@@ -482,8 +527,8 @@ export function GameCardDetail({
               athleteId={activeLiveAthleteId}
               photoFor={photoFor}
               backLabel={language === "tr" ? "Takım tablosuna dön" : "Back to team box score"}
-              onBack={() => setSelectedLiveAthleteId(null)}
-              onSelectAthlete={setSelectedLiveAthleteId}
+              onBack={closeLiveAthlete}
+              onSelectAthlete={switchLiveAthlete}
             />
           ) : (
             <>
@@ -497,7 +542,7 @@ export function GameCardDetail({
                   }
                   shots={extractShotPoints(espnDetail, { teamId: espnDetail[activeTab].id })}
                   showShooter
-                  onSelectAthlete={setSelectedLiveAthleteId}
+                  onSelectAthlete={openLiveAthlete}
                 />
               )}
             </>
@@ -542,8 +587,8 @@ export function GameCardDetail({
               athleteId={activeLiveAthleteId}
               photoFor={photoFor}
               backLabel={language === "tr" ? "Maç akışına dön" : "Back to play-by-play"}
-              onBack={() => setSelectedLiveAthleteId(null)}
-              onSelectAthlete={setSelectedLiveAthleteId}
+              onBack={closeLiveAthlete}
+              onSelectAthlete={switchLiveAthlete}
             />
           ) : (
             <PlayByPlayTab
@@ -552,7 +597,7 @@ export function GameCardDetail({
               homeAbbr={game.HOME_TEAM_ABBREVIATION}
               awayAbbr={game.AWAY_TEAM_ABBREVIATION}
               prefetched={finishedEspn}
-              onSelectAthlete={setSelectedLiveAthleteId}
+              onSelectAthlete={openLiveAthlete}
             />
           )}
         </div>

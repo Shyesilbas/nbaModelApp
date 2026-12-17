@@ -1,9 +1,9 @@
 """Background catch-up with the cloud morning sync and the status the frontend polls.
 
 scripts/ops/local_catch_up.py pulls the cloud commits and rebuilds the local frontend store when they
-brought something new. The API runs it at startup and every 30 minutes when NBA_AUTO_CATCH_UP=1
-(scripts/start_all.sh sets it). The frontend polls `status()` and reloads its data whenever the
-store's `built_at` changes, so new games appear without a manual refresh.
+brought something new. The API runs it at startup and every 30 minutes only when opt-in
+NBA_AUTO_CATCH_UP=1 is set. The frontend polls `status()` only when enabled and reloads its data
+whenever the store's `built_at` changes.
 """
 from __future__ import annotations
 

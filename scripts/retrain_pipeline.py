@@ -32,6 +32,34 @@ from src.features.roster_absence import apply_player_rotation_availability, load
 CLEAN_HOLDOUT_METRICS_FILE = "clean_holdout_metrics.json"
 
 
+def _same_win_model(new_path, old_path):
+    """True when two WIN pipelines give the same predictions (same imputer means, scaling and coefficients)."""
+    if not (Path(new_path).exists() and Path(old_path).exists()):
+        return False
+    import numpy as np
+    new, old = joblib.load(new_path), joblib.load(old_path)
+    try:
+        params = lambda m: [np.ravel(getattr(step, attr)) for _, step in m.steps
+                            for attr in ("statistics_", "mean_", "scale_", "coef_", "intercept_") if hasattr(step, attr)]
+        a, b = params(new), params(old)
+        return len(a) == len(b) and all(x.shape == y.shape and np.allclose(x, y, rtol=0, atol=1e-9) for x, y in zip(a, b))
+    except AttributeError:
+        return False
+
+
+def _set_win_same_model_since(release):
+    """Start a new WIN record in the paper ledger (win_model.same_model_since in the production manifest)."""
+    lines = PRODUCTION_MANIFEST.read_text().splitlines()
+    for i, line in enumerate(lines):
+        if line.strip().startswith("same_model_since:"):
+            lines[i] = f"  same_model_since: {release}"
+            break
+    else:
+        at = lines.index("win_model:") + 1
+        lines.insert(at, f"  same_model_since: {release}")
+    PRODUCTION_MANIFEST.write_text("\n".join(lines) + "\n")
+
+
 def _set_production_release(release):
     """Record the promoted release in config/production_artifacts.yaml (top-level `release:` line)."""
     lines = PRODUCTION_MANIFEST.read_text().splitlines()
@@ -595,6 +623,9 @@ def main():
         owner = lambda f: "score" if f.startswith("score_") else "player" if f.startswith("player_") else "win"
         files_to_copy = [f for f in files_to_copy if is_model_enabled(owner(f))]
 
+        win_unchanged = (not is_model_enabled("win")) or _same_win_model(
+            experimental_dir / "win_model.pkl", production_dir / "win_model.pkl")
+
         for f in files_to_copy:
             src_file = experimental_dir / f
             dest_file = production_dir / f
@@ -636,6 +667,8 @@ def main():
             }
             (production_dir / "leakage_clean_release.json").write_text(json.dumps(release, indent=2))
         _set_production_release(manifest.release)
+        if not win_unchanged:
+            _set_win_same_model_since(manifest.release)
         if args.models:
             print(f"Note: only {', '.join(args.models)} were retrained; the other models keep the release in their own metadata.")
         print(f"Model promotion complete. Production release is now {manifest.release}.")

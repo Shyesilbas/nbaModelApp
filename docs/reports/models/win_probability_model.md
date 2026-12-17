@@ -34,10 +34,10 @@ Beats pure Elo + home court in 5/5 seasons.
 ## Locked Season 2026-27 (Live Paper Trading)
 
 <!-- BEGIN GENERATED: ledger-win (scripts/refresh_reports.py; do not edit) -->
-Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-17, last game 2026-12-16). Pre-tip frozen `v17` live calls, 13 games: Brier `0.1713` (pure Elo `0.1907`), ROC-AUC `0.8333` (Elo `0.7619`), accuracy 76.9%.
-- Brier, model minus Elo: n/a (not enough data).
-- Confidence bands (avg confidence / actual): 50-60% (3 games) 57.0% / 66.7%, 60-70% (7 games) 62.5% / 71.4%, 80-100% (3 games) 85.7% / 100.0%.
-- Shadow candidate `win_live_roster_v1`: 13 games, candidate minus prod Brier n/a (not enough data; decision rule: end of regular season and >= 600 shared games).
+Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-17, last game 2026-12-16). Pre-tip frozen `v15`-`v17` (same WIN model) live calls, 349 games: Brier `0.2164` (pure Elo `0.2189`), ROC-AUC `0.7164` (Elo `0.7080`), accuracy 65.6%.
+- Brier, model minus Elo: -0.0025, 95% CI [-0.0109, +0.0061] (not significant (CI includes zero)).
+- Confidence bands (avg confidence / actual): 50-60% (105 games) 54.6% / 54.3%, 60-70% (111 games) 64.4% / 65.8%, 70-80% (93 games) 74.9% / 71.0%, 80-100% (40 games) 84.5% / 82.5%.
+- Shadow candidate `win_live_roster_v1`: 196 games, candidate minus prod Brier +0.0013, 95% CI [-0.0018, +0.0044] (not significant (CI includes zero); decision rule: end of regular season and >= 600 shared games).
 <!-- END GENERATED: ledger-win -->
 
 ---
@@ -48,7 +48,7 @@ Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-17, last game 2026
 2. **Features:** Elo, form, and rest diffs come from `add_win_strength_features` (`src/features/win_strength_features.py`); the four roster-availability features come from `build_absence_deltas` / `add_absence_columns` (`src/features/roster_absence.py`). Everything is strictly pre-game (`shift(1)`). Elo is built from the full raw game log; live serving runs the exact same chain.
 3. **Training & promotion:** `PYTHONPATH=. python3 scripts/retrain_pipeline.py` (`WinModelTrainer`, `src/training/win_trainer.py`). Seasons come from `config/training_manifest.yaml`. Model family (logistic, L1 logistic, LightGBM) is picked by 4-fold expanding Brier, and calibration (none / sigmoid / isotonic) on an inner time block — uncalibrated logistic regression has won every time. A holdout copy (validation season unseen) is checked against `models/production/clean_holdout_metrics.json` and manifest gates (Brier <= `0.216`, AUC >= `0.70`); the promoted model refits on all eligible rows.
 4. **Serving:** `build_features` (`src/features/build_matchup_features.py`) builds the pre-game row and applies injury-report overrides; `src/api/services/win_prediction.py` runs the model, `blend_win_probability` (`src/inference/win_blend.py`) blends pure Elo up to 0.40 weight during a team's first 6 games, and `confidence_bucket` (`src/inference/win_predictor.py`) labels the confidence tier. The API, website, CLIs (`scripts/predict_matchup.py`, `scripts/predict_daily_schedule.py`), and paper-trading snapshots all go through this one path.
-5. **Paper trading:** The Cloudflare Worker triggers `snapshot.yml` 25-30 minutes before tip-off; `scripts/paper_trading_snapshot.py` freezes the probability, inputs, and shadow candidate into `data/predictions/paper_ledger_2026_27.jsonl`. After finals, `scripts/paper_ledger_report.py` grades them.
+5. **Paper trading:** The Cloudflare Worker triggers `snapshot.yml` 25-30 minutes before tip-off; `scripts/paper_trading_snapshot.py` freezes the probability, inputs, and shadow candidate into `data/predictions/paper_ledger_2026_27.jsonl`. After finals, `scripts/paper_ledger_report.py` grades them. A release that re-promotes WIN with identical coefficients keeps one WIN record: `win_model.same_model_since` in `config/production_artifacts.yaml` names the first release with today's WIN model, and `scripts/retrain_pipeline.py` moves it only when a promotion changes the coefficients.
 6. **Reports:** `scripts/refresh_reports.py` updates the ledger report and the two auto-generated blocks above every morning; `scripts/walk_forward_benchmark.py` reruns whenever production models change. `tests/test_docs_consistency.py` catches drift.
 
 ## 2. Features (11)

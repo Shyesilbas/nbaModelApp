@@ -149,25 +149,15 @@ export default function App() {
     if (urlRoute.predictHome && urlRoute.predictAway && urlRoute.predictDate) {
       return { home: urlRoute.predictHome, away: urlRoute.predictAway, date: urlRoute.predictDate };
     }
-    try {
-      const saved = sessionStorage.getItem("nba-intel-prediction-target");
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
+    return null;
   });
 
   const [profileTargetPlayerId, setProfileTargetPlayerId] = useState<number | null>(() => {
-    const urlRoute = parseUrlRoute();
-    if (urlRoute.playerId != null) return urlRoute.playerId;
-    const saved = sessionStorage.getItem("nba-intel-profile-player-id");
-    return saved ? Number(saved) : null;
+    return parseUrlRoute().playerId ?? null;
   });
 
   const [targetTeam, setTargetTeam] = useState<string | null>(() => {
-    const urlRoute = parseUrlRoute();
-    if (urlRoute.team) return urlRoute.team;
-    return sessionStorage.getItem("nba-intel-target-team");
+    return parseUrlRoute().team ?? null;
   });
 
   const [compareP1, setCompareP1] = useState<number | null>(() => {
@@ -234,9 +224,17 @@ export default function App() {
     }
     startTransition(() => {
       setActiveTab(tabId);
+      if (tabId === "player-profile") setProfileTargetPlayerId(null);
     });
     sessionStorage.setItem("nba-intel-active-tab", tabId);
-    updateUrlRoute({ tab: tabId });
+    updateUrlRoute({
+      tab: tabId,
+      gameId: null,
+      detailTab: null,
+      athleteId: null,
+      playerId: null,
+      playerGameId: null,
+    });
   };
 
   const handleNavSelect = (id: string) => {
@@ -449,9 +447,10 @@ export default function App() {
                             setActiveTab("player-compare");
                             updateUrlRoute({ tab: "player-compare", compareP1: playerId, compareP2: null });
                           }}
-                          onSelectGame={(gameId) => {
+                          onSelectGame={(gameId, season) => {
+                            if (season) sessionStorage.setItem("nba-results-season", season);
                             setActiveTab("game-results");
-                            updateUrlRoute({ tab: "game-results", gameId });
+                            updateUrlRoute({ tab: "game-results", gameId, detailTab: null, athleteId: null });
                           }}
                         />
                       )}
@@ -493,7 +492,7 @@ export default function App() {
                         <StatsTab
                           onSelectGame={(gameId) => {
                             setActiveTab("game-results");
-                            updateUrlRoute({ tab: "game-results", gameId });
+                            updateUrlRoute({ tab: "game-results", gameId, detailTab: null, athleteId: null });
                           }}
                           onSelectPlayer={(playerId) => {
                             setProfileTargetPlayerId(playerId);
@@ -550,11 +549,14 @@ export default function App() {
                           initialGame={predictionTarget}
                           onClearInitialGame={() => {
                             setPredictionTarget(null);
-                            updateUrlRoute({
-                              predictHome: null,
-                              predictAway: null,
-                              predictDate: null,
-                            });
+                            updateUrlRoute(
+                              {
+                                predictHome: null,
+                                predictAway: null,
+                                predictDate: null,
+                              },
+                              true
+                            );
                           }}
                         />
                       )}

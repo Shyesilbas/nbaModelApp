@@ -1,3 +1,4 @@
+import { useState } from "react";
 import PlayerPhoto from "../PlayerPhoto";
 import { Tabs } from "../common";
 import {
@@ -118,37 +119,55 @@ export function QuarterPlayerTable({
   );
 }
 
-/** A single player's line split by period, with a total row. */
+/** A single player's line split by period tabs, defaulting to the game total. */
 export function PlayerQuarterTable({ data, playerId }: { data: GameQuarters; playerId: number }) {
   const { language } = useLanguage();
   const tr = language === "tr";
+  const [selectedPeriod, setSelectedPeriod] = useState<number | "total">("total");
   const player = data.players.find((p) => p.player_id === playerId);
   if (!player) return null;
   const showMin = Boolean(data.minutes_available);
-  const total = sumPeriods(player);
-  const rows: { label: string; s: QuarterStatLine; strong?: boolean }[] = [
-    ...data.periods.map((p) => ({ label: p.label, s: player.periods[String(p.period)] ?? EMPTY_QUARTER_LINE })),
-    { label: tr ? "Toplam" : "Total", s: total, strong: true },
-  ];
+  const activePeriod =
+    selectedPeriod !== "total" && data.periods.some((p) => p.period === selectedPeriod)
+      ? selectedPeriod
+      : "total";
+  const periodMeta = activePeriod === "total" ? null : data.periods.find((p) => p.period === activePeriod) ?? null;
+  const label = periodMeta ? periodMeta.label : tr ? "Toplam" : "Total";
+  const s: QuarterStatLine = periodMeta
+    ? (player.periods[String(periodMeta.period)] ?? EMPTY_QUARTER_LINE)
+    : sumPeriods(player);
+  const isTotal = !periodMeta;
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="border-b border-border text-text-secondary">
-            <th className="py-2 pr-3 text-left font-medium">{tr ? "Periyot" : "Period"}</th>
-            {showMin && <th className="px-2 py-2 text-right font-normal text-text-muted">MIN</th>}
-            {["PTS", "REB", "AST"].map((h) => (
-              <th key={h} className="px-2 py-2 text-right font-medium text-text-primary">{h}</th>
-            ))}
-            {["FG", "3P", "FT", "STL", "BLK", "TOV", "PF"].map((h) => (
-              <th key={h} className="px-2 py-2 text-right font-normal text-text-muted">{h}</th>
-            ))}
-            <th className="px-2 py-2 text-right font-medium text-text-primary">FP</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border-light">
-          {rows.map(({ label, s, strong }) => (
-            <tr key={label} className={strong ? "border-t border-border font-semibold" : ""}>
+    <div className="space-y-3">
+      <PeriodTabs
+        periods={data.periods}
+        value={activePeriod}
+        onChange={setSelectedPeriod}
+        totalLabel={tr ? "Toplam" : "Total"}
+      />
+      <div
+        role="tabpanel"
+        aria-label={`${tr ? "Periyot bazında performans" : "Quarter breakdown"}: ${label}`}
+        tabIndex={0}
+        className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+      >
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="border-b border-border text-text-secondary">
+              <th className="py-2 pr-3 text-left font-medium">{tr ? "Periyot" : "Period"}</th>
+              {showMin && <th className="px-2 py-2 text-right font-normal text-text-muted">MIN</th>}
+              {["PTS", "REB", "AST"].map((h) => (
+                <th key={h} className="px-2 py-2 text-right font-medium text-text-primary">{h}</th>
+              ))}
+              {["FG", "3P", "FT", "STL", "BLK", "TOV", "PF"].map((h) => (
+                <th key={h} className="px-2 py-2 text-right font-normal text-text-muted">{h}</th>
+              ))}
+              <th className="px-2 py-2 text-right font-medium text-text-primary">FP</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className={isTotal ? "font-semibold" : ""}>
               <td className="py-2 pr-3 text-sm text-text-primary">{label}</td>
               {showMin && (
                 <td className="px-2 py-2 text-right tabular-nums text-text-muted">{formatSeconds(s.sec ?? 0)}</td>
@@ -165,9 +184,9 @@ export function PlayerQuarterTable({ data, playerId }: { data: GameQuarters; pla
               <td className="px-2 py-2 text-right tabular-nums text-text-muted">{s.pf}</td>
               <td className="px-2 py-2 text-right font-medium tabular-nums text-text-primary">{calcFantasyPoints(s)}</td>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

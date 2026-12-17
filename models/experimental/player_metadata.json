@@ -1,0 +1,314 @@
+{
+    "version": "v17",
+    "updated_at": "2026-12-16T19:48:46.191423Z",
+    "training_manifest": {
+        "path": "/Users/serhat/PycharmProjects/nbaModelApp/config/training_manifest.yaml",
+        "train_seasons": [
+            "2020-21",
+            "2021-22",
+            "2022-23",
+            "2023-24"
+        ],
+        "calibration_season": "2024-25",
+        "validation_season": "2025-26",
+        "holdout": {
+            "strategy": "season_holdout",
+            "test_size": 0.2,
+            "date_col": "GAME_DATE",
+            "calibration_season": "2024-25",
+            "final_refit_scope": "all_eligible_rows"
+        }
+    },
+    "feature_contract": {
+        "path": "/Users/serhat/PycharmProjects/nbaModelApp/config/features/player.yaml",
+        "schema_version": "player",
+        "config": {
+            "schema_version": "player",
+            "rotation_availability": "carry_forward",
+            "targets": {
+                "TARGET_PTS": "pts",
+                "TARGET_REB": "reb",
+                "TARGET_AST": "ast"
+            },
+            "features": [
+                "IS_HOME",
+                "IS_PLAYOFF",
+                "DAYS_REST",
+                "IS_GUARD",
+                "IS_BIG",
+                "PTS_LAST_5",
+                "PTS_EMA_10",
+                "PTS_PER_MIN_LAST_10",
+                "REB_LAST_5",
+                "REB_EMA_10",
+                "REB_PER_MIN_LAST_10",
+                "AST_LAST_5",
+                "AST_EMA_10",
+                "AST_PER_MIN_LAST_10",
+                "MIN_LAST_3",
+                "MIN_EMA_10",
+                "MIN_TREND",
+                "USG_PCT_EMA_10",
+                "OPP_POS_PTS_ALLOWED_LAST_10",
+                "OPP_POS_REB_ALLOWED_LAST_10",
+                "OPP_POS_AST_ALLOWED_LAST_10",
+                "MISSING_ROT_MINS",
+                "ROT_CONTINUITY",
+                "ACTIVE_WT_GS"
+            ],
+            "required_context_columns": [
+                "SEASON_ID",
+                "GAME_DATE",
+                "IS_PLAYOFF",
+                "IS_HOME",
+                "PLAYER_POSITION_GROUP",
+                "MIN_EMA_10",
+                "OPP_GUARD_PTS_ALLOWED_LAST_10",
+                "OPP_WING_PTS_ALLOWED_LAST_10",
+                "OPP_BIG_PTS_ALLOWED_LAST_10",
+                "OPP_GUARD_REB_ALLOWED_LAST_10",
+                "OPP_WING_REB_ALLOWED_LAST_10",
+                "OPP_BIG_REB_ALLOWED_LAST_10",
+                "OPP_GUARD_AST_ALLOWED_LAST_10",
+                "OPP_WING_AST_ALLOWED_LAST_10",
+                "OPP_BIG_AST_ALLOWED_LAST_10"
+            ],
+            "lgb_params_by_target": {
+                "pts": {
+                    "objective": "l1",
+                    "num_leaves": 20,
+                    "min_child_samples": 50
+                },
+                "reb": {
+                    "objective": "l1"
+                },
+                "ast": {
+                    "objective": "l1"
+                }
+            }
+        }
+    },
+    "provenance": {
+        "code_revision": "c5ec84d09a17df8ba7d2c044b60917e31cc8d0ab",
+        "python_version": "3.12.4",
+        "packages": {
+            "numpy": "2.5.4",
+            "pandas": "3.0.6",
+            "scikit-learn": "1.5.2",
+            "xgboost": "3.4.1",
+            "lightgbm": "4.7.0"
+        },
+        "feature_contract": {
+            "path": "config/features/player.yaml",
+            "sha256": "c09a56cfb00f5b9de2b5a82d78db50c49f24c9928dbc9e1187ba5d939e5e0413",
+            "bytes": 2456
+        },
+        "input_snapshots": [
+            {
+                "path": "data/training/player_model_ready.csv",
+                "sha256": "cd76b5b1e272a30ddfd0c8fcdf173cf87de9fd371223906535526a634395a0ab",
+                "bytes": 119518796
+            }
+        ],
+        "training_manifest": {
+            "path": "config/training_manifest.yaml",
+            "sha256": "81c65df0e22278fa362ecc42274e2fdf63c7882f8a8df63f89619b0c128eb7bf",
+            "bytes": 1347
+        },
+        "trainer_source": {
+            "path": "src/training/player_trainer.py",
+            "sha256": "363e819eb423a55e072752c9d4bc7074d07dcba4402472085f71a39872d736fc",
+            "bytes": 13537
+        },
+        "artifacts": [
+            {
+                "path": "models/experimental/player_model_pts.pkl",
+                "sha256": "8741217752e1f4ff805a3d1d980cb5ecbb35a76aa7b03a04bcb617cdfd04ae63",
+                "bytes": 305359
+            },
+            {
+                "path": "models/experimental/player_model_reb.pkl",
+                "sha256": "85bcf1228fddc3df2a3c9af500225663ea5ca5e4fcd389ef590c73836402cdf4",
+                "bytes": 435335
+            },
+            {
+                "path": "models/experimental/player_model_ast.pkl",
+                "sha256": "d1da3641c7abf316b802de162ac69fab6f31c425349bd7db4865fc697a4f3849",
+                "bytes": 453656
+            },
+            {
+                "path": "models/experimental/player_features.pkl",
+                "sha256": "e2371d9997accd949f381a0e40e6c73811266992929b1f5693e7cf43a7451eb0",
+                "bytes": 411
+            }
+        ]
+    },
+    "input_file": "/Users/serhat/PycharmProjects/nbaModelApp/data/training/player_model_ready.csv",
+    "number_of_rows": 165988,
+    "training_rows": 165988,
+    "evaluation_training_rows": 165988,
+    "training_season_ids": [
+        22020,
+        22021,
+        22022,
+        22023,
+        22024,
+        22025,
+        42020,
+        42021,
+        42022,
+        42023,
+        42024,
+        42025,
+        52020,
+        52021,
+        52022,
+        52023,
+        52024,
+        52025
+    ],
+    "season_coverage": [
+        22020,
+        22021,
+        22022,
+        22023,
+        22024,
+        22025,
+        42020,
+        42021,
+        42022,
+        42023,
+        42024,
+        42025,
+        52020,
+        52021,
+        52022,
+        52023,
+        52024,
+        52025
+    ],
+    "feature_guard": {
+        "n_features": 24,
+        "constant_features": [],
+        "mostly_missing_features": [],
+        "near_duplicate_pairs": [
+            [
+                "PTS_LAST_5",
+                "PTS_EMA_10",
+                0.9832
+            ],
+            [
+                "AST_LAST_5",
+                "AST_EMA_10",
+                0.9827
+            ]
+        ],
+        "near_duplicate_threshold": 0.98,
+        "linear_dependent_features": []
+    },
+    "final_refit": {
+        "enabled": true,
+        "rows": 165988,
+        "scope": "all_eligible_rows",
+        "note": "Holdout metrics come from the model fit before the holdout season; the shipped model is then refit on this scope."
+    },
+    "features_count": 24,
+    "targets": [
+        "TARGET_PTS",
+        "TARGET_REB",
+        "TARGET_AST"
+    ],
+    "features": [
+        "IS_HOME",
+        "IS_PLAYOFF",
+        "DAYS_REST",
+        "IS_GUARD",
+        "IS_BIG",
+        "PTS_LAST_5",
+        "PTS_EMA_10",
+        "PTS_PER_MIN_LAST_10",
+        "REB_LAST_5",
+        "REB_EMA_10",
+        "REB_PER_MIN_LAST_10",
+        "AST_LAST_5",
+        "AST_EMA_10",
+        "AST_PER_MIN_LAST_10",
+        "MIN_LAST_3",
+        "MIN_EMA_10",
+        "MIN_TREND",
+        "USG_PCT_EMA_10",
+        "OPP_POS_PTS_ALLOWED_LAST_10",
+        "OPP_POS_REB_ALLOWED_LAST_10",
+        "OPP_POS_AST_ALLOWED_LAST_10",
+        "MISSING_ROT_MINS",
+        "ROT_CONTINUITY",
+        "ACTIVE_WT_GS"
+    ],
+    "rotation_availability": "carry_forward",
+    "evaluation": "season_holdout",
+    "evaluation_metrics": {
+        "pts": {
+            "mae": 4.547176106457215,
+            "baseline_ema10_mae": 4.6752340717967025,
+            "rmse": 6.064163200745431,
+            "r2": 0.5298741683282289,
+            "split": {
+                "strategy": "season_holdout",
+                "split_date": null,
+                "train_rows": 109050,
+                "test_rows": 28240,
+                "train_seasons": [
+                    "2020-21",
+                    "2021-22",
+                    "2022-23",
+                    "2023-24"
+                ],
+                "test_seasons": [
+                    "2024-25"
+                ]
+            }
+        },
+        "reb": {
+            "mae": 1.8901800659780836,
+            "baseline_ema10_mae": 1.9460396224740215,
+            "rmse": 2.5525567527209057,
+            "r2": 0.45918169213477467,
+            "split": {
+                "strategy": "season_holdout",
+                "split_date": null,
+                "train_rows": 109050,
+                "test_rows": 28240,
+                "train_seasons": [
+                    "2020-21",
+                    "2021-22",
+                    "2022-23",
+                    "2023-24"
+                ],
+                "test_seasons": [
+                    "2024-25"
+                ]
+            }
+        },
+        "ast": {
+            "mae": 1.3000692349532426,
+            "baseline_ema10_mae": 1.3507971753029429,
+            "rmse": 1.856831119670339,
+            "r2": 0.4955094037832899,
+            "split": {
+                "strategy": "season_holdout",
+                "split_date": null,
+                "train_rows": 109050,
+                "test_rows": 28240,
+                "train_seasons": [
+                    "2020-21",
+                    "2021-22",
+                    "2022-23",
+                    "2023-24"
+                ],
+                "test_seasons": [
+                    "2024-25"
+                ]
+            }
+        }
+    }
+}

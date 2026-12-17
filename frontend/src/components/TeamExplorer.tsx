@@ -7,6 +7,7 @@ import PlayerPhoto from "./PlayerPhoto";
 import { NBA_TEAM_ABBRS, TEAM_NAME_BY_ABBR } from "../lib/nbaTeams";
 import { loadPrivateApi } from "../lib/dataCache";
 import { CURRENT_SEASON } from "../lib/constants";
+import { updateUrlRoute } from "../lib/router";
 import { loadArchivedGameIndex } from "../lib/archiveData";
 import { computeSeasonTeamRecords, type TeamRecordsMap } from "../lib/teamRecords";
 import type { GameFeedRow, TeamRosterEntry } from "../types/gameFeed";
@@ -121,7 +122,10 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
       ? teamOverride.team
       : initialTeam || "BOS";
   const setSelectedTeam = useCallback(
-    (team: string) => setTeamOverride({ base: initialTeam, team }),
+    (team: string) => {
+      setTeamOverride({ base: initialTeam, team });
+      updateUrlRoute({ tab: "team-explorer", team });
+    },
     [initialTeam]
   );
 

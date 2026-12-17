@@ -65,3 +65,28 @@ def test_score_trainer_defaults_to_manifest_seasons(tmp_path, monkeypatch):
     trainer.root = tmp_path
     names = [p.name for p in trainer.resolve_dataset_files()]
     assert names == ["team_model_ready_2024_25.csv", "team_model_ready_2025_26.csv"]
+
+
+def test_win_ledger_releases_follow_same_model_since(monkeypatch):
+    import src.core.artifact_paths as ap
+
+    monkeypatch.setattr(ap, "load_production_manifest",
+                        lambda: {"release": "v17", "win_model": {"same_model_since": "v15"}})
+    assert ap.win_model_releases({"v14", "v15", "v16", "v17", "?"}) == {"v15", "v16", "v17"}
+    monkeypatch.setattr(ap, "load_production_manifest", lambda: {"release": "v18", "win_model": {}})
+    assert ap.win_model_releases({"v17", "v18"}) == {"v18"}
+
+
+def test_same_win_model_compares_fitted_parameters(tmp_path):
+    import joblib
+    import numpy as np
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import StandardScaler
+    from scripts.retrain_pipeline import _same_win_model
+
+    X, y = np.random.RandomState(0).normal(size=(50, 3)), np.arange(50) % 2
+    fit = lambda X_: Pipeline([("s", StandardScaler()), ("c", LogisticRegression())]).fit(X_, y)
+    joblib.dump(fit(X), tmp_path / "a.pkl"); joblib.dump(fit(X), tmp_path / "b.pkl"); joblib.dump(fit(X * 2), tmp_path / "c.pkl")
+    assert _same_win_model(tmp_path / "a.pkl", tmp_path / "b.pkl")
+    assert not _same_win_model(tmp_path / "a.pkl", tmp_path / "c.pkl")

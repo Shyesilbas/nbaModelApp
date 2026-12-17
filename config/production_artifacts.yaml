@@ -7,6 +7,9 @@ win_model:
   feature_columns_path: models/production/win_features.json
   metadata_path: models/production/win_metadata.json
   status: production
+  # First release with today's WIN coefficients: the paper ledger counts live WIN calls from this release on
+  # as one model. scripts/retrain_pipeline.py moves it only when a promotion changes the WIN model.
+  same_model_since: v15
   notes: "Uncalibrated logistic regression on 11 features (ELO_DIFF, IS_HOME, CLEAN_NET_RTG_DIFF_LAST_10, WINRATE_DIFF_LAST_10, REST_DIFF, IS_B2B, OPP_IS_B2B, ABS_DIFF, MISSING_ROT_MINS_DIFF, ROT_CONTINUITY_DIFF, ACTIVE_WT_GS_DIFF)."
 
 score_model:

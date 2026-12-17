@@ -20,7 +20,7 @@ import {
   invalidateGameIndexCache,
 } from "../lib/archiveData";
 import type { PlayerBoxScore, TeamBoxScore } from "./game-results/types";
-import { parseUrlRoute, updateUrlRoute } from "../lib/router";
+import { goBackOr, parseUrlRoute, updateUrlRoute } from "../lib/router";
 import type { ActiveView, DayGroup, DisplayMode } from "./fixtures/types";
 import { Button, DatePicker, InlineError, Select, Skeleton, Tabs } from "./common";
 import { FixturesScheduleView } from "./fixtures/FixturesScheduleView";
@@ -103,14 +103,11 @@ export default function FixturesTab({
     () => sessionStorage.getItem("nba-results-date") ?? ""
   );
   const [selectedGameId, setSelectedGameId] = useState<string | null>(() => {
-    const urlRoute = parseUrlRoute();
-    return urlRoute.gameId ?? sessionStorage.getItem("nba-results-game");
+    return parseUrlRoute().gameId ?? null;
   });
   const [initialDetailTab, setInitialDetailTab] = useState<"game" | "home" | "away" | "pbp">(() => {
-    const urlRoute = parseUrlRoute();
-    return (urlRoute.detailTab as "game" | "home" | "away" | "pbp") ??
-      (sessionStorage.getItem("nba-results-detail-tab") as "game" | "home" | "away" | "pbp" | null) ??
-      "game";
+    const dt = parseUrlRoute().detailTab;
+    return (dt as "game" | "home" | "away" | "pbp") ?? "game";
   });
 
   const [gameDetailCache, setGameDetailCache] = useState<
@@ -151,21 +148,7 @@ export default function FixturesTab({
     sessionStorage.setItem("nba-fixtures-active-view", activeView);
     sessionStorage.setItem("nba-results-date", pickedDate);
     sessionStorage.setItem("nba-results-season", selectedSeason);
-    if (selectedGameId) sessionStorage.setItem("nba-results-game", selectedGameId);
-    else sessionStorage.removeItem("nba-results-game");
-    sessionStorage.setItem("nba-results-detail-tab", initialDetailTab);
-
-    const currentRoute = parseUrlRoute();
-    if (currentRoute.tab === "game-results") {
-      updateUrlRoute(
-        {
-          gameId: selectedGameId || null,
-          detailTab: selectedGameId && initialDetailTab !== "game" ? initialDetailTab : null,
-        },
-        true
-      );
-    }
-  }, [activeView, pickedDate, selectedSeason, selectedGameId, initialDetailTab]);
+  }, [activeView, pickedDate, selectedSeason]);
 
   // Load available seasons
   useEffect(() => {
@@ -184,17 +167,13 @@ export default function FixturesTab({
     const handlePopState = () => {
       const route = parseUrlRoute();
       if (route.tab === "game-results") {
-        if (!route.gameId) {
-          setSelectedGameId(null);
-          sessionStorage.removeItem("nba-results-game");
-        } else if (route.gameId !== selectedGameId) {
-          setSelectedGameId(route.gameId);
-        }
+        setSelectedGameId(route.gameId ?? null);
+        setInitialDetailTab((route.detailTab as "game" | "home" | "away" | "pbp") ?? "game");
       }
     };
     window.addEventListener("popstate", handlePopState);
     return () => window.removeEventListener("popstate", handlePopState);
-  }, [selectedGameId]);
+  }, []);
 
   // Load matches of selected season
   const retrySeasonGames = useCallback(() => {
@@ -309,7 +288,7 @@ export default function FixturesTab({
       setInitialDetailTab(startTab);
       setSelectedGameId(gameId);
     });
-    updateUrlRoute({ gameId, detailTab: startTab !== "game" ? startTab : null });
+    updateUrlRoute({ gameId, detailTab: startTab !== "game" ? startTab : null, athleteId: null });
   };
 
   const selectedGame = useMemo(() => {
@@ -458,9 +437,7 @@ export default function FixturesTab({
       teamRows.find((t) => normGid(t.GAME_ID) === gid && t.TEAM_ABBREVIATION === selectedGame.AWAY_TEAM_ABBREVIATION) ?? null;
 
     const handleBackToFixtures = () => {
-      setSelectedGameId(null);
-      sessionStorage.removeItem("nba-results-game");
-      updateUrlRoute({ gameId: null, detailTab: null });
+      goBackOr({ tab: "game-results", gameId: null, detailTab: null, athleteId: null });
     };
 
     const liveSelected = liveOverlay(

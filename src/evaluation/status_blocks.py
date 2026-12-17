@@ -157,32 +157,42 @@ def status_ledger(ledger: dict) -> str:
             f"{ledger['last_game_date']}.")
     if not cur.get("games"):
         return head + f" No graded live games for `{rel}` yet."
-    ci = cur.get("brier_vs_elo")
+    win, win_rel = _win_record(ledger)
+    ci = win.get("brier_vs_elo")
     verdict_text = verdict_en(ci) if ci else "no comparison"
     sample = ("Too few games to separate the model from Elo yet; "
-              f"re-check after ~{LEDGER_MIN_GAMES} games." if cur["games"] < LEDGER_MIN_GAMES
+              f"re-check after ~{LEDGER_MIN_GAMES} games." if win["games"] < LEDGER_MIN_GAMES
               else "Enough games for a first read of the difference.")
     return (
-        f"{head} `{rel}` live, {cur['games']} games: Brier `{cur['brier']:.4f}` vs pure Elo "
-        f"`{cur.get('elo_brier', float('nan')):.4f}` (difference {_sig(ci)}: {verdict_text}), total MAE "
+        f"{head} WIN {win_rel} live, {win['games']} games: Brier `{win['brier']:.4f}` vs pure Elo "
+        f"`{win.get('elo_brier', float('nan')):.4f}` (difference {_sig(ci)}: {verdict_text}). {sample} "
+        f"SCORE `{rel}` live, {cur['games']} games: total MAE "
         f"`{cur['mae_total']:.2f}` vs last-10 `{cur.get('base_mae_total', float('nan')):.2f}`, margin MAE "
-        f"`{cur['mae_margin']:.2f}` vs `{cur.get('base_mae_margin', float('nan')):.2f}`. {sample}")
+        f"`{cur['mae_margin']:.2f}` vs `{cur.get('base_mae_margin', float('nan')):.2f}`.")
 
 
 def _sig_tr(ci: dict | None) -> str:
     return "yok" if not ci else f"{ci['mean_diff']:+.4f}, %95 CI [{ci['ci_low']:+.4f}, {ci['ci_high']:+.4f}]"
 
 
+def _win_record(ledger: dict) -> tuple[dict, str]:
+    """WIN live record over every release serving today's WIN model, and its label (e.g. `v15`-`v17`)."""
+    win, rels = ledger.get("win_current_live"), ledger.get("win_releases") or []
+    if not win or not win.get("games"):
+        return ledger["current_live"], f"`{ledger['production_release']}`"
+    return win, (f"`{rels[0]}`-`{rels[-1]}` (same WIN model)" if len(rels) > 1 else f"`{rels[0]}`")
+
+
 def win_doc_ledger(ledger: dict) -> str:
     """Locked-season WIN record for docs/reports/models/win_probability_model.md."""
-    cur, rel = ledger["current_live"], ledger["production_release"]
+    cur, rel = _win_record(ledger)
     src = f"`reports/evaluation/paper_ledger_{season_to_file_token(ledger['season'])}.md`"
     if not cur.get("games"):
-        return f"Source: {src} ({ledger['generated_utc'][:10]}). No graded live games for `{rel}` yet."
+        return f"Source: {src} ({ledger['generated_utc'][:10]}). No graded live games for {rel} yet."
     ci = cur.get("brier_vs_elo")
     lines = [
         f"Source: {src} ({ledger['generated_utc'][:10]}, last game {ledger['last_game_date']}). Pre-tip frozen "
-        f"`{rel}` live calls, {cur['games']} games: Brier `{cur['brier']:.4f}` (pure Elo `{cur.get('elo_brier', float('nan')):.4f}`), "
+        f"{rel} live calls, {cur['games']} games: Brier `{cur['brier']:.4f}` (pure Elo `{cur.get('elo_brier', float('nan')):.4f}`), "
         f"ROC-AUC `{cur['roc_auc']:.4f}` (Elo `{cur.get('elo_auc', float('nan')):.4f}`), accuracy {cur['accuracy'] * 100:.1f}%.",
         f"- Brier, model minus Elo: {_sig(ci)} ({verdict_en(ci)}).",
     ]

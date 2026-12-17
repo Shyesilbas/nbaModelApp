@@ -59,6 +59,26 @@ def production_release() -> str | None:
     return release if isinstance(release, str) and release else None
 
 
+def _release_number(release: str) -> int | None:
+    try:
+        return int(str(release).lstrip("v"))
+    except ValueError:
+        return None
+
+
+def win_model_releases(releases) -> set[str]:
+    """Releases among ``releases`` that serve today's WIN model (``win_model.same_model_since`` up to now).
+
+    A promotion that retrains WIN with identical coefficients keeps one WIN record in the paper ledger."""
+    manifest = load_production_manifest()
+    current = manifest.get("release")
+    since = (manifest.get("win_model") or {}).get("same_model_since") or current
+    lo, hi = _release_number(since), _release_number(current)
+    if lo is None or hi is None:
+        return {current} & set(releases)
+    return {r for r in releases if (n := _release_number(r)) is not None and lo <= n <= hi}
+
+
 def resolve_artifact_path(section: str, key: str, fallback: str) -> Path:
     manifest = load_production_manifest()
     section_data = manifest.get(section, {})

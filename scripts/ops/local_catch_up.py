@@ -15,7 +15,7 @@ gitignored. This script:
    rebuilding the store after each so the app gains detail as it lands.
 
 When nothing is new it exits after the fetch (about a second). The API runs it at startup and every
-30 minutes when NBA_AUTO_CATCH_UP=1 (set by scripts/start_all.sh); it can also be run by hand.
+30 minutes only when opt-in NBA_AUTO_CATCH_UP=1 is set; it can also be run by hand.
 """
 from __future__ import annotations
 

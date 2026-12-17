@@ -1,0 +1,330 @@
+{
+  "model_name": "logistic_regression",
+  "version": "v17",
+  "training_date": "2026-12-16T19:48:57.437413Z",
+  "number_of_rows": 14780,
+  "number_of_features": 11,
+  "training_manifest": {
+    "path": "/Users/serhat/PycharmProjects/nbaModelApp/config/training_manifest.yaml",
+    "train_seasons": [
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+    ],
+    "calibration_season": "2024-25",
+    "validation_season": "2025-26",
+    "holdout": {
+      "strategy": "season_holdout",
+      "test_size": 0.2,
+      "date_col": "GAME_DATE",
+      "calibration_season": "2024-25",
+      "final_refit_scope": "all_eligible_rows"
+    }
+  },
+  "feature_contract": {
+    "path": "/Users/serhat/PycharmProjects/nbaModelApp/config/features/win.yaml",
+    "schema_version": "win",
+    "config": {
+      "schema_version": "win",
+      "target": "WIN",
+      "features": [
+        "IS_HOME",
+        "IS_B2B",
+        "OPP_IS_B2B",
+        "ABS_DIFF",
+        "MISSING_ROT_MINS_DIFF",
+        "ROT_CONTINUITY_DIFF",
+        "ACTIVE_WT_GS_DIFF",
+        "ELO_DIFF",
+        "WINRATE_DIFF_LAST_10",
+        "REST_DIFF",
+        "CLEAN_NET_RTG_DIFF_LAST_10"
+      ],
+      "defaultable_features": {
+        "ABS_DIFF": 0.0,
+        "MISSING_ROT_MINS_DIFF": 0.0,
+        "ROT_CONTINUITY_DIFF": 0.0,
+        "ACTIVE_WT_GS_DIFF": 0.0
+      }
+    }
+  },
+  "provenance": {
+    "code_revision": "c5ec84d09a17df8ba7d2c044b60917e31cc8d0ab",
+    "python_version": "3.12.4",
+    "packages": {
+      "numpy": "2.5.4",
+      "pandas": "3.0.6",
+      "scikit-learn": "1.5.2",
+      "xgboost": "3.4.1",
+      "lightgbm": "4.7.0"
+    },
+    "feature_contract": {
+      "path": "config/features/win.yaml",
+      "sha256": "0eb8294de1f6ddfe4c443a8b5db151b6ecefa474ca18099b28356ebfe4be5321",
+      "bytes": 1726
+    },
+    "input_snapshots": [
+      {
+        "path": "data/training/team_model_ready_2020_21.csv",
+        "sha256": "36f7689ffee109e6e89121b004675393659dbe06fccf5b8a9b77508c779465f2",
+        "bytes": 4066009
+      },
+      {
+        "path": "data/training/team_model_ready_2021_22.csv",
+        "sha256": "5498e6242cc24f1e2e1d8a2dfdb03ef513fa0727fbb74fa11d5240b0195dbbe5",
+        "bytes": 4630109
+      },
+      {
+        "path": "data/training/team_model_ready_2022_23.csv",
+        "sha256": "d0488ec0524c58a1fa2b26165003f0448bb7ffdddd2e766b46c23362b0023cb8",
+        "bytes": 4615769
+      },
+      {
+        "path": "data/training/team_model_ready_2023_24.csv",
+        "sha256": "da03804413e89f1b15564646073e063fe5dccf70450f014675d83865e03e2010",
+        "bytes": 4681462
+      },
+      {
+        "path": "data/training/team_model_ready_2024_25.csv",
+        "sha256": "b06a1897ed498e76f1611a8cb711b2a1e894b06c4e22e5226faa256795f871e0",
+        "bytes": 4763158
+      },
+      {
+        "path": "data/training/team_model_ready_2025_26.csv",
+        "sha256": "a0dfb4e21c343d9444cbde1f66c9919184f562b7dd2b48c2e54e3e0b4f4c91c4",
+        "bytes": 4722484
+      }
+    ],
+    "training_manifest": {
+      "path": "config/training_manifest.yaml",
+      "sha256": "81c65df0e22278fa362ecc42274e2fdf63c7882f8a8df63f89619b0c128eb7bf",
+      "bytes": 1347
+    },
+    "trainer_source": {
+      "path": "src/training/win_trainer.py",
+      "sha256": "66241fe4a731c199fbcc5a4071fd1e5f3bde99a9caeee56ab1dc7ca49edc72d3",
+      "bytes": 19154
+    },
+    "artifacts": [
+      {
+        "path": "models/experimental/win_model.pkl",
+        "sha256": "9e624fd853507c42d1dbec29fb88fd00fc8151c4123cb041d62ed709dcec77e1",
+        "bytes": 2462
+      },
+      {
+        "path": "models/experimental/win_features.json",
+        "sha256": "43cbe502585a8d71c13ffdde758b0710baf5b14efc96c2ecc830472859308e6e",
+        "bytes": 219
+      }
+    ]
+  },
+  "input_files": [
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2020_21.csv",
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2021_22.csv",
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2022_23.csv",
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2023_24.csv",
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2024_25.csv",
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2025_26.csv"
+  ],
+  "row_counts_by_file": {
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2020_21.csv": 2210,
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2021_22.csv": 2512,
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2022_23.csv": 2496,
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2023_24.csv": 2518,
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2024_25.csv": 2522,
+    "/Users/serhat/PycharmProjects/nbaModelApp/data/training/team_model_ready_2025_26.csv": 2522
+  },
+  "player_projection_enrichment": {
+    "applied": false,
+    "reason": "disabled_until_date_safe_player_oof_predictions_exist"
+  },
+  "imputed_missing_required_features": [],
+  "final_refit": {
+    "enabled": true,
+    "rows": 14780,
+    "scope": "all_eligible_rows",
+    "note": "Holdout metrics are computed before the final model is fit according to the configured refit scope."
+  },
+  "evaluation": "inner_temporal_model_selection_then_locked_season_holdout",
+  "split": {
+    "strategy": "season_holdout",
+    "split_date": null,
+    "train_rows": 12258,
+    "test_rows": 2522,
+    "train_seasons": [
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24",
+      "2024-25"
+    ],
+    "test_seasons": [
+      "2025-26"
+    ]
+  },
+  "model_selection_metrics_inner_holdout": {
+    "logistic_regression_uncalibrated": {
+      "accuracy": 0.687041564792176,
+      "precision": 0.687041564792176,
+      "recall": 0.687041564792176,
+      "f1": 0.687041564792176,
+      "roc_auc": 0.7524770363108249,
+      "brier_score": 0.20208239590165164
+    },
+    "logistic_regression_sigmoid": {
+      "accuracy": 0.6829665851670742,
+      "precision": 0.6829665851670742,
+      "recall": 0.6829665851670742,
+      "f1": 0.6829665851670742,
+      "roc_auc": 0.7512967202890146,
+      "brier_score": 0.20236088907102007
+    },
+    "logistic_regression_isotonic": {
+      "accuracy": 0.6809290953545232,
+      "precision": 0.6694656488549618,
+      "recall": 0.7147514262428688,
+      "f1": 0.6913677571935357,
+      "roc_auc": 0.7499300910178415,
+      "brier_score": 0.20260217750187914
+    },
+    "logistic_l1_uncalibrated": {
+      "accuracy": 0.6837815810920945,
+      "precision": 0.6837815810920945,
+      "recall": 0.6837815810920945,
+      "f1": 0.6837815810920945,
+      "roc_auc": 0.7515099343818684,
+      "brier_score": 0.20238074221136348
+    },
+    "logistic_l1_sigmoid": {
+      "accuracy": 0.6837815810920945,
+      "precision": 0.6837815810920945,
+      "recall": 0.6837815810920945,
+      "f1": 0.6837815810920945,
+      "roc_auc": 0.7496627431288272,
+      "brier_score": 0.20299629380189207
+    },
+    "logistic_l1_isotonic": {
+      "accuracy": 0.6784841075794621,
+      "precision": 0.6639221556886228,
+      "recall": 0.7229013854930725,
+      "f1": 0.6921576277799454,
+      "roc_auc": 0.7486209166346183,
+      "brier_score": 0.20314102442867654
+    },
+    "lightgbm_uncalibrated": {
+      "accuracy": 0.6784841075794621,
+      "precision": 0.679214402618658,
+      "recall": 0.6764466177669112,
+      "f1": 0.6778276847692936,
+      "roc_auc": 0.7452483479228895,
+      "brier_score": 0.20489642291385782
+    },
+    "lightgbm_sigmoid": {
+      "accuracy": 0.6792991035044825,
+      "precision": 0.6797385620915033,
+      "recall": 0.6780766096169519,
+      "f1": 0.67890656874745,
+      "roc_auc": 0.7419777367290832,
+      "brier_score": 0.20604744147620974
+    },
+    "lightgbm_isotonic": {
+      "accuracy": 0.676039119804401,
+      "precision": 0.6791044776119403,
+      "recall": 0.6674816625916871,
+      "f1": 0.6732429099876696,
+      "roc_auc": 0.7412029260147097,
+      "brier_score": 0.20622986911403676
+    }
+  },
+  "model_family_selection_fold_brier": {
+    "logistic_regression": 0.2112004375087931,
+    "logistic_l1": 0.211550477951803,
+    "lightgbm": 0.21489152649868748
+  },
+  "holdout_metrics": {
+    "accuracy": 0.6859635210150674,
+    "precision": 0.6862589356632248,
+    "recall": 0.6851704996034893,
+    "f1": 0.6857142857142857,
+    "roc_auc": 0.7544061112330447,
+    "brier_score": 0.20109924772507043
+  },
+  "selected_model": "logistic_regression_uncalibrated",
+  "selected_family": "logistic_regression",
+  "selected_calibration": "uncalibrated",
+  "selected_metrics": {
+    "accuracy": 0.6859635210150674,
+    "precision": 0.6862589356632248,
+    "recall": 0.6851704996034893,
+    "f1": 0.6857142857142857,
+    "roc_auc": 0.7544061112330447,
+    "brier_score": 0.20109924772507043
+  },
+  "feature_guard": {
+    "n_features": 11,
+    "constant_features": [],
+    "mostly_missing_features": [],
+    "near_duplicate_pairs": [],
+    "near_duplicate_threshold": 0.98,
+    "linear_dependent_features": [],
+    "holdout_permutation_log_loss": [
+      {
+        "feature": "ELO_DIFF",
+        "loss_increase": 0.147234,
+        "std": 0.004457
+      },
+      {
+        "feature": "CLEAN_NET_RTG_DIFF_LAST_10",
+        "loss_increase": 0.014403,
+        "std": 0.000889
+      },
+      {
+        "feature": "IS_HOME",
+        "loss_increase": 0.011128,
+        "std": 0.000774
+      },
+      {
+        "feature": "WINRATE_DIFF_LAST_10",
+        "loss_increase": 0.008924,
+        "std": 0.000645
+      },
+      {
+        "feature": "MISSING_ROT_MINS_DIFF",
+        "loss_increase": 0.007253,
+        "std": 0.001025
+      },
+      {
+        "feature": "ACTIVE_WT_GS_DIFF",
+        "loss_increase": 0.006749,
+        "std": 0.001328
+      },
+      {
+        "feature": "ABS_DIFF",
+        "loss_increase": 0.000749,
+        "std": 0.000469
+      },
+      {
+        "feature": "ROT_CONTINUITY_DIFF",
+        "loss_increase": -1.3e-05,
+        "std": 8.6e-05
+      },
+      {
+        "feature": "REST_DIFF",
+        "loss_increase": -0.000571,
+        "std": 0.000452
+      },
+      {
+        "feature": "OPP_IS_B2B",
+        "loss_increase": -0.000608,
+        "std": 0.000631
+      },
+      {
+        "feature": "IS_B2B",
+        "loss_increase": -0.000644,
+        "std": 0.000616
+      }
+    ]
+  },
+  "target_column": "WIN"
+}

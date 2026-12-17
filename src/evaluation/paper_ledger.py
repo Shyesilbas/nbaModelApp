@@ -19,7 +19,7 @@ import pandas as pd
 from sklearn.metrics import roc_auc_score
 
 from src.api.services.paper_trading import COUNTED_SEASON_TYPES, CONFIDENCE_BANDS, grade, load_results, read_ledger
-from src.core.artifact_paths import production_release
+from src.core.artifact_paths import production_release, win_model_releases
 from src.core.data_paths import get_data_paths
 from src.core.season_utils import normalize_season
 from src.evaluation.bootstrap import paired_block_bootstrap, paired_block_bootstrap_auc
@@ -257,6 +257,9 @@ def build_report(season: str, graded: list[dict] | None = None) -> dict:
     for r in final:
         groups[(r.get("model_version") or "?", r["origin"])].append(r)
     current_live = groups.get((release, "live"), [])
+    # WIN is often re-promoted unchanged; its record spans every release with today's WIN model.
+    win_releases = sorted(win_model_releases({v for v, _ in groups}), key=lambda v: (len(v), v))
+    win_live = [r for v in win_releases for r in groups.get((v, "live"), [])]
 
     weekly = []
     if current_live:
@@ -277,9 +280,11 @@ def build_report(season: str, graded: list[dict] | None = None) -> dict:
         "invalid_late": sum(1 for g in graded if not g["valid"]),
         "last_game_date": max((r["game_date"] for r in final), default=None),
         "current_live": summarize_group(current_live),
+        "win_releases": win_releases,
+        "win_current_live": summarize_group(win_live),
         "all_valid": summarize_group(final),
         "by_version": {f"{v}/{o}": summarize_group(rows) for (v, o), rows in sorted(groups.items())},
         "weekly_current_live": weekly,
-        "shadow_current_live": shadow_summary(current_live),
+        "shadow_current_live": shadow_summary(win_live),
         "players_current_live": player_summary(current_live, season),
     }

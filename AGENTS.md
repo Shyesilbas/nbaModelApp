@@ -21,6 +21,7 @@ Load the matching skill before modifying code.
 | Any doc, README, report, skill or `AGENTS.md` edit | `docs-drift-audit` |
 | Frontend UI component, view, chart, table or style | `restrained-ui-design-standard` |
 | Frontend module, tab view, data loader, URL route or form | `frontend-modular-architecture` |
+| Cloudflare Worker, Pages/live docs, Supabase migrations, GitHub Actions | `cloud-worker-and-supabase-ops` |
 
 ## Active Production Models (`v17`)
 Release `v17` (`config/production_artifacts.yaml`; every `*_metadata.json` carries the same version):

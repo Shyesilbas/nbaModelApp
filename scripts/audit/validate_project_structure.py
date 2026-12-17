@@ -25,7 +25,7 @@ def main() -> int:
             if not isinstance(section, dict):
                 continue
             for key, value in section.items():
-                if key in {"status", "notes"}:
+                if key in {"status", "notes", "same_model_since"}:
                     continue
                 if isinstance(value, str) and value.startswith("models/production/") is False and key.endswith("_path"):
                     errors.append(f"{section_name}.{key} points outside production: {value}")

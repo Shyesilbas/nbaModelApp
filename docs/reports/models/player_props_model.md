@@ -27,10 +27,7 @@ From `reports/evaluation/multi_season_walk_forward_backtest.json` (generated 202
 
 Seasons better than EMA-10: PTS 5/5, REB 5/5, AST 5/5.
 
-Live-like check (carry-forward rotation default): PTS prod `4.531`, no-rotation `4.537`, carry-forward retrain `4.531`; REB prod `1.885`, no-rotation `1.886`, carry-forward retrain `1.885`; AST prod `1.289`, no-rotation `1.290`, carry-forward retrain `1.289`.
-- PTS MAE, live-like retrain minus prod: mean diff +0.000, 95% CI [+0.000, +0.000] (not significant (CI includes zero))
-- REB MAE, live-like retrain minus prod: mean diff +0.000, 95% CI [+0.000, +0.000] (not significant (CI includes zero))
-- AST MAE, live-like retrain minus prod: mean diff +0.000, 95% CI [+0.000, +0.000] (not significant (CI includes zero))
+The three rotation features are built with the live carry-forward default in training and in this backtest, so the table above is already the live-like figure (no box-score look-ahead). Without the rotation features: PTS `4.537`, REB `1.886`, AST `1.290`.
 <!-- END GENERATED: walk-forward -->
 
 ## Locked Season 2026-27 (Live Paper Trading)

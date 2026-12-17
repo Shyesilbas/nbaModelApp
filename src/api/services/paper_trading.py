@@ -236,7 +236,9 @@ def _evaluation_view(rep: Dict[str, Any]) -> Dict[str, Any]:
         by_version.append({"version": version, "origin": origin,
                            **{k: v for k, v in summary.items() if k not in ("bands", "margin_tracking")}})
     current = {k: v for k, v in rep["current_live"].items() if k != "bands"}
-    return {"production_release": rep["production_release"], "current_live": current, "by_version": by_version}
+    win = {k: v for k, v in (rep.get("win_current_live") or {}).items() if k not in ("bands", "margin_tracking")}
+    return {"production_release": rep["production_release"], "current_live": current,
+            "win_current_live": win, "win_releases": rep.get("win_releases", []), "by_version": by_version}
 
 
 _REPORT_LOCK = threading.Lock()

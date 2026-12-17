@@ -31,6 +31,9 @@ export interface GroupSummary {
 export interface Evaluation {
   production_release: string;
   current_live: GroupSummary;
+  /** WIN calls of every release serving today's WIN model (re-promoted unchanged WIN keeps its record). */
+  win_current_live?: GroupSummary;
+  win_releases?: string[];
   by_version: (GroupSummary & { version: string; origin: "live" | "backfill" })[];
 }
 
@@ -78,6 +81,7 @@ export function BaselineComparison({ evaluation }: { evaluation: Evaluation }) {
   const tr = language === "tr";
   const locale = tr ? "tr-TR" : "en-US";
   const s = evaluation.current_live;
+  const w = evaluation.win_current_live?.games ? evaluation.win_current_live : s;
   const n = (v: number | undefined, digits: number) =>
     v == null ? "-" : v.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const pct = (v: number | undefined) => (v == null ? "-" : tr ? `%${n(v * 100, 1)}` : `${n(v * 100, 1)}%`);
@@ -92,10 +96,10 @@ export function BaselineComparison({ evaluation }: { evaluation: Evaluation }) {
       key: "acc",
       question: tr ? "Kazananı kim daha sık biliyor?" : "Who picks the winner more often?",
       explain: tr ? "Doğru bilinen maçların oranı; yüksek olan daha iyi." : "Share of games picked right; higher is better.",
-      model: pct(s.accuracy),
-      baseline: pct(s.elo_accuracy),
+      model: pct(w.accuracy),
+      baseline: pct(w.elo_accuracy),
       baselineName: elo,
-      verdict: s.accuracy == null ? null : verdictOf(sub(s.accuracy, s.elo_accuracy), undefined, false, 0.02),
+      verdict: w.accuracy == null ? null : verdictOf(sub(w.accuracy, w.elo_accuracy), undefined, false, 0.02),
     },
     {
       key: "brier",
@@ -103,11 +107,11 @@ export function BaselineComparison({ evaluation }: { evaluation: Evaluation }) {
       explain: tr
         ? "Model %70 dediğinde takım gerçekten 10 maçın 7'sini kazanıyor mu? Hata puanı; düşük olan daha iyi."
         : "When the model says 70%, does the team really win 7 of 10? Error score; lower is better.",
-      model: n(s.brier, 3),
-      baseline: n(s.elo_brier, 3),
+      model: n(w.brier, 3),
+      baseline: n(w.elo_brier, 3),
       baselineName: elo,
-      verdict: s.brier == null ? null : verdictOf(sub(s.brier, s.elo_brier), s.brier_vs_elo, true, 0.005),
-      interval: range(s.brier_vs_elo, 3),
+      verdict: w.brier == null ? null : verdictOf(sub(w.brier, w.elo_brier), w.brier_vs_elo, true, 0.005),
+      interval: range(w.brier_vs_elo, 3),
     },
     {
       key: "total",
