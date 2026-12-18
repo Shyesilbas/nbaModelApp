@@ -1,10 +1,10 @@
 Transaction_Type,TRANSACTION_DATE,TRANSACTION_DESCRIPTION,TEAM_ID,TEAM_SLUG,PLAYER_ID,PLAYER_SLUG,Additional_Sort,GroupSort
-Trade,2026-12-17,Denver Nuggets received forward Rui Hachimura from LA Clippers.,1610612743.0,nuggets,1629060.0,rui-hachimura,1610612746.0,Trade 2026021
-Trade,2026-12-17,Denver Nuggets received forward Derrick Jones Jr. from LA Clippers.,1610612743.0,nuggets,1627884.0,derrick-jones-jr,1610612746.0,Trade 2026021
-Trade,2026-12-17,Denver Nuggets received guard Kris Dunn from LA Clippers.,1610612743.0,nuggets,1627739.0,kris-dunn,1610612746.0,Trade 2026021
-Trade,2026-12-17,LA Clippers received forward Zeke Nnaji from Denver Nuggets.,1610612746.0,clippers,1630192.0,zeke-nnaji,1610612743.0,Trade 2026021
-Trade,2026-12-17,LA Clippers received forward Aaron Gordon from Denver Nuggets.,1610612746.0,clippers,203932.0,aaron-gordon,1610612743.0,Trade 2026021
-Trade,2026-12-17,LA Clippers received draft consideration from Denver Nuggets.,1610612746.0,clippers,0.0,,1610612743.0,Trade 2026021
+Trade,2026-12-16,Denver Nuggets received forward Rui Hachimura from LA Clippers.,1610612743.0,nuggets,1629060.0,rui-hachimura,1610612746.0,Trade 2026021
+Trade,2026-12-16,Denver Nuggets received forward Derrick Jones Jr. from LA Clippers.,1610612743.0,nuggets,1627884.0,derrick-jones-jr,1610612746.0,Trade 2026021
+Trade,2026-12-16,Denver Nuggets received guard Kris Dunn from LA Clippers.,1610612743.0,nuggets,1627739.0,kris-dunn,1610612746.0,Trade 2026021
+Trade,2026-12-16,LA Clippers received forward Zeke Nnaji from Denver Nuggets.,1610612746.0,clippers,1630192.0,zeke-nnaji,1610612743.0,Trade 2026021
+Trade,2026-12-16,LA Clippers received forward Aaron Gordon from Denver Nuggets.,1610612746.0,clippers,203932.0,aaron-gordon,1610612743.0,Trade 2026021
+Trade,2026-12-16,LA Clippers received draft consideration from Denver Nuggets.,1610612746.0,clippers,0.0,,1610612743.0,Trade 2026021
 Signing,2026-12-13,Chicago Bulls signed forward Drew Peterson to a Rest-of-Season Contract.,1610612741.0,bulls,1641809.0,drew-peterson,0.0,Signing 1159783
 Trade,2026-12-11,New Orleans Pelicans received guard Terance Mann from Brooklyn Nets.,1610612740.0,pelicans,1629611.0,terance-mann,1610612751.0,Trade 2026020
 Trade,2026-12-11,New Orleans Pelicans received forward Michael Porter Jr. from Brooklyn Nets.,1610612740.0,pelicans,1629008.0,michael-porter-jr,1610612751.0,Trade 2026020

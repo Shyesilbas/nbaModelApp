@@ -462,3 +462,6 @@ GAME_ID,GAME_DATE,HOME_TEAM_ABBREVIATION,HOME_TEAM_NAME,HOME_SCORE,AWAY_TEAM_ABB
 0022600378,2026-12-16,OKC,Thunder,113,SAC,Kings,102,OKC,SAC,Regular Season,False,Final,9.0,,,0,0,False,False,Paycom Center,"Oklahoma City, OK"
 0022600379,2026-12-16,HOU,Rockets,122,MIL,Bucks,111,HOU,MIL,Regular Season,False,Final,9.0,,,0,0,False,False,Toyota Center,"Houston, TX"
 0022600380,2026-12-16,MIN,Timberwolves,118,LAL,Lakers,121,LAL,MIN,Regular Season,False,Final,9.0,,,0,0,False,False,Target Center,"Minneapolis, MN"
+0022600381,2026-12-17,IND,Pacers,100,POR,Trail Blazers,108,POR,IND,Regular Season,False,Final,9.0,,,0,0,False,False,Gainbridge Fieldhouse,"Indianapolis, IN"
+0022600382,2026-12-17,PHI,76ers,111,DAL,Mavericks,108,PHI,DAL,Regular Season,False,Final,9.0,,,0,0,False,False,Xfinity Mobile Arena,"Philadelphia, PA"
+0022600383,2026-12-17,DEN,Nuggets,115,ATL,Hawks,122,ATL,DEN,Regular Season,False,Final,9.0,,,0,0,False,False,Ball Arena,"Denver, CO"
