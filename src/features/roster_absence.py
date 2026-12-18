@@ -288,6 +288,33 @@ def _live_rotation_uncached(d: pd.DataFrame, team: str, pred_date, preseason: bo
     return rot, set(last["Player_ID"]), False
 
 
+PRESENCE_WINDOW = 10  # matches the EMA-10 span of the PLAYER form features
+
+
+def recent_presence(player_games: pd.DataFrame, team: str, pred_date, preseason: bool = False) -> Optional[dict]:
+    """Player id -> share of ``team``'s previous PRESENCE_WINDOW games (this season) he played, or None.
+
+    Teammates' EMA-10 already carries the part of an absence that falls inside that window, so the
+    usage pool hands over only this share of an OUT player's line (2025-26 replay with known absences,
+    reports/backtests/2026-12-18_usage_pool_replay/). None when the team has no recent game (season
+    opener, long break), where the pool keeps handing over the full line."""
+    if player_games is None or player_games.empty:
+        return None
+    d = _prepared(player_games)
+    d = d[(d["TEAM_ABBREVIATION"] == team) & (d["GAME_DATE"] < pd.to_datetime(pred_date))]
+    if not preseason:
+        d = d[~d["GAME_ID"].str.startswith("001")]
+    if d.empty:
+        return None
+    order = d.groupby("GAME_ID")["GAME_DATE"].first().sort_values(kind="stable")
+    if (pd.to_datetime(pred_date) - order.iloc[-1]).days > STALE_DAYS:
+        return None
+    order = order[order.index.str[3:5] == order.index[-1][3:5]]
+    ids = list(order.index[-PRESENCE_WINDOW:])
+    played = d[d["GAME_ID"].isin(ids)].groupby("Player_ID")["GAME_ID"].nunique()
+    return {int(pid): float(n) / len(ids) for pid, n in played.items()}
+
+
 # Minutes a benched (is_starter=False) player is capped at; shared with the player minutes engine.
 BENCH_MIN_CAP = 22.0
 

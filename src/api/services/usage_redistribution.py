@@ -40,12 +40,17 @@ def _lost_production(df: pd.DataFrame, base: pd.Series, column: str, mask: pd.Se
     """Production teammates inherit from the overridden players in ``mask``.
 
     A restricted or benched player loses what his minutes cut; a Questionable or Doubtful one is
-    expected to lose (1 - P(plays)) of his line."""
+    expected to lose (1 - P(plays)) of his line. Each player's loss is weighted by PRESENCE_10, the
+    share of the team's last 10 games he played: teammates' EMA-10 already carries the rest of his
+    absence. On a 2025-26 replay with known absences (reports/backtests/2026-12-18_usage_pool_replay/)
+    this cut the team points overshoot before reconciliation from +11.3 to -0.8 and MAE on players who
+    played by PTS 0.009, REB 0.028, AST 0.009."""
+    presence = pd.to_numeric(df["PRESENCE_10"], errors="coerce").fillna(1.0).clip(0.0, 1.0) if "PRESENCE_10" in df.columns else pd.Series(1.0, index=df.index)
     probabilistic = mask & df["PLAY_PROB"].notna()
     fixed = mask & ~probabilistic
-    cut = float(base[fixed].sum() - df.loc[fixed, column].sum())
-    expected = float(((1.0 - df.loc[probabilistic, "PLAY_PROB"]) * df.loc[probabilistic, column]).sum())
-    return max(0.0, cut) + expected
+    cut = ((base[fixed] - df.loc[fixed, column]).clip(lower=0.0) * presence[fixed]).sum()
+    expected = ((1.0 - df.loc[probabilistic, "PLAY_PROB"]) * df.loc[probabilistic, column] * presence[probabilistic]).sum()
+    return float(cut) + float(expected)
 
 
 def redistribute_usage_and_minutes(

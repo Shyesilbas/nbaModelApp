@@ -818,6 +818,15 @@ def get_player_predictions(
     for rot_col in ("MISSING_ROT_MINS", "ROT_CONTINUITY", "ACTIVE_WT_GS"):
         home_X[rot_col] = home_metrics.get(rot_col, 0.0)
         away_X[rot_col] = away_metrics.get(rot_col, 0.0)
+    # Share of the team's last 10 games each player played: the usage pool hands over only this share
+    # of an OUT player's line (NaN = no recent team game, full line).
+    from src.features.roster_absence import recent_presence
+    for frame, team in ((home_X, home_team), (away_X, away_team)):
+        presence = recent_presence(player_logs, team, pred_dt_obj, bool(is_preseason))
+        frame["PRESENCE_10"] = (
+            pd.to_numeric(frame["PLAYER_ID"], errors="coerce").map(lambda pid: presence.get(int(pid), 0.0) if pd.notna(pid) else np.nan)
+            if presence is not None else np.nan
+        )
 
     full_X = add_player_matchup_features(pd.concat([home_X, away_X], ignore_index=True))
     full_X["IS_PRESEASON"] = 1 if is_preseason else 0
