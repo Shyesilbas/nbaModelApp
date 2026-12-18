@@ -31,7 +31,7 @@ Team points summed before reconciliation, minus actual: served `+11.3`, no_pool 
 
 - The pool itself is needed. Without it, PTS MAE is 0.061 worse, because players who play next to an absence do score above their EMA-10.
 - The full-line rule hands over too much: before reconciliation it lands 11 points per team above the real score. The presence rule is nearly unbiased and better on all three stats, significantly so on REB and AST.
-- One gap remains in the served chain: on rows of players who played, the raw model (`model` column in `results.md`) scores better than the served line. The gap comes from the rotation cut, which gives about 8% of the players who end up playing a 0, and from reconciliation trims. Both are expected-value choices that pay off on players who sit, so a played-only replay cannot judge them. They were left unchanged.
+- One gap remains in the served chain: on rows of players who played, the raw model (`model` column in `results.md`) scores better than the served line. The gap comes from the rotation cut, which gives about 8% of the players who end up playing a 0, and from reconciliation trims. Both are expected-value choices that pay off on players who sit, so a played-only replay cannot judge them. They were left unchanged. A follow-up over every listed player confirmed that the cut is right (`reports/backtests/2026-12-18_rotation_cut_replay/README.md`).
 
 ## Decision
 

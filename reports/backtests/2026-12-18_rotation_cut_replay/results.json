@@ -1,0 +1,281 @@
+{
+  "games": 275,
+  "rows": 8867,
+  "played_share": 0.6334724258486523,
+  "segments": {
+    "all listed": {
+      "PTS": {
+        "n": 8867,
+        "mae": {
+          "served": 4.0132944835621,
+          "narrow": 4.01037850942543,
+          "wide": 4.099350136907222,
+          "no_cut": 4.25851847092611
+        },
+        "ci_vs_served": {
+          "narrow": {
+            "mean_diff": -0.00292,
+            "ci_low": -0.03535,
+            "ci_high": 0.02827,
+            "level": 0.95,
+            "n": 8867,
+            "blocks": 33,
+            "p_model_better": 0.5795
+          },
+          "wide": {
+            "mean_diff": 0.08606,
+            "ci_low": 0.07279,
+            "ci_high": 0.10039,
+            "level": 0.95,
+            "n": 8867,
+            "blocks": 33,
+            "p_model_better": 0.0
+          },
+          "no_cut": {
+            "mean_diff": 0.24522,
+            "ci_low": 0.22522,
+            "ci_high": 0.26676,
+            "level": 0.95,
+            "n": 8867,
+            "blocks": 33,
+            "p_model_better": 0.0
+          }
+        }
+      },
+      "REB": {
+        "n": 8867,
+        "mae": {
+          "served": 1.6555848159665298,
+          "narrow": 1.66665293291185,
+          "wide": 1.698468127526828,
+          "no_cut": 1.782007825229138
+        },
+        "ci_vs_served": {
+          "narrow": {
+            "mean_diff": 0.01107,
+            "ci_low": -0.00407,
+            "ci_high": 0.02603,
+            "level": 0.95,
+            "n": 8867,
+            "blocks": 33,
+            "p_model_better": 0.078
+          },
+          "wide": {
+            "mean_diff": 0.04288,
+            "ci_low": 0.03429,
+            "ci_high": 0.05117,
+            "level": 0.95,
+            "n": 8867,
+            "blocks": 33,
+            "p_model_better": 0.0
+          },
+          "no_cut": {
+            "mean_diff": 0.12642,
+            "ci_low": 0.11467,
+            "ci_high": 0.13936,
+            "level": 0.95,
+            "n": 8867,
+            "blocks": 33,
+            "p_model_better": 0.0
+          }
+        }
+      },
+      "AST": {
+        "n": 8867,
+        "mae": {
+          "served": 1.1120621842291383,
+          "narrow": 1.1117584599913044,
+          "wide": 1.1245946025708762,
+          "no_cut": 1.1422467329858583
+        },
+        "ci_vs_served": {
+          "narrow": {
+            "mean_diff": -0.0003,
+            "ci_low": -0.00866,
+            "ci_high": 0.008,
+            "level": 0.95,
+            "n": 8867,
+            "blocks": 33,
+            "p_model_better": 0.552
+          },
+          "wide": {
+            "mean_diff": 0.01253,
+            "ci_low": 0.00865,
+            "ci_high": 0.01642,
+            "level": 0.95,
+            "n": 8867,
+            "blocks": 33,
+            "p_model_better": 0.0
+          },
+          "no_cut": {
+            "mean_diff": 0.03018,
+            "ci_low": 0.02482,
+            "ci_high": 0.03616,
+            "level": 0.95,
+            "n": 8867,
+            "blocks": 33,
+            "p_model_better": 0.0
+          }
+        }
+      }
+    },
+    "played": {
+      "PTS": {
+        "n": 5617,
+        "mae": {
+          "served": 4.638310295546183,
+          "narrow": 4.767325801729729,
+          "wide": 4.604989202063975,
+          "no_cut": 4.620696591721379
+        },
+        "ci_vs_served": {
+          "narrow": {
+            "mean_diff": 0.12902,
+            "ci_low": 0.09337,
+            "ci_high": 0.16345,
+            "level": 0.95,
+            "n": 5617,
+            "blocks": 33,
+            "p_model_better": 0.0
+          },
+          "wide": {
+            "mean_diff": -0.03332,
+            "ci_low": -0.04792,
+            "ci_high": -0.01673,
+            "level": 0.95,
+            "n": 5617,
+            "blocks": 33,
+            "p_model_better": 0.9995
+          },
+          "no_cut": {
+            "mean_diff": -0.01761,
+            "ci_low": -0.03663,
+            "ci_high": 0.00212,
+            "level": 0.95,
+            "n": 5617,
+            "blocks": 33,
+            "p_model_better": 0.959
+          }
+        }
+      },
+      "REB": {
+        "n": 5617,
+        "mae": {
+          "served": 1.982156832270963,
+          "narrow": 2.0693184444684096,
+          "wide": 1.9530903256249383,
+          "no_cut": 1.954793004981141
+        },
+        "ci_vs_served": {
+          "narrow": {
+            "mean_diff": 0.08716,
+            "ci_low": 0.06903,
+            "ci_high": 0.10492,
+            "level": 0.95,
+            "n": 5617,
+            "blocks": 33,
+            "p_model_better": 0.0
+          },
+          "wide": {
+            "mean_diff": -0.02907,
+            "ci_low": -0.03607,
+            "ci_high": -0.02185,
+            "level": 0.95,
+            "n": 5617,
+            "blocks": 33,
+            "p_model_better": 1.0
+          },
+          "no_cut": {
+            "mean_diff": -0.02736,
+            "ci_low": -0.03878,
+            "ci_high": -0.01606,
+            "level": 0.95,
+            "n": 5617,
+            "blocks": 33,
+            "p_model_better": 1.0
+          }
+        }
+      },
+      "AST": {
+        "n": 5617,
+        "mae": {
+          "served": 1.3537745856370782,
+          "narrow": 1.372899758091621,
+          "wide": 1.3561896685570065,
+          "no_cut": 1.3607186609099184
+        },
+        "ci_vs_served": {
+          "narrow": {
+            "mean_diff": 0.01913,
+            "ci_low": 0.00716,
+            "ci_high": 0.03067,
+            "level": 0.95,
+            "n": 5617,
+            "blocks": 33,
+            "p_model_better": 0.001
+          },
+          "wide": {
+            "mean_diff": 0.00242,
+            "ci_low": -0.00198,
+            "ci_high": 0.00721,
+            "level": 0.95,
+            "n": 5617,
+            "blocks": 33,
+            "p_model_better": 0.1505
+          },
+          "no_cut": {
+            "mean_diff": 0.00694,
+            "ci_low": 0.00086,
+            "ci_high": 0.01362,
+            "level": 0.95,
+            "n": 5617,
+            "blocks": 33,
+            "p_model_better": 0.0115
+          }
+        }
+      }
+    }
+  },
+  "bands": {
+    "<8": {
+      "n": 1672,
+      "played": 0.21770334928229665,
+      "served_mae": 0.5686673724659493,
+      "no_cut_mae": 1.3978709992649858,
+      "zeroed": 0.882177033492823,
+      "zeroed_played": 0.12406779661016949
+    },
+    "8-12": {
+      "n": 1113,
+      "played": 0.3908355795148248,
+      "served_mae": 1.6641896028553855,
+      "no_cut_mae": 2.420866215673646,
+      "zeroed": 0.793351302785265,
+      "zeroed_played": 0.3091732729331823
+    },
+    "12-16": {
+      "n": 927,
+      "played": 0.627831715210356,
+      "served_mae": 3.363449333376907,
+      "no_cut_mae": 3.403872477959054,
+      "zeroed": 0.14347357065803668,
+      "zeroed_played": 0.3308270676691729
+    },
+    "16-20": {
+      "n": 968,
+      "played": 0.7603305785123967,
+      "served_mae": 3.9991294446119747,
+      "no_cut_mae": 3.9801973974132174,
+      "zeroed": 0.06921487603305786,
+      "zeroed_played": 0.417910447761194
+    },
+    "20+": {
+      "n": 4187,
+      "played": 0.8359207069500836,
+      "served_mae": 6.160437658605026,
+      "no_cut_mae": 6.1429180809940185,
+      "zeroed": 0.006448531167900645,
+      "zeroed_played": 0.4444444444444444
+    }
+  }
+}

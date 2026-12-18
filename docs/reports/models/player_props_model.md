@@ -81,6 +81,7 @@ Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-18). No graded pla
 | `v16` (2026-12-16) | Switched the 3 rotation features to `carry_forward` in training (`config/features/player.yaml`) | Live-like walk-forward PTS `4.559 -> 4.531` (`-0.028`), REB `1.892 -> 1.885` (`-0.007`), AST `1.295 -> 1.289` (`-0.005`), 5/5 seasons vs EMA-10 |
 | `v17` (2026-12-16) | Clean manifest refit (architecture unchanged) | `reports/evaluation/training_run_20261216_194733.md` |
 | 2026-10 | Early-season player prior & floor | `reports/backtests/2026-10-21_early_season/`, `reports/backtests/2026-10-23_prior_floor/` |
+| 2026-12-18 | Rotation cut kept (top 10 + 12-minute extras, max 13) | `reports/backtests/2026-12-18_rotation_cut_replay/`: over all listed players a wider cut is PTS `+0.086` worse, no cut `+0.245` |
 | 2026-12-18 | Usage pool weighted by the OUT player's recent presence (serving only, no retrain) | `reports/backtests/2026-12-18_usage_pool_replay/`: 2025-26 replay with known absences, PTS `-0.009`, REB `-0.028`, AST `-0.009` MAE; team overshoot before reconciliation `+11.3 -> -0.8` |
 | 2026-12-18 | Shot-profile features (shot-quality luck, 4th-quarter share x expected margin, shot map) not adopted | `reports/backtests/2026-12-18_shot_profile_features/`: best gain PTS `+0.004`, REB `+0.003`, AST `+0.001` MAE |
 | 2026-12-10 | Kept current reconciliation rule (uniform scaling was worse) | `reports/backtests/2026-12-10_player_reconciliation/` |
