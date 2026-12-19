@@ -121,6 +121,9 @@ export function oddsFor(homeProb: number | null | undefined, isHome: boolean): n
   return p > 0 && p < 1 ? Math.round((1 / p) * 1000) / 1000 : null;
 }
 
+export const MAX_SLIP_LEGS = 20;
+export const MAX_SLIP_PAYOUT = 100_000_000;
+
 const BET_ERRORS: [RegExp, string][] = [
   [/closed at tip-off/i, "closed"],
   [/unknown game/i, "unknown"],
@@ -128,6 +131,10 @@ const BET_ERRORS: [RegExp, string][] = [
   [/minimum stake/i, "min-stake"],
   [/maximum stake/i, "max-stake"],
   [/not enough coins/i, "coins"],
+  [/already picked other market/i, "other-market"],
+  [/one pick per game/i, "dup-game"],
+  [/at least 2 games/i, "min-legs"],
+  [/maximum 20 games/i, "max-legs"],
   [/duplicate key/i, "exists"],
 ];
 
@@ -215,6 +222,131 @@ export async function fetchMyHistory(userId: string, limit = 100): Promise<BetHi
   return [...ml, ...spread]
     .sort((a, b) => b.start_utc.localeCompare(a.start_utc) || a.market.localeCompare(b.market))
     .slice(0, limit);
+}
+
+/** One leg submitted to `place_slip`. */
+export interface SlipLegInput {
+  game_id: string;
+  market: Market;
+  pick: string;
+}
+
+/** One stored leg of a multi-game slip, joined with its game row. */
+export interface SlipLegRow {
+  game_id: string;
+  market: Market;
+  pick: string;
+  line: number | null;
+  odds: number;
+  voided: boolean;
+  game_date: string;
+  start_utc: string;
+  home: string;
+  away: string;
+  home_score: number | null;
+  away_score: number | null;
+  winner: string | null;
+}
+
+/** One stored multi-game slip with all its legs. */
+export interface SlipHistoryRow {
+  id: string;
+  stake: number;
+  created_at: string;
+  legs: SlipLegRow[];
+}
+
+export type SlipStatus = PickStatus | "void";
+
+/** Outcome of one non-voided slip leg (null when voided or not yet settled). */
+export function slipLegWon(leg: SlipLegRow): boolean | null {
+  if (leg.voided || !leg.winner) return null;
+  if (leg.market === "spread" && leg.line != null) return spreadWon(leg.pick, leg.line, leg.home, leg.home_score, leg.away_score);
+  return leg.pick === leg.winner;
+}
+
+export function slipLegStatus(leg: SlipLegRow, now: number): SlipStatus {
+  if (leg.voided) return "void";
+  const won = slipLegWon(leg);
+  if (won != null) return won ? "won" : "lost";
+  return Date.parse(leg.start_utc) <= now ? "settling" : "open";
+}
+
+/** Combined odds of non-voided legs, rounded to three decimals (1 when all legs are voided). */
+export function slipTotalOdds(legs: readonly { odds: number; voided?: boolean }[]): number {
+  const active = legs.filter((l) => !l.voided);
+  if (active.length === 0) return 1;
+  const prod = active.reduce((acc, l) => acc * l.odds, 1);
+  return Math.round(prod * 1000) / 1000;
+}
+
+/** Coins a winning slip pays back (stake included), matching `coin_balance` in 0014_slips.sql. */
+export const slipPayout = (stake: number, totalOdds: number) =>
+  Math.min(Math.floor(Math.round(stake * totalOdds * 1000) / 1000), MAX_SLIP_PAYOUT);
+
+/** Overall status of a slip: void if all legs voided, lost if any active leg lost, won if all active legs won. */
+export function slipStatusOf(slip: SlipHistoryRow, now: number): SlipStatus {
+  const active = slip.legs.filter((l) => !l.voided);
+  if (active.length === 0) return "void";
+  const outcomes = active.map((l) => slipLegWon(l));
+  if (outcomes.some((w) => w === false)) return "lost";
+  if (outcomes.every((w) => w === true)) return "won";
+  return active.some((l) => Date.parse(l.start_utc) <= now) ? "settling" : "open";
+}
+
+/** Places a multi-game slip (2..20 legs, one market per game) atomically in Supabase. */
+export async function placeSlip(stake: number, legs: SlipLegInput[]): Promise<string> {
+  const { data, error } = await supabase.rpc("place_slip", { p_stake: stake, p_legs: legs });
+  if (error) {
+    const known = BET_ERRORS.find(([re]) => re.test(error.message));
+    throw new Error(known ? known[1] : error.message);
+  }
+  return String(data);
+}
+
+/** The signed-in user's multi-game slips with joined game details, newest first. */
+export async function fetchMySlips(userId: string, limit = 100): Promise<SlipHistoryRow[]> {
+  const { data, error } = await supabase
+    .from("slips")
+    .select(
+      "id, stake, created_at, slip_legs(game_id, market, pick, line, odds, voided, games(game_date, start_utc, home, away, home_score, away_score, winner))",
+    )
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) {
+    // Migration 0014 not applied yet: leave single picks working without erroring.
+    if (/slips|slip_legs|schema cache/i.test(error.message)) return [];
+    throw new Error(error.message);
+  }
+  type RawLeg = Record<string, unknown> & { games: Record<string, unknown> | null };
+  type RawSlip = { id: string; stake: number; created_at: string; slip_legs: RawLeg[] | null };
+  return ((data ?? []) as unknown as RawSlip[]).map((s) => ({
+    id: String(s.id),
+    stake: Number(s.stake),
+    created_at: String(s.created_at),
+    legs: (s.slip_legs ?? [])
+      .filter((l) => l.games)
+      .map((l) => {
+        const g = l.games as Record<string, unknown>;
+        return {
+          game_id: String(l.game_id),
+          market: l.market === "spread" ? ("spread" as Market) : ("ml" as Market),
+          pick: String(l.pick),
+          line: l.line == null ? null : Number(l.line),
+          odds: Number(l.odds),
+          voided: Boolean(l.voided),
+          game_date: String(g.game_date),
+          start_utc: String(g.start_utc),
+          home: String(g.home),
+          away: String(g.away),
+          home_score: g.home_score == null ? null : Number(g.home_score),
+          away_score: g.away_score == null ? null : Number(g.away_score),
+          winner: (g.winner as string | null) ?? null,
+        };
+      })
+      .sort((a, b) => a.start_utc.localeCompare(b.start_utc) || a.game_id.localeCompare(b.game_id)),
+  }));
 }
 
 export async function fetchBalance(): Promise<number> {

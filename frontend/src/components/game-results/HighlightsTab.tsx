@@ -13,7 +13,7 @@ import {
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import { loadArchivedPlayByPlay } from "../../lib/archiveData";
-import { Badge, Card, EmptyState, InlineError, Skeleton } from "../common";
+import { Card, EmptyState, InlineError, Skeleton } from "../common";
 import { useLanguage } from "../../context/useLanguage";
 import { updateUrlRoute } from "../../lib/router";
 
@@ -492,22 +492,6 @@ export function HighlightsTab({
 
   return (
     <Card className="space-y-4">
-      <div className="flex flex-col gap-2 border-b border-border-light pb-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h3 className="text-sm font-semibold text-text-primary">
-            {tr ? "Maçın dönüm noktaları" : "Key Matchup Moments & Turning Points"}
-          </h3>
-          <p className="mt-0.5 text-xs text-text-secondary">
-            {tr
-              ? "Skor serileri, ikinci yarıdaki liderlik değişimleri, clutch basketler ve eşik performansları"
-              : "Scoring runs, second-half lead changes, clutch executions, and milestone performances"}
-          </p>
-        </div>
-        <Badge variant="neutral">
-          <span className="tabular-nums">{visible.length}</span> {tr ? "an" : "events"}
-        </Badge>
-      </div>
-
       <SummaryStrip data={data} tr={tr} />
 
       <ol className="max-h-screen overflow-y-auto">
