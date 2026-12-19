@@ -1,6 +1,6 @@
 import { LiveScore } from "../common";
 import React from "react";
-import { ChevronRight, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import TeamLogo from "../TeamLogo";
 import type { GameFeedRow } from "../../types/gameFeed";
 import { fmtTipoffTR, isGameEligibleForRefresh } from "../game-results/utils";
@@ -174,9 +174,9 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
       )}
 
       <div className="hidden min-w-0 flex-1 items-center gap-2 sm:flex sm:gap-4">
-        {side(awayAbbr, awayFullName, awayRecord, awayWon, "right")}
+        {side(awayAbbr, awayFullName, awayRecord, awayWon, "left")}
 
-        <div className="flex w-20 shrink-0 items-center justify-center text-center tabular-nums sm:w-24">
+        <div className="flex w-20 shrink-0 items-center justify-center text-center tabular-nums sm:w-28">
           {!showScores ? (
             <span className="inline-flex items-center whitespace-nowrap text-xs font-medium tabular-nums text-text-secondary">
               {statusText}
@@ -193,10 +193,10 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
           )}
         </div>
 
-        {side(homeAbbr, homeFullName, homeRecord, homeWon, "left")}
+        {side(homeAbbr, homeFullName, homeRecord, homeWon, "right")}
       </div>
 
-      <div className="flex shrink-0 items-center justify-end gap-2 sm:w-24">
+      <div className="flex shrink-0 items-center justify-end gap-2 empty:hidden">
         {canRefresh ? (
           <button
             type="button"
@@ -218,11 +218,6 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
             </p>
           )
         ) : null}
-        <ChevronRight
-          size={16}
-          strokeWidth={1.5}
-          className="hidden text-text-muted transition-colors group-hover:text-text-primary sm:block"
-        />
       </div>
     </div>
   );

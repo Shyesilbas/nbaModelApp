@@ -673,9 +673,9 @@ export default function FixturesTab({
         </Suspense>
       ) : (
         <div
-          className={displayMode === "list" ? "xl:grid xl:grid-cols-12 xl:items-start xl:gap-6" : ""}
+          className={displayMode === "list" ? "xl:flex xl:items-start xl:gap-6" : ""}
         >
-          <div className={displayMode === "list" ? "min-w-0 xl:col-span-8" : ""}>
+          <div className={displayMode === "list" ? "min-w-0 xl:flex-1" : ""}>
             <FixturesScheduleView
               loading={loading}
               dayGroups={displayedDayGroups}
@@ -692,7 +692,7 @@ export default function FixturesTab({
             />
           </div>
           {displayMode === "list" && (
-            <div className="mt-5 space-y-4 xl:sticky xl:top-20 xl:col-span-4 xl:mt-0">
+            <div className="mt-5 space-y-4 xl:sticky xl:top-20 xl:mt-0 xl:w-80 xl:shrink-0">
               {(onOpenPickem || onOpenDraft || onOpenStatPick) && (
                 <DraftShortcut
                   onOpenPickem={onOpenPickem}
