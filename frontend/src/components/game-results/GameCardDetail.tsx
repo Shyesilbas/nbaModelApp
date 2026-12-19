@@ -5,8 +5,7 @@ import type { TeamBoxScore, PlayerBoxScore } from "./types";
 import { fmtInt, teamFull, parseOfficials, sortPlayersByMinutes } from "./utils";
 import { PeriodTabs, QuarterPlayerTable } from "./QuarterBreakdown";
 import { useGameQuarters } from "./quarters";
-import { TeamComparisonBars } from "./TeamComparisonBars";
-import { ShootingSummary } from "./ShootingSummary";
+import { TeamStatsTable } from "./TeamStatsTable";
 import { TopPerformers } from "./TopPerformers";
 import { PlayerBoxTable } from "./PlayerBoxTable";
 import { HighlightsTab, type PbpData } from "./HighlightsTab";
@@ -491,25 +490,14 @@ export function GameCardDetail({
                 <WinProbabilityChart game={espnDetail} teamName={liveTeamName} />
               )}
 
-              {/* Symmetrical Team Stats & Shooting Summary */}
-              <div className="grid items-stretch divide-y divide-border-light lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-                <TeamComparisonBars
-                  away={awayBS}
-                  home={homeBS}
-                  awayPlayers={topAway}
-                  homePlayers={topHome}
-                />
-                <ShootingSummary
-                  away={teamStatAway as TeamBoxScore | null}
-                  home={teamStatHome as TeamBoxScore | null}
-                />
-              </div>
-
-              {/* Game Leaders and Key Contributors */}
-              <TopPerformers
-                topGame={topGame}
-                leaders={gameDetail?.game_leaders}
+              <TeamStatsTable
+                away={awayBS ?? (teamStatAway as TeamBoxScore | null)}
+                home={homeBS ?? (teamStatHome as TeamBoxScore | null)}
+                awayPlayers={topAway}
+                homePlayers={topHome}
               />
+
+              <TopPerformers topGame={topGame} />
 
               {officials.length > 0 && (
                 <p className="px-4 py-3 text-xs text-text-muted sm:px-5">

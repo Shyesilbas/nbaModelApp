@@ -23,7 +23,10 @@ export function WinProbabilityChart({ game, teamName }: { game: LiveGameDetail; 
     const byId = new Map(game.plays.map((p) => [p.id, p]));
     return game.winProbability
       .map((w) => ({ play: byId.get(w.playId), home: w.home }))
-      .filter((p): p is Point => p.play != null);
+      .filter((p): p is Point => p.play != null)
+      // ESPN lists some plays out of game-time order (late-logged fouls, reviews): drawn in list order the
+      // line ran backwards across the chart. Game time first, then ESPN's sequence for plays at one clock.
+      .sort((a, b) => a.play.elapsed - b.play.elapsed || a.play.sequence - b.play.sequence);
   }, [game]);
 
   if (points.length < 2) {
@@ -68,10 +71,10 @@ export function WinProbabilityChart({ game, teamName }: { game: LiveGameDetail; 
   return (
     <Card padding="md" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold text-text-primary">{tr ? "Kazanma olasılığı" : "Win probability"}</h2>
-          <p className="text-xs text-text-secondary">{tr ? "ESPN modeli, her oyundan sonra" : "ESPN model, after every play"}</p>
-        </div>
+        <h2 className="text-sm font-semibold text-text-primary">
+          {tr ? "Kazanma olasılığı" : "Win probability"}
+          <span className="ml-1.5 text-xs font-normal text-text-muted">ESPN</span>
+        </h2>
         <p className="text-sm tabular-nums text-text-secondary">
           <span className="font-semibold text-accent-blue">
             {favorite.abbr} {favoritePct}%
