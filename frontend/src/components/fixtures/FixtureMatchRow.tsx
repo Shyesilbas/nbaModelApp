@@ -173,8 +173,8 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
         </span>
       )}
 
-      <div className="hidden min-w-0 flex-1 items-center gap-2 sm:flex sm:gap-4">
-        {side(awayAbbr, awayFullName, awayRecord, awayWon, "left")}
+      <div className="mx-auto hidden w-full min-w-0 max-w-lg items-center gap-2 sm:flex sm:gap-4">
+        {side(awayAbbr, awayFullName, awayRecord, awayWon, "right")}
 
         <div className="flex w-20 shrink-0 items-center justify-center text-center tabular-nums sm:w-28">
           {!showScores ? (
@@ -193,7 +193,7 @@ export const FixtureMatchRow: React.FC<FixtureMatchRowProps> = ({
           )}
         </div>
 
-        {side(homeAbbr, homeFullName, homeRecord, homeWon, "right")}
+        {side(homeAbbr, homeFullName, homeRecord, homeWon, "left")}
       </div>
 
       <div className="flex shrink-0 items-center justify-end gap-2 empty:hidden">
