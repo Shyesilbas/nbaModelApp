@@ -209,15 +209,17 @@ async function scoreLines(db, board, log) {
 
 async function voidGame(db, g, log) {
   const gid = encodeURIComponent(g.game_id);
-  const [picks, spread, entries, stat] = await Promise.all([
+  const [picks, spread, slipLegs, entries, stat] = await Promise.all([
     db(`picks?select=user_id&game_id=eq.${gid}`),
     db(`spread_picks?select=user_id&game_id=eq.${gid}`),
+    db(`slip_legs?select=slip_id&game_id=eq.${gid}&voided=is.false`).catch(() => []),
     db(`draft_entries?select=user_id&game_id=eq.${gid}`),
     db(`stat_picks?select=user_id&game_id=eq.${gid}`),
   ]);
-  log(`${g.game_id} ${g.away} @ ${g.home}: postponed, refund ${picks.length} picks and ${spread.length} handicap picks, free ${entries.length} lineup slots and ${stat.length} stat picks`);
+  log(`${g.game_id} ${g.away} @ ${g.home}: postponed, refund ${picks.length} picks and ${spread.length} handicap picks, void ${slipLegs.length} slip legs, free ${entries.length} lineup slots and ${stat.length} stat picks`);
   if (picks.length) await db(`picks?game_id=eq.${gid}`, { method: "DELETE" });
   if (spread.length) await db(`spread_picks?game_id=eq.${gid}`, { method: "DELETE" });
+  if (slipLegs.length) await db(`slip_legs?game_id=eq.${gid}&voided=is.false`, { method: "PATCH", body: { voided: true } });
   if (entries.length) await db(`draft_entries?game_id=eq.${gid}`, { method: "DELETE" });
   if (stat.length) await db(`stat_picks?game_id=eq.${gid}`, { method: "DELETE" });
 }

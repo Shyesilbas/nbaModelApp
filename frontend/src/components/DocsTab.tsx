@@ -107,30 +107,30 @@ export default function DocsTab({ onOpenTab }: Props) {
           </div>
           <KeyRow
             items={[
-              { label: tr ? "Maç başı limit" : "Per-pick stake", value: `${int(MIN_STAKE)}–${int(MAX_STAKE)} coin` },
-              { label: tr ? "Marketler" : "Markets", value: tr ? "Kazanan · Handikap" : "Winner · Handicap" },
+              { label: tr ? "Bahis limiti" : "Stake limit", value: `${int(MIN_STAKE)}–${int(MAX_STAKE)} coin` },
+              { label: tr ? "Kupon sınırı" : "Slip size", value: tr ? "1–20 maç (maç başı 1 bahis)" : "1–20 games (1 market/game)" },
               { label: tr ? "Kapanış" : "Lock", value: tr ? "Maç başlama saati" : "Tip-off" },
             ]}
           />
           <RuleList
             items={[
               {
-                title: tr ? "İki ayrı tahmin" : "Two markets",
+                title: tr ? "Maç başına tek market" : "One market per game",
                 body: tr
-                  ? "Her maçta Kazanan ve Handikap ayrı ayrı oynanabilir. Handikap çizgisi .5'li olduğu için beraberlik olmaz."
-                  : "Each game has both a Winner and Handicap pick. Handicap lines end in .5, so there are no pushes.",
+                  ? "Her maç için ya Kazanan ya da Handikap seçilebilir, ikisi birden alınamaz. Handikap çizgisi .5'li olduğu için beraberlik olmaz."
+                  : "Pick either Winner or Handicap per game, never both. Handicap lines end in .5, so there are no pushes.",
               },
               {
-                title: tr ? "Oran ve ödeme" : "Odds & payout",
+                title: tr ? "Kupon (slip) mantığı" : "Multi-game slips",
                 body: tr
-                  ? "Oranlar model olasılığından hesaplanır ve onayladığında sabitlenir. Tutan tahmin floor(coin × oran) öder."
-                  : "Odds come from model win probability and lock on confirm. Winning picks pay floor(stake × odds).",
+                  ? "Sağ alttaki kupon kutusunda en fazla 20 maçı birleştirebilirsin. Toplam oran tüm maç oranlarının çarpımıdır; kazanmak için kupondaki tüm maçların tutması gerekir."
+                  : "Combine up to 20 games in the bottom-right slip box. Total odds multiply across legs, and all legs must hit to win.",
               },
               {
-                title: tr ? "Değişiklik ve erteleme" : "Lock & postponements",
+                title: tr ? "Oran, ödeme ve erteleme" : "Odds, payout & postponements",
                 body: tr
-                  ? "Onaylanan tahmin değiştirilemez. Maç ertelenir veya iptal edilirse koyulan coin bakiyene iade edilir."
-                  : "Confirmed picks are final. Postponed or cancelled games refund your stake automatically.",
+                  ? "Oranlar onay anında sabitlenir; tutan tahmin veya kupon floor(coin × toplam oran) öder. Onaylanan tahmin değiştirilemez. Ertelenen maçlarda tekli tahmin iade edilir; kupondaki ertelenen maç 1,00x sayılır (tüm maçlar ertelenirse coin iade edilir)."
+                  : "Odds lock on confirm; winning picks or slips pay floor(stake × total odds). Confirmed entries are final. Postponed games refund singles and void matching slip legs at 1.00x (full refund if all legs void).",
               },
             ]}
           />

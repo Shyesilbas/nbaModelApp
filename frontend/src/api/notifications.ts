@@ -1,16 +1,27 @@
 import { supabase } from "../lib/supabase";
-import { fetchMyHistory, pickPayout, pickWon, type BetHistoryRow, type Market } from "./pickem";
+import {
+  fetchMyHistory,
+  fetchMySlips,
+  pickPayout,
+  pickWon,
+  slipPayout,
+  slipStatusOf,
+  slipTotalOdds,
+  type BetHistoryRow,
+  type Market,
+  type SlipHistoryRow,
+} from "./pickem";
 import { fetchMyStatResults, type StatResult } from "./statPick";
 
 /**
  * User game notifications derived from settled Supabase records:
- *   - Pick'em (`picks` and `spread_picks` once `games.winner` is written)
+ *   - Pick'em (`picks`, `spread_picks`, and multi-game `slips` once `games.winner` is written)
  *   - Daily Draft prizes (`draft_prizes`)
  *   - Stat Picks results (`stat_pick_results`)
  * Read state is stored per user in localStorage so no extra backend table is needed.
  */
 
-export type NotificationKind = "pick" | "draft" | "stat";
+export type NotificationKind = "pick" | "slip" | "draft" | "stat";
 export type NotificationOutcome = "win" | "loss" | "neutral";
 export type NotificationTargetTab = "pickem" | "draft" | "stat-pick";
 
@@ -27,6 +38,14 @@ export interface PickNotificationMeta {
   stake: number;
 }
 
+export interface SlipNotificationMeta {
+  kind: "slip";
+  slipId: string;
+  legsCount: number;
+  totalOdds: number;
+  stake: number;
+}
+
 export interface DraftNotificationMeta {
   kind: "draft";
   rank: number;
@@ -40,7 +59,7 @@ export interface StatNotificationMeta {
   picks: number;
 }
 
-export type NotificationMeta = PickNotificationMeta | DraftNotificationMeta | StatNotificationMeta;
+export type NotificationMeta = PickNotificationMeta | SlipNotificationMeta | DraftNotificationMeta | StatNotificationMeta;
 
 export interface GameNotification {
   id: string;
@@ -174,10 +193,39 @@ function fromStatResult(row: StatResultWithTime): GameNotification {
   };
 }
 
+function fromSlip(slip: SlipHistoryRow, now: number): GameNotification | null {
+  const status = slipStatusOf(slip, now);
+  if (status !== "won" && status !== "lost") return null;
+  const active = slip.legs.filter((l) => !l.voided);
+  if (active.length === 0) return null;
+  const totalOdds = slipTotalOdds(slip.legs);
+  const payout = slipPayout(slip.stake, totalOdds);
+  const coins = status === "won" ? payout - slip.stake : -slip.stake;
+  const latest = active.reduce((best, l) => (l.start_utc > best.start_utc ? l : best), active[0]);
+  return {
+    id: `slip:${slip.id}`,
+    kind: "slip",
+    outcome: status === "won" ? "win" : "loss",
+    coins,
+    date: latest.game_date,
+    sortTime: latest.start_utc,
+    tab: "pickem",
+    meta: {
+      kind: "slip",
+      slipId: slip.id,
+      legsCount: active.length,
+      totalOdds,
+      stake: slip.stake,
+    },
+  };
+}
+
 /** Fetches the signed-in user's recent settled game notifications, newest first. */
 export async function fetchNotifications(userId: string): Promise<GameNotification[]> {
-  const [picks, draftPrizes, statResults] = await Promise.all([
+  const now = Date.now();
+  const [picks, slips, draftPrizes, statResults] = await Promise.all([
     fetchMyHistory(userId, 40),
+    fetchMySlips(userId, 40).catch(() => [] as SlipHistoryRow[]),
     fetchMyDraftPrizes(userId, 20),
     fetchMyStatResultsWithTime(userId, 20),
   ]);
@@ -185,6 +233,10 @@ export async function fetchNotifications(userId: string): Promise<GameNotificati
   const items: GameNotification[] = [];
   for (const row of picks) {
     const item = fromPick(row);
+    if (item) items.push(item);
+  }
+  for (const slip of slips) {
+    const item = fromSlip(slip, now);
     if (item) items.push(item);
   }
   for (const row of draftPrizes) items.push(fromDraftPrize(row));

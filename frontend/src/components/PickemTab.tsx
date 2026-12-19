@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Tabs } from "./common";
-import { fetchMyHistory, type BetHistoryRow } from "../api/pickem";
+import { fetchMyHistory, fetchMySlips, type BetHistoryRow, type SlipHistoryRow } from "../api/pickem";
 import { openSignIn, useAuth } from "../lib/auth";
 import { useLanguage } from "../context/useLanguage";
 import { MyPicks } from "./pickem/MyPicks";
@@ -11,11 +11,12 @@ type ViewTab = "open" | "mine";
 interface HistoryLoaded {
   key: string;
   rows: BetHistoryRow[];
+  slips: SlipHistoryRow[];
   error: string | null;
   at: number;
 }
 
-/** Prediction game: games open for picks, and the user's own picks. The coin table lives on its own page. */
+/** Prediction game: games open for picks/slips, and the user's own picks & slips. */
 export default function PickemTab({
   onOpenFixtures,
   onOpenGame,
@@ -37,13 +38,14 @@ export default function PickemTab({
   useEffect(() => {
     if (!historyKey || !userId) return;
     let cancelled = false;
-    fetchMyHistory(userId).then(
-      (rows) => !cancelled && setHistoryLoaded({ key: historyKey, rows, error: null, at: Date.now() }),
+    Promise.all([fetchMyHistory(userId), fetchMySlips(userId)]).then(
+      ([rows, slips]) => !cancelled && setHistoryLoaded({ key: historyKey, rows, slips, error: null, at: Date.now() }),
       (err) =>
         !cancelled &&
         setHistoryLoaded({
           key: historyKey,
           rows: [],
+          slips: [],
           error: err instanceof Error ? err.message : String(err),
           at: Date.now(),
         }),
@@ -54,6 +56,7 @@ export default function PickemTab({
   }, [historyKey, userId]);
 
   const history = historyKey && historyLoaded?.key === historyKey ? historyLoaded : null;
+  const totalCount = history ? history.rows.length + history.slips.length : undefined;
 
   return (
     <div className="space-y-4">
@@ -69,7 +72,7 @@ export default function PickemTab({
             {
               id: "mine",
               label: tr ? "Tahminlerim" : "My picks",
-              count: userId && history ? history.rows.length : undefined,
+              count: userId ? totalCount : undefined,
             },
           ]}
         />
@@ -81,7 +84,12 @@ export default function PickemTab({
       </div>
 
       {view === "open" ? (
-        <OpenGamesCard tr={tr} onOpenGame={onOpenGame} />
+        <OpenGamesCard
+          tr={tr}
+          onOpenGame={onOpenGame}
+          onPlaced={() => setHistoryReload((k) => k + 1)}
+          onOpenMine={() => setView("mine")}
+        />
       ) : (
         <MyPicks
           signedIn={Boolean(userId)}
@@ -89,6 +97,7 @@ export default function PickemTab({
           loading={Boolean(userId) && !history}
           error={history?.error ?? null}
           rows={history?.rows ?? []}
+          slips={history?.slips ?? []}
           loadedAt={history?.at ?? 0}
           onRetry={() => setHistoryReload((k) => k + 1)}
           onSignIn={() => openSignIn()}

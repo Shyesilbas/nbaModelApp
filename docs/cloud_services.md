@@ -193,6 +193,7 @@ Because the site is static, Supabase provides free Postgres + Auth directly to t
 | `0011_stat_pick_cooldown_and_stake_cap.sql` | Capped pick'em and handicap stake at 200 coins (replaced by 0013). |
 | `0012_stat_pick_rarity_multiplier.sql` | Replaces 3-day cooldown with rarity multiplier (1.0x-4.0x from player's 15-game avg, `stat_pick_multiplier`); prize multiplies by avg multiplier of hit picks. |
 | `0013_stake_limits_5_to_20000.sql` | Pick'em and handicap stake 5 to 20,000 coins (`check_pick`, `check_spread_pick`); column checks widened to 1..20,000 so older 1-4 coin picks stay valid. |
+| `0014_slips.sql` | Multi-game prediction slips (`slips`, `slip_legs`, `place_slip()` RPC for 2..20 legs, one market per game, combined odds, voided postponed legs at 1.00x); one-market-per-game guard on single picks; wired into `coin_balance` and `coin_leaderboard_weekly`. |
 
 **Database-enforced rules (`check_pick` trigger):**
 - Picked team must be in the game and game must not have tipped (`start_utc`).
@@ -278,7 +279,7 @@ Failure recovery:
 
 ## Known Limits
 
-- **Postponed / canceled games:** Once ESPN marks a game postponed/canceled (checked starting 2h15m after scheduled tip), `settle.js` deletes its picks, draft entries, and stat picks so coins return to balances and slots open up.
+- **Postponed / canceled games:** Once ESPN marks a game postponed/canceled (checked starting 2h15m after scheduled tip), `settle.js` deletes its single picks, draft entries, and stat picks, and marks matching `slip_legs` as `voided = true` (effective odds 1.00x; full refund if all legs void).
 - **Odds window:** Open for the next 2 days of scheduled games (whenever the site generates predictions).
 - **Not built yet:** Model's own Daily Draft lineup and exact-score guessing game.
 - **Virtual coins only:** Cannot be bought, sold, or redeemed for cash or prizes.

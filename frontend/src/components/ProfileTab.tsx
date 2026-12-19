@@ -1,12 +1,25 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, LogOut, Pencil, Star, UserCircle } from "lucide-react";
+import { ChevronRight, Layers, LogOut, Pencil, Star, UserCircle } from "lucide-react";
 import { Button, Card, EmptyState, InlineError, Input, PageHeader, Skeleton, Tabs } from "./common";
 import PlayerPhoto from "./PlayerPhoto";
 import TeamLogo from "./TeamLogo";
 import { useLanguage } from "../context/useLanguage";
 import { openSignIn, saveDisplayName, signOut, useAuth } from "../lib/auth";
 import { toggleFavorite, useFavorites, type Favorite } from "../lib/favorites";
-import { fetchMyHistory, fmtLine, historyKey, pickPayout, pickStatusOf, type BetHistoryRow, type PickStatus } from "../api/pickem";
+import {
+  fetchMyHistory,
+  fetchMySlips,
+  fmtLine,
+  historyKey,
+  pickPayout,
+  pickStatusOf,
+  slipPayout,
+  slipStatusOf,
+  slipTotalOdds,
+  type BetHistoryRow,
+  type SlipHistoryRow,
+  type SlipStatus,
+} from "../api/pickem";
 import { fetchMyDraftDays, fetchMyDraftHistory, type DraftDayPrize, type DraftDayResult } from "../api/draft";
 import {
   fetchMyBestStatHit,
@@ -31,7 +44,7 @@ interface Props {
   onOpenTab: (tab: string) => void;
 }
 
-type Status = PickStatus;
+type Status = SlipStatus;
 const statusOf = pickStatusOf;
 
 const RECENT = 8;
@@ -51,6 +64,7 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
   const [data, setData] = useState<{
     key: string;
     picks: BetHistoryRow[];
+    slips: SlipHistoryRow[];
     drafts: DraftDayResult[];
     statDays: StatPickDaySummary[];
     draftDays: DraftDayPrize[];
@@ -66,22 +80,24 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
     let cancelled = false;
     // The best stat hit is extra: when it fails the rest of the profile still loads.
     const bestHit = fetchMyBestStatHit(userId).catch(() => null);
-    // Picks, draft days and stat results over all time (1000 rows each, more than a season holds).
+    // Picks, slips, draft days and stat results over all time (1000 rows each, more than a season holds).
     Promise.all([
       fetchMyHistory(userId, 1000),
+      fetchMySlips(userId, 1000).catch(() => [] as SlipHistoryRow[]),
       fetchMyDraftHistory(userId),
       fetchMyStatPickHistory(userId),
       fetchMyDraftDays(userId),
       fetchMyStatResults(userId, 1000),
       bestHit,
     ]).then(
-      ([picks, drafts, statDays, draftDays, statResults, best]) =>
-        !cancelled && setData({ key, picks, drafts, statDays, draftDays, statResults, bestHit: best, error: null, at: Date.now() }),
+      ([picks, slips, drafts, statDays, draftDays, statResults, best]) =>
+        !cancelled && setData({ key, picks, slips, drafts, statDays, draftDays, statResults, bestHit: best, error: null, at: Date.now() }),
       (err) =>
         !cancelled &&
         setData({
           key,
           picks: [],
+          slips: [],
           drafts: [],
           statDays: [],
           draftDays: [],
@@ -125,12 +141,23 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
 
   const current = data?.key === key ? data : null;
   const picks = current?.picks ?? [];
+  const slips = current?.slips ?? [];
   const now = current?.at ?? 0;
-  const won = picks.filter((r) => statusOf(r, now) === "won");
-  const lost = picks.filter((r) => statusOf(r, now) === "lost");
-  const settled = won.length + lost.length;
+  const wonCount =
+    picks.filter((r) => statusOf(r, now) === "won").length +
+    slips.filter((s) => slipStatusOf(s, now) === "won").length;
+  const lostCount =
+    picks.filter((r) => statusOf(r, now) === "lost").length +
+    slips.filter((s) => slipStatusOf(s, now) === "lost").length;
+  const settled = wonCount + lostCount;
   // All games together, from the balance itself, so it always agrees with it (see netGameCoins).
-  const openStakes = picks.filter((r) => !r.winner).reduce((s, r) => s + r.stake, 0);
+  const openSlipStakes = slips
+    .filter((s) => {
+      const st = slipStatusOf(s, now);
+      return st === "open" || st === "settling";
+    })
+    .reduce((sum, s) => sum + s.stake, 0);
+  const openStakes = picks.filter((r) => !r.winner).reduce((s, r) => s + r.stake, 0) + openSlipStakes;
   const createdAt = auth.session?.user.created_at;
   const net = current && auth.balance != null && createdAt ? netGameCoins(auth.balance, new Date(createdAt), new Date(now), openStakes) : null;
   const draftDayCount = current?.draftDays.length ?? 0;
@@ -142,12 +169,12 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
   const players = fav.items.filter((f) => f.kind === "player");
   const memberSince = auth.session?.user.created_at ? longDate.format(new Date(auth.session.user.created_at)) : null;
 
-  const hitPct = settled ? Math.round((won.length / settled) * 100) : null;
+  const hitPct = settled ? Math.round((wonCount / settled) * 100) : null;
   const stats: { label: string; value: string; tone?: string }[] = [
     { label: tr ? "Bakiye" : "Balance", value: auth.balance != null ? `${int(auth.balance)} coin` : "-" },
     {
       label: tr ? "Tahmin" : "Picks",
-      value: settled ? `${won.length}-${lost.length}` : "-",
+      value: settled ? `${wonCount}-${lostCount}` : "-",
     },
     { label: tr ? "İsabet" : "Hit rate", value: hitPct != null ? (tr ? `%${hitPct}` : `${hitPct}%`) : "-" },
     {
@@ -269,12 +296,12 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
             <section className="space-y-3">
             <SectionTitle
               title={tr ? "Son tahminler" : "Recent picks"}
-              action={picks.length > 0 ? { label: tr ? "Tümü" : "All", onClick: () => onOpenTab("pickem") } : undefined}
+              action={picks.length + slips.length > 0 ? { label: tr ? "Tümü" : "All", onClick: () => onOpenTab("pickem") } : undefined}
             />
             <Card padding="none">
               {!current ? (
                 <ListSkeleton />
-              ) : picks.length === 0 ? (
+              ) : picks.length + slips.length === 0 ? (
                 <EmptyLine
                   text={tr ? "Henüz tahmin yapmadın." : "No picks yet."}
                   action={tr ? "Fikstüre git" : "Open fixtures"}
@@ -282,28 +309,58 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
                 />
               ) : (
                 <ul className="divide-y divide-border-light">
-                  {picks.slice(0, RECENT).map((r) => {
-                    const st = statusOf(r, now);
-                    const payout = pickPayout(r.stake, r.odds);
-                    const opp = r.pick === r.home ? r.away : r.home;
-                    return (
-                      <li key={historyKey(r)} className="flex items-center gap-3 px-4 py-3">
-                        <TeamLogo abbr={r.pick} size={26} className="shrink-0" />
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-text-primary">
-                            {r.pick}
-                            {r.market === "spread" && r.line != null && <span className="ml-1 tabular-nums">{fmtLine(r.line)}</span>}{" "}
-                            <span className="font-normal text-text-tertiary">{r.pick === r.home ? "vs" : "@"} {opp}</span>
-                          </p>
-                          <p className="text-xs tabular-nums text-text-tertiary">
-                            {dateFmt.format(new Date(`${r.game_date}T12:00:00Z`))} · {int(r.stake)} coin ·{" "}
-                            {r.odds.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x
-                          </p>
-                        </div>
-                        <PickStatusCell status={st} payout={payout} stake={r.stake} int={int} tr={tr} />
-                      </li>
-                    );
-                  })}
+                  {[
+                    ...picks.map((r) => ({ kind: "single" as const, sortTime: r.created_at, row: r })),
+                    ...slips.map((s) => ({ kind: "slip" as const, sortTime: s.created_at, slip: s })),
+                  ]
+                    .sort((a, b) => b.sortTime.localeCompare(a.sortTime))
+                    .slice(0, RECENT)
+                    .map((item) => {
+                      if (item.kind === "slip") {
+                        const s = item.slip;
+                        const st = slipStatusOf(s, now);
+                        const totalOdds = slipTotalOdds(s.legs);
+                        const payout = slipPayout(s.stake, totalOdds);
+                        return (
+                          <li key={`slip:${s.id}`} className="flex items-center gap-3 px-4 py-3">
+                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent-blue-50 text-accent-blue-800">
+                              <Layers size={14} strokeWidth={1.5} aria-hidden="true" />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-sm font-medium text-text-primary">
+                                {tr ? `Kupon · ${s.legs.length} maç` : `Slip · ${s.legs.length} games`}
+                              </p>
+                              <p className="text-xs tabular-nums text-text-tertiary">
+                                {dateFmt.format(new Date(s.created_at))} · {int(s.stake)} coin ·{" "}
+                                {totalOdds.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x
+                              </p>
+                            </div>
+                            <PickStatusCell status={st} payout={payout} stake={s.stake} int={int} tr={tr} />
+                          </li>
+                        );
+                      }
+                      const r = item.row;
+                      const st = statusOf(r, now);
+                      const payout = pickPayout(r.stake, r.odds);
+                      const opp = r.pick === r.home ? r.away : r.home;
+                      return (
+                        <li key={historyKey(r)} className="flex items-center gap-3 px-4 py-3">
+                          <TeamLogo abbr={r.pick} size={26} className="shrink-0" />
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-text-primary">
+                              {r.pick}
+                              {r.market === "spread" && r.line != null && <span className="ml-1 tabular-nums">{fmtLine(r.line)}</span>}{" "}
+                              <span className="font-normal text-text-tertiary">{r.pick === r.home ? "vs" : "@"} {opp}</span>
+                            </p>
+                            <p className="text-xs tabular-nums text-text-tertiary">
+                              {dateFmt.format(new Date(`${r.game_date}T12:00:00Z`))} · {int(r.stake)} coin ·{" "}
+                              {r.odds.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x
+                            </p>
+                          </div>
+                          <PickStatusCell status={st} payout={payout} stake={r.stake} int={int} tr={tr} />
+                        </li>
+                      );
+                    })}
                 </ul>
               )}
             </Card>
@@ -641,10 +698,32 @@ function PickStatusCell({
   int: (n: number) => string;
   tr: boolean;
 }) {
-  const label = { open: tr ? "Bekliyor" : "Open", settling: tr ? "Sonuç bekleniyor" : "Settling", won: tr ? "Kazandı" : "Won", lost: tr ? "Kaybetti" : "Lost" }[status];
-  const dot = { open: "bg-text-tertiary", settling: "bg-status-warning", won: "bg-status-success", lost: "bg-status-error" }[status];
+  const label = {
+    open: tr ? "Bekliyor" : "Open",
+    settling: tr ? "Sonuç bekleniyor" : "Settling",
+    won: tr ? "Kazandı" : "Won",
+    lost: tr ? "Kaybetti" : "Lost",
+    void: tr ? "İade" : "Void",
+  }[status];
+  const dot = {
+    open: "bg-text-tertiary",
+    settling: "bg-status-warning",
+    won: "bg-status-success",
+    lost: "bg-status-error",
+    void: "bg-text-tertiary",
+  }[status];
   const amount =
-    status === "won" ? `+${int(payout - stake)}` : status === "lost" ? `-${int(stake)}` : tr ? `en çok ${int(payout)}` : `up to ${int(payout)}`;
+    status === "won"
+      ? `+${int(payout - stake)}`
+      : status === "lost"
+        ? `-${int(stake)}`
+        : status === "void"
+          ? tr
+            ? "İade"
+            : "Refund"
+          : tr
+            ? `en çok ${int(payout)}`
+            : `up to ${int(payout)}`;
   const tone = status === "won" ? "text-status-success-text" : status === "lost" ? "text-status-error-text" : "text-text-secondary";
   return (
     <div className="shrink-0 text-right">

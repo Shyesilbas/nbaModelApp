@@ -1,8 +1,20 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronUp, ListChecks } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Layers, ListChecks } from "lucide-react";
 import { Button, Card, EmptyState, InlineError, SegmentedControl, ShareButton, Skeleton } from "../common";
 import TeamLogo from "../TeamLogo";
-import { fmtLine, historyKey, pickPayout, pickStatusOf, type BetHistoryRow, type PickStatus } from "../../api/pickem";
+import {
+  fmtLine,
+  historyKey,
+  pickPayout,
+  pickStatusOf,
+  slipLegStatus,
+  slipPayout,
+  slipStatusOf,
+  slipTotalOdds,
+  type BetHistoryRow,
+  type SlipHistoryRow,
+  type SlipStatus,
+} from "../../api/pickem";
 import { getTeamShortName, TEAM_NAME_BY_ABBR } from "../../lib/nbaTeams";
 import { useLanguage } from "../../context/useLanguage";
 import { TR_TZ } from "../../lib/dates";
@@ -10,26 +22,30 @@ import { TR_TZ } from "../../lib/dates";
 type PickFilter = "all" | "pending" | "settled";
 
 const INITIAL_VISIBLE = 9;
+const COLLAPSED_SLIP_LEGS = 5;
 
-const DOT: Record<PickStatus, string> = {
+const DOT: Record<SlipStatus, string> = {
   open: "bg-text-tertiary",
   settling: "bg-accent-blue",
   won: "bg-status-success",
   lost: "bg-status-error",
+  void: "bg-text-tertiary",
 };
 
-const TOP_BAR: Record<PickStatus, string> = {
+const TOP_BAR: Record<SlipStatus, string> = {
   open: "bg-border",
   settling: "bg-accent-blue",
   won: "bg-status-success",
   lost: "bg-status-error",
+  void: "bg-border",
 };
 
-const STATUS_TEXT: Record<PickStatus, string> = {
+const STATUS_TEXT: Record<SlipStatus, string> = {
   open: "text-text-secondary",
   settling: "text-accent-blue",
   won: "text-status-success-text",
   lost: "text-status-error-text",
+  void: "text-text-tertiary",
 };
 
 const fullTeamName = (abbr: string) => TEAM_NAME_BY_ABBR[abbr as keyof typeof TEAM_NAME_BY_ABBR] || abbr;
@@ -41,19 +57,25 @@ export interface MyPicksProps {
   loading: boolean;
   error: string | null;
   rows: BetHistoryRow[];
+  slips: SlipHistoryRow[];
   loadedAt: number;
   onRetry: () => void;
   onSignIn: () => void;
   onOpenFixtures?: () => void;
 }
 
-/** The signed-in user's picks as compact matchup cards. */
+type FeedEntry =
+  | { kind: "single"; key: string; sortTime: string; status: SlipStatus; row: BetHistoryRow }
+  | { kind: "slip"; key: string; sortTime: string; status: SlipStatus; slip: SlipHistoryRow };
+
+/** The signed-in user's single picks and grouped multi-game slips. */
 export function MyPicks({
   signedIn,
   balance,
   loading,
   error,
   rows,
+  slips,
   loadedAt,
   onRetry,
   onSignIn,
@@ -80,25 +102,38 @@ export function MyPicks({
     [tr],
   );
 
-  const statusLabel: Record<PickStatus, string> = tr
-    ? { open: "Bekliyor", settling: "Sonuç bekleniyor", won: "Kazandı", lost: "Kaybetti" }
-    : { open: "Waiting", settling: "Awaiting result", won: "Won", lost: "Lost" };
+  const statusLabel: Record<SlipStatus, string> = tr
+    ? { open: "Bekliyor", settling: "Sonuç bekleniyor", won: "Kazandı", lost: "Kaybetti", void: "İade" }
+    : { open: "Waiting", settling: "Awaiting result", won: "Won", lost: "Lost", void: "Void" };
 
-  const enriched = useMemo(
-    () => rows.map((row) => ({ row, status: pickStatusOf(row, loadedAt) })),
-    [rows, loadedAt],
-  );
+  const entries: FeedEntry[] = useMemo(() => {
+    const singles: FeedEntry[] = rows.map((row) => ({
+      kind: "single",
+      key: historyKey(row),
+      sortTime: row.created_at || row.start_utc,
+      status: pickStatusOf(row, loadedAt),
+      row,
+    }));
+    const grouped: FeedEntry[] = slips.map((slip) => ({
+      kind: "slip",
+      key: `slip:${slip.id}`,
+      sortTime: slip.created_at,
+      status: slipStatusOf(slip, loadedAt),
+      slip,
+    }));
+    return [...singles, ...grouped].sort((a, b) => b.sortTime.localeCompare(a.sortTime));
+  }, [rows, slips, loadedAt]);
 
-  const pendingCount = enriched.filter((e) => e.status === "open" || e.status === "settling").length;
-  const settledCount = enriched.length - pendingCount;
+  const pendingCount = entries.filter((e) => e.status === "open" || e.status === "settling").length;
+  const settledCount = entries.length - pendingCount;
   const showFilter = pendingCount > 0 && settledCount > 0;
   const effectiveFilter: PickFilter = showFilter ? filter : "all";
 
   const filtered = useMemo(() => {
-    if (effectiveFilter === "pending") return enriched.filter((e) => e.status === "open" || e.status === "settling");
-    if (effectiveFilter === "settled") return enriched.filter((e) => e.status === "won" || e.status === "lost");
-    return enriched;
-  }, [enriched, effectiveFilter]);
+    if (effectiveFilter === "pending") return entries.filter((e) => e.status === "open" || e.status === "settling");
+    if (effectiveFilter === "settled") return entries.filter((e) => e.status === "won" || e.status === "lost" || e.status === "void");
+    return entries;
+  }, [entries, effectiveFilter]);
 
   const visible = expanded ? filtered : filtered.slice(0, INITIAL_VISIBLE);
   const hasMore = filtered.length > INITIAL_VISIBLE;
@@ -110,8 +145,8 @@ export function MyPicks({
         title={tr ? "Tahminlerini görmek için giriş yap" : "Sign in to view your picks"}
         description={
           tr
-            ? "Fikstürdeki maçlara sanal coin ile tahmin yap, kazandığın ve bekleyen tahminlerini buradan takip et."
-            : "Place virtual coin picks on games in Fixtures and track your active and settled picks here."
+            ? "Maçlara sanal coin ile tekli veya kupon tahmini yap, kazandığın ve bekleyen tahminlerini buradan takip et."
+            : "Place virtual coin single picks or slips on games and track your active and settled predictions here."
         }
         actionLabel={tr ? "Giriş yap" : "Sign in"}
         onAction={onSignIn}
@@ -153,15 +188,15 @@ export function MyPicks({
     );
   }
 
-  if (rows.length === 0) {
+  if (entries.length === 0) {
     return (
       <EmptyState
         icon={<ListChecks size={20} strokeWidth={1.5} />}
         title={tr ? "Henüz tahmin yok" : "No picks yet"}
         description={
           tr
-            ? "Fikstürde başlamamış bir maçın kartında takımını ve coin miktarını seç."
-            : "In Fixtures, choose a team and coin stake on a game that has not started."
+            ? "Açık maçlardan Kazanan veya Handikap seçerek tekli ya da çoklu kupon oluştur."
+            : "Select Winner or Handicap odds on open games to place a single pick or multi-game slip."
         }
         actionLabel={onOpenFixtures ? (tr ? "Fikstüre git" : "Open Fixtures") : undefined}
         onAction={onOpenFixtures}
@@ -182,7 +217,7 @@ export function MyPicks({
                 setExpanded(false);
               }}
               items={[
-                { id: "all", label: tr ? "Tümü" : "All", count: rows.length },
+                { id: "all", label: tr ? "Tümü" : "All", count: entries.length },
                 { id: "pending", label: tr ? "Bekleyen" : "Pending", count: pendingCount },
                 { id: "settled", label: tr ? "Sonuçlanan" : "Settled", count: settledCount },
               ]}
@@ -200,8 +235,25 @@ export function MyPicks({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {visible.map(({ row: r, status: st }) => {
+      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {visible.map((entry) => {
+          if (entry.kind === "slip") {
+            return (
+              <SlipHistoryCard
+                key={entry.key}
+                slip={entry.slip}
+                status={entry.status}
+                loadedAt={loadedAt}
+                tr={tr}
+                fmtInt={fmtInt}
+                fmtOdds={fmtOdds}
+                dateFmt={dateFmt}
+                statusLabel={statusLabel}
+              />
+            );
+          }
+
+          const { row: r, status: st } = entry;
           const payout = pickPayout(r.stake, r.odds);
           const scored = r.home_score != null && r.away_score != null;
           const awayWon = r.winner === r.away;
@@ -210,7 +262,7 @@ export function MyPicks({
           const pickedHome = r.pick === r.home;
 
           return (
-            <Card key={historyKey(r)} padding="none" className="overflow-hidden">
+            <Card key={entry.key} padding="none" className="overflow-hidden">
               <div className={`h-0.5 w-full ${TOP_BAR[st]}`} aria-hidden="true" />
 
               <div className="flex items-center justify-between gap-2 border-b border-border-light px-3.5 py-2 text-xs">
@@ -345,5 +397,137 @@ export function MyPicks({
         </div>
       )}
     </div>
+  );
+}
+
+/** One grouped multi-game slip card showing all legs together with combined odds and payout. */
+function SlipHistoryCard({
+  slip,
+  status,
+  loadedAt,
+  tr,
+  fmtInt,
+  fmtOdds,
+  dateFmt,
+  statusLabel,
+}: {
+  slip: SlipHistoryRow;
+  status: SlipStatus;
+  loadedAt: number;
+  tr: boolean;
+  fmtInt: (n: number) => string;
+  fmtOdds: (o: number) => string;
+  dateFmt: Intl.DateTimeFormat;
+  statusLabel: Record<SlipStatus, string>;
+}) {
+  const [showAllLegs, setShowAllLegs] = useState(false);
+  const totalOdds = slipTotalOdds(slip.legs);
+  const payout = slipPayout(slip.stake, totalOdds);
+  const hasOverflow = slip.legs.length > COLLAPSED_SLIP_LEGS;
+  const visibleLegs = showAllLegs || !hasOverflow ? slip.legs : slip.legs.slice(0, COLLAPSED_SLIP_LEGS);
+  const hiddenCount = slip.legs.length - visibleLegs.length;
+
+  return (
+    <Card padding="none" className="overflow-hidden">
+      <div className={`h-0.5 w-full ${TOP_BAR[status]}`} aria-hidden="true" />
+
+      <div className="flex items-center justify-between gap-2 border-b border-border-light px-3.5 py-2 text-xs">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Layers size={13} strokeWidth={1.5} className="shrink-0 text-accent-blue" aria-hidden="true" />
+          <span className="font-medium text-text-primary">
+            {tr ? `Kupon · ${slip.legs.length} maç` : `Slip · ${slip.legs.length} games`}
+          </span>
+          <span className="truncate tabular-nums text-text-tertiary">
+            · {dateFmt.format(new Date(slip.created_at))}
+          </span>
+        </div>
+        <span className={`inline-flex shrink-0 items-center gap-1.5 font-medium ${STATUS_TEXT[status]}`}>
+          <span className={`h-1.5 w-1.5 rounded-full ${DOT[status]}`} aria-hidden="true" />
+          {statusLabel[status]}
+        </span>
+      </div>
+
+      <ul className="divide-y divide-border-light px-3.5" role="list">
+        {visibleLegs.map((leg) => {
+          const legSt = slipLegStatus(leg, loadedAt);
+          const opp = leg.pick === leg.home ? leg.away : leg.home;
+          const scored = leg.home_score != null && leg.away_score != null;
+          const pickText =
+            leg.market === "spread" && leg.line != null
+              ? `${shortTeam(leg.pick)} ${fmtLine(leg.line)}`
+              : shortTeam(leg.pick);
+          const marketLabel =
+            leg.market === "spread"
+              ? tr
+                ? "Handikap"
+                : "Handicap"
+              : tr
+                ? "Kazanan"
+                : "Winner";
+
+          return (
+            <li key={leg.game_id} className="flex items-center gap-2 py-2">
+              <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${DOT[legSt]}`} aria-hidden="true" />
+              <TeamLogo abbr={leg.pick} name={fullTeamName(leg.pick)} size={18} className="shrink-0" />
+              <div className="min-w-0 flex-1">
+                <p className={`truncate text-sm font-medium ${leg.voided ? "text-text-tertiary line-through" : "text-text-primary"}`}>
+                  {pickText}
+                </p>
+                <p className="truncate text-xs tabular-nums text-text-tertiary">
+                  {marketLabel} · {leg.pick === leg.home ? "vs" : "@"} {shortTeam(opp)}
+                  {scored && ` · ${leg.away_score}-${leg.home_score}`}
+                </p>
+              </div>
+              <span className={`shrink-0 text-xs font-medium tabular-nums ${leg.voided ? "text-text-tertiary" : "text-text-secondary"}`}>
+                {leg.voided ? (tr ? "İptal" : "Void") : fmtOdds(leg.odds)}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+
+      {hasOverflow && (
+        <div className="border-t border-border-light px-3.5 py-1.5">
+          <button
+            type="button"
+            onClick={() => setShowAllLegs((v) => !v)}
+            className="flex w-full items-center justify-center gap-1 rounded-sm py-1 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+          >
+            {showAllLegs ? (
+              <>
+                <ChevronUp size={13} strokeWidth={1.5} aria-hidden="true" />
+                {tr ? "Daha az göster" : "Show fewer legs"}
+              </>
+            ) : (
+              <>
+                <ChevronDown size={13} strokeWidth={1.5} aria-hidden="true" />
+                {tr ? `+${hiddenCount} maç daha göster` : `Show +${hiddenCount} more legs`}
+              </>
+            )}
+          </button>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-2 border-t border-border-light px-3.5 py-2 text-xs tabular-nums">
+        <span className="text-text-secondary">
+          <span className="font-medium text-text-primary">{fmtInt(slip.stake)} coin</span>
+          <span className="mx-1.5 text-text-tertiary">·</span>
+          <span className="font-semibold text-accent-blue">{fmtOdds(totalOdds)}</span>
+        </span>
+
+        {status === "won" ? (
+          <span className="font-semibold text-status-success-text">+{fmtInt(payout - slip.stake)} coin</span>
+        ) : status === "lost" ? (
+          <span className="font-semibold text-status-error-text">-{fmtInt(slip.stake)} coin</span>
+        ) : status === "void" ? (
+          <span className="font-medium text-text-secondary">{tr ? "İade edildi" : "Refunded"}</span>
+        ) : (
+          <span className="text-text-tertiary">
+            {tr ? "Olası" : "Pays"}{" "}
+            <span className="font-semibold text-text-primary">{fmtInt(payout)} coin</span>
+          </span>
+        )}
+      </div>
+    </Card>
   );
 }

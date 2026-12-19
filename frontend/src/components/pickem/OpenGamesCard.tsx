@@ -7,21 +7,37 @@ import { CURRENT_SEASON } from "../../lib/constants";
 import { getTeamShortName, TEAM_NAME_BY_ABBR } from "../../lib/nbaTeams";
 import type { GameFeedRow } from "../../types/gameFeed";
 import { usePicks, type PicksState } from "./usePicks";
-import { useGamePick } from "./useGamePick";
-import { PickPanel } from "./GamePickParts";
-import { fmtLine } from "../../api/pickem";
+import { useSlip, type DraftSlipLeg, type SlipState } from "./useSlip";
+import { SlipBox } from "./SlipBox";
+import { fmtLine, lineFor, oddsFor, type Bet, type Market } from "../../api/pickem";
 import { TR_TZ, usDate } from "../../lib/dates";
-
 
 const isOver = (g: GameFeedRow) => Boolean(g.WINNER_TEAM_ABBREVIATION) || /final/i.test(g.GAME_STATUS ?? "");
 
 /**
- * Today's and tomorrow's games with the model's odds, arranged in a compact 2-column card grid.
+ * Today's and tomorrow's games with the model's odds in a compact 3-column card grid.
+ * Tapping Winner or Handicap odds adds or replaces that game's selection in the floating slip
+ * (at most one market per game, up to 20 games per slip).
  */
-export function OpenGamesCard({ tr, onOpenGame }: { tr: boolean; onOpenGame?: (gameId: string) => void }) {
+export function OpenGamesCard({
+  tr,
+  onOpenGame,
+  onPlaced,
+  onOpenMine,
+}: {
+  tr: boolean;
+  onOpenGame?: (gameId: string) => void;
+  onPlaced?: () => void;
+  onOpenMine?: () => void;
+}) {
   const [loaded, setLoaded] = useState<{ rows: GameFeedRow[]; at: number } | null>(null);
   const [query, setQuery] = useState("");
+  const [placedSingles, setPlacedSingles] = useState<{ ml: Record<string, Bet>; spread: Record<string, Bet> }>({
+    ml: {},
+    spread: {},
+  });
   const games = loaded?.rows ?? null;
+
   useEffect(() => {
     let cancelled = false;
     // Optional enrichment: if the game index fails, the card is simply left out.
@@ -45,6 +61,25 @@ export function OpenGamesCard({ tr, onOpenGame }: { tr: boolean; onOpenGame?: (g
   }, [games, loaded?.at]);
 
   const picks = usePicks(open.map((g) => g.GAME_ID));
+
+  const existingSingleGameIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const id of Object.keys(picks.bets)) ids.add(id);
+    for (const id of Object.keys(picks.spreads)) ids.add(id);
+    for (const id of Object.keys(placedSingles.ml)) ids.add(id);
+    for (const id of Object.keys(placedSingles.spread)) ids.add(id);
+    return ids;
+  }, [picks.bets, picks.spreads, placedSingles]);
+
+  const slip = useSlip({
+    oddsMap: picks.odds,
+    existingSingleGameIds,
+    onPlaced,
+    onPlacedSingle: (gameId, market, bet) => {
+      setPlacedSingles((prev) => ({ ...prev, [market]: { ...prev[market], [gameId]: bet } }));
+    },
+  });
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return open;
@@ -75,20 +110,31 @@ export function OpenGamesCard({ tr, onOpenGame }: { tr: boolean; onOpenGame?: (g
   const fmtOdds = (o: number | null) =>
     o == null ? "-" : `${o.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
 
-  if (games && open.length === 0) return null;
+  if (games && open.length === 0) {
+    return (
+      <>
+        <Card padding="md">
+          <p className="text-center text-sm text-text-secondary">
+            {tr ? "Şu an tahmine açık maç yok." : "No games open for picks right now."}
+          </p>
+        </Card>
+        {slip.legs.length > 0 && <SlipBox slip={slip} tr={tr} onOpenMine={onOpenMine} />}
+      </>
+    );
+  }
 
   if (!games) {
     return (
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-32 w-full rounded" />
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className="h-28 w-full rounded" />
         ))}
       </div>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 pb-16 lg:pb-14">
       <div className="max-w-sm">
         <Input
           type="text"
@@ -108,12 +154,14 @@ export function OpenGamesCard({ tr, onOpenGame }: { tr: boolean; onOpenGame?: (g
           </p>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {filtered.map((g) => (
             <OpenGameCard
               key={g.GAME_ID}
               game={g}
               picks={picks}
+              placedSingles={placedSingles}
+              slip={slip}
               tr={tr}
               when={when(g.GAME_START_UTC)}
               fmtOdds={fmtOdds}
@@ -122,14 +170,18 @@ export function OpenGamesCard({ tr, onOpenGame }: { tr: boolean; onOpenGame?: (g
           ))}
         </div>
       )}
+
+      <SlipBox slip={slip} tr={tr} onOpenMine={onOpenMine} />
     </div>
   );
 }
 
-/** One open game card: tap winner or handicap odds to stake inline; chevron opens the game detail. */
+/** One compact open game card: tap winner or handicap odds to add or replace this game in the slip. */
 function OpenGameCard({
   game,
   picks,
+  placedSingles,
+  slip,
   tr,
   when,
   fmtOdds,
@@ -137,82 +189,102 @@ function OpenGameCard({
 }: {
   game: GameFeedRow;
   picks: PicksState;
+  placedSingles: { ml: Record<string, Bet>; spread: Record<string, Bet> };
+  slip: SlipState;
   tr: boolean;
   when: string;
   fmtOdds: (o: number | null) => string;
   onOpenGame?: (gameId: string) => void;
 }) {
-  const gp = useGamePick(game, null, picks);
-  const sp = useGamePick(game, null, picks, "spread");
+  const away = game.AWAY_TEAM_ABBREVIATION ?? "";
+  const home = game.HOME_TEAM_ABBREVIATION ?? "";
+  const g = picks.odds[game.GAME_ID];
+  const mlBet = placedSingles.ml[game.GAME_ID] ?? picks.bets[game.GAME_ID];
+  const spreadBet = placedSingles.spread[game.GAME_ID] ?? picks.spreads[game.GAME_ID];
+  const selected = slip.legByGame.get(game.GAME_ID);
 
-  const spreadButton = (abbr: string) => {
-    const active = sp.chosen === abbr;
-    const mine = sp.bet?.pick === abbr;
-    const line = mine && sp.bet?.line != null ? sp.bet.line : sp.lineOf(abbr);
-    const odds = mine ? (sp.bet?.odds ?? null) : sp.oddsOf(abbr);
-    return (
-      <button
-        type="button"
-        disabled={!sp.open || odds == null || sp.pending}
-        aria-pressed={active}
-        aria-label={`${tr ? "Handikap" : "Handicap"} ${abbr} ${line == null ? "" : fmtLine(line)}`}
-        onClick={() => sp.choose(abbr)}
-        className={`flex w-28 shrink-0 items-center justify-between gap-2 rounded-sm border px-2.5 py-1.5 text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-default ${
-          active || mine
-            ? "border-accent-blue bg-accent-blue-50"
-            : sp.open && odds != null
-              ? "border-border-light hover:border-border"
-              : "border-transparent"
-        }`}
-      >
-        <span className="text-text-secondary">{line == null ? "-" : fmtLine(line)}</span>
-        <span className="flex items-center gap-1 font-semibold text-text-primary">
-          {mine && <Check size={14} strokeWidth={1.5} className="text-status-success-text" aria-label={tr ? "Tahminin" : "Your pick"} />}
-          {fmtOdds(odds)}
-        </span>
-      </button>
-    );
+  const pickOption = (market: Market, abbr: string, odds: number | null, line: number | null) => {
+    if (odds == null || !game.GAME_START_UTC) return;
+    const leg: DraftSlipLeg = {
+      gameId: game.GAME_ID,
+      away,
+      home,
+      startUtc: game.GAME_START_UTC,
+      market,
+      pick: abbr,
+      odds,
+      line,
+    };
+    slip.toggleLeg(leg);
   };
 
   const teamRow = (abbr: string) => {
-    const active = gp.chosen === abbr;
-    const mine = gp.bet?.pick === abbr;
-    const odds = gp.oddsOf(abbr);
+    const isHome = abbr === home;
+    const mlOdds = oddsFor(g?.homeProb, isHome);
+    const spOdds = oddsFor(g?.spreadHomeProb, isHome);
+    const spLine = lineFor(g?.spreadHomeLine, isHome);
+
+    const mlActive = selected?.market === "ml" && selected.pick === abbr;
+    const spActive = selected?.market === "spread" && selected.pick === abbr;
+    const mlMine = mlBet?.pick === abbr;
+    const spMine = spreadBet?.pick === abbr;
+    const displayLine = spMine && spreadBet?.line != null && !spActive ? spreadBet.line : spLine;
+
     return (
-      <div className="flex items-center gap-2">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5 pl-1">
-          <TeamLogo abbr={abbr} name={abbr} size={22} className="shrink-0" />
+      <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <TeamLogo abbr={abbr} name={abbr} size={20} className="shrink-0" />
           <span className="min-w-0 truncate text-sm font-medium text-text-primary">{getTeamShortName(abbr, abbr)}</span>
         </div>
+
         <button
           type="button"
-          disabled={!gp.open || odds == null || gp.pending}
-          aria-pressed={active}
+          disabled={mlOdds == null}
+          aria-pressed={mlActive}
           aria-label={`${tr ? "Kazanan" : "Winner"} ${abbr}`}
-          onClick={() => gp.choose(abbr)}
-          className={`flex w-20 shrink-0 items-center justify-center gap-1 rounded-sm border px-2 py-1.5 text-sm font-semibold tabular-nums text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-default ${
-            active || mine
-              ? "border-accent-blue bg-accent-blue-50"
-              : gp.open && odds != null
-                ? "border-border-light hover:border-border"
-                : "border-transparent"
+          onClick={() => pickOption("ml", abbr, mlOdds, null)}
+          className={`flex h-9 w-16 shrink-0 items-center justify-center gap-1 rounded-sm border px-1.5 text-sm font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-default ${
+            mlActive
+              ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
+              : mlOdds != null
+                ? "border-border-light text-text-primary hover:border-border"
+                : "border-transparent text-text-tertiary"
           }`}
         >
-          {mine && <Check size={14} strokeWidth={1.5} className="shrink-0 text-status-success-text" aria-label={tr ? "Tahminin" : "Your pick"} />}
-          {fmtOdds(odds)}
+          {mlMine && <Check size={12} strokeWidth={2} className="shrink-0 text-status-success-text" aria-label={tr ? "Tekli tahminin" : "Your single pick"} />}
+          {fmtOdds(mlOdds)}
         </button>
-        {spreadButton(abbr)}
+
+        <button
+          type="button"
+          disabled={spOdds == null || spLine == null}
+          aria-pressed={spActive}
+          aria-label={`${tr ? "Handikap" : "Handicap"} ${abbr} ${displayLine == null ? "" : fmtLine(displayLine)}`}
+          onClick={() => pickOption("spread", abbr, spOdds, spLine)}
+          className={`flex h-9 w-28 shrink-0 items-center justify-between gap-1.5 rounded-sm border px-2 text-sm tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-default ${
+            spActive
+              ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
+              : spOdds != null && spLine != null
+                ? "border-border-light text-text-primary hover:border-border"
+                : "border-transparent text-text-tertiary"
+          }`}
+        >
+          <span className={spActive ? "text-accent-blue-800" : "text-text-secondary"}>
+            {displayLine == null ? "-" : fmtLine(displayLine)}
+          </span>
+          <span className="flex items-center gap-1 font-semibold">
+            {spMine && <Check size={12} strokeWidth={2} className="shrink-0 text-status-success-text" aria-label={tr ? "Tekli tahminin" : "Your single pick"} />}
+            {fmtOdds(spOdds)}
+          </span>
+        </button>
       </div>
     );
   };
 
-  const hasPanel = Boolean(gp.bet || gp.chosen || gp.errorCode);
-  const hasSpreadPanel = Boolean(sp.bet || sp.chosen || sp.errorCode);
-
   return (
     <Card padding="none" className="overflow-hidden">
-      <div className="flex items-center justify-between gap-2 border-b border-border-light px-3 py-2 text-xs text-text-tertiary">
-        <div className="flex items-center gap-1.5 pl-1">
+      <div className="flex items-center justify-between gap-2 border-b border-border-light px-3 py-1.5 text-xs text-text-tertiary">
+        <div className="flex items-center gap-1">
           <span className="tabular-nums">{when}</span>
           {onOpenGame && (
             <button
@@ -225,23 +297,16 @@ function OpenGameCard({
             </button>
           )}
         </div>
-        <div className="flex items-center gap-2">
-          <span className="w-20 text-center">{tr ? "Kazanan" : "Winner"}</span>
+        <div className="flex items-center gap-1.5">
+          <span className="w-16 text-center">{tr ? "Kazanan" : "Winner"}</span>
           <span className="w-28 text-center">{tr ? "Handikap" : "Handicap"}</span>
         </div>
       </div>
 
-      <div className="space-y-1.5 p-3" role="group" aria-label={tr ? "Kazanan veya handikap seç" : "Pick winner or handicap"}>
-        {teamRow(gp.away)}
-        {teamRow(gp.home)}
+      <div className="space-y-1.5 px-3 py-2.5" role="group" aria-label={tr ? "Kazanan veya handikap seç" : "Pick winner or handicap"}>
+        {teamRow(away)}
+        {teamRow(home)}
       </div>
-
-      {(hasPanel || hasSpreadPanel) && (
-        <div className="space-y-2.5 border-t border-border-light px-3.5 py-2.5">
-          {hasPanel && <PickPanel gp={gp} showSplit={false} inline />}
-          {hasSpreadPanel && <PickPanel gp={sp} showSplit={false} inline />}
-        </div>
-      )}
     </Card>
   );
 }

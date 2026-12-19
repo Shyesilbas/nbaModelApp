@@ -24,45 +24,56 @@ export function GamePickTab({ game }: { game: GameFeedRow }) {
   const odds = (o: number) => `${o.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
   const name = (abbr: string) => (isKnownTeamAbbr(abbr) ? TEAM_NAME_BY_ABBR[abbr] : abbr);
 
+  const mlBlockedBySpread = Boolean(sp.bet && !gp.bet);
+  const spreadBlockedByMl = Boolean(gp.bet && !sp.bet);
+
   const subtitle = gp.bet
     ? tr
       ? "Tahminin kaydedildi; değiştirilemez."
       : "Your pick is in; it cannot be changed."
-    : gp.started
+    : mlBlockedBySpread
       ? tr
-        ? "Maç başladı, tahminler kapandı."
-        : "The game has started; picks are closed."
-      : gp.homeProb == null
+        ? "Bu maça handikap tahmini yaptın; maç başına yalnızca bir market seçilebilir."
+        : "You already placed a handicap pick on this game; only one market per game is allowed."
+      : gp.started
         ? tr
-          ? "Oranlar maçtan iki gün önce açılır."
-          : "Odds open two days before the game."
-        : tr
-          ? "Bir takım seç, coin yatır. Oranlar modelin olasılığından gelir; maç başlayınca tahminler kapanır."
-          : "Pick a team and stake coins. Odds come from the model's chances; picks close at tip-off.";
+          ? "Maç başladı, tahminler kapandı."
+          : "The game has started; picks are closed."
+        : gp.homeProb == null
+          ? tr
+            ? "Oranlar maçtan iki gün önce açılır."
+            : "Odds open two days before the game."
+          : tr
+            ? "Bir takım seç, coin yatır. Oranlar modelin olasılığından gelir; maç başlayınca tahminler kapanır."
+            : "Pick a team and stake coins. Odds come from the model's chances; picks close at tip-off.";
 
   const spreadSubtitle = sp.bet
     ? tr
       ? "Handikap tahminin kaydedildi; değiştirilemez."
       : "Your handicap pick is in; it cannot be changed."
-    : sp.started
+    : spreadBlockedByMl
       ? tr
-        ? "Maç başladı, tahminler kapandı."
-        : "The game has started; picks are closed."
-      : !sp.priced
+        ? "Bu maça kazanan tahmini yaptın; maç başına yalnızca bir market seçilebilir."
+        : "You already placed a winner pick on this game; only one market per game is allowed."
+      : sp.started
         ? tr
-          ? "Çizgi, model skor tahmini yapınca açılır."
-          : "The line opens once the model has a score forecast."
-        : tr
-          ? "Çizgi modelin skor farkından gelir: geride gösterilen takım farkın tam sayı kısmı + 0.5 alır. Seçtiğin takımın skoruna çizgiyi ekle; rakibi geçerse kazanırsın."
-          : "The line comes from the model's score margin: the side shown behind gets the margin's whole part + 0.5. Add the line to your team's score; if it beats the other side, you win.";
+          ? "Maç başladı, tahminler kapandı."
+          : "The game has started; picks are closed."
+        : !sp.priced
+          ? tr
+            ? "Çizgi, model skor tahmini yapınca açılır."
+            : "The line opens once the model has a score forecast."
+          : tr
+            ? "Çizgi modelin skor farkından gelir: geride gösterilen takım farkın tam sayı kısmı + 0.5 alır. Seçtiğin takımın skoruna çizgiyi ekle; rakibi geçerse kazanırsın."
+            : "The line comes from the model's score margin: the side shown behind gets the margin's whole part + 0.5. Add the line to your team's score; if it beats the other side, you win.";
 
-  const side = (p: GamePick, team: string) => {
+  const side = (p: GamePick, team: string, blocked: boolean) => {
     const o = p.oddsOf(team);
     const line = p.market === "spread" ? (p.bet?.pick === team && p.bet.line != null ? p.bet.line : p.lineOf(team)) : null;
     const prob = p.market === "ml" && p.homeProb != null ? (team === p.home ? p.homeProb : 1 - p.homeProb) : null;
     const active = p.chosen === team;
     const picked = p.bet?.pick === team;
-    const disabled = !p.open || o == null || p.pending;
+    const disabled = blocked || !p.open || o == null || p.pending;
     return (
       <button
         key={team}
@@ -115,10 +126,10 @@ export function GamePickTab({ game }: { game: GameFeedRow }) {
           {gp.started && !gp.bet && <Lock size={16} strokeWidth={1.5} className="mt-1 shrink-0 text-text-tertiary" aria-hidden />}
         </div>
         <div className="flex gap-3" role="group" aria-label={tr ? "Kazananı seç" : "Pick the winner"}>
-          {side(gp, gp.away)}
-          {side(gp, gp.home)}
+          {side(gp, gp.away, mlBlockedBySpread)}
+          {side(gp, gp.home, mlBlockedBySpread)}
         </div>
-        {(gp.bet || gp.chosen || gp.errorCode) && <PickPanel gp={gp} showSplit={false} />}
+        {(gp.bet || (!mlBlockedBySpread && (gp.chosen || gp.errorCode))) && <PickPanel gp={gp} showSplit={false} />}
       </div>
       <div className="space-y-4 border-t border-border-light p-4 sm:p-5">
         <div className="flex items-start justify-between gap-3">
@@ -129,10 +140,10 @@ export function GamePickTab({ game }: { game: GameFeedRow }) {
           {sp.started && !sp.bet && <Lock size={16} strokeWidth={1.5} className="mt-1 shrink-0 text-text-tertiary" aria-hidden />}
         </div>
         <div className="flex gap-3" role="group" aria-label={tr ? "Handikap seç" : "Pick a handicap"}>
-          {side(sp, sp.away)}
-          {side(sp, sp.home)}
+          {side(sp, sp.away, spreadBlockedByMl)}
+          {side(sp, sp.home, spreadBlockedByMl)}
         </div>
-        {(sp.bet || sp.chosen || sp.errorCode) && <PickPanel gp={sp} showSplit={false} />}
+        {(sp.bet || (!spreadBlockedByMl && (sp.chosen || sp.errorCode))) && <PickPanel gp={sp} showSplit={false} />}
         {picks.signedIn && picks.balance != null && !gp.chosen && !sp.chosen && (gp.open || sp.open) && (
           <p className="text-xs tabular-nums text-text-tertiary">
             {tr ? "Bakiye" : "Balance"} {picks.balance.toLocaleString(locale)} coin

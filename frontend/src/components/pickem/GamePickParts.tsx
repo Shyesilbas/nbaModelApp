@@ -12,6 +12,7 @@ const ERRORS: Record<string, [string, string]> = {
   "min-stake": ["Maç başı en az 5 coin oynanmalı.", "Minimum stake is 5 coins per pick."],
   "max-stake": ["Maç başı en fazla 20.000 coin oynanabilir.", "Maximum stake is 20,000 coins per pick."],
   coins: ["Yeterli coin yok.", "Not enough coins."],
+  "other-market": ["Bu maça diğer marketten tahminin var; maç başına tek bahis alınabilir.", "You already picked the other market on this game."],
   exists: ["Bu maça zaten tahmin yaptın.", "You already picked this game."],
 };
 
