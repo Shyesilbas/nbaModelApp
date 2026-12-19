@@ -1,9 +1,22 @@
 import type { TeamRosterEntry } from "../../types/gameFeed";
 import { updateUrlRoute } from "../../lib/router";
 import PlayerPhoto from "../PlayerPhoto";
-import { Badge } from "../common";
 import { useLanguage } from "../../context/useLanguage";
 import type { InjuryBadge, PositionGroup } from "./useGameRosters";
+
+// Row status as dot plus text (no pill): colored only when the player may miss the game.
+const STATUS_DOT: Record<InjuryBadge["variant"], string> = {
+  success: "bg-status-success",
+  error: "bg-status-error",
+  warning: "bg-status-warning",
+  neutral: "bg-text-muted",
+};
+const STATUS_TEXT: Record<InjuryBadge["variant"], string> = {
+  success: "text-text-tertiary",
+  error: "text-status-error-text",
+  warning: "text-status-warning-text",
+  neutral: "text-text-tertiary",
+};
 
 function groupByPosition(roster: TeamRosterEntry[], positions: Record<number, PositionGroup>) {
   const guards: TeamRosterEntry[] = [];
@@ -64,9 +77,10 @@ function PositionColumn({
                     {playerName}
                   </span>
                 </div>
-                <Badge variant={injury.variant} size="sm">
+                <span className={`inline-flex shrink-0 items-center gap-1.5 text-xs ${STATUS_TEXT[injury.variant]}`}>
+                  <span className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[injury.variant]}`} aria-hidden="true" />
                   {injury.label}
-                </Badge>
+                </span>
               </button>
             );
           })}

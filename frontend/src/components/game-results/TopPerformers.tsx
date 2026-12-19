@@ -2,6 +2,7 @@ import PlayerPhoto from "../PlayerPhoto";
 import type { TeamLeader } from "../../types/gameFeed";
 import { useLanguage } from "../../context/useLanguage";
 import { updateUrlRoute } from "../../lib/router";
+import { Card } from "../common";
 
 export interface TopPerformerRow {
   PTS?: number | null;
@@ -98,7 +99,7 @@ export function TopPerformers({
   const contributors = distinctContributors.length >= 2 ? distinctContributors : topGame.slice(1, 5);
 
   return (
-    <div className="rounded border border-border-light bg-background-primary shadow-sm p-4 sm:p-5">
+    <Card>
       {/* Section Header */}
       <div className="mb-4 flex items-center justify-between border-b border-border-light pb-3">
         <div>
@@ -255,6 +256,6 @@ export function TopPerformers({
           </div>
         </div>
       )}
-    </div>
+    </Card>
   );
 }

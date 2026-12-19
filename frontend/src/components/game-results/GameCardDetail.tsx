@@ -32,6 +32,9 @@ import { useFinishedEspn } from "./useFinishedEspn";
 import { RosterByPosition } from "./RosterByPosition";
 import { GameHero, type DetailTab } from "./GameHero";
 
+/** Tabs that exist only before tip-off: the model's three views and the pick'em form. */
+const PRE_GAME_TABS = new Set<DetailTab>(["prediction", "rationale", "projections", "pick"]);
+
 /** A game in progress: ESPN's feed replaces the stored row in the hero, tabs and tables. */
 export interface LiveDetailState {
   game: LiveGameDetail;
@@ -98,6 +101,7 @@ export function GameCardDetail({
     if (initialTab === "highlights") return "highlights";
     if (initialTab === "pbp") return "pbp";
     if (initialTab === "pick") return "pick";
+    if (!isCompleted && (initialTab === "rationale" || initialTab === "projections")) return initialTab;
     return isCompleted ? "game" : "prediction";
   });
   const isUpcoming = !isCompleted && !isLive;
@@ -106,7 +110,7 @@ export function GameCardDetail({
   const activeTab: DetailTab =
     pickedTab === "feed" && !isLive
       ? isCompleted ? "game" : "prediction"
-      : (pickedTab === "prediction" || pickedTab === "pick") && !isUpcoming
+      : PRE_GAME_TABS.has(pickedTab) && !isUpcoming
         ? isLive ? "feed" : "game"
         : (pickedTab === "highlights" || pickedTab === "pbp") && !isCompleted
           ? isLive ? "feed" : "prediction"
@@ -144,6 +148,8 @@ export function GameCardDetail({
           route.detailTab === "highlights" ||
           route.detailTab === "pbp" ||
           route.detailTab === "prediction" ||
+          route.detailTab === "rationale" ||
+          route.detailTab === "projections" ||
           route.detailTab === "pick" ||
           route.detailTab === "feed"
         ) {
@@ -302,6 +308,8 @@ export function GameCardDetail({
       ? [{ id: "game" as const, label: language === "tr" ? "Özet" : "Recap" }]
       : [
           { id: "prediction" as const, label: language === "tr" ? "Model" : "Model" },
+          { id: "rationale" as const, label: language === "tr" ? "Gerekçe" : "Rationale" },
+          { id: "projections" as const, label: language === "tr" ? "Oyuncu tahminleri" : "Player projections" },
           { id: "pick" as const, label: language === "tr" ? "Tahmin" : "Prediction" },
         ]),
     { id: "away" as const, label: nick(game.AWAY_TEAM_ABBREVIATION, game.AWAY_TEAM_NAME) },
@@ -412,6 +420,8 @@ export function GameCardDetail({
         />
       )}
 
+      {/* Header, tabs and the open tab's content form one card; the header stays pinned while scrolling. */}
+      <Card padding="none" group>
       <GameHero
         game={game}
         lv={lv}
@@ -468,7 +478,7 @@ export function GameCardDetail({
       )}
 
       {activeTab === "game" && (
-        <div role="tabpanel" className="space-y-4">
+        <div role="tabpanel" className="divide-y divide-border-light">
           {hasBox ? (
             <>
               {isCompleted && !isLive && (
@@ -487,7 +497,7 @@ export function GameCardDetail({
               )}
 
               {/* Symmetrical Team Stats & Shooting Summary */}
-              <div className="grid items-stretch gap-4 lg:grid-cols-2">
+              <div className="grid items-stretch divide-y divide-border-light lg:grid-cols-2 lg:divide-x lg:divide-y-0">
                 <TeamComparisonBars
                   away={awayBS}
                   home={homeBS}
@@ -507,7 +517,7 @@ export function GameCardDetail({
               />
 
               {officials.length > 0 && (
-                <p className="px-1 text-xs text-text-muted">
+                <p className="px-4 py-3 text-xs text-text-muted sm:px-5">
                   {language === "tr" ? "Hakemler: " : "Officials: "}
                   {officials.map((o) => o.cleanName).join(", ")}
                 </p>
@@ -519,7 +529,7 @@ export function GameCardDetail({
 
       {/* ── TEAM TABS ── */}
       {(activeTab === "home" || activeTab === "away") && (
-        <div role="tabpanel" className="space-y-4">
+        <div role="tabpanel" className="divide-y divide-border-light">
           {espnDetail && activeLiveAthleteId ? (
             <LivePlayerGameView
               game={espnDetail}
@@ -550,12 +560,14 @@ export function GameCardDetail({
         </div>
       )}
 
-      {activeTab === "prediction" && (
+      {/* One panel for the three model tabs, so switching between them does not refetch. */}
+      {(activeTab === "prediction" || activeTab === "rationale" || activeTab === "projections") && (
         <div role="tabpanel">
           <GamePredictionPanel
             home={game.HOME_TEAM_ABBREVIATION}
             away={game.AWAY_TEAM_ABBREVIATION}
             date={String(game.GAME_DATE).slice(0, 10)}
+            section={activeTab === "prediction" ? "overview" : activeTab === "rationale" ? "explanation" : "players"}
           />
         </div>
       )}
@@ -602,6 +614,7 @@ export function GameCardDetail({
           )}
         </div>
       )}
+      </Card>
     </div>
   );
 }

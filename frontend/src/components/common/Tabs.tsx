@@ -1,4 +1,4 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 
 export interface TabItem<K extends string> {
   id: K;
@@ -16,10 +16,11 @@ const UNDERLINE_TAB =
 const SEGMENTED_TAB =
   "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 py-1 text-sm font-medium tabular-nums transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-not-allowed disabled:opacity-50";
 
-const SEGMENTED_TRACK = "scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto rounded border border-border bg-background-secondary p-1";
+// No grey track: the options sit on the card and only the selected one carries the accent selection tone.
+const SEGMENTED_TRACK = "scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto";
 
 const segmentedState = (active: boolean) =>
-  active ? "bg-background-primary text-text-primary shadow-sm" : "text-text-secondary hover:text-text-primary";
+  active ? "bg-accent-blue-50 text-accent-blue-800" : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary";
 
 function Count({ value, active }: { value: number; active: boolean }) {
   return <span className={`tabular-nums ${active ? "text-text-secondary" : "text-text-tertiary"}`}>{value}</span>;
@@ -49,6 +50,18 @@ export function Tabs<K extends string>({
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const enabled = items.map((it, i) => (it.disabled ? -1 : i)).filter((i) => i !== -1);
+  const activeIdx = items.findIndex((it) => it.id === activeKey);
+
+  // A narrow row scrolls sideways: bring the active tab into view (on load, deep links and changes)
+  // by moving the row itself, never the page.
+  useEffect(() => {
+    const el = refs.current[activeIdx];
+    const row = el?.parentElement;
+    if (!el || !row || row.scrollWidth <= row.clientWidth) return;
+    const r = row.getBoundingClientRect();
+    const b = el.getBoundingClientRect();
+    if (b.left < r.left || b.right > r.right) row.scrollLeft += b.left - r.left - (r.width - b.width) / 2;
+  }, [activeIdx]);
 
   const select = (idx: number) => {
     const item = items[idx];

@@ -1,6 +1,7 @@
 import React from "react";
 import { Inbox } from "lucide-react";
 import { Button } from "./Button";
+import { Card } from "./Card";
 
 export interface EmptyStateProps {
   title: string;
@@ -23,8 +24,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   className = "",
 }) => {
   return (
-    <div
-      className={`flex flex-col items-center justify-center rounded border border-border-light bg-background-primary text-center shadow-sm ${compact ? "px-6 py-8" : "px-6 py-12"} ${className}`.trim()}
+    <Card
+      padding="none"
+      className={`flex flex-col items-center justify-center text-center ${compact ? "px-6 py-8" : "px-6 py-12"} ${className}`.trim()}
     >
       <span className="flex h-10 w-10 items-center justify-center rounded-full bg-background-tertiary text-text-tertiary">
         {icon || <Inbox size={20} strokeWidth={1.5} />}
@@ -38,6 +40,6 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           </Button>
         </div>
       )}
-    </div>
+    </Card>
   );
 };

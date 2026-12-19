@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Card, EmptyState, InlineError, SegmentedControl, Skeleton } from "../common";
+import { Card, EmptyState, InlineError, Skeleton } from "../common";
 import { normalizeGameFullPrediction, predictGameFull, type NormalizedPrediction } from "../../api/predictions";
 import { NBA_TEAMS } from "../../lib/nbaTeams";
 import { CURRENT_SEASON } from "../../lib/constants";
@@ -11,19 +11,29 @@ import { InjuryReportPanel } from "./InjuryReportPanel";
 import { InjuryReportStamp } from "./InjuryReportStamp";
 import { confidenceLabel } from "./confidence";
 
-type Section = "overview" | "explanation" | "players";
+export type PredictionSection = "overview" | "explanation" | "players";
 
 const teamInfo = (abbr: string) =>
   NBA_TEAMS.find((t) => t.abbr === abbr) || { abbr, name: abbr, color: NBA_TEAMS[0]?.color || "" };
 
 /**
- * "Prediction" tab of an upcoming game's detail page: the model's call for this matchup (overview,
- * rationale, player projections), loaded once when the tab opens.
+ * Model tabs of an upcoming game's detail page: the model's call for this matchup. The page's own tab
+ * row picks the section (overview, rationale, player projections); the prediction loads once and stays
+ * while the user moves between them.
  */
-export function GamePredictionPanel({ home, away, date }: { home: string; away: string; date: string }) {
+export function GamePredictionPanel({
+  home,
+  away,
+  date,
+  section,
+}: {
+  home: string;
+  away: string;
+  date: string;
+  section: PredictionSection;
+}) {
   const { t, language } = useLanguage();
   const tr = language === "tr";
-  const [section, setSection] = useState<Section>("overview");
   const [reloadKey, setReloadKey] = useState(0);
   const key = `${home}|${away}|${date}|${reloadKey}`;
   const [state, setState] = useState<{ key: string; result: NormalizedPrediction | null; error: string | null } | null>(null);
@@ -87,17 +97,7 @@ export function GamePredictionPanel({ home, away, date }: { home: string; away: 
           </div>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-light px-4 py-3 sm:px-5">
-        <SegmentedControl
-          ariaLabel={tr ? "Tahmin bölümleri" : "Prediction sections"}
-          value={section}
-          onChange={setSection}
-          items={[
-            { id: "overview", label: tr ? "Genel bakış" : "Overview" },
-            { id: "explanation", label: tr ? "Gerekçe" : "Rationale" },
-            { id: "players", label: tr ? "Oyuncular" : "Players" },
-          ]}
-        />
+      <div className="border-b border-border-light px-4 py-3 sm:px-5">
         <InjuryReportStamp published={result.injury_report?.published_et} mode="used" />
       </div>
       <div className="space-y-5 p-4 sm:p-5 lg:p-6">
@@ -149,7 +149,7 @@ function WinSplit({ result, homeInfo, awayInfo }: { result: NormalizedPrediction
   const side = (info: Info, p: number, fav: boolean, alignEnd: boolean) => (
     <div className={alignEnd ? "text-right" : ""}>
       <p className="text-xs text-text-tertiary">{info.abbr}</p>
-      <p className={`text-3xl font-semibold tabular-nums ${fav ? "text-text-primary" : "text-text-tertiary"}`}>{pct(p)}</p>
+      <p className={`text-2xl font-semibold tabular-nums sm:text-3xl ${fav ? "text-text-primary" : "text-text-tertiary"}`}>{pct(p)}</p>
     </div>
   );
 
@@ -157,7 +157,7 @@ function WinSplit({ result, homeInfo, awayInfo }: { result: NormalizedPrediction
     <div className="space-y-3 border-b border-border-light px-4 py-4 sm:px-5">
       <div className="flex items-end justify-between gap-4">
         {side(awayInfo, awayProb, !homeFav, false)}
-        <div className="pb-1 text-center">
+        <div className="hidden pb-1 text-center sm:block">
           <p className="text-xs text-text-tertiary">{tr ? "Kazanma olasılığı" : "Win probability"}</p>
           <p className="mt-0.5 text-xs tabular-nums text-text-muted">
             {confidence}
@@ -170,6 +170,11 @@ function WinSplit({ result, homeInfo, awayInfo }: { result: NormalizedPrediction
         <div style={{ width: `${awayProb * 100}%`, backgroundColor: awayInfo.color }} className="h-full" />
         <div style={{ width: `${homeProb * 100}%`, backgroundColor: homeInfo.color }} className="h-full" />
       </div>
+      {/* On phones the label sits under the bar instead of squeezing between the two percentages. */}
+      <p className="text-center text-xs tabular-nums text-text-muted sm:hidden">
+        {tr ? "Kazanma olasılığı" : "Win probability"} · {confidence}
+        {win.model_version ? ` · Model ${win.model_version}` : ""}
+      </p>
       {score && score.predicted_home_score != null && (
         <p className="text-center text-sm tabular-nums text-text-secondary">
           {t.predictions.expectedScore}:{" "}

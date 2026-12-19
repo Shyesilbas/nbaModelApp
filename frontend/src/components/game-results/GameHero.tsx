@@ -5,10 +5,11 @@ import {
   ArrowLeft,
   Calendar,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import TeamLogo from "../TeamLogo";
 import type { GameFeedRow } from "../../types/gameFeed";
 import { fmtTipoffTR, teamFull } from "./utils";
-import { Button, Badge, Card, LiveScore, ShareButton, Tabs } from "../common";
+import { Button, Badge, LiveScore, ShareButton, Tabs } from "../common";
 import { useLanguage } from "../../context/useLanguage";
 import type { LiveGameDetail } from "../../api/liveGame";
 import { LiveStatusLabel } from "../live/LiveStatusLabel";
@@ -16,7 +17,7 @@ import { statusText } from "../live/playText";
 import { currentRun } from "../live/liveStats";
 
 
-export type DetailTab = "feed" | "game" | "home" | "away" | "highlights" | "pbp" | "prediction" | "pick";
+export type DetailTab = "feed" | "game" | "home" | "away" | "highlights" | "pbp" | "prediction" | "rationale" | "projections" | "pick";
 
 /** Score header of a game page: date and arena, teams and score, quarter lines, live run, section tabs. */
 export function GameHero({
@@ -74,9 +75,14 @@ export function GameHero({
   const isLive = lv != null;
   const run = lv && lv.status.state === "in" ? currentRun(lv) : null;
   const runTeam = run && lv ? (run.teamId === lv.home.id ? lv.home : lv.away) : null;
+  const [pinned, sentinel] = usePinned();
   return (
-    <Card padding="none" className="overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-light px-4 py-2 text-xs text-text-muted">
+    <>
+      <div ref={sentinel} aria-hidden="true" />
+      {/* Stays under the site header while the page scrolls, so the tabs are always in reach. Once
+          pinned it drops the date row, records, quarter scores and arena to keep the content in view. */}
+      <div className="sticky top-14 z-pinned rounded-t border-b border-border-light bg-background-primary">
+      <div className={`${pinned ? "hidden" : "flex"} flex-wrap items-center justify-between gap-2 border-b border-border-light px-4 py-2 text-xs text-text-muted`}>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {onBack && (
             <Button
@@ -163,7 +169,7 @@ export function GameHero({
         </div>
       </div>
 
-      <div className="px-4 py-3.5 sm:px-6 sm:py-4">
+      <div className={`px-4 sm:px-6 ${pinned ? "py-2" : "py-3.5 sm:py-4"}`}>
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-6">
           {(["away", "home"] as const).map((side) => {
             const abbr = side === "away" ? game.AWAY_TEAM_ABBREVIATION : game.HOME_TEAM_ABBREVIATION;
@@ -179,12 +185,12 @@ export function GameHero({
                 >
                   {teamFull(abbr, name)}
                 </span>
-                {record && <span className="block text-xs tabular-nums text-text-muted">{record}</span>}
+                {record && !pinned && <span className="block text-xs tabular-nums text-text-muted">{record}</span>}
               </span>
             );
             const content = (
               <>
-                <TeamLogo abbr={abbr} name={name} size={40} className="shrink-0" />
+                <TeamLogo abbr={abbr} name={name} size={pinned ? 28 : 40} className="shrink-0" />
                 {info}
               </>
             );
@@ -261,7 +267,7 @@ export function GameHero({
             )}
           </div>
         </div>
-        {awayQS && homeQS && awayQS.length > 0 && homeQS.length > 0 && (
+        {!pinned && awayQS && homeQS && awayQS.length > 0 && homeQS.length > 0 && (
           <div className="mt-3 flex justify-center border-t border-border-light pt-2.5">
             <table className="w-full max-w-sm text-xs tabular-nums">
               <thead>
@@ -311,7 +317,7 @@ export function GameHero({
             </table>
           </div>
         )}
-        {arenaName && (
+        {arenaName && !pinned && (
           <p className="mt-2 flex items-center justify-center gap-1 text-xs text-text-muted md:hidden">
             <MapPin size={12} strokeWidth={1.5} />
             {[arenaName, arenaCity].filter(Boolean).join(" · ")}
@@ -327,6 +333,26 @@ export function GameHero({
         className="border-t border-border-light px-4 sm:px-5"
         items={tabs}
       />
-    </Card>
+      </div>
+    </>
   );
+}
+
+/** Site header height (h-14) plus its 1px border: the hero pins right below it. */
+const HEADER_PX = 57;
+
+/** Whether the hero is pinned: true once the marker placed just above it has scrolled under the site header. */
+function usePinned(): [boolean, (el: HTMLDivElement | null) => void] {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [pinned, setPinned] = useState(false);
+  useEffect(() => {
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(
+      ([entry]) => setPinned(!entry.isIntersecting && entry.boundingClientRect.top < HEADER_PX),
+      { rootMargin: `-${HEADER_PX}px 0px 0px 0px` },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [el]);
+  return [pinned, setEl];
 }

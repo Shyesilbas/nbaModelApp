@@ -258,12 +258,12 @@ export function ModelExplanationSection({
         </div>
       )}
 
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-border-light">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Tabs
+          variant="segmented"
           ariaLabel={tr ? "Sebep kategorileri" : "Driver categories"}
           activeKey={activeTab}
           onChange={setActiveTab}
-          bordered={false}
           items={[
             { id: "win" as const, label: tr ? "Kazanma tercihi" : "Win probability" },
             ...(scoreTop5.length > 0 ? [{ id: "score" as const, label: tr ? "Skor ve tempo" : "Score and pace" }] : []),

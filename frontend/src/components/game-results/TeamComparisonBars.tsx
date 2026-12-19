@@ -2,6 +2,7 @@ import type { TeamBoxScore, PlayerBoxScore } from "./types";
 import { fmtInt } from "./utils";
 import TeamLogo from "../TeamLogo";
 import { useLanguage } from "../../context/useLanguage";
+import { Card } from "../common";
 
 export function TeamComparisonBars({
   home,
@@ -18,9 +19,9 @@ export function TeamComparisonBars({
 
   if (!home || !away) {
     return (
-      <div className="rounded border border-border-light bg-background-primary shadow-sm p-4 sm:p-5 text-xs text-text-secondary">
+      <Card className="text-xs text-text-secondary">
         {language === "tr" ? "Takım istatistikleri bu maç için bulunamadı." : "Team stats are not available for this game."}
-      </div>
+      </Card>
     );
   }
 
@@ -51,7 +52,7 @@ export function TeamComparisonBars({
   ];
 
   return (
-    <div className="flex flex-col justify-between rounded border border-border-light bg-background-primary shadow-sm p-4 sm:p-5">
+    <Card className="flex flex-col justify-between">
       <div className="mb-4 flex items-center justify-between border-b border-border-light pb-3">
         <div>
           <h3 className="text-sm font-semibold text-text-primary">
@@ -114,6 +115,6 @@ export function TeamComparisonBars({
           );
         })}
       </div>
-    </div>
+    </Card>
   );
 }

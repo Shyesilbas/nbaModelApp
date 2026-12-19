@@ -2,6 +2,7 @@ import type { TeamBoxScore } from "./types";
 import { fmtPair, fmtPct } from "./utils";
 import TeamLogo from "../TeamLogo";
 import { useLanguage } from "../../context/useLanguage";
+import { Card } from "../common";
 
 export function ShootingSummary({ home, away }: { home: TeamBoxScore | null; away: TeamBoxScore | null }) {
   const { language } = useLanguage();
@@ -74,7 +75,7 @@ export function ShootingSummary({ home, away }: { home: TeamBoxScore | null; awa
   if (rows.length === 0) return null;
 
   return (
-    <div className="flex flex-col justify-between rounded border border-border-light bg-background-primary shadow-sm p-4 sm:p-5">
+    <Card className="flex flex-col justify-between">
       <div className="mb-4 flex items-center justify-between border-b border-border-light pb-3">
         <div>
           <h3 className="text-sm font-semibold text-text-primary">
@@ -155,6 +156,6 @@ export function ShootingSummary({ home, away }: { home: TeamBoxScore | null; awa
           );
         })}
       </div>
-    </div>
+    </Card>
   );
 }

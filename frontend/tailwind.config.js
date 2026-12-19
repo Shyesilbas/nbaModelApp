@@ -81,6 +81,8 @@ export default {
       },
       zIndex: {
         sticky: '10',
+        // A section header pinned under the site header: above sticky table columns, below the site header.
+        pinned: '20',
         header: '30',
         dropdown: '50',
         modal: '100',
