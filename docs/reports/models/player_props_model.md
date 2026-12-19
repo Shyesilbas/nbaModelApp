@@ -33,7 +33,7 @@ The three rotation features are built with the live carry-forward default in tra
 ## Locked Season 2026-27 (Live Paper Trading)
 
 <!-- BEGIN GENERATED: ledger-player (scripts/refresh_reports.py; do not edit) -->
-Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-18). No graded player rows for `v18` yet.
+Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-19). No graded player rows for `v18` yet.
 <!-- END GENERATED: ledger-player -->
 
 ---
