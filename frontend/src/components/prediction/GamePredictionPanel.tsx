@@ -11,26 +11,21 @@ import { InjuryReportPanel } from "./InjuryReportPanel";
 import { InjuryReportStamp } from "./InjuryReportStamp";
 import { confidenceLabel } from "./confidence";
 
-export type PredictionSection = "overview" | "explanation" | "players";
-
 const teamInfo = (abbr: string) =>
   NBA_TEAMS.find((t) => t.abbr === abbr) || { abbr, name: abbr, color: NBA_TEAMS[0]?.color || "" };
 
 /**
- * Model tabs of an upcoming game's detail page: the model's call for this matchup. The page's own tab
- * row picks the section (overview, rationale, player projections); the prediction loads once and stays
- * while the user moves between them.
+ * Model tab of an upcoming game's detail page: the model's call for this matchup, then why, then the
+ * player projections, stacked in one scroll (the page header stays pinned, so no sub-tabs).
  */
 export function GamePredictionPanel({
   home,
   away,
   date,
-  section,
 }: {
   home: string;
   away: string;
   date: string;
-  section: PredictionSection;
 }) {
   const { t, language } = useLanguage();
   const tr = language === "tr";
@@ -100,18 +95,17 @@ export function GamePredictionPanel({
       <div className="border-b border-border-light px-4 py-3 sm:px-5">
         <InjuryReportStamp published={result.injury_report?.published_et} mode="used" />
       </div>
-      <div className="space-y-5 p-4 sm:p-5 lg:p-6">
-        {section === "overview" && (
-          <>
-            {result.win_probability && !result.win_probability.error && winnerInfo && (
-              <MatchupTacticalHub result={result} homeInfo={homeInfo} awayInfo={awayInfo} winnerInfo={winnerInfo} />
-            )}
-            <p className="border-t border-border-light pt-3 text-xs leading-relaxed text-text-tertiary">{t.predictions.disclaimerText}</p>
-          </>
+      <div className="divide-y divide-border-light">
+        {result.win_probability && !result.win_probability.error && winnerInfo && (
+          <div className="p-4 sm:p-5 lg:p-6">
+            <MatchupTacticalHub result={result} homeInfo={homeInfo} awayInfo={awayInfo} winnerInfo={winnerInfo} />
+          </div>
         )}
-        {section === "explanation" && <ModelExplanationSection result={result} homeInfo={homeInfo} awayInfo={awayInfo} />}
-        {section === "players" &&
-          (result.player_predictions && !result.player_predictions.error ? (
+        <div className="p-4 sm:p-5 lg:p-6">
+          <ModelExplanationSection result={result} homeInfo={homeInfo} awayInfo={awayInfo} />
+        </div>
+        <div className="p-4 sm:p-5 lg:p-6">
+          {result.player_predictions && !result.player_predictions.error ? (
             <div className="space-y-5">
               <InjuryReportPanel report={result.injury_report} homeInfo={homeInfo} awayInfo={awayInfo} />
               <PlayerSpotlight players={result.player_predictions} homeInfo={homeInfo} awayInfo={awayInfo} gameDate={date} season={CURRENT_SEASON} />
@@ -122,7 +116,9 @@ export function GamePredictionPanel({
               title={tr ? "Oyuncu projeksiyonu yok" : "No player projections"}
               description={tr ? "Bu tahmin için oyuncu projeksiyonları oluşturulamadı." : "Player projections could not be generated for this prediction."}
             />
-          ))}
+          )}
+        </div>
+        <p className="px-4 py-3 text-xs leading-relaxed text-text-tertiary sm:px-5">{t.predictions.disclaimerText}</p>
       </div>
     </Card>
   );

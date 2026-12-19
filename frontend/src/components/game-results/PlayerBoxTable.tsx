@@ -217,7 +217,7 @@ export function PlayerBoxTable({
       tabIndex={0}
       role="region"
       aria-label={tr ? "Oyuncu istatistikleri" : "Player box score"}
-      className="overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus"
+      className="-mx-4 overflow-x-auto border-t border-border-light focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus sm:-mx-5"
     >
       <table className="w-full text-xs">
         <thead>

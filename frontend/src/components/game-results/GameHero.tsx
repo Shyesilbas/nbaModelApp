@@ -17,7 +17,7 @@ import { statusText } from "../live/playText";
 import { currentRun } from "../live/liveStats";
 
 
-export type DetailTab = "feed" | "game" | "home" | "away" | "highlights" | "pbp" | "prediction" | "rationale" | "projections" | "pick";
+export type DetailTab = "feed" | "game" | "home" | "away" | "highlights" | "pbp" | "prediction" | "pick";
 
 /** Score header of a game page: date and arena, teams and score, quarter lines, live run, section tabs. */
 export function GameHero({

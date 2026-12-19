@@ -32,8 +32,8 @@ import { useFinishedEspn } from "./useFinishedEspn";
 import { RosterByPosition } from "./RosterByPosition";
 import { GameHero, type DetailTab } from "./GameHero";
 
-/** Tabs that exist only before tip-off: the model's three views and the pick'em form. */
-const PRE_GAME_TABS = new Set<DetailTab>(["prediction", "rationale", "projections", "pick"]);
+/** Tabs that exist only before tip-off: the model's call and the pick'em form. */
+const PRE_GAME_TABS = new Set<DetailTab>(["prediction", "pick"]);
 
 /** A game in progress: ESPN's feed replaces the stored row in the hero, tabs and tables. */
 export interface LiveDetailState {
@@ -101,7 +101,6 @@ export function GameCardDetail({
     if (initialTab === "highlights") return "highlights";
     if (initialTab === "pbp") return "pbp";
     if (initialTab === "pick") return "pick";
-    if (!isCompleted && (initialTab === "rationale" || initialTab === "projections")) return initialTab;
     return isCompleted ? "game" : "prediction";
   });
   const isUpcoming = !isCompleted && !isLive;
@@ -148,8 +147,6 @@ export function GameCardDetail({
           route.detailTab === "highlights" ||
           route.detailTab === "pbp" ||
           route.detailTab === "prediction" ||
-          route.detailTab === "rationale" ||
-          route.detailTab === "projections" ||
           route.detailTab === "pick" ||
           route.detailTab === "feed"
         ) {
@@ -308,9 +305,7 @@ export function GameCardDetail({
       ? [{ id: "game" as const, label: language === "tr" ? "Özet" : "Recap" }]
       : [
           { id: "prediction" as const, label: language === "tr" ? "Model" : "Model" },
-          { id: "rationale" as const, label: language === "tr" ? "Gerekçe" : "Rationale" },
-          { id: "projections" as const, label: language === "tr" ? "Oyuncu tahminleri" : "Player projections" },
-          { id: "pick" as const, label: language === "tr" ? "Tahmin" : "Prediction" },
+          { id: "pick" as const, label: language === "tr" ? "Tahmin et" : "Make a pick" },
         ]),
     { id: "away" as const, label: nick(game.AWAY_TEAM_ABBREVIATION, game.AWAY_TEAM_NAME) },
     { id: "home" as const, label: nick(game.HOME_TEAM_ABBREVIATION, game.HOME_TEAM_NAME) },
@@ -560,14 +555,12 @@ export function GameCardDetail({
         </div>
       )}
 
-      {/* One panel for the three model tabs, so switching between them does not refetch. */}
-      {(activeTab === "prediction" || activeTab === "rationale" || activeTab === "projections") && (
+      {activeTab === "prediction" && (
         <div role="tabpanel">
           <GamePredictionPanel
             home={game.HOME_TEAM_ABBREVIATION}
             away={game.AWAY_TEAM_ABBREVIATION}
             date={String(game.GAME_DATE).slice(0, 10)}
-            section={activeTab === "prediction" ? "overview" : activeTab === "rationale" ? "explanation" : "players"}
           />
         </div>
       )}
