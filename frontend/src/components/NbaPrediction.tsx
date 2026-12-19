@@ -286,7 +286,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
               onClick={() => setChangelogOpen(true)}
               leftIcon={<History size={15} strokeWidth={1.5} aria-hidden="true" />}
             >
-              {tr ? "Değişiklik notları (v16)" : "Changelog (v16)"}
+              {tr ? "Değişiklik notları" : "Changelog"}
             </Button>
             {home && away && date && (
               <>
