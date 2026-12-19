@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { Card, Skeleton } from "../common";
-import type { BetHistoryRow, SlipHistoryRow } from "../../api/pickem";
+import type { BetHistoryRow } from "../../api/pickem";
 import type { DraftDayPrize } from "../../api/draft";
 import type { StatPickHit, StatResult } from "../../api/statPick";
 import { STAT_NAME } from "../statpick/labels";
@@ -11,8 +11,6 @@ import { draftForm, hitRate, pickForm, statForm, type Streak } from "./personalF
 export interface FormData {
   /** All winner and handicap picks. */
   picks: BetHistoryRow[];
-  /** All multi-game slips. */
-  slips?: SlipHistoryRow[];
   /** Every draft day with its prize. */
   draftDays: DraftDayPrize[];
   /** Every settled stat pick day. */
@@ -70,7 +68,7 @@ export function FormCard({ data, tr, onOpenPlayer }: Props) {
 
   const now = new Date(data.at);
   const thisMonday = usWeekStart(0, now);
-  const pick = pickForm(data.picks, thisMonday, SEASON_START_DATE, data.slips ?? []);
+  const pick = pickForm(data.picks, thisMonday, SEASON_START_DATE);
   const draft = draftForm(data.draftDays, dayIn(now), thisMonday, SEASON_START_DATE);
   const stat = statForm(data.statResults, thisMonday, SEASON_START_DATE);
   const best = data.bestHit;

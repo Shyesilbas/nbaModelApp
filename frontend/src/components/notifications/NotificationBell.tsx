@@ -306,22 +306,6 @@ function formatNotificationCopy(
     };
   }
 
-  if (item.meta.kind === "slip") {
-    const { legsCount, totalOdds, stake } = item.meta;
-    const oddsText = `${totalOdds.toLocaleString(tr ? "tr-TR" : "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x`;
-    return {
-      title:
-        item.outcome === "win"
-          ? tr
-            ? `${legsCount} maçlık kuponundan ${fmtInt(item.coins)} coin kazandın`
-            : `You won ${fmtInt(item.coins)} coins from a ${legsCount}-game slip`
-          : tr
-            ? `${legsCount} maçlık kuponun tutmadı`
-            : `Your ${legsCount}-game slip missed`,
-      subtitle: `${day} · ${fmtInt(stake)} coin · ${oddsText}`,
-    };
-  }
-
   const { away, home, awayScore, homeScore, market, pick, line } = item.meta;
   const matchup = `${away} - ${home}`;
   const score = awayScore != null && homeScore != null ? `${away} ${awayScore}-${homeScore} ${home}` : matchup;

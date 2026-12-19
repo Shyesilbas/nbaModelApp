@@ -1,12 +1,4 @@
-import {
-  pickPayout,
-  pickWon,
-  slipPayout,
-  slipStatusOf,
-  slipTotalOdds,
-  type BetHistoryRow,
-  type SlipHistoryRow,
-} from "../../api/pickem";
+import { pickPayout, pickWon, type BetHistoryRow } from "../../api/pickem";
 import type { DraftDayPrize } from "../../api/draft";
 import type { StatResult } from "../../api/statPick";
 import { TR_TZ, dayIn, nextWeekStart } from "../../lib/dates";
@@ -41,46 +33,15 @@ const byDate = <T extends { game_date: string }>(a: T, b: T) => a.game_date.loca
 
 // ---------------------------------------------------------------- predictions
 
-interface SettledEntry {
-  game_date: string;
-  sortTime: string;
-  won: boolean;
-  odds: number;
-  coins: number;
-}
+/** Coins a settled pick won (net of the stake) or lost, as the balance counts them. */
+const pickCoins = (r: BetHistoryRow, won: boolean) => (won ? pickPayout(r.stake, r.odds) - r.stake : -r.stake);
 
-/** Settled single picks and slips in tip-off order. */
-function settledEntries(picks: BetHistoryRow[], slips: SlipHistoryRow[]): SettledEntry[] {
-  const out: SettledEntry[] = [];
-  for (const r of picks) {
-    const won = pickWon(r);
-    if (won == null) continue;
-    out.push({
-      game_date: r.game_date,
-      sortTime: `${r.start_utc}|${r.market}`,
-      won,
-      odds: r.odds,
-      coins: won ? pickPayout(r.stake, r.odds) - r.stake : -r.stake,
-    });
-  }
-  const now = Date.now();
-  for (const s of slips) {
-    const st = slipStatusOf(s, now);
-    if (st !== "won" && st !== "lost") continue;
-    const active = s.legs.filter((l) => !l.voided);
-    if (active.length === 0) continue;
-    const latest = active.reduce((best, l) => (l.start_utc > best.start_utc ? l : best), active[0]);
-    const totalOdds = slipTotalOdds(s.legs);
-    const won = st === "won";
-    out.push({
-      game_date: latest.game_date,
-      sortTime: `${latest.start_utc}|slip|${s.id}`,
-      won,
-      odds: totalOdds,
-      coins: won ? slipPayout(s.stake, totalOdds) - s.stake : -s.stake,
-    });
-  }
-  return out.sort((a, b) => a.sortTime.localeCompare(b.sortTime));
+/** Settled picks in tip-off order; a game's winner pick comes before its handicap pick. */
+function settledPicks(picks: BetHistoryRow[]) {
+  return picks
+    .map((r) => ({ r, won: pickWon(r) }))
+    .filter((x): x is { r: BetHistoryRow; won: boolean } => x.won != null)
+    .sort((a, b) => a.r.start_utc.localeCompare(b.r.start_utc) || a.r.market.localeCompare(b.r.market));
 }
 
 export interface PickRecord {
@@ -94,22 +55,22 @@ export interface PickRecord {
 
 const avg = (xs: number[]) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
 
-function pickRecord(list: SettledEntry[]): PickRecord {
+function pickRecord(list: { r: BetHistoryRow; won: boolean }[]): PickRecord {
   return {
     won: list.filter((x) => x.won).length,
     lost: list.filter((x) => !x.won).length,
-    coins: list.reduce((s, x) => s + x.coins, 0),
-    wonOdds: avg(list.filter((x) => x.won).map((x) => x.odds)),
-    lostOdds: avg(list.filter((x) => !x.won).map((x) => x.odds)),
+    coins: list.reduce((s, x) => s + pickCoins(x.r, x.won), 0),
+    wonOdds: avg(list.filter((x) => x.won).map((x) => x.r.odds)),
+    lostOdds: avg(list.filter((x) => !x.won).map((x) => x.r.odds)),
   };
 }
 
-export function pickForm(picks: BetHistoryRow[], thisMonday: string, seasonFrom: string, slips: SlipHistoryRow[] = []) {
-  const settled = settledEntries(picks, slips);
+export function pickForm(picks: BetHistoryRow[], thisMonday: string, seasonFrom: string) {
+  const settled = settledPicks(picks);
   return {
     streak: streakOf(settled.map((x) => x.won)),
-    week: pickRecord(settled.filter((x) => inWeek(x.game_date, thisMonday))),
-    season: pickRecord(settled.filter((x) => x.game_date >= seasonFrom)),
+    week: pickRecord(settled.filter((x) => inWeek(x.r.game_date, thisMonday))),
+    season: pickRecord(settled.filter((x) => x.r.game_date >= seasonFrom)),
     all: pickRecord(settled),
   };
 }
