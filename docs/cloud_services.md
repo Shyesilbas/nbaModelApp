@@ -190,13 +190,14 @@ Because the site is static, Supabase provides free Postgres + Auth directly to t
 | `0008_coin_leaderboard.sql` | `coin_leaderboard_weekly` view (net pick profit + draft prizes + stat pick prizes). |
 | `0009_my_balance_signed_in_only.sql` | Restricts `my_balance()` to authenticated users (visitors previously saw 100). |
 | `0010_handicap_picks.sql` | Adds `spread_home_line`, `spread_home_prob` (from model's own margin: underdog gets `floor(margin) + 0.5`, no market odds), `spread_picks`, `spread_won()`, wired into balance and leaderboard. |
-| `0011_stat_pick_cooldown_and_stake_cap.sql` | Caps pick'em and handicap stake at 200 coins (`check_pick`, `check_spread_pick`). |
+| `0011_stat_pick_cooldown_and_stake_cap.sql` | Capped pick'em and handicap stake at 200 coins (replaced by 0013). |
 | `0012_stat_pick_rarity_multiplier.sql` | Replaces 3-day cooldown with rarity multiplier (1.0x-4.0x from player's 15-game avg, `stat_pick_multiplier`); prize multiplies by avg multiplier of hit picks. |
+| `0013_stake_limits_5_to_20000.sql` | Pick'em and handicap stake 5 to 20,000 coins (`check_pick`, `check_spread_pick`); column checks widened to 1..20,000 so older 1-4 coin picks stay valid. |
 
 **Database-enforced rules (`check_pick` trigger):**
 - Picked team must be in the game and game must not have tipped (`start_utc`).
 - Game must have a model probability.
-- Stake must be 1..200 coins and <= current balance (per-user lock prevents concurrent double-spend).
+- Stake must be 5..20,000 coins and <= current balance (per-user lock prevents concurrent double-spend).
 - Odds are computed server-side as `1 / prob` and frozen on insert; picks cannot be edited or deleted.
 
 **Row-level security (RLS):**

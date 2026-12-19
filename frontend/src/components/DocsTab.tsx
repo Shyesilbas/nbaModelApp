@@ -4,7 +4,7 @@ import { Button, Card, PageHeader, Tabs } from "./common";
 import { useLanguage } from "../context/useLanguage";
 import { PRIZE_TIERS } from "./draft/format";
 import { STAT_PRIZES, STAT_RARITY_MAX_MULTIPLIER, STAT_TARGET } from "../api/statPick";
-import { MAX_STAKE } from "./pickem/useGamePick";
+import { MAX_STAKE, MIN_STAKE } from "./pickem/useGamePick";
 
 type DocSection = "pickem" | "draft" | "stat-pick" | "economy";
 
@@ -107,7 +107,7 @@ export default function DocsTab({ onOpenTab }: Props) {
           </div>
           <KeyRow
             items={[
-              { label: tr ? "Maç başı limit" : "Per-pick stake", value: `1–${int(MAX_STAKE)} coin` },
+              { label: tr ? "Maç başı limit" : "Per-pick stake", value: `${int(MIN_STAKE)}–${int(MAX_STAKE)} coin` },
               { label: tr ? "Marketler" : "Markets", value: tr ? "Kazanan · Handikap" : "Winner · Handicap" },
               { label: tr ? "Kapanış" : "Lock", value: tr ? "Maç başlama saati" : "Tip-off" },
             ]}

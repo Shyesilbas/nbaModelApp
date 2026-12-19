@@ -2,20 +2,21 @@ import { X } from "lucide-react";
 import { Button } from "../common";
 import { useLanguage } from "../../context/useLanguage";
 import { fmtLine, pickPayout } from "../../api/pickem";
-import type { GamePick } from "./useGamePick";
+import { MIN_STAKE, type GamePick } from "./useGamePick";
 import { TR_TZ } from "../../lib/dates";
 
 const ERRORS: Record<string, [string, string]> = {
   closed: ["Maç başladı, tahminler kapandı.", "The game has started; picks are closed."],
   unknown: ["Bu maç oyuna henüz eklenmedi.", "This game is not in the game yet."],
   "no-odds": ["Bu maç için henüz oran yok.", "No odds for this game yet."],
-  "max-stake": ["Maç başı en fazla 200 coin oynanabilir.", "Maximum stake is 200 coins per pick."],
+  "min-stake": ["Maç başı en az 5 coin oynanmalı.", "Minimum stake is 5 coins per pick."],
+  "max-stake": ["Maç başı en fazla 20.000 coin oynanabilir.", "Maximum stake is 20,000 coins per pick."],
   coins: ["Yeterli coin yok.", "Not enough coins."],
   exists: ["Bu maça zaten tahmin yaptın.", "You already picked this game."],
 };
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
-const QUICK_STAKES = [10, 25, 50, 100, 200];
+const QUICK_STAKES = [10, 50, 100, 500, 1000, 5000];
 
 function useFmt() {
   const { language } = useLanguage();
@@ -136,7 +137,7 @@ export function PickPanel({ gp, showSplit = true, inline = false }: { gp: GamePi
               id={`stake-${gp.market}-${gp.gameId}`}
               type="number"
               inputMode="numeric"
-              min={1}
+              min={MIN_STAKE}
               max={gp.maxStake}
               step={1}
               value={gp.stakeText}
@@ -202,9 +203,9 @@ export function PickPanel({ gp, showSplit = true, inline = false }: { gp: GamePi
                   </>
                 )
               ) : f.tr ? (
-                `1 ile ${f.int(gp.maxStake)} arası`
+                `${f.int(MIN_STAKE)} ile ${f.int(gp.maxStake)} arası`
               ) : (
-                `From 1 to ${f.int(gp.maxStake)}`
+                `From ${f.int(MIN_STAKE)} to ${f.int(gp.maxStake)}`
               )}
             </span>
             {gp.balance != null && (

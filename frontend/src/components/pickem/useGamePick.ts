@@ -5,7 +5,8 @@ import type { GameFeedRow } from "../../types/gameFeed";
 import type { LiveGame } from "../../api/liveGame";
 import { slotKey, type PicksState } from "./usePicks";
 
-export const MAX_STAKE = 200;
+export const MIN_STAKE = 5;
+export const MAX_STAKE = 20000;
 
 export interface GamePick {
   gameId: string;
@@ -74,7 +75,7 @@ export function useGamePick(game: GameFeedRow, live: LiveGame | null | undefined
   const balance = picks.balance;
   const maxStake = Math.min(MAX_STAKE, balance ?? MAX_STAKE);
   const stake = Math.floor(Number(stakeText));
-  const stakeValid = Number.isFinite(stake) && stake >= 1 && stake <= maxStake;
+  const stakeValid = Number.isFinite(stake) && stake >= MIN_STAKE && stake <= maxStake;
   const pending = picks.pendingId === slot;
 
   return {
