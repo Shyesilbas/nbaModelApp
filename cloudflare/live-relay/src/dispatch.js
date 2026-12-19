@@ -8,8 +8,10 @@
 //   second run starts only for a game the ledger does not hold yet: frozenGameIds() reads the diffs of
 //   the last ledger commits, so a game frozen on time costs no second run (each run is billed at least
 //   a minute). If GitHub cannot be read the run starts anyway.
-// - snapshot.yml once an hour (first run of the hour) from 15:00 UTC until the last tip-off of a game
-//   day, so the Pages demo still follows injury status changes during the day (pages_stale.py).
+// - snapshot.yml every 15 minutes (5 to 10 minutes past :00, :15, :30 and :45, once the official
+//   report republished on the quarter hour is up) from 15:00 UTC until the last tip-off of a game day,
+//   so the site follows injury status changes as they are filed. The repository is public, so Actions
+//   minutes are free; runs with an unchanged report refresh nothing (live_docs.py).
 // - morning-sync.yml 30 to 35 minutes after the night's last game got its final score (settle.js writes
 //   `winner` and `updated_at`), so results, the paper ledger grades and the site follow within the hour
 //   instead of waiting for the morning; ESPN's box scores are complete by then. The night counts as
@@ -23,6 +25,9 @@
 const REPO = "Shyesilbas/nbaModelApp";
 const DEFAULT_SUPABASE_URL = "https://ajxbgonnqdthlfuvaecq.supabase.co";
 const RUN_MINUTES = 5;
+// The official injury report is republished every 15 minutes and posted a few minutes later.
+const REPORT_EVERY_MINUTES = 15;
+const REPORT_POSTED_AFTER_MINUTES = 5;
 const FIRST_WINDOW = [25, 30];
 const SECOND_WINDOW = [10, 15];
 // Ledger commits are looked up this far back: the first window's run starts 30 minutes before the
@@ -70,10 +75,11 @@ export function plan(now, games, frozen = null) {
 
   const minute = now.getUTCMinutes();
   const hour = now.getUTCHours();
-  const firstOfHour = minute < RUN_MINUTES;
+  const sinceReport = minute % REPORT_EVERY_MINUTES;
+  const newReportUp = sinceReport >= REPORT_POSTED_AFTER_MINUTES && sinceReport < REPORT_POSTED_AFTER_MINUTES + RUN_MINUTES;
   // US game day in UTC: 15:00 to 04:59 next morning; only while a tip-off is still ahead.
   const gameHours = hour >= DAYTIME_FROM_UTC_HOUR || hour < DAYTIME_UNTIL_UTC_HOUR;
-  if (firstOfHour && gameHours && ahead.some((m) => m > 0 && m < 14 * 60)) out.add("snapshot.yml");
+  if (newReportUp && gameHours && ahead.some((m) => m > 0 && m < 14 * 60)) out.add("snapshot.yml");
 
   if (hour === MORNING_SYNC_UTC_HOUR && minute >= MORNING_SYNC_MINUTE && minute < MORNING_SYNC_MINUTE + RUN_MINUTES) {
     out.add("morning-sync.yml");

@@ -98,7 +98,7 @@ export function GamePredictionPanel({
       <div className="divide-y divide-border-light">
         {result.win_probability && !result.win_probability.error && winnerInfo && (
           <div className="p-4 sm:p-5 lg:p-6">
-            <MatchupTacticalHub result={result} homeInfo={homeInfo} awayInfo={awayInfo} winnerInfo={winnerInfo} />
+            <MatchupTacticalHub result={result} homeInfo={homeInfo} awayInfo={awayInfo} winnerInfo={winnerInfo} showDrivers={false} />
           </div>
         )}
         <div className="p-4 sm:p-5 lg:p-6">

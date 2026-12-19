@@ -435,6 +435,8 @@ interface ShareButtonProps {
   label?: string;
   compact?: boolean;
   iconOnly?: boolean;
+  /** "ghost" where it sits in a header row next to plain text (game page). */
+  variant?: "secondary" | "ghost";
   className?: string;
 }
 
@@ -444,6 +446,7 @@ export function ShareButton({
   label,
   compact = false,
   iconOnly = false,
+  variant = "secondary",
   className = "",
 }: ShareButtonProps) {
   const { language } = useLanguage();
@@ -478,7 +481,7 @@ export function ShareButton({
         </button>
       ) : (
         <Button
-          variant="secondary"
+          variant={variant}
           size="sm"
           onClick={() => void handleOpen()}
           disabled={pending}

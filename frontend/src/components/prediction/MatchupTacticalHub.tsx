@@ -9,6 +9,8 @@ interface MatchupTacticalHubProps {
   homeInfo: TeamInfo;
   awayInfo: TeamInfo;
   winnerInfo: TeamInfo;
+  /** Off where the full rationale sits right below (game page Model tab): its driver list would repeat. */
+  showDrivers?: boolean;
 }
 
 const isInactiveRestFlag = (f: FeatureImpact) =>
@@ -19,6 +21,7 @@ export function MatchupTacticalHub({
   homeInfo,
   awayInfo,
   winnerInfo,
+  showDrivers = true,
 }: MatchupTacticalHubProps) {
   const { language } = useLanguage();
   const tr = language === "tr";
@@ -111,7 +114,7 @@ export function MatchupTacticalHub({
     <div className="space-y-6">
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left Column: Game Script & Pace Insights */}
-        <div className="flex flex-col justify-between space-y-5 lg:col-span-7">
+        <div className={`flex flex-col justify-between space-y-5 ${showDrivers ? "lg:col-span-7" : "lg:col-span-12"}`}>
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
               <span className="text-xs font-semibold text-text-secondary">
@@ -129,7 +132,7 @@ export function MatchupTacticalHub({
             </p>
 
             <p className="text-xs leading-relaxed text-text-secondary">
-              {driverSummary}{" "}
+              {showDrivers && <>{driverSummary} </>}
               {marginVal != null && (
                 <>
                   {tr ? "Skor modelinde görece dezavantajlı taraf: " : "Trailing in score projection: "}
@@ -164,6 +167,7 @@ export function MatchupTacticalHub({
         </div>
 
         {/* Right Column: Top Actual Model Drivers */}
+        {showDrivers && (
         <div className="flex flex-col justify-between border-t border-border-light pt-4 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
           <span className="mb-2 block text-xs font-semibold text-text-secondary">
             {tr ? "Modelde Öne Çıkan Etkenler" : "Top Model Drivers"}
@@ -198,6 +202,7 @@ export function MatchupTacticalHub({
             </div>
           )}
         </div>
+        )}
       </div>
     </div>
   );

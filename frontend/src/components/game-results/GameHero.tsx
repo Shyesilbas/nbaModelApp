@@ -75,22 +75,23 @@ export function GameHero({
   const isLive = lv != null;
   const run = lv && lv.status.state === "in" ? currentRun(lv) : null;
   const runTeam = run && lv ? (run.teamId === lv.home.id ? lv.home : lv.away) : null;
-  const [pinned, sentinel] = usePinned();
+  const { pinned, sentinel, hero } = usePinned();
   return (
     <>
       <div ref={sentinel} aria-hidden="true" />
       {/* Stays under the site header while the page scrolls, so the tabs are always in reach. Once
           pinned it drops the date row, records, quarter scores and arena to keep the content in view. */}
-      <div className="sticky top-14 z-pinned rounded-t border-b border-border-light bg-background-primary">
+      <div ref={hero} className="sticky top-14 z-pinned rounded-t border-b border-border-light bg-background-primary">
       <div className={`${pinned ? "hidden" : "flex"} flex-wrap items-center justify-between gap-2 border-b border-border-light px-4 py-2 text-xs text-text-muted`}>
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {onBack && (
+            // Plain like the date and arena next to it: no frame in a header row.
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               onClick={onBack}
               leftIcon={<ArrowLeft size={14} />}
-              className="h-7 px-2 text-xs"
+              className="-ml-2 h-7 px-2 text-xs"
             >
               {language === "tr" ? "Geri" : "Back"}
             </Button>
@@ -116,6 +117,7 @@ export function GameHero({
         <div className="flex items-center gap-2">
           {(isCompleted || isLive) && (
             <ShareButton
+              variant="ghost"
               className="h-7 px-2.5 text-xs"
               getPayload={() => {
                 const awayAbbr = game.AWAY_TEAM_ABBREVIATION ?? "";
@@ -151,7 +153,7 @@ export function GameHero({
           )}
           {canRefresh && !isLive && (
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
               disabled={refreshState === "running" || refreshDone}
               onClick={onRefresh}
@@ -341,18 +343,50 @@ export function GameHero({
 /** Site header height (h-14) plus its 1px border: the hero pins right below it. */
 const HEADER_PX = 57;
 
-/** Whether the hero is pinned: true once the marker placed just above it has scrolled under the site header. */
-function usePinned(): [boolean, (el: HTMLDivElement | null) => void] {
-  const [el, setEl] = useState<HTMLDivElement | null>(null);
+/** Share of the expanded hero assumed to fold away on the first pin, before the compact height is known.
+ * Overestimating only pins a little later; underestimating would bring back the flicker. */
+const FIRST_SHRINK_GUESS = 0.7;
+
+/**
+ * Whether the hero is pinned (compact). Pinning shrinks the hero, which moves the content below it; the
+ * browser's scroll anchoring then scrolls back by the same amount. A single threshold would unpin right
+ * away and the page would jump back and forth, so this uses hysteresis: pin once the page has scrolled
+ * past the marker above the hero by more than the shrink, unpin only when the marker is back in view.
+ */
+function usePinned() {
+  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
+  const [hero, setHero] = useState<HTMLDivElement | null>(null);
   const [pinned, setPinned] = useState(false);
   useEffect(() => {
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const obs = new IntersectionObserver(
-      ([entry]) => setPinned(!entry.isIntersecting && entry.boundingClientRect.top < HEADER_PX),
-      { rootMargin: `-${HEADER_PX}px 0px 0px 0px` },
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [el]);
-  return [pinned, setEl];
+    if (!sentinel || !hero) return;
+    let current = false;
+    let expanded = 0;
+    let compact = 0;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const height = hero.getBoundingClientRect().height;
+      if (current) compact = height;
+      else expanded = height;
+      const shrink = compact ? expanded - compact : expanded * FIRST_SHRINK_GUESS;
+      const scrolledPast = HEADER_PX - sentinel.getBoundingClientRect().top;
+      const next = current ? scrolledPast > 0 : scrolledPast > shrink;
+      if (next !== current) {
+        current = next;
+        setPinned(next);
+      }
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [sentinel, hero]);
+  return { pinned, sentinel: setSentinel, hero: setHero };
 }

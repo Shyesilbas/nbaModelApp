@@ -3,8 +3,8 @@ name: paper trading snapshot
 # Freezes each game's prediction shortly before tip-off with the newest official injury report.
 # Dispatched by the Cloudflare Worker "nba-live" (cloudflare/live-relay/src/dispatch.js), which knows each
 # game's tip-off from Supabase: 25 to 30 minutes before a tip-off (freezes the game), again 10 to 15
-# minutes before, only for games not frozen yet, and once an hour on game days from 15:00 UTC so the
-# site follows injury status changes. The site's live documents (ledger, today's injuries, predictions)
+# minutes before, only for games not frozen yet, and every 15 minutes on game days from 15:00 UTC (5 to
+# 10 minutes after each official report republish) so the site follows injury status changes. The site's live documents (ledger, today's injuries, predictions)
 # are refreshed in the Worker (scripts/ops/live_docs.py), not by a Pages build: only the parts the new
 # ledger or a changed injury report affect, then the pick'em odds in Supabase. GitHub's own cron drops most runs and
 # an outside cron every 10 minutes spent Actions minutes on runs with nothing to do, so neither is used.
