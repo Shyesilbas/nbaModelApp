@@ -78,6 +78,7 @@ Total score formula: `total = pace * (home_off_rtg + away_off_rtg) / 100.0`, min
 | 2026-12-16 | Measured WIN/SCORE coupling: rejected deriving margin from WIN; kept both models independent | `reports/backtests/2026-12-16_win_score_coupling/` |
 | `v17` (2026-12-16) | Retired `score_model_ridge_margin.pkl` (`10.85 -> 10.81` margin MAE, `-0.0361`) and restricted `score_model_ridge_total.pkl` to `is_playoff` only (`14.87 -> 14.84` total MAE, `-0.0295`, 5/5 seasons significant vs last-10); locked `ScoreModelTrainer` to manifest seasons by default | `reports/backtests/2026-12-16_score_audit/`, `reports/evaluation/training_run_20261216_194733.md` |
 | `v18` (2026-12-17) | Switched SCORE roster features in training and walk-forward to `rotation_availability: carry_forward` (`config/features/score.yaml`), eliminating box-score look-ahead and cutting live-like Margin MAE `10.944 -> 10.901` (`-0.042`, CI `[-0.069, -0.016]`, 5/5 seasons); Total MAE `14.84` still beats last-10 in 5/5 seasons (`-0.115`) | `reports/backtests/2026-12-16_score_audit/`, `reports/evaluation/training_run_20261217_114009.md` |
+| 2026-12-19 | Compared walk-forward predictions with pre-game market lines (6,275 games): market errs less on margin (`10.57` vs `10.90`, CI `[+0.25, +0.41]`) and total (`14.22` vs `14.84`); the model's side wins 50.7% against the spread (break-even 52.4%) and adds nothing to the line; no change | `reports/backtests/2026-12-19_market_line_comparison/` |
 
 ## 5. Train-Serve Parity
 

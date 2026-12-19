@@ -1,0 +1,317 @@
+{
+  "coverage": {
+    "model_games": 6276,
+    "matched": 6276,
+    "with_spread": 6275,
+    "with_total": 6274,
+    "with_moneyline": 6270,
+    "providers": {
+      "consensus": 2644,
+      "DraftKings": 2325,
+      "ESPN BET": 1638,
+      "teamrankings": 1
+    }
+  },
+  "pooled": {
+    "games": 6275,
+    "margin_mae_model": 10.899913967509187,
+    "margin_mae_market": 10.569561752988047,
+    "margin_diff": {
+      "mean": 0.33035221452114033,
+      "ci_low": 0.24866,
+      "ci_high": 0.41379
+    },
+    "total_mae_model": 14.835464337811528,
+    "total_mae_market": 14.223700988205291,
+    "total_diff": {
+      "mean": 0.6117633496062365,
+      "ci_low": 0.47527,
+      "ci_high": 0.74385
+    },
+    "mean_abs_gap_margin": 2.694554718637726,
+    "corr_margin": 0.8813815782374952,
+    "brier_model": 0.21290167239517885,
+    "brier_market": 0.20403994419276675,
+    "brier_diff": {
+      "mean": 0.008861728202412131,
+      "ci_low": 0.00654,
+      "ci_high": 0.01125
+    },
+    "accuracy_model": 0.6578947368421053,
+    "accuracy_market": 0.6824561403508772,
+    "mean_vig": 0.042720438021625076
+  },
+  "by_season": {
+    "2021-22": {
+      "games": 1256,
+      "margin_mae_model": 11.091856795075145,
+      "margin_mae_market": 10.662420382165605,
+      "margin_diff": {
+        "mean": 0.42943641290954077,
+        "ci_low": 0.22621,
+        "ci_high": 0.64201
+      },
+      "total_mae_model": 14.57871149627885,
+      "total_mae_market": 13.944267515923567,
+      "total_diff": {
+        "mean": 0.634443980355281,
+        "ci_low": 0.40063,
+        "ci_high": 0.87241
+      },
+      "mean_abs_gap_margin": 2.742660088724986,
+      "corr_margin": 0.8620107884864713,
+      "brier_model": 0.21823209528462714,
+      "brier_market": 0.2083080969499171,
+      "brier_diff": {
+        "mean": 0.009923998334710074,
+        "ci_low": 0.00407,
+        "ci_high": 0.01615
+      },
+      "accuracy_model": 0.6584394904458599,
+      "accuracy_market": 0.678343949044586,
+      "mean_vig": 0.04245783147115311
+    },
+    "2022-23": {
+      "games": 1248,
+      "margin_mae_model": 10.22873551735047,
+      "margin_mae_market": 9.826121794871796,
+      "margin_diff": {
+        "mean": 0.40261372247867616,
+        "ci_low": 0.23005,
+        "ci_high": 0.58272
+      },
+      "total_mae_model": 14.781802463207045,
+      "total_mae_market": 14.225961538461538,
+      "total_diff": {
+        "mean": 0.5558409247455042,
+        "ci_low": 0.32506,
+        "ci_high": 0.78957
+      },
+      "mean_abs_gap_margin": 2.9305208637608358,
+      "corr_margin": 0.810178271408686,
+      "brier_model": 0.22993416989046706,
+      "brier_market": 0.21738077108124584,
+      "brier_diff": {
+        "mean": 0.012553398809221237,
+        "ci_low": 0.00685,
+        "ci_high": 0.0183
+      },
+      "accuracy_model": 0.6193910256410257,
+      "accuracy_market": 0.6610576923076923,
+      "mean_vig": 0.041767724497727435
+    },
+    "2023-24": {
+      "games": 1259,
+      "margin_mae_model": 10.984813200847096,
+      "margin_mae_market": 10.731532962668785,
+      "margin_diff": {
+        "mean": 0.25328023817831086,
+        "ci_low": 0.06757,
+        "ci_high": 0.43772
+      },
+      "total_mae_model": 14.66631838638147,
+      "total_mae_market": 14.328832406671962,
+      "total_diff": {
+        "mean": 0.3374859797095083,
+        "ci_low": -0.08489,
+        "ci_high": 0.70386
+      },
+      "mean_abs_gap_margin": 2.4347748605906583,
+      "corr_margin": 0.9101535449768028,
+      "brier_model": 0.2073266946023083,
+      "brier_market": 0.19902114650978164,
+      "brier_diff": {
+        "mean": 0.008305548092526625,
+        "ci_low": 0.0038,
+        "ci_high": 0.01277
+      },
+      "accuracy_model": 0.6624305003971406,
+      "accuracy_market": 0.6894360603653693,
+      "mean_vig": 0.04266871102638953
+    },
+    "2024-25": {
+      "games": 1255,
+      "margin_mae_model": 10.892977264312712,
+      "margin_mae_market": 10.605179282868527,
+      "margin_diff": {
+        "mean": 0.287797981444187,
+        "ci_low": 0.10148,
+        "ci_high": 0.47333
+      },
+      "total_mae_model": 14.866976459056023,
+      "total_mae_market": 14.147808764940239,
+      "total_diff": {
+        "mean": 0.7191676941157836,
+        "ci_low": 0.39693,
+        "ci_high": 1.04753
+      },
+      "mean_abs_gap_margin": 2.6179690726470217,
+      "corr_margin": 0.8992678504981156,
+      "brier_model": 0.20601312058998533,
+      "brier_market": 0.19995559919171974,
+      "brier_diff": {
+        "mean": 0.006057521398265576,
+        "ci_low": 0.00111,
+        "ci_high": 0.01102
+      },
+      "accuracy_model": 0.6661354581673307,
+      "accuracy_market": 0.6956175298804781,
+      "mean_vig": 0.04399424832596506
+    },
+    "2025-26": {
+      "games": 1257,
+      "margin_mae_model": 11.296388066247761,
+      "margin_mae_market": 11.017104216388226,
+      "margin_diff": {
+        "mean": 0.2792838498595359,
+        "ci_low": 0.09969,
+        "ci_high": 0.45584
+      },
+      "total_mae_model": 15.283600189053605,
+      "total_mae_market": 14.471337579617835,
+      "total_diff": {
+        "mean": 0.8122626094357689,
+        "ci_low": 0.5442,
+        "ci_high": 1.07799
+      },
+      "mean_abs_gap_margin": 2.748867950981682,
+      "corr_margin": 0.9044994009129717,
+      "brier_model": 0.2030873445465169,
+      "brier_market": 0.19560094055010652,
+      "brier_diff": {
+        "mean": 0.007486403996410376,
+        "ci_low": 0.00295,
+        "ci_high": 0.012
+      },
+      "accuracy_model": 0.6829073482428115,
+      "accuracy_market": 0.6876996805111821,
+      "mean_vig": 0.04270870691960586
+    }
+  },
+  "ats_spread": [
+    {
+      "gap_over": 0,
+      "games": 6219,
+      "pushes": 56,
+      "model_side_wins": 3154,
+      "win_rate": 0.5071554912365333,
+      "ci_low": 0.49472919607035176,
+      "ci_high": 0.5195729516815693
+    },
+    {
+      "gap_over": 1,
+      "games": 4746,
+      "pushes": 43,
+      "model_side_wins": 2399,
+      "win_rate": 0.5054782975136958,
+      "ci_low": 0.4912551479963442,
+      "ci_high": 0.5196925855028109
+    },
+    {
+      "gap_over": 2,
+      "games": 3350,
+      "pushes": 35,
+      "model_side_wins": 1693,
+      "win_rate": 0.5053731343283582,
+      "ci_low": 0.48844583454419516,
+      "ci_high": 0.5222881249844837
+    },
+    {
+      "gap_over": 3,
+      "games": 2209,
+      "pushes": 19,
+      "model_side_wins": 1118,
+      "win_rate": 0.5061113626075147,
+      "ci_low": 0.48526934977257336,
+      "ci_high": 0.5269321562005609
+    },
+    {
+      "gap_over": 4,
+      "games": 1367,
+      "pushes": 13,
+      "model_side_wins": 690,
+      "win_rate": 0.5047549378200439,
+      "ci_low": 0.47827411687630117,
+      "ci_high": 0.5312091086108739
+    },
+    {
+      "gap_over": 5,
+      "games": 835,
+      "pushes": 7,
+      "model_side_wins": 414,
+      "win_rate": 0.49580838323353293,
+      "ci_low": 0.4619922113699957,
+      "ci_high": 0.5296629473631906
+    }
+  ],
+  "ats_total": [
+    {
+      "gap_over": 0,
+      "games": 6226,
+      "pushes": 48,
+      "model_side_wins": 3129,
+      "win_rate": 0.5025698682942499,
+      "ci_low": 0.49015227969078046,
+      "ci_high": 0.5149842875054063
+    },
+    {
+      "gap_over": 1,
+      "games": 5250,
+      "pushes": 37,
+      "model_side_wins": 2641,
+      "win_rate": 0.5030476190476191,
+      "ci_low": 0.48952530237955677,
+      "ci_high": 0.5165654788880019
+    },
+    {
+      "gap_over": 2,
+      "games": 4353,
+      "pushes": 28,
+      "model_side_wins": 2180,
+      "win_rate": 0.5008040431886056,
+      "ci_low": 0.4859563027545202,
+      "ci_high": 0.5156503657091671
+    },
+    {
+      "gap_over": 3,
+      "games": 3484,
+      "pushes": 25,
+      "model_side_wins": 1717,
+      "win_rate": 0.4928243398392652,
+      "ci_low": 0.47624007974690385,
+      "ci_high": 0.5094244068513408
+    },
+    {
+      "gap_over": 4,
+      "games": 2754,
+      "pushes": 20,
+      "model_side_wins": 1349,
+      "win_rate": 0.48983297022512706,
+      "ci_low": 0.47118970617290584,
+      "ci_high": 0.5085045590814872
+    },
+    {
+      "gap_over": 5,
+      "games": 2085,
+      "pushes": 13,
+      "model_side_wins": 1009,
+      "win_rate": 0.4839328537170264,
+      "ci_low": 0.46253105976687137,
+      "ci_high": 0.5053937460202215
+    }
+  ],
+  "blend_margin": {
+    "blend_minus_market": {
+      "mean": 0.0005042352089592937,
+      "ci_low": -0.00802,
+      "ci_high": 0.00917
+    },
+    "model_weight_by_fold": [
+      0.11396554682289323,
+      0.09143047433911175,
+      0.10183684960331231,
+      0.06410924759241485,
+      0.08677536056387473
+    ]
+  }
+}

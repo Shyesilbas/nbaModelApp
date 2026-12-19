@@ -87,6 +87,7 @@ Almost all of the model's signal comes from Elo, clean net rating, home court, a
 | 2026-11-16 | Added carry-forward shadow candidate to the ledger with a pre-registered decision rule | `reports/backtests/2026-11-16_win_live_roster_shadow/` |
 | 2026-12-16 | Audit: 9-feature set (dropping `ABS_DIFF` + `ROT_CONTINUITY_DIFF`) tied 11 features (simplification candidate for a future release); benchmark aligned to train on both team rows | `reports/backtests/2026-12-16_win_feature_audit/` |
 | 2026-12-18 | Simplification deferred to the end of the 2026-27 regular season, with the shadow WIN decision, so the live WIN record is not split mid-season | `docs/project_status.md` (Next Steps) |
+| 2026-12-19 | Compared walk-forward win probabilities with margin-free market moneylines (6,270 games): Brier `0.2129` vs market `0.2040` (CI `[+0.0065, +0.0112]`, 5/5 seasons), accuracy 65.8% vs 68.2%; no change | `reports/backtests/2026-12-19_market_line_comparison/` |
 | `v17` (2026-12-16) | Clean manifest refit (architecture unchanged) | `reports/evaluation/training_run_20261216_194733.md` |
 
 Things we tried and rejected (don't re-test without new data):
