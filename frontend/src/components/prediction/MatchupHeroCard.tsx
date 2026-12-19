@@ -54,26 +54,26 @@ export function MatchupHeroCard({
     pts: string,
     range: number[] | null | undefined,
     favorite: boolean,
-    label: string
+    label: string,
+    align: "left" | "right"
   ) => (
-    <div className={`flex flex-col items-center gap-2 text-center ${favorite ? "" : "opacity-75"}`}>
-      <TeamLogo abbr={info.abbr} name={info.name} size={56} />
-      <div>
-        <h2 className="text-base font-semibold text-text-primary sm:text-lg">{info.name}</h2>
-        <p className="text-xs text-text-muted">{label}</p>
+    <div className={`flex min-w-0 items-center gap-3 ${align === "right" ? "sm:flex-row-reverse sm:text-right" : ""}`}>
+      <TeamLogo abbr={info.abbr} name={info.name} size={36} className="shrink-0" />
+      <div className="min-w-0">
+        <h2 className="truncate text-sm font-semibold text-text-primary">{info.name}</h2>
+        <p className="text-xs tabular-nums text-text-muted">
+          {label} · <span className="text-text-secondary">{pts}</span>
+          <span className="hidden sm:inline">{range && range.length >= 2 ? ` (${range[0]}–${range[1]})` : ""}</span>
+        </p>
       </div>
-      <p className={`text-4xl font-semibold tabular-nums sm:text-5xl ${favorite ? "text-text-primary" : "text-text-muted"}`}>
+      <p className={`shrink-0 text-2xl font-semibold tabular-nums ${favorite ? "text-text-primary" : "text-text-muted"} ${align === "right" ? "ml-auto sm:ml-0 sm:mr-auto" : "ml-auto"}`}>
         {tr ? `%${pct}` : `${pct}%`}
-      </p>
-      <p className="text-xs tabular-nums text-text-secondary">
-        {t.predictions.expectedScore}: <span className="font-semibold text-text-primary">{pts}</span>
-        {range && range.length >= 2 ? ` (${range[0]}–${range[1]})` : ""}
       </p>
     </div>
   );
 
   return (
-    <div className="space-y-5 rounded border border-border-light bg-background-primary shadow-sm p-5 lg:p-6">
+    <div className="space-y-4 rounded border border-border-light bg-background-primary p-4 shadow-sm sm:p-5">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs tabular-nums text-text-muted">
           {formatDate(date)}
@@ -87,7 +87,7 @@ export function MatchupHeroCard({
               disabled={isLoading}
               aria-label={tr ? "Yenile" : "Refresh"}
               title={tr ? "Yenile" : "Refresh"}
-              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-border text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:opacity-50"
+              className="flex h-8 w-8 cursor-pointer items-center justify-center rounded text-text-secondary transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:opacity-50"
             >
               <RefreshCw size={16} className={isLoading ? "animate-spin" : ""} aria-hidden="true" />
             </button>
@@ -105,19 +105,19 @@ export function MatchupHeroCard({
             }
             aria-label={t.predictions.downloadPdf}
             title={t.predictions.downloadPdf}
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded border border-border text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded text-text-secondary transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
           >
             <Download size={16} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 items-start gap-4 sm:gap-8">
-        {side(awayInfo, awayPct, awayScore, awayRange, !isHomeWinner, t.common.away)}
-        {side(homeInfo, homePct, homeScore, homeRange, isHomeWinner, t.common.home)}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-8">
+        {side(awayInfo, awayPct, awayScore, awayRange, !isHomeWinner, t.common.away, "left")}
+        {side(homeInfo, homePct, homeScore, homeRange, isHomeWinner, t.common.home, "right")}
       </div>
 
-      <div className="mx-auto w-full max-w-md space-y-2">
+      <div className="space-y-2">
         <div className="flex h-2 w-full overflow-hidden rounded-full bg-background-tertiary">
           <div style={{ width: `${awayProb * 100}%`, backgroundColor: awayInfo.color }} className="h-full" />
           <div style={{ width: `${homeProb * 100}%`, backgroundColor: homeInfo.color }} className="h-full" />

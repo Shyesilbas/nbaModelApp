@@ -78,7 +78,7 @@ export default function PublishSnapshotButton() {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
-        variant="secondary"
+        variant="ghost"
         size="sm"
         isLoading={running}
         leftIcon={<CloudUpload size={16} strokeWidth={1.5} />}

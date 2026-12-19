@@ -63,6 +63,7 @@ const en = {
     tradeDiscovery: "Trade Discovery",
     predictions: "Model Predictions",
     paperTrading: "Paper Trading",
+    modelChangelog: "Changelog",
     injuries: "Injuries",
     stats: "Statistics",
     gameSection: "Game",

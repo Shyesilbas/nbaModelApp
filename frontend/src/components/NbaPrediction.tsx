@@ -1,17 +1,12 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   AlertTriangle,
-  Activity,
   ArrowLeft,
-  ChevronDown,
-  ChevronUp,
-  Calendar,
-  History,
   Search,
 } from "lucide-react";
 
 import TeamLogo from "./TeamLogo";
-import { Button, DatePicker, EmptyState, InlineError, Input, Skeleton, PageHeader, ShareButton, Tabs } from "./common";
+import { Button, DatePicker, EmptyState, InlineError, Input, Skeleton, PageHeader, Tabs } from "./common";
 import {
   normalizeGameFullPrediction,
   predictGameFull,
@@ -19,7 +14,6 @@ import {
 } from "../api/predictions";
 import type { GameFeedRow } from "../types/gameFeed";
 import { loadArchivedGameIndex } from "../lib/archiveData";
-import { loadPrivateApiFresh } from "../lib/dataCache";
 import { NBA_TEAMS, getTeamShortName } from "../lib/nbaTeams";
 import { CURRENT_SEASON, MIN_PREDICTION_DATE } from "../lib/constants";
 import { useLanguage } from "../context/useLanguage";
@@ -32,11 +26,7 @@ import {
   ModelExplanationSection,
   PlayerSpotlight,
   InjuryReportPanel,
-  InjuryChangesList,
   InjuryReportStamp,
-  ModelChangelogModal,
-  type InjuryReportSummary,
-  type InjuryChange,
 } from "./prediction";
 
 interface NbaPredictionProps {
@@ -67,14 +57,7 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
   const dataError = dataLoadFailed ? t.predictions.scheduleLoadError : null;
 
   const [teamQuery, setTeamQuery] = useState("");
-  const [injuryState, setInjuryState] = useState<{
-    key: string;
-    report: InjuryReportSummary | null;
-    changes: InjuryChange[];
-  } | null>(null);
-  const [selectorOpen, setSelectorOpen] = useState(true);
   const [activeResultTab, setActiveResultTab] = useState<"overview" | "explanation" | "players">("overview");
-  const [changelogOpen, setChangelogOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -140,33 +123,6 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
       });
   }, [selectedDate, seasonGames]);
 
-  const injuryKey =
-    home && away && home !== away && date && date >= usDate(0) && date <= usDate(1)
-      ? `${home}|${away}|${date}`
-      : null;
-
-  useEffect(() => {
-    if (!injuryKey) return;
-    let active = true;
-    loadPrivateApiFresh<{ report: InjuryReportSummary | null; changes: InjuryChange[] }>(
-      `/frontend-data-api/injury-changes?home=${encodeURIComponent(home)}&away=${encodeURIComponent(away)}&date=${encodeURIComponent(date)}`
-    )
-      .then((r) => {
-        if (!active) return;
-        setInjuryState({ key: injuryKey, report: r.report, changes: r.changes ?? [] });
-      })
-      .catch(() => {
-        if (!active) return;
-        setInjuryState({ key: injuryKey, report: null, changes: [] });
-      });
-    return () => {
-      active = false;
-    };
-  }, [injuryKey, home, away, date]);
-
-  const injuryChanges = injuryKey && injuryState?.key === injuryKey ? injuryState.changes : [];
-  const latestReport = injuryKey && injuryState?.key === injuryKey ? injuryState.report : null;
-
   const todayStr = usDate(0);
 
   const submitGame = useCallback(
@@ -192,7 +148,6 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
         const normalized = normalizeGameFullPrediction(data, h, a, d);
         setResult(normalized);
         setActiveResultTab("overview");
-        setSelectorOpen(false);
       } catch (e: unknown) {
         const msg = e instanceof Error && e.message ? e.message : "";
         setError(msg || (tr ? "Bilinmeyen bir hata oluştu." : "An unknown error occurred."));
@@ -221,7 +176,6 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
     setResult(null);
     setActiveResultTab("overview");
     setError(null);
-    setSelectorOpen(false);
     void submitGame(game.HOME_TEAM_ABBREVIATION, game.AWAY_TEAM_ABBREVIATION, game.GAME_DATE);
   };
 
@@ -271,55 +225,27 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
     setDate("");
     setResult(null);
     setError(null);
-    setSelectorOpen(true);
   };
+
+  const hasSelectedGame = Boolean(home && away && date);
 
   return (
     <div className="space-y-4">
       <PageHeader
         title={t.menu.predictions}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          hasSelectedGame ? (
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
-              onClick={() => setChangelogOpen(true)}
-              leftIcon={<History size={15} strokeWidth={1.5} aria-hidden="true" />}
+              onClick={handleBackToGames}
+              leftIcon={<ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />}
             >
-              {tr ? "Değişiklik notları" : "Changelog"}
+              {tr ? "Maçlara dön" : "Back to games"}
             </Button>
-            {home && away && date && (
-              <>
-                {result && result.win_probability && !result.win_probability.error && (
-                  <ShareButton
-                    getPayload={() => ({
-                      kind: "model-prediction",
-                      dateLabel: formatDate(date),
-                      awayTeam: away,
-                      homeTeam: home,
-                      awayName: awayInfo.name,
-                      homeName: homeInfo.name,
-                      homeWinProb: result.win_probability?.home_win_probability ?? 0.5,
-                      awayWinProb: result.win_probability?.away_win_probability ?? 0.5,
-                      predHomeScore: result.score_prediction?.predicted_home_score ?? 110,
-                      predAwayScore: result.score_prediction?.predicted_away_score ?? 108,
-                    })}
-                  />
-                )}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={handleBackToGames}
-                  leftIcon={<ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />}
-                >
-                  {tr ? "Maçlara dön" : "Back to games"}
-                </Button>
-              </>
-            )}
-          </div>
+          ) : undefined
         }
       />
-      <ModelChangelogModal isOpen={changelogOpen} onClose={() => setChangelogOpen(false)} />
 
       {loadingData ? (
         <div className="space-y-5" aria-busy="true" aria-label={t.predictions.loadingEngine}>
@@ -336,45 +262,9 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
           )}
 
           {/* SECTION 1: SELECTION PANEL */}
-          <div className="overflow-hidden rounded border border-border-light bg-background-primary shadow-sm">
-            <button
-              id="selector-toggle"
-              type="button"
-              aria-expanded={selectorOpen}
-              onClick={() => setSelectorOpen((v) => !v)}
-              className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-background-tertiary sm:px-5"
-            >
-              <div className="flex min-w-0 items-center gap-2.5">
-                {home && away && date ? (
-                  <>
-                    <TeamLogo abbr={away} name={awayInfo.name} size={20} className="shrink-0" />
-                    <span className="truncate text-sm font-semibold text-text-primary">
-                      {awayInfo.name} @ {homeInfo.name}
-                    </span>
-                    <TeamLogo abbr={home} name={homeInfo.name} size={20} className="shrink-0" />
-                    <span className="hidden text-xs tabular-nums text-text-tertiary sm:inline">· {formatDate(date)}</span>
-                  </>
-                ) : (
-                  <>
-                    <Calendar size={16} className="shrink-0 text-text-secondary" aria-hidden="true" />
-                    <span className="text-sm text-text-secondary">
-                      {tr ? "Maç seç" : "Select a game"}
-                    </span>
-                  </>
-                )}
-              </div>
-              <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-text-secondary">
-                {!selectorOpen && home && away && (tr ? "Değiştir" : "Change")}
-                {selectorOpen ? (
-                  <ChevronUp size={16} aria-hidden="true" />
-                ) : (
-                  <ChevronDown size={16} aria-hidden="true" />
-                )}
-              </span>
-            </button>
-
-            {selectorOpen && (
-              <div className="space-y-4 border-t border-border-light px-5 pb-5 pt-4">
+          {!hasSelectedGame && (
+            <div className="overflow-hidden rounded border border-border-light bg-background-primary shadow-sm">
+              <div className="space-y-4 px-5 py-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <DatePicker
                     dates={uniqueDates}
@@ -458,53 +348,9 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
                     })}
                   </div>
                 )}
-
-                {home && away && date && (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Button
-                      type="button"
-                      variant="primary"
-                      size="md"
-                      onClick={submit}
-                      isLoading={loading}
-                      id="run-prediction-main-btn"
-                    >
-                      {loading
-                        ? tr
-                          ? "Hesaplanıyor..."
-                          : "Calculating..."
-                        : result
-                          ? tr
-                            ? "Tahmini Yenile"
-                            : "Rerun Prediction"
-                          : t.predictions.generatePrediction}
-                    </Button>
-                  </div>
-                )}
-
-                {home && away && date && home !== away && date >= usDate(0) && date <= usDate(1) && (
-                  <div className="space-y-2">
-                    <InjuryReportStamp published={latestReport?.published_et} mode="latest" />
-                    {latestReport && (
-                      <InjuryReportPanel
-                        report={latestReport}
-                        homeInfo={getTeamInfo(home)}
-                        awayInfo={getTeamInfo(away)}
-                      />
-                    )}
-                    {latestReport && injuryChanges.length === 0 && (
-                      <p className="text-xs text-text-secondary">
-                        {tr
-                          ? "Bugünkü raporlarda bu iki takımın oyuncularında durum değişikliği yok."
-                          : "No status changes for these teams in today's reports."}
-                      </p>
-                    )}
-                    {injuryChanges.length > 0 && <InjuryChangesList changes={injuryChanges} />}
-                  </div>
-                )}
               </div>
-            )}
-          </div>
+            </div>
+          )}
 
           {error && (
             <InlineError
@@ -519,18 +365,6 @@ export default function NbaPrediction({ initialGame, onClearInitialGame }: NbaPr
               <Skeleton className="h-64 w-full rounded" />
               <Skeleton className="h-96 w-full rounded" />
             </div>
-          )}
-
-          {!loading && !error && (!home || !away || !date) && (
-            <EmptyState
-              icon={<Activity size={24} strokeWidth={1.5} />}
-              title={tr ? "Karşılaşma seç" : "Select a matchup"}
-              description={
-                tr
-                  ? "Model simülasyonunu çalıştırmak için yukarıdaki fikstürden bir maç seç."
-                  : "Pick a game from the schedule above to run the model."
-              }
-            />
           )}
 
           {/* RESULT SECTIONS */}

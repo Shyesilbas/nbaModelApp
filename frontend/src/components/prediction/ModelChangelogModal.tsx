@@ -167,30 +167,14 @@ const ENTRIES: Entry[] = [
   },
 ];
 
-export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProps) {
-  const { language, t } = useLanguage();
+export function ModelChangelogContent() {
+  const { language } = useLanguage();
   const tr = language === "tr";
   const say = (text: Text) => (tr ? text[0] : text[1]);
   const when = (at: string) => (at.includes("T") ? `${longDayLabel(at.slice(0, 10), tr)} · ${tipTime(at, tr)}` : longDayLabel(at, tr));
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      maxWidth="xl"
-      title={tr ? "Model Değişiklik Notları" : "Model Changelog"}
-      description={
-        tr
-          ? "Her güncellemede neyin değiştiği ve neyin aynı kaldığı. Metrikler 5 sezonluk walk-forward testinden (2021-22..2025-26), düşük olan daha iyi."
-          : "What changed and what stayed the same in each update. Metrics come from the 5-season walk-forward test (2021-22..2025-26); lower is better."
-      }
-      footer={
-        <Button variant="secondary" size="sm" onClick={onClose}>
-          {t.common.close}
-        </Button>
-      }
-    >
-      <div className="space-y-8">
+    <div className="space-y-8">
         <section aria-labelledby="changelog-live" className="space-y-2">
           <h3 id="changelog-live" className="text-sm font-semibold text-text-primary">
             {tr ? "Şu an canlıda" : "Live now"}
@@ -298,6 +282,31 @@ export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProp
           </article>
         ))}
       </div>
+  );
+}
+
+export function ModelChangelogModal({ isOpen, onClose }: ModelChangelogModalProps) {
+  const { language, t } = useLanguage();
+  const tr = language === "tr";
+
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidth="xl"
+      title={tr ? "Model Değişiklik Notları" : "Model Changelog"}
+      description={
+        tr
+          ? "Her güncellemede neyin değiştiği ve neyin aynı kaldığı. Metrikler 5 sezonluk walk-forward testinden (2021-22..2025-26), düşük olan daha iyi."
+          : "What changed and what stayed the same in each update. Metrics come from the 5-season walk-forward test (2021-22..2025-26); lower is better."
+      }
+      footer={
+        <Button variant="secondary" size="sm" onClick={onClose}>
+          {t.common.close}
+        </Button>
+      }
+    >
+      <ModelChangelogContent />
     </Modal>
   );
 }

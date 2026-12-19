@@ -25,6 +25,7 @@ const TradeBoard = lazy(() => import("./components/TradeBoard"));
 const NbaPrediction = lazy(() => import("./components/NbaPrediction"));
 const PlayerPage = lazy(() => import("./components/PlayerPage"));
 const PaperTrading = lazy(() => import("./components/PaperTrading"));
+const ModelChangelogTab = lazy(() => import("./components/ModelChangelogTab"));
 const StatsTab = lazy(() => import("./components/StatsTab"));
 const InjuriesTab = lazy(() => import("./components/InjuriesTab"));
 const PickemTab = lazy(() => import("./components/PickemTab"));
@@ -75,7 +76,7 @@ const NAV_GROUPS: readonly {
     icon: <BarChart2 size={16} strokeWidth={1.5} />,
     mobileIcon: <BarChart2 size={20} strokeWidth={1.5} />,
     defaultTab: "nba-prediction",
-    tabs: ["nba-prediction", "paper-trading"],
+    tabs: ["nba-prediction", "paper-trading", "model-changelog"],
   },
   {
     id: "play",
@@ -96,6 +97,7 @@ const TAB_LABEL_KEYS: Record<string, string> = {
   "multi-team": "tradeDiscovery",
   "nba-prediction": "predictions",
   "paper-trading": "paperTrading",
+  "model-changelog": "modelChangelog",
   pickem: "pickem",
   draft: "draft",
   "stat-pick": "statPick",
@@ -455,6 +457,7 @@ export default function App() {
                         />
                       )}
                       {activeTab === "paper-trading" && <PaperTrading />}
+                      {activeTab === "model-changelog" && <ModelChangelogTab />}
                       {activeTab === "injuries" && <InjuriesTab />}
                       {activeTab === "pickem" && (
                         <PickemTab

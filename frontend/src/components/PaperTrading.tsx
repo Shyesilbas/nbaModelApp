@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronRight, ClipboardCheck, HelpCircle, History, Lock } from "lucide-react";
+import { ChevronRight, ClipboardCheck, HelpCircle, Lock } from "lucide-react";
 import { Button, Card, DatePicker, EmptyState, InlineError, Skeleton, PageHeader, SegmentedControl, Tabs } from "./common";
 import TeamLogo from "./TeamLogo";
 import { TEAM_NAME_BY_ABBR, getTeamShortName } from "../lib/nbaTeams";
@@ -7,7 +7,6 @@ import { CalibrationChart, RollingAccuracyChart } from "./paper/PaperCharts";
 import { BaselineComparison, VersionTable, type Evaluation } from "./paper/PaperBaselines";
 import BacktestCalibration from "./paper/BacktestCalibration";
 import MarginBands from "./paper/MarginBands";
-import { ModelChangelogModal } from "./prediction/ModelChangelogModal";
 import PublishSnapshotButton from "./PublishSnapshotButton";
 import { STATIC_DATA } from "../lib/staticData";
 import { loadPrivateApiFresh } from "../lib/dataCache";
@@ -174,7 +173,6 @@ export default function PaperTrading() {
   const [sectionTab, setSectionTab] = useState<SectionTab>("games");
   const [gameFilter, setGameFilter] = useState<GameStatusFilter>("all");
   const [showGuide, setShowGuide] = useState(false);
-  const [changelogOpen, setChangelogOpen] = useState(false);
   const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
@@ -361,15 +359,7 @@ export default function PaperTrading() {
         <PageHeader title={p.title} />
         <div className="flex flex-wrap items-center gap-2">
           <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<History size={15} strokeWidth={1.5} aria-hidden="true" />}
-            onClick={() => setChangelogOpen(true)}
-          >
-            {tr ? "Değişiklik notları" : "Changelog"}
-          </Button>
-          <Button
-            variant="secondary"
+            variant="ghost"
             size="sm"
             aria-expanded={showGuide}
             leftIcon={<HelpCircle size={15} strokeWidth={1.5} />}
@@ -380,7 +370,6 @@ export default function PaperTrading() {
           {!STATIC_DATA && <PublishSnapshotButton />}
         </div>
       </div>
-      <ModelChangelogModal isOpen={changelogOpen} onClose={() => setChangelogOpen(false)} />
 
       {/* On-demand Methodology Panel */}
       {showGuide && (

@@ -100,8 +100,13 @@ export const FixtureMatchCard: React.FC<FixtureMatchCardProps> = ({
           >
             {fullName} <FavoriteMark abbr={abbr} />
           </button>
-          <p className="flex items-center gap-2 text-xs tabular-nums text-text-secondary">
+          <p className="flex items-center gap-1.5 text-xs tabular-nums text-text-secondary">
             {record && <span className="font-medium">{record}</span>}
+            {record && form.length > 0 && (
+              <span aria-hidden="true" className="text-text-tertiary">
+                ·
+              </span>
+            )}
             <FormDots form={form} />
           </p>
         </div>

@@ -63,6 +63,7 @@ const tr = {
     tradeDiscovery: "Takas Analizi",
     predictions: "Model Tahminleri",
     paperTrading: "Model Takibi",
+    modelChangelog: "Değişiklik Notları",
     injuries: "Sakatlıklar",
     stats: "İstatistikler",
     gameSection: "Oyun",

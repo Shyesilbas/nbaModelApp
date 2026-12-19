@@ -75,14 +75,11 @@ export function GameHero({
   const isLive = lv != null;
   const run = lv && lv.status.state === "in" ? currentRun(lv) : null;
   const runTeam = run && lv ? (run.teamId === lv.home.id ? lv.home : lv.away) : null;
-  const { pinned, sentinel, hero } = usePinned();
+  const { passed, heroRef } = useHeroPassed();
   return (
     <>
-      <div ref={sentinel} aria-hidden="true" />
-      {/* Stays under the site header while the page scrolls, so the tabs are always in reach. Once
-          pinned it drops the date row, records, quarter scores and arena to keep the content in view. */}
-      <div ref={hero} className="sticky top-14 z-pinned rounded-t border-b border-border-light bg-background-primary">
-      <div className={`${pinned ? "hidden" : "flex"} flex-wrap items-center justify-between gap-2 border-b border-border-light px-4 py-2 text-xs text-text-muted`}>
+      <div ref={heroRef} className="rounded-t bg-background-primary">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-light px-4 py-2 text-xs text-text-muted">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
           {onBack && (
             // Plain like the date and arena next to it: no frame in a header row.
@@ -171,7 +168,7 @@ export function GameHero({
         </div>
       </div>
 
-      <div className={`px-4 sm:px-6 ${pinned ? "py-2" : "py-3.5 sm:py-4"}`}>
+      <div className="px-4 py-3.5 sm:px-6 sm:py-4">
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 sm:gap-6">
           {(["away", "home"] as const).map((side) => {
             const abbr = side === "away" ? game.AWAY_TEAM_ABBREVIATION : game.HOME_TEAM_ABBREVIATION;
@@ -187,12 +184,12 @@ export function GameHero({
                 >
                   {teamFull(abbr, name)}
                 </span>
-                {record && !pinned && <span className="block text-xs tabular-nums text-text-muted">{record}</span>}
+                {record && <span className="block text-xs tabular-nums text-text-muted">{record}</span>}
               </span>
             );
             const content = (
               <>
-                <TeamLogo abbr={abbr} name={name} size={pinned ? 28 : 40} className="shrink-0" />
+                <TeamLogo abbr={abbr} name={name} size={40} className="shrink-0" />
                 {info}
               </>
             );
@@ -269,7 +266,7 @@ export function GameHero({
             )}
           </div>
         </div>
-        {!pinned && awayQS && homeQS && awayQS.length > 0 && homeQS.length > 0 && (
+        {awayQS && homeQS && awayQS.length > 0 && homeQS.length > 0 && (
           <div className="mt-3 flex justify-center border-t border-border-light pt-2.5">
             <table className="w-full max-w-sm text-xs tabular-nums">
               <thead>
@@ -319,74 +316,71 @@ export function GameHero({
             </table>
           </div>
         )}
-        {arenaName && !pinned && (
+        {arenaName && (
           <p className="mt-2 flex items-center justify-center gap-1 text-xs text-text-muted md:hidden">
             <MapPin size={12} strokeWidth={1.5} />
             {[arenaName, arenaCity].filter(Boolean).join(" · ")}
           </p>
         )}
       </div>
+      </div>
 
-      <Tabs
-        ariaLabel={language === "tr" ? "Maç detay bölümleri" : "Game detail sections"}
-        activeKey={activeTab}
-        onChange={(id) => onTabChange(id as DetailTab)}
-        bordered={false}
-        className="border-t border-border-light px-4 sm:px-5"
-        items={tabs}
-      />
+      {/* Fixed-height sticky tab bar: never changes height on scroll, so scroll anchoring cannot bounce. */}
+      <div className="sticky top-14 z-pinned flex items-center justify-between gap-4 border-y border-border-light bg-background-primary px-4 sm:px-5">
+        <Tabs
+          ariaLabel={language === "tr" ? "Maç detay bölümleri" : "Game detail sections"}
+          activeKey={activeTab}
+          onChange={(id) => onTabChange(id as DetailTab)}
+          bordered={false}
+          items={tabs}
+        />
+        <div
+          aria-hidden={!passed}
+          className={`hidden shrink-0 items-center gap-2 text-xs tabular-nums transition-opacity duration-150 lg:flex ${
+            passed ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
+        >
+          <TeamLogo abbr={game.AWAY_TEAM_ABBREVIATION} name={game.AWAY_TEAM_NAME} size={18} className="shrink-0" />
+          <span className={awayWon ? "font-semibold text-text-primary" : "font-medium text-text-secondary"}>
+            {game.AWAY_TEAM_ABBREVIATION}
+          </span>
+          {lv ? (
+            <span className="font-semibold text-text-primary">
+              <LiveScore value={lv.away.score} /> – <LiveScore value={lv.home.score} />
+            </span>
+          ) : isCompleted ? (
+            <span className="font-semibold text-text-primary">
+              {awayScore ?? "—"} – {homeScore ?? "—"}
+            </span>
+          ) : (
+            <span className="text-text-tertiary">@</span>
+          )}
+          <span className={homeWon ? "font-semibold text-text-primary" : "font-medium text-text-secondary"}>
+            {game.HOME_TEAM_ABBREVIATION}
+          </span>
+          <TeamLogo abbr={game.HOME_TEAM_ABBREVIATION} name={game.HOME_TEAM_NAME} size={18} className="shrink-0" />
+          {lv && <LiveStatusLabel status={lv.status} compact />}
+        </div>
       </div>
     </>
   );
 }
 
-/** Site header height (h-14) plus its 1px border: the hero pins right below it. */
+/** Site header height (h-14) plus its 1px border: the tab bar pins right below it. */
 const HEADER_PX = 57;
 
-/** Share of the expanded hero assumed to fold away on the first pin, before the compact height is known.
- * Overestimating only pins a little later; underestimating would bring back the flicker. */
-const FIRST_SHRINK_GUESS = 0.7;
-
-/**
- * Whether the hero is pinned (compact). Pinning shrinks the hero, which moves the content below it; the
- * browser's scroll anchoring then scrolls back by the same amount. A single threshold would unpin right
- * away and the page would jump back and forth, so this uses hysteresis: pin once the page has scrolled
- * past the marker above the hero by more than the shrink, unpin only when the marker is back in view.
- */
-function usePinned() {
-  const [sentinel, setSentinel] = useState<HTMLDivElement | null>(null);
-  const [hero, setHero] = useState<HTMLDivElement | null>(null);
-  const [pinned, setPinned] = useState(false);
+/** True once the full hero above the sticky tab bar has scrolled above the site header. */
+function useHeroPassed() {
+  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [passed, setPassed] = useState(false);
   useEffect(() => {
-    if (!sentinel || !hero) return;
-    let current = false;
-    let expanded = 0;
-    let compact = 0;
-    let frame = 0;
-    const update = () => {
-      frame = 0;
-      const height = hero.getBoundingClientRect().height;
-      if (current) compact = height;
-      else expanded = height;
-      const shrink = compact ? expanded - compact : expanded * FIRST_SHRINK_GUESS;
-      const scrolledPast = HEADER_PX - sentinel.getBoundingClientRect().top;
-      const next = current ? scrolledPast > 0 : scrolledPast > shrink;
-      if (next !== current) {
-        current = next;
-        setPinned(next);
-      }
-    };
-    const schedule = () => {
-      if (!frame) frame = requestAnimationFrame(update);
-    };
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    schedule();
-    return () => {
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      if (frame) cancelAnimationFrame(frame);
-    };
-  }, [sentinel, hero]);
-  return { pinned, sentinel: setSentinel, hero: setHero };
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(
+      ([entry]) => setPassed(!entry.isIntersecting && entry.boundingClientRect.bottom <= HEADER_PX),
+      { rootMargin: `-${HEADER_PX}px 0px 0px 0px`, threshold: 0 },
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [el]);
+  return { passed, heroRef: setEl };
 }
