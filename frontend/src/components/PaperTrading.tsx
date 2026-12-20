@@ -22,6 +22,8 @@ type PaperGame = {
   model_version: string;
   home_win_probability: number;
   predicted_winner: string;
+  /** Finished games only: the side the plain Elo rating favoured before tip-off. */
+  elo_winner?: string | null;
   predicted_home_score: number;
   predicted_away_score: number;
   valid: boolean;
@@ -56,6 +58,7 @@ type Summary = {
   brier: number | null;
   log_loss: number | null;
   home_baseline_accuracy: number | null;
+  elo_accuracy?: number | null;
   mae_margin: number | null;
   mae_total: number | null;
   bands: Band[];
@@ -65,6 +68,12 @@ type Report = { season: string; summary: Summary; evaluation?: Evaluation; games
 
 type SectionTab = "games" | "versions" | "calibration" | "highlights";
 type GameStatusFilter = "all" | "correct" | "wrong" | "pending";
+
+/** Shown only where the plain Elo call differs from the model's: the games where the model adds anything. */
+function EloNote({ game }: { game: PaperGame }) {
+  if (!game.elo_winner || game.elo_winner === game.predicted_winner) return null;
+  return <span className="text-xs text-text-muted">Elo: {game.elo_winner}</span>;
+}
 
 const teamName = (abbr: string) => TEAM_NAME_BY_ABBR[abbr as keyof typeof TEAM_NAME_BY_ABBR] || abbr;
 const shortTeam = (abbr: string) => getTeamShortName(abbr, teamName(abbr));
@@ -303,6 +312,9 @@ export default function PaperTrading() {
   const recent = gradedGames.filter((g) => recentDays.has(g.game_date));
   const recentOk = recent.filter((g) => g.correct).length;
   const recentAcc = recent.length ? recentOk / recent.length : null;
+  const recentElo = recent.filter((g) => g.elo_winner);
+  const recentEloAcc = recentElo.length ? recentElo.filter((g) => g.elo_winner === g.actual_winner).length / recentElo.length : null;
+  const eloLine = (v: number | null | undefined) => (v == null ? "" : ` · Elo ${pct(v)}`);
 
   const resultBadges = (g: PaperGame) => {
     if (!g.valid) {
@@ -403,8 +415,8 @@ export default function PaperTrading() {
           hint={
             s.games_graded
               ? tr
-                ? `${Math.round((s.accuracy ?? 0) * s.games_graded)} / ${s.games_graded} doğru`
-                : `${Math.round((s.accuracy ?? 0) * s.games_graded)} / ${s.games_graded} correct`
+                ? `${Math.round((s.accuracy ?? 0) * s.games_graded)} / ${s.games_graded} doğru${eloLine(s.elo_accuracy)}`
+                : `${Math.round((s.accuracy ?? 0) * s.games_graded)} / ${s.games_graded} correct${eloLine(s.elo_accuracy)}`
               : p.accuracyNone
           }
         />
@@ -412,7 +424,7 @@ export default function PaperTrading() {
           label={tr ? "Son 10 gün" : "Last 10 days"}
           value={pct(recentAcc)}
           tone={recentAcc == null ? "default" : recentAcc >= 0.5 ? "positive" : "negative"}
-          hint={tr ? `${recentOk} / ${recent.length} doğru` : `${recentOk} / ${recent.length} correct`}
+          hint={tr ? `${recentOk} / ${recent.length} doğru${eloLine(recentEloAcc)}` : `${recentOk} / ${recent.length} correct${eloLine(recentEloAcc)}`}
         />
         <KpiCard
           label={tr ? "Ev sahibi seçmeye göre" : "Vs picking home"}
@@ -509,6 +521,7 @@ export default function PaperTrading() {
                         <span className="text-xs text-text-muted">
                           {g.predicted_away_score.toFixed(0)}–{g.predicted_home_score.toFixed(0)}
                         </span>
+                        <EloNote game={g} />
                       </div>
                       <div className="flex items-center gap-2 tabular-nums">
                         <span className="w-14 shrink-0 text-xs text-text-muted">{tr ? "Handikap" : "Handicap"}</span>
@@ -598,6 +611,7 @@ export default function PaperTrading() {
                               <span className="rounded-sm bg-accent-blue-50 px-1.5 py-0.5 text-xs font-semibold text-accent-blue-800">
                                 {pct(conf, 0)}
                               </span>
+                              <EloNote game={g} />
                             </div>
                             <p className="mt-1 text-xs text-text-muted">
                               {g.away_team} {g.predicted_away_score.toFixed(0)} – {g.home_team} {g.predicted_home_score.toFixed(0)}

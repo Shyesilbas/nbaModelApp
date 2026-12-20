@@ -3,6 +3,7 @@ from ..schemas import (
     WinProbRequest, WinProbResponse
 )
 from src.features.build_matchup_features import build_features
+from src.core.artifact_paths import production_release
 from src.core.data_paths import PLAYER_METADATA_CSV
 from src.inference.win_blend import blend_win_probability
 from src.inference.win_predictor import confidence_bucket
@@ -75,7 +76,9 @@ def predict(request: WinProbRequest, features: Optional[Dict[str, Any]] = None) 
     p_home = blend_win_probability(p_home, feats)
     p_away = 1.0 - p_home
 
-    model_version = loader.get_version()
+    # The prediction (and its paper-ledger row) carries the release, not the WIN file's own version:
+    # a release that only retrains SCORE (v18) would otherwise keep logging under the old WIN tag.
+    model_version = production_release() or loader.get_version()
 
     return WinProbResponse(
         home_team=request.home_team.upper(),

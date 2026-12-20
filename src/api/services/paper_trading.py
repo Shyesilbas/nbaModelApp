@@ -181,6 +181,12 @@ def grade(
     return graded
 
 
+def _elo_accuracy(done: List[Dict[str, Any]]) -> Optional[float]:
+    """Share of finished games the higher-Elo side won (games with no Elo call are left out)."""
+    rows = [g for g in done if g.get("elo_winner")]
+    return round(sum(g["elo_winner"] == g["actual_winner"] for g in rows) / len(rows), 4) if rows else None
+
+
 def summarize(graded: List[Dict[str, Any]]) -> Dict[str, Any]:
     done = [g for g in graded if g["status"] == "final" and g["valid"]]
     summary: Dict[str, Any] = {
@@ -192,7 +198,7 @@ def summarize(graded: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
     if not done:
         return {**summary, "accuracy": None, "brier": None, "log_loss": None, "home_baseline_accuracy": None,
-                "mae_margin": None, "mae_total": None, "bands": []}
+                "elo_accuracy": None, "mae_margin": None, "mae_total": None, "bands": []}
 
     n = len(done)
     brier = log_loss = 0.0
@@ -222,6 +228,7 @@ def summarize(graded: List[Dict[str, Any]]) -> Dict[str, Any]:
         "brier": round(brier / n, 4),
         "log_loss": round(log_loss / n, 4),
         "home_baseline_accuracy": round(home_wins / n, 4),
+        "elo_accuracy": _elo_accuracy(done),
         "mae_margin": round(sum(abs(g["predicted_margin"] - g["actual_margin"]) for g in done) / n, 2),
         "mae_total": round(sum(abs(g["predicted_total"] - g["actual_total"]) for g in done) / n, 2),
         "bands": bands,
@@ -270,10 +277,15 @@ def paper_trading_report(season: str) -> Dict[str, Any]:
 
 def _build_paper_trading_report(season: str) -> Dict[str, Any]:
     # Imported here because src.evaluation.paper_ledger imports this module.
-    from src.evaluation.paper_ledger import build_report
+    from src.evaluation.paper_ledger import _team_games, build_report, elo_baseline
 
     season = normalize_season(season)
     graded = grade(read_ledger(season), load_results(season))
+    # The plain "higher Elo wins" call for every finished game, beside the model's own (pregame ratings only).
+    elo = elo_baseline(season, _team_games(season))
+    for g in graded:
+        p = elo.get(g["game_id"]) if g["status"] == "final" else None
+        g["elo_winner"] = None if p is None else (g["home_team"] if p >= 0.5 else g["away_team"])
     graded.sort(key=lambda g: (g["game_date"], g["start_utc"], g["game_id"]), reverse=True)
     evaluation = _evaluation_view(build_report(season, graded))
     # Keep evaluation["current_live"] strictly scoped to the active release's live calls,
