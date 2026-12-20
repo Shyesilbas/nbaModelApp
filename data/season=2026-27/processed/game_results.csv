@@ -477,3 +477,7 @@ GAME_ID,GAME_DATE,HOME_TEAM_ABBREVIATION,HOME_TEAM_NAME,HOME_SCORE,AWAY_TEAM_ABB
 0022600393,2026-12-18,MIN,Timberwolves,116,LAL,Lakers,131,LAL,MIN,Regular Season,False,Final,9.0,,,0,0,False,False,Target Center,"Minneapolis, MN"
 0022600394,2026-12-18,NOP,Pelicans,112,SAC,Kings,123,SAC,NOP,Regular Season,False,Final,9.0,,,0,0,False,False,Smoothie King Center,"New Orleans, LA"
 0022600395,2026-12-18,SAS,Spurs,107,CHI,Bulls,111,CHI,SAS,Regular Season,False,Final,9.0,,,0,0,False,False,Frost Bank Center,"San Antonio, TX"
+0022600396,2026-12-19,CHA,Hornets,108,POR,Trail Blazers,119,POR,CHA,Regular Season,False,Final,9.0,,,0,0,False,False,Spectrum Center,"Charlotte, NC"
+0022600397,2026-12-19,ATL,Hawks,99,ORL,Magic,91,ATL,ORL,Regular Season,False,Final,9.0,,,0,0,False,False,State Farm Arena,"Atlanta, GA"
+0022600398,2026-12-19,DAL,Mavericks,128,CHI,Bulls,107,DAL,CHI,Regular Season,False,Final,9.0,,,0,0,False,False,American Airlines Center,"Dallas, TX"
+0022600399,2026-12-19,DEN,Nuggets,106,LAL,Lakers,114,LAL,DEN,Regular Season,False,Final,9.0,,,0,0,False,False,Ball Arena,"Denver, CO"

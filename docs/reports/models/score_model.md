@@ -34,7 +34,7 @@ Beats the last-10 baseline in 5/5 seasons on total and 5/5 on margin. Measured o
 ## Locked Season 2026-27 (Live Paper Trading)
 
 <!-- BEGIN GENERATED: ledger-score (scripts/refresh_reports.py; do not edit) -->
-Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-19). No graded live games for `v18` yet.
+Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-20). No graded live games for `v18` yet.
 <!-- END GENERATED: ledger-score -->
 
 ---
