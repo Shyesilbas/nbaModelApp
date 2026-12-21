@@ -1,4 +1,5 @@
 Transaction_Type,TRANSACTION_DATE,TRANSACTION_DESCRIPTION,TEAM_ID,TEAM_SLUG,PLAYER_ID,PLAYER_SLUG,Additional_Sort,GroupSort
+Signing,2026-12-20,Indiana Pacers signed guard Blake Wesley to a Rest-of-Season Contract.,1610612754.0,pacers,1631104.0,blake-wesley,0.0,Signing 1160016
 Signing,2026-12-19,Toronto Raptors signed guard Tyreke Key to a Two-Way Contract.,1610612761.0,raptors,1642615.0,tyreke-key,0.0,Signing 1160007
 Waive,2026-12-19,Toronto Raptors waived guard Kevin McCullar Jr..,1610612761.0,raptors,1641755.0,kevin-mccullar-jr,0.0,Waive 1160008
 Trade,2026-12-16,Denver Nuggets received forward Rui Hachimura from LA Clippers.,1610612743.0,nuggets,1629060.0,rui-hachimura,1610612746.0,Trade 2026021
