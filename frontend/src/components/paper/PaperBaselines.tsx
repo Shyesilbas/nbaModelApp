@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { Card } from "../common";
 import { useLanguage } from "../../context/useLanguage";
-import type { MarginTracking } from "./MarginBands";
 
 export interface BootstrapCi {
   mean_diff: number;
@@ -25,7 +24,6 @@ export interface GroupSummary {
   brier_vs_elo?: BootstrapCi | null;
   total_vs_last10?: BootstrapCi | null;
   margin_vs_last10?: BootstrapCi | null;
-  margin_tracking?: MarginTracking | null;
 }
 
 export interface Evaluation {

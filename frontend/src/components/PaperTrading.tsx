@@ -6,7 +6,8 @@ import { TEAM_NAME_BY_ABBR, getTeamShortName } from "../lib/nbaTeams";
 import { CalibrationChart, RollingAccuracyChart } from "./paper/PaperCharts";
 import { BaselineComparison, VersionTable, type Evaluation } from "./paper/PaperBaselines";
 import BacktestCalibration from "./paper/BacktestCalibration";
-import MarginBands from "./paper/MarginBands";
+import MarginOutcomes from "./paper/MarginOutcomes";
+import { handicapOf } from "./paper/handicap";
 import PublishSnapshotButton from "./PublishSnapshotButton";
 import { STATIC_DATA } from "../lib/staticData";
 import { loadPrivateApiFresh } from "../lib/dataCache";
@@ -80,18 +81,6 @@ const shortTeam = (abbr: string) => getTeamShortName(abbr, teamName(abbr));
 const pct = (v: number | null, digits = 1) => (v == null ? "-" : `${(v * 100).toFixed(digits)}%`);
 const signed = (v: number) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1));
 
-/**
- * The model's own handicap: the side behind in the score projection gets the predicted margin's whole
- * part + 0.5 (113-111 gives the underdog +2.5). It holds when the favourite wins by less or loses.
- * Same rule as margin_tracking in src/evaluation/paper_ledger.py.
- */
-function handicapOf(g: PaperGame): { dog: string; line: number; held: boolean | null } | null {
-  if (g.predicted_margin == null) return null;
-  const homeFav = g.predicted_margin >= 0;
-  const line = Math.floor(Math.abs(g.predicted_margin)) + 0.5;
-  const favMargin = g.actual_margin == null ? null : homeFav ? g.actual_margin : -g.actual_margin;
-  return { dog: homeFav ? g.away_team : g.home_team, line, held: favMargin == null ? null : favMargin < line };
-}
 const injuryTitle = (g: PaperGame) =>
   g.injury_report?.players.map((p) => `${p.team} ${p.player_name}: ${p.status} (${p.reason})`).join("\n") ?? "";
 
@@ -711,7 +700,7 @@ export default function PaperTrading() {
           </div>
 
           <BacktestCalibration live={{ season: report.season, games: s.games_graded, accuracy: s.accuracy, bands: s.bands }} />
-          {report.evaluation?.current_live.margin_tracking && <MarginBands tracking={report.evaluation.current_live.margin_tracking} />}
+          <MarginOutcomes games={games} />
         </div>
       )}
     </div>
