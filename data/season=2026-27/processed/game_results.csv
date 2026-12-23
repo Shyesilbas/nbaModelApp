@@ -501,3 +501,6 @@ GAME_ID,GAME_DATE,HOME_TEAM_ABBREVIATION,HOME_TEAM_NAME,HOME_SCORE,AWAY_TEAM_ABB
 0022600417,2026-12-21,SAS,Spurs,118,MIL,Bucks,103,SAS,MIL,Regular Season,False,Final,9.0,,,0,0,False,False,Frost Bank Center,"San Antonio, TX"
 0022600418,2026-12-21,LAL,Lakers,109,IND,Pacers,108,LAL,IND,Regular Season,False,Final,9.0,,,0,0,False,False,Crypto.com Arena,"Los Angeles, CA"
 0022600419,2026-12-21,LAC,Clippers,88,DEN,Nuggets,126,DEN,LAC,Regular Season,False,Final,9.0,,,0,0,False,False,Intuit Dome,"Inglewood, CA"
+0022600420,2026-12-22,WAS,Wizards,109,TOR,Raptors,102,WAS,TOR,Regular Season,False,Final,9.0,,,0,0,False,False,Capital One Arena,"Washington, DC"
+0022600421,2026-12-22,OKC,Thunder,117,DET,Pistons,127,DET,OKC,Regular Season,False,Final,9.0,,,0,0,False,False,Paycom Center,"Oklahoma City, OK"
+0022600422,2026-12-22,GSW,Warriors,118,DAL,Mavericks,128,DAL,GSW,Regular Season,False,Final,9.0,,,0,0,False,False,Chase Center,"San Francisco, CA"

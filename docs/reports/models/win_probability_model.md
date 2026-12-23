@@ -34,10 +34,10 @@ Beats pure Elo + home court in 5/5 seasons.
 ## Locked Season 2026-27 (Live Paper Trading)
 
 <!-- BEGIN GENERATED: ledger-win (scripts/refresh_reports.py; do not edit) -->
-Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-22, last game 2026-12-21). Pre-tip frozen `v15`-`v18` (same WIN model) live calls, 388 games: Brier `0.2190` (pure Elo `0.2188`), ROC-AUC `0.7091` (Elo `0.7077`), accuracy 66.0%.
-- Brier, model minus Elo: +0.0001, 95% CI [-0.0076, +0.0081] (not significant (CI includes zero)).
-- Confidence bands (avg confidence / actual): 50-60% (118 games) 54.6% / 57.6%, 60-70% (117 games) 64.4% / 65.0%, 70-80% (107 games) 75.0% / 70.1%, 80-100% (46 games) 84.5% / 80.4%.
-- Shadow candidate `win_live_roster_v1`: 235 games, candidate minus prod Brier -0.0009, 95% CI [-0.0044, +0.0026] (not significant (CI includes zero); decision rule: end of regular season and >= 600 shared games).
+Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-23, last game 2026-12-22). Pre-tip frozen `v15`-`v18` (same WIN model) live calls, 391 games: Brier `0.2191` (pure Elo `0.2196`), ROC-AUC `0.7091` (Elo `0.7057`), accuracy 66.0%.
+- Brier, model minus Elo: -0.0005, 95% CI [-0.0086, +0.0078] (not significant (CI includes zero)).
+- Confidence bands (avg confidence / actual): 50-60% (121 games) 54.6% / 57.9%, 60-70% (117 games) 64.4% / 65.0%, 70-80% (107 games) 75.0% / 70.1%, 80-100% (46 games) 84.5% / 80.4%.
+- Shadow candidate `win_live_roster_v1`: 238 games, candidate minus prod Brier -0.0006, 95% CI [-0.0040, +0.0030] (not significant (CI includes zero); decision rule: end of regular season and >= 600 shared games).
 <!-- END GENERATED: ledger-win -->
 
 ---
