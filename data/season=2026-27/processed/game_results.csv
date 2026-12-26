@@ -519,3 +519,8 @@ GAME_ID,GAME_DATE,HOME_TEAM_ABBREVIATION,HOME_TEAM_NAME,HOME_SCORE,AWAY_TEAM_ABB
 0022600435,2026-12-23,LAL,Lakers,110,DEN,Nuggets,132,DEN,LAL,Regular Season,False,Final,10.0,,,0,0,False,False,Crypto.com Arena,"Los Angeles, CA"
 0022600436,2026-12-23,SAC,Kings,111,DAL,Mavericks,117,DAL,SAC,Regular Season,False,Final,10.0,,,0,0,False,False,Golden 1 Center,"Sacramento, CA"
 0022600437,2026-12-23,LAC,Clippers,114,GSW,Warriors,109,LAC,GSW,Regular Season,False,Final,10.0,,,0,0,False,False,Intuit Dome,"Inglewood, CA"
+0022600010,2026-12-25,NYK,Knicks,91,SAS,Spurs,93,SAS,NYK,Regular Season,False,Final,10.0,,,0,0,False,False,Madison Square Garden,"New York, NY"
+0022600011,2026-12-25,BOS,Celtics,131,MIA,Heat,85,BOS,MIA,Regular Season,False,Final,10.0,,,0,0,False,False,TD Garden,"Boston, MA"
+0022600012,2026-12-25,LAL,Lakers,104,PHI,76ers,126,PHI,LAL,Regular Season,False,Final,10.0,,,0,0,False,False,Crypto.com Arena,"Los Angeles, CA"
+0022600013,2026-12-25,MIN,Timberwolves,107,OKC,Thunder,114,OKC,MIN,Regular Season,False,Final,10.0,,,0,0,False,False,Target Center,"Minneapolis, MN"
+0022600014,2026-12-25,GSW,Warriors,108,DEN,Nuggets,116,DEN,GSW,Regular Season,False,Final,10.0,,,0,0,False,False,Chase Center,"San Francisco, CA"
