@@ -82,10 +82,17 @@ def _parse_allowed_origins() -> list[str]:
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
+def _local_origin_regex() -> str | None:
+    if os.environ.get("ALLOWED_ORIGINS", "").strip():
+        return None
+    return r"^https?://(localhost|127\.0\.0\.1):51\d\d$"
+
+
 # Allow local frontend connections during development
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_parse_allowed_origins(),
+    allow_origin_regex=_local_origin_regex(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

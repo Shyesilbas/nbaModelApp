@@ -9,6 +9,7 @@ cd "$REPO_ROOT"
 
 ML_PID=""
 FE_PID=""
+FE_PORT=""
 CLEANED_UP=0
 
 # Kill a process and all of its descendants (npm -> vite -> esbuild, uvicorn reloader -> worker).
@@ -40,8 +41,7 @@ on_exit() {
   printf '\nShutting down services...\n'
   stop_service "frontend" "$FE_PID"
   stop_service "ML service" "$ML_PID"
-  # last resort: anything still holding the dev ports
-  lsof -ti :5173 -sTCP:LISTEN 2>/dev/null | xargs kill -9 2>/dev/null || true
+  # last resort: anything still holding the ML port
   lsof -ti :8001 -sTCP:LISTEN 2>/dev/null | xargs kill -9 2>/dev/null || true
 }
 trap on_exit EXIT
@@ -102,10 +102,42 @@ if command -v npm >/dev/null 2>&1 && [ -f "frontend/package.json" ]; then
     echo "Building frontend (npm run build)..."
     npm run build --silent
   fi
-  echo "Serving frontend build (vite preview) — press Ctrl+C to stop everything"
+  is_port_free() {
+    local port="$1"
+    node -e '
+      const net = require("node:net");
+      const port = Number(process.argv[1]);
+      const canConnect = (host) => new Promise((r) => {
+        const c = net.createConnection({ host, port });
+        c.setTimeout(150);
+        c.once("connect", () => { c.destroy(); r(true); });
+        c.once("error", () => { c.destroy(); r(false); });
+        c.once("timeout", () => { c.destroy(); r(false); });
+      });
+      const canBind = (host) => new Promise((r) => {
+        const s = net.createServer();
+        s.unref();
+        s.once("error", () => r(false));
+        s.listen({ host, port, exclusive: true }, () => s.close(() => r(true)));
+      });
+      (async () => {
+        const [c4, c6] = await Promise.all([canConnect("127.0.0.1"), canConnect("::1")]);
+        if (c4 || c6) process.exit(1);
+        const [b4, b6] = await Promise.all([canBind("127.0.0.1"), canBind("::1")]);
+        process.exit(b4 && b6 ? 0 : 1);
+      })();
+    ' "$port" >/dev/null 2>&1
+  }
+
+  FE_PORT=5173
+  while ! is_port_free "$FE_PORT"; do
+    echo "Port $FE_PORT is in use, trying $((FE_PORT + 1))..."
+    FE_PORT=$((FE_PORT + 1))
+  done
+  echo "Serving frontend build (vite preview) on http://localhost:$FE_PORT — press Ctrl+C to stop everything"
   # run in background + wait so INT/TERM/HUP traps fire immediately (bash defers traps
   # while a foreground child runs) and cleanup can kill the whole vite process tree
-  npm run preview -- --port 5173 --strictPort &
+  npm run preview -- --port "$FE_PORT" --strictPort &
   FE_PID=$!
   wait "$FE_PID" || true
 else

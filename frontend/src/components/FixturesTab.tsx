@@ -3,6 +3,7 @@ import { normGid, playerTeamFilter } from "./game-results/utils";
 import {
   LayoutGrid,
   List,
+  ListOrdered,
   RefreshCw,
   Search,
   X,
@@ -22,7 +23,7 @@ import {
 import type { PlayerBoxScore, TeamBoxScore } from "./game-results/types";
 import { goBackOr, parseUrlRoute, updateUrlRoute } from "../lib/router";
 import type { ActiveView, DayGroup, DisplayMode } from "./fixtures/types";
-import { Button, DatePicker, InlineError, Select, Skeleton, Tabs } from "./common";
+import { Button, DatePicker, InlineError, Select, Skeleton } from "./common";
 import { FixturesScheduleView } from "./fixtures/FixturesScheduleView";
 import { SeasonLeadersCard } from "./fixtures/SeasonLeadersCard";
 import { DraftShortcut } from "./fixtures/DraftShortcut";
@@ -74,10 +75,8 @@ export default function FixturesTab({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Active View: fixtures (Fikstur) | table (Puan Durumu)
-  const [activeView, setActiveView] = useState<ActiveView>(() => {
-    return (sessionStorage.getItem("nba-fixtures-active-view") as ActiveView) || "fixtures";
-  });
+  // Default to fixtures; standings is toggled from the toolbar next to the date picker.
+  const [activeView, setActiveView] = useState<ActiveView>("fixtures");
 
   // Display Mode: list (Kompakt Liste) | cards (Detayli Kartlar)
   const [displayMode, setDisplayMode] = useState<DisplayMode>(() => {
@@ -145,10 +144,9 @@ export default function FixturesTab({
   }, [deferredSearch]);
 
   useEffect(() => {
-    sessionStorage.setItem("nba-fixtures-active-view", activeView);
     sessionStorage.setItem("nba-results-date", pickedDate);
     sessionStorage.setItem("nba-results-season", selectedSeason);
-  }, [activeView, pickedDate, selectedSeason]);
+  }, [pickedDate, selectedSeason]);
 
   // Load available seasons
   useEffect(() => {
@@ -500,10 +498,11 @@ export default function FixturesTab({
   }
 
   const seasonSelect = (
-    <div className="w-28 shrink-0">
+    <div className="w-24 shrink-0">
       <Select
         aria-label={t.common.season}
         value={selectedSeason}
+        className="h-9 py-1.5 pl-2.5 pr-7 text-xs font-medium tabular-nums sm:text-xs"
         onChange={(e) => {
           setLoading(true);
           setError(null);
@@ -523,35 +522,48 @@ export default function FixturesTab({
   return (
     <div className="space-y-4">
       <h1 className="sr-only">{t.menu.gameResults}</h1>
-      <div className="flex items-center justify-between gap-3 border-b border-border-light">
-        <Tabs<ActiveView>
-          variant="underline"
-          bordered={false}
-          ariaLabel={language === "tr" ? "Fikstür görünümü" : "Schedule view"}
-          activeKey={activeView}
-          onChange={(v) => startTransition(() => setActiveView(v))}
-          items={[
-            { id: "fixtures", label: language === "tr" ? "Fikstür" : "Schedule" },
-            { id: "table", label: language === "tr" ? "Puan tablosu" : "Standings" },
-          ]}
-        />
-        <div className="pb-1.5">{seasonSelect}</div>
-      </div>
 
-      {activeView === "fixtures" && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            {uniqueDates.length > 0 && (
-              <DatePicker
-                dates={uniqueDates}
-                value={selectedDate}
-                onChange={(d) => startTransition(() => setSelectedDate(d))}
-                todayStr={todayStr}
-                counts={dateCounts}
-                formatDate={formatDate}
-                order="asc"
-                className="shrink-0"
-              />
-            )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        {seasonSelect}
+
+        {uniqueDates.length > 0 && (
+          <DatePicker
+            dates={uniqueDates}
+            value={selectedDate}
+            onChange={(d) =>
+              startTransition(() => {
+                setSelectedDate(d);
+                if (activeView !== "fixtures") setActiveView("fixtures");
+              })
+            }
+            todayStr={todayStr}
+            counts={dateCounts}
+            formatDate={formatDate}
+            order="asc"
+            className="shrink-0"
+          />
+        )}
+
+        <button
+          type="button"
+          aria-pressed={activeView === "table"}
+          onClick={() =>
+            startTransition(() =>
+              setActiveView((v) => (v === "table" ? "fixtures" : "table"))
+            )
+          }
+          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded border px-3 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:text-sm ${
+            activeView === "table"
+              ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
+              : "border-border-light bg-background-primary text-text-secondary shadow-sm hover:border-card-border-hover hover:text-text-primary"
+          }`}
+        >
+          <ListOrdered size={15} strokeWidth={1.5} aria-hidden="true" />
+          <span>{language === "tr" ? "Puan tablosu" : "Standings"}</span>
+        </button>
+
+        {activeView === "fixtures" && (
+          <>
             {selectedDate && selectedDate !== todayStr && uniqueDates.includes(todayStr) && (
               <Button variant="secondary" size="sm" onClick={() => startTransition(() => setSelectedDate(todayStr))} title={t.fixtures.goToToday}>
                 {t.common.today}
@@ -649,8 +661,9 @@ export default function FixturesTab({
                 );
               })}
             </div>
-        </div>
-      )}
+          </>
+        )}
+      </div>
 
       {/* Error alert if any */}
       {error && (
