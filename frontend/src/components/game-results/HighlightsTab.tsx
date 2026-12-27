@@ -1,21 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  Award,
-  ArrowRightLeft,
-  Clock,
-  Flame,
-  Sparkles,
-  Trophy,
-  TrendingUp,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
+import { Clock } from "lucide-react";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
 import { loadArchivedPlayByPlay } from "../../lib/archiveData";
-import { Card, EmptyState, InlineError, Skeleton } from "../common";
+import { Button, EmptyState, InlineError, Skeleton } from "../common";
 import { useLanguage } from "../../context/useLanguage";
 import { updateUrlRoute } from "../../lib/router";
+import { getTeamShortName } from "../../lib/nbaTeams";
+import { periodLabel } from "../live/playText";
 
 export interface PbpEvent {
   period: number;
@@ -83,8 +75,6 @@ const KEY_MOMENT_REASONS = new Set([
   ...MILESTONE_REASONS,
 ]);
 
-const STRONG_REASONS = new Set(["clutch", "game_winner", "team_run", "triple_double", "30_pt_game", "40_pt_game"]);
-
 const BADGE_LABELS_TR: Record<string, string> = {
   "points this quarter": "sayı (çeyrek)",
   "straight team points": "üst üste takım sayısı",
@@ -103,74 +93,51 @@ const translateBadge = (badge: string, tr: boolean) => {
 
 const normalizePbpGameId = (gameId: string) => String(gameId).replace(/\D/g, "").padStart(10, "0");
 
-const periodName = (period: number) => (period <= 4 ? `Q${period}` : `OT${period - 4}`);
-
-interface ReasonMeta {
-  label: string;
-  icon: LucideIcon;
-  className: string;
-}
-
-const NEUTRAL = "border-border bg-background-tertiary text-text-secondary";
-const WARNING = "border-status-warning-border bg-status-warning-bg text-status-warning-text";
-const SUCCESS = "border-status-success-border bg-status-success-bg text-status-success-text";
-const ERROR = "border-status-error-border bg-status-error-bg text-status-error-text";
-const INFO = "border-status-info-border bg-status-info-bg text-status-info-text";
-const PRIMARY = "border-accent-blue bg-accent-blue-50 text-accent-blue-800";
-
-function reasonMeta(reason: string, event: PbpEvent, tr: boolean): ReasonMeta {
+function reasonLabel(reason: string, event: PbpEvent, tr: boolean): string {
   const d = event.moment_detail ?? {};
   switch (reason) {
     case "back_to_back_3":
-      return { label: tr ? "Üst üste üçlük" : "Back-to-back 3PT", icon: Flame, className: WARNING };
+      return tr ? "Üst üste üçlük" : "Back-to-back 3PT";
     case "player_3_run":
-      return { label: tr ? "Sıcak el: 3 üçlük" : "Hot hand: 3 threes", icon: Flame, className: WARNING };
+      return tr ? "Sıcak el: 3 üçlük" : "Hot hand: 3 threes";
     case "lead_change":
-      return { label: tr ? "Liderlik değişimi" : "Lead change", icon: ArrowRightLeft, className: SUCCESS };
+      return tr ? "Liderlik değişimi" : "Lead change";
     case "go_ahead":
-      return { label: tr ? "Öne geçiş" : "Go-ahead basket", icon: ArrowRightLeft, className: SUCCESS };
+      return tr ? "Öne geçiş" : "Go-ahead basket";
     case "game_tie":
-      return { label: tr ? "Beraberlik" : "Game tie", icon: ArrowRightLeft, className: NEUTRAL };
+      return tr ? "Beraberlik" : "Game tie";
     case "game_winner":
-      return { label: tr ? "Maçın basketi" : "Game winner", icon: Trophy, className: ERROR };
+      return tr ? "Maçın basketi" : "Game winner";
     case "clutch":
-      return { label: "Clutch", icon: Zap, className: ERROR };
+      return "Clutch";
     case "team_run":
-      return {
-        label: d.run_team && d.run_points
+      return d.run_team && d.run_points
           ? `${d.run_team} ${d.run_points}-0 ${tr ? "seri" : "run"}`
-          : (tr ? "Skor serisi" : "Scoring run"),
-        icon: TrendingUp,
-        className: PRIMARY,
-      };
+          : (tr ? "Skor serisi" : "Scoring run");
     case "largest_lead":
-      return {
-        label: d.lead_team && d.lead
+      return d.lead_team && d.lead
           ? `${d.lead_team} +${d.lead} ${tr ? "fark" : "lead"}`
-          : (tr ? "En büyük fark" : "Largest lead"),
-        icon: TrendingUp,
-        className: PRIMARY,
-      };
+          : (tr ? "En büyük fark" : "Largest lead");
     case "triple_double":
-      return { label: "Triple-double", icon: Award, className: INFO };
+      return "Triple-double";
     case "double_double":
-      return { label: "Double-double", icon: Award, className: INFO };
+      return "Double-double";
     case "40_pt_game":
-      return { label: tr ? "40+ sayı" : "40+ PTS", icon: Sparkles, className: INFO };
+      return tr ? "40+ sayı" : "40+ PTS";
     case "30_pt_game":
-      return { label: tr ? "30+ sayı" : "30+ PTS", icon: Sparkles, className: INFO };
+      return tr ? "30+ sayı" : "30+ PTS";
     case "20_pt_game":
-      return { label: tr ? "20+ sayı" : "20+ PTS", icon: Sparkles, className: NEUTRAL };
+      return tr ? "20+ sayı" : "20+ PTS";
     case "10_ast":
-      return { label: tr ? "10 asist" : "10 AST", icon: Award, className: NEUTRAL };
+      return tr ? "10 asist" : "10 AST";
     case "15_reb":
-      return { label: tr ? "15 ribaund" : "15 REB", icon: Award, className: NEUTRAL };
+      return tr ? "15 ribaund" : "15 REB";
     case "5_stl":
-      return { label: tr ? "5 top çalma" : "5 STL", icon: Award, className: NEUTRAL };
+      return tr ? "5 top çalma" : "5 STL";
     case "5_blk":
-      return { label: tr ? "5 blok" : "5 BLK", icon: Award, className: NEUTRAL };
+      return tr ? "5 blok" : "5 BLK";
     default:
-      return { label: reason.replaceAll("_", " "), icon: Sparkles, className: NEUTRAL };
+      return reason.replaceAll("_", " ");
   }
 }
 
@@ -312,102 +279,45 @@ function formatPlay(e: PbpEvent, tr: boolean): FormattedPlay {
   return { action: text.replace(/\s*\(\d{1,2}:\d{2} [AP]M [A-Z]{2,4}\)\s*$/, ""), details: [] };
 }
 
-function PlayText({ e, tr }: { e: PbpEvent; tr: boolean }) {
+/** The play in one line ("LeBron James, üçlük"), and what made it matter below. */
+function momentText(e: PbpEvent, tr: boolean) {
   const play = formatPlay(e, tr);
-  return (
-    <p className="mt-0.5 text-xs leading-snug text-text-muted" title={e.description}>
-      <span className="font-medium text-text-secondary">{play.action}</span>
-      {play.details.map((d) => (
-        <span key={d} className="tabular-nums">
-          <span aria-hidden="true"> · </span>
-          {d}
-        </span>
-      ))}
-    </p>
-  );
+  const reasons = sortReasons(reasonsOf(e)).map((r) => reasonLabel(r, e, tr));
+  const action = e.player_name ? play.action.toLocaleLowerCase(tr ? "tr" : "en") : play.action;
+  return {
+    title: e.player_name ? `${e.player_name}, ${action}` : play.action,
+    note: [...reasons, ...(e.badges ?? []).map((b) => translateBadge(b, tr)), ...play.details].join(", "),
+  };
 }
 
-const ACCENT_BORDER: Record<string, string> = {
-  [ERROR]: "border-l-status-error",
-  [WARNING]: "border-l-status-warning",
-  [SUCCESS]: "border-l-status-success",
-  [INFO]: "border-l-status-info",
-  [PRIMARY]: "border-l-accent-blue",
-  [NEUTRAL]: "border-l-border",
-};
-
-const ACCENT_TEXT: Record<string, string> = {
-  [ERROR]: "text-status-error-text",
-  [WARNING]: "text-status-warning-text",
-  [SUCCESS]: "text-status-success-text",
-  [INFO]: "text-status-info-text",
-  [PRIMARY]: "text-accent-blue-800",
-  [NEUTRAL]: "text-text-secondary",
-};
-
-function ScoreLine({ e, data, tr }: { e: PbpEvent; data: PbpData; tr: boolean }) {
-  const away = data.away_team;
-  const home = data.home_team;
-  const scorer = e.points_scored > 0 ? e.team : null;
-  const diff = e.score_home - e.score_away;
-  const leader = diff > 0 ? home : diff < 0 ? away : null;
-  const side = (abbr: string, score: number) => (
-    <span className={`inline-flex items-baseline gap-1 ${scorer === abbr ? "text-text-primary" : "text-text-muted"}`}>
-      <span className="text-xs font-medium">{abbr}</span>
-      <span className={`text-sm tabular-nums ${scorer === abbr ? "font-semibold" : "font-medium"}`}>{score}</span>
-    </span>
-  );
-  return (
-    <div className="shrink-0 text-right">
-      <p className="inline-flex items-baseline gap-1.5 whitespace-nowrap">
-        {side(away, e.score_away)}
-        <span className="text-xs text-text-muted">–</span>
-        {side(home, e.score_home)}
-      </p>
-      <p className="mt-0.5 text-xs tabular-nums text-text-muted">
-        {e.points_scored > 0 && scorer && (
-          <span className="font-semibold text-text-secondary">{scorer} +{e.points_scored}</span>
-        )}
-        {e.points_scored > 0 && scorer && <span aria-hidden="true"> · </span>}
-        {leader ? `${leader} ${tr ? "önde" : "leads"} ${Math.abs(diff)}` : (tr ? "Berabere" : "Tied")}
-      </p>
-    </div>
-  );
-}
-
-function SummaryStrip({ data, tr }: { data: PbpData; tr: boolean }) {
+/** The game's turning points as plain rows; empty when the season's data has no summary. */
+function GameStory({ data, moments, tr }: { data: PbpData; moments: PbpEvent[]; tr: boolean }) {
   const s = data.summary;
-  if (!s) return null;
-  const leads = Object.entries(s.largest_lead ?? {}).filter(([, v]) => v > 0);
-  const items: { label: string; value: string }[] = [];
-  if (leads.length > 0) {
-    items.push({
-      label: tr ? "En büyük fark" : "Largest lead",
-      value: leads.map(([team, v]) => `${team} +${v}`).join(" · "),
-    });
+  const items: [string, string][] = [];
+  const [lead] = Object.entries(s?.largest_lead ?? {}).sort((a, b) => b[1] - a[1]);
+  if (s?.second_half_lead_changes != null) {
+    items.push([tr ? "İkinci yarıda öne geçme" : "Second-half lead changes", String(s.second_half_lead_changes)]);
   }
-  if (s.comeback_points && s.comeback_team) {
-    items.push({
-      label: tr ? "Geri dönüş" : "Biggest comeback",
-      value: tr ? `${s.comeback_team}, ${s.comeback_points} sayı geriden` : `${s.comeback_team} from ${s.comeback_points} down`,
-    });
+  if (lead && lead[1] > 0) items.push([tr ? "En büyük fark" : "Largest lead", `${getTeamShortName(lead[0], lead[0])} ${lead[1]}`]);
+  if (s?.comeback_points && s.comeback_team) {
+    const team = getTeamShortName(s.comeback_team, s.comeback_team);
+    items.push([tr ? "Geri dönüş" : "Comeback", tr ? `${team}, ${s.comeback_points} sayıdan` : `${team}, from ${s.comeback_points} down`]);
   }
-  if (s.second_half_lead_changes != null) {
-    items.push({
-      label: tr ? "2. yarı liderlik değişimi" : "2nd-half lead changes",
-      value: String(s.second_half_lead_changes),
-    });
-  }
+  const last = moments.findLast((e) => reasonsOf(e).some((r) => r === "go_ahead" || r === "lead_change" || r === "game_winner"));
+  if (last) items.push([tr ? "Son öne geçiş" : "Last lead change", `${periodLabel(last.period, tr)} ${last.clock}`]);
   if (items.length === 0) return null;
   return (
-    <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">
-      {items.map((i) => (
-        <div key={i.label}>
-          <dt className="text-xs text-text-secondary">{i.label}</dt>
-          <dd className="mt-0.5 text-lg font-semibold tabular-nums text-text-primary">{i.value}</dd>
-        </div>
-      ))}
-    </dl>
+    <aside className="lg:w-80 lg:shrink-0">
+      <h2 className="text-lg font-semibold text-text-primary">{tr ? "Maçın hikâyesi" : "How it went"}</h2>
+      <dl className="divide-y divide-border-light">
+        {items.map(([label, value]) => (
+          <div key={label} className="flex items-baseline justify-between gap-4 py-3 text-sm">
+            <dt className="text-text-secondary">{label}</dt>
+            <dd className="text-right font-semibold tabular-nums text-text-primary">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </aside>
   );
 }
 
@@ -415,10 +325,13 @@ export function HighlightsTab({
   gameId,
   season,
   initialData,
+  onShowAll,
 }: {
   gameId: string;
   season?: string;
   initialData?: PbpData | null;
+  /** Opens the full play-by-play tab. */
+  onShowAll: () => void;
 }) {
   const { language } = useLanguage();
   const tr = language === "tr";
@@ -451,22 +364,20 @@ export function HighlightsTab({
   const error = initialData ? undefined : fetched?.error;
   const loading = !initialData && !fetched;
 
-  const baseEvents = useMemo(() => {
+  const moments = useMemo(() => {
     const events = data?.events ?? [];
     const highlights = events.filter((e) => (e.badges?.length ?? 0) > 0 || reasonsOf(e).length > 0);
     return highlights.length > 0 ? highlights : events.filter((e) => e.points_scored > 0);
   }, [data]);
 
-  const visible = baseEvents;
-
   if (loading) {
     return (
-      <Card className="space-y-3" aria-busy="true" aria-label={tr ? "Önemli anlar yükleniyor" : "Loading highlights"}>
+      <div className="space-y-3" aria-busy="true" aria-label={tr ? "Önemli anlar yükleniyor" : "Loading highlights"}>
         <Skeleton className="h-12 w-full rounded" />
         {[0, 1, 2, 3, 4].map((i) => (
           <Skeleton key={i} className="h-14 w-full rounded" />
         ))}
-      </Card>
+      </div>
     );
   }
 
@@ -490,127 +401,72 @@ export function HighlightsTab({
     );
   }
 
+  // Latest quarter first, and inside it the latest play first.
+  const periods = [...new Set(moments.map((e) => e.period))].sort((a, b) => b - a);
+  const openPlayer = (playerId: number) => updateUrlRoute({ tab: "player-profile", playerId });
+
   return (
-    <Card className="space-y-4">
-      <SummaryStrip data={data} tr={tr} />
-
-      <ol className="max-h-screen overflow-y-auto">
-        {visible.map((e, idx) => {
-          const reasons = sortReasons(reasonsOf(e));
-          const strong = reasons.some((r) => STRONG_REASONS.has(r));
-          const headline = reasons.length > 0 ? reasonMeta(reasons[0], e, tr) : null;
-          const HeadlineIcon = headline?.icon;
-          const showPeriod = idx === 0 || visible[idx - 1].period !== e.period;
-          const qs = showPeriod ? data.quarter_scores?.find((q) => q.quarter === `Q${e.period}`) : undefined;
+    <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:gap-10">
+      <div className="min-w-0 flex-1 space-y-7">
+        {moments.length === 0 && (
+          <p className="py-8 text-center text-sm text-text-secondary">
+            {tr ? "Bu maç için öne çıkan an bulunamadı." : "No highlights found for this game."}
+          </p>
+        )}
+        {periods.map((period) => {
+          const score = data.quarter_scores?.find((q) => q.quarter === (period <= 4 ? `Q${period}` : `OT${period - 4}`));
           return (
-            <li key={`hl-${e.period}-${e.clock}-${idx}`}>
-              {showPeriod && (
-                <div className="sticky top-0 z-sticky flex items-center justify-between gap-3 border-b border-border bg-background-primary px-3 py-2">
-                  <span className="text-xs font-semibold text-text-primary">{periodName(e.period)}</span>
-                  {qs && (
-                    <span className="text-xs tabular-nums text-text-muted">
-                      {tr ? "Periyot" : "Period"}{" "}
-                      <span className="text-text-secondary">
-                        {data.away_team} {qs.away} – {qs.home} {data.home_team}
-                      </span>
-                    </span>
-                  )}
-                </div>
-              )}
-              <div
-                className={`flex flex-wrap items-start gap-x-2 gap-y-2 border-b border-l-2 border-b-border-light px-3 py-3 sm:flex-nowrap sm:gap-3 ${
-                  strong && headline ? `${ACCENT_BORDER[headline.className]} bg-background-secondary` : "border-l-transparent"
-                }`}
-              >
-                <div className="w-11 shrink-0 pt-1 sm:w-12">
-                  <p className="text-sm font-semibold tabular-nums text-text-secondary">{e.clock}</p>
-                </div>
-
-                <div className="shrink-0 pt-0.5">
-                  {e.player_id ? (
-                    <button
-                      type="button"
-                      onClick={() => updateUrlRoute({ tab: "player-profile", playerId: e.player_id! })}
-                      className="cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border-focus"
-                      aria-label={e.player_name ? `${e.player_name} ${tr ? "profilini aç" : "open profile"}` : undefined}
-                    >
-                      <PlayerPhoto playerId={e.player_id} name={e.player_name || (tr ? "Oyuncu" : "Player")} size={36} />
-                    </button>
-                  ) : e.team ? (
-                    <TeamLogo abbr={e.team} name="" size={36} />
-                  ) : (
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full border border-border bg-background-tertiary text-text-muted">
-                      <Clock size={16} strokeWidth={1.5} aria-hidden="true" />
-                    </span>
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  {headline && HeadlineIcon && (
-                    <p className={`mb-0.5 inline-flex items-center gap-1 text-xs font-semibold ${ACCENT_TEXT[headline.className]}`}>
-                      <HeadlineIcon size={14} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
-                      {headline.label}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    {e.player_name && (
-                      e.player_id ? (
-                        <button
-                          type="button"
-                          onClick={() => updateUrlRoute({ tab: "player-profile", playerId: e.player_id! })}
-                          className="cursor-pointer text-sm font-semibold text-text-primary hover:underline"
-                        >
-                          {e.player_name}
-                        </button>
-                      ) : (
-                        <span className="text-sm font-semibold text-text-primary">{e.player_name}</span>
-                      )
-                    )}
-                    {e.team && <span className="text-xs text-text-muted">{e.team}</span>}
-                  </div>
-                  <PlayText e={e} tr={tr} />
-                  {(reasons.length > 1 || (e.badges?.length ?? 0) > 0) && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      {reasons.slice(1).map((r) => {
-                        const meta = reasonMeta(r, e, tr);
-                        const Icon = meta.icon;
-                        return (
-                          <span
-                            key={r}
-                            className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-medium ${meta.className}`}
-                          >
-                            <Icon size={14} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
-                            {meta.label}
-                          </span>
-                        );
-                      })}
-                      {(e.badges ?? []).map((b) => (
-                        <span
-                          key={b}
-                          className={`inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-medium ${NEUTRAL}`}
-                        >
-                          <Award size={14} strokeWidth={1.5} className="shrink-0" aria-hidden="true" />
-                          {translateBadge(b, tr)}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="w-full sm:w-auto">
-                  <ScoreLine e={e} data={data} tr={tr} />
-                </div>
+            <section key={period}>
+              <div className="flex items-baseline justify-between gap-3">
+                <h2 className="text-lg font-semibold text-text-primary">{periodLabel(period, tr)}</h2>
+                {score && (
+                  <span className="text-xs tabular-nums text-text-secondary">
+                    {data.away_team} {score.away}-{score.home} {data.home_team}
+                  </span>
+                )}
               </div>
-            </li>
+              <ol className="divide-y divide-border-light">
+                {moments
+                  .filter((e) => e.period === period)
+                  .reverse()
+                  .map((e, i) => {
+                    const { title, note } = momentText(e, tr);
+                    return (
+                      <li key={`${e.clock}-${i}`} className="flex items-center gap-3 py-3" title={e.description}>
+                        <span className="w-10 shrink-0 text-xs tabular-nums text-text-secondary sm:w-12">{e.clock}</span>
+                        {e.player_id ? (
+                          <button
+                            type="button"
+                            onClick={() => openPlayer(e.player_id!)}
+                            className="shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+                            aria-label={`${e.player_name ?? ""} ${tr ? "profilini aç" : "open profile"}`}
+                          >
+                            <PlayerPhoto playerId={e.player_id} name={e.player_name ?? ""} size={36} />
+                          </button>
+                        ) : e.team ? (
+                          <TeamLogo abbr={e.team} size={36} className="shrink-0" />
+                        ) : (
+                          <span className="w-9 shrink-0" />
+                        )}
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold text-text-primary">{title}</span>
+                          {note && <span className="block text-xs tabular-nums text-text-secondary">{note}</span>}
+                        </span>
+                        <span className="shrink-0 text-base font-semibold tabular-nums text-text-primary">
+                          {e.score_away}-{e.score_home}
+                        </span>
+                      </li>
+                    );
+                  })}
+              </ol>
+            </section>
           );
         })}
-      </ol>
-
-      {visible.length === 0 && (
-        <p className="py-8 text-center text-xs text-text-muted">
-          {tr ? "Bu maç için öne çıkan an bulunamadı." : "No highlights found for this game."}
-        </p>
-      )}
-    </Card>
+        <Button variant="secondary" onClick={onShowAll}>
+          {tr ? "Bütün hareketleri göster" : "Show every play"}
+        </Button>
+      </div>
+      <GameStory data={data} moments={moments} tr={tr} />
+    </div>
   );
 }

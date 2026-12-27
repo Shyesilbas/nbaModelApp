@@ -1,7 +1,7 @@
 import PlayerPhoto from "../PlayerPhoto";
 import { useLanguage } from "../../context/useLanguage";
 import { updateUrlRoute } from "../../lib/router";
-import { Card } from "../common";
+import { getTeamShortName } from "../../lib/nbaTeams";
 
 export interface TopPerformerRow {
   PTS?: number | null;
@@ -21,8 +21,6 @@ export interface TopPerformerRow {
 }
 
 const SHOWN = 5;
-/** One width for the header labels and the numbers below them. */
-const STAT_COL = "w-10 text-right sm:w-14";
 type Stat = "PTS" | "REB" | "AST";
 const STATS: Stat[] = ["PTS", "REB", "AST"];
 
@@ -31,9 +29,8 @@ const val = (p: TopPerformerRow, k: Stat) =>
 const idOf = (p: TopPerformerRow) => Number(p.PLAYER_ID ?? p.player_id ?? 0);
 
 /**
- * The game's best lines in one list: the top scorers, with each category leader (points, rebounds,
- * assists) guaranteed a row and his leading number in bold primary text (the rest muted), so a player who leads two
- * categories appears once.
+ * The game's best lines: the top scorers, with each category leader (points, rebounds, assists)
+ * guaranteed a row; points stand out, the rest is written under the name.
  */
 export function TopPerformers({
   topGame,
@@ -66,59 +63,39 @@ export function TopPerformers({
   };
 
   return (
-    <Card>
-      <div className="mb-1 flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-semibold text-text-primary">{tr ? "Öne çıkanlar" : "Top performers"}</h3>
-        <span className="flex shrink-0 text-xs text-text-muted" aria-hidden="true">
-          {STATS.map((k) => (
-            <span key={k} className={STAT_COL}>
-              {k}
-            </span>
-          ))}
-        </span>
-      </div>
-      <div className="divide-y divide-border-light">
+    <section>
+      <h2 className="text-lg font-semibold text-text-primary">{tr ? "Maçın öne çıkanları" : "Top performers"}</h2>
+      <ul className="divide-y divide-border-light">
         {rows.map((p) => {
-          const name = p.PLAYER_NAME ?? p.player_name ?? "—";
+          const name = p.PLAYER_NAME ?? p.player_name ?? "";
           const team = p.TEAM_ABBREVIATION ?? p.team_abbreviation ?? "";
           const pid = idOf(p);
-          const min = p.MIN ?? p.min;
+          const detail = [
+            getTeamShortName(team, team),
+            val(p, "REB") > 0 ? `${val(p, "REB")} ${tr ? "ribaund" : "reb"}` : null,
+            val(p, "AST") > 0 ? `${val(p, "AST")} ${tr ? "asist" : "ast"}` : null,
+          ].filter(Boolean);
           return (
-            <button
-              key={`${pid}-${team}`}
-              type="button"
-              disabled={!pid}
-              onClick={() => openPlayer(pid)}
-              className="group -mx-2 flex w-full cursor-pointer items-center justify-between gap-3 rounded px-2 py-2.5 text-left transition-colors hover:bg-background-tertiary disabled:cursor-default"
-            >
-              <span className="flex min-w-0 items-center gap-3">
-                <PlayerPhoto playerId={pid} name={name} size={32} className="shrink-0" />
-                <span className="min-w-0">
-                  <span className="line-clamp-2 text-sm font-medium text-text-primary group-hover:underline">{name}</span>
-                  <span className="block text-xs tabular-nums text-text-muted">
-                    {team}
-                    {min != null ? ` · ${Math.round(Number(min))} ${tr ? "dk" : "min"}` : ""}
-                  </span>
+            <li key={`${pid}-${team}`}>
+              <button
+                type="button"
+                disabled={pid <= 0}
+                onClick={() => openPlayer(pid)}
+                className="group flex w-full cursor-pointer items-center gap-3 rounded py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-default"
+              >
+                <PlayerPhoto playerId={pid} name={name} size={48} className="shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-text-primary group-enabled:group-hover:underline">{name}</span>
+                  <span className="block text-xs tabular-nums text-text-secondary">{detail.join(", ")}</span>
                 </span>
-              </span>
-              <span className="flex shrink-0 items-baseline tabular-nums">
-                {STATS.map((k) => {
-                  const leads = leaders.get(k) === p && val(p, k) > 0;
-                  return (
-                    <span
-                      key={k}
-                      className={`${STAT_COL} text-sm ${leads ? "font-semibold text-text-primary" : "text-text-tertiary"}`}
-                      aria-label={`${val(p, k)} ${k}${leads ? (tr ? ", maçın lideri" : ", game leader") : ""}`}
-                    >
-                      {val(p, k)}
-                    </span>
-                  );
-                })}
-              </span>
-            </button>
+                <span className="text-xl font-bold tabular-nums text-text-primary" aria-label={`${val(p, "PTS")} ${tr ? "sayı" : "points"}`}>
+                  {val(p, "PTS")}
+                </span>
+              </button>
+            </li>
           );
         })}
-      </div>
-    </Card>
+      </ul>
+    </section>
   );
 }

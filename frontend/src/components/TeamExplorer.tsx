@@ -302,19 +302,23 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
   };
 
   const renderRosterTable = (players: TeamRosterItem[]) => (
-    <Card padding="none" className="overflow-hidden">
-      <div className="overflow-x-auto">
+    <div className="space-y-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-base font-semibold text-text-primary">{tr ? "Kadro" : "Roster"}</h2>
+        <span className="text-xs tabular-nums text-text-tertiary">{players.length}</span>
+      </div>
+      <div className="overflow-x-auto border-t border-border-light">
         <table className="w-full border-collapse text-xs">
           <thead>
-            <tr className="border-b border-border bg-background-secondary text-text-secondary">
-              <th scope="col" className="w-8 px-2 py-2.5 text-right font-medium sm:w-9 sm:px-3">#</th>
-              <th scope="col" className="px-2.5 py-2.5 text-left font-medium">{tr ? "Oyuncu" : "Player"}</th>
+            <tr className="border-b border-border text-text-secondary">
+              <th scope="col" className="w-8 px-2 py-2.5 text-right font-medium sm:w-9 sm:px-2">#</th>
+              <th scope="col" className="px-2 py-2.5 text-left font-medium">{tr ? "Oyuncu" : "Player"}</th>
               {sortHeader("GP", tr ? "Maç" : "GP", tr ? "Oynanan maç" : "Games played", "hidden sm:table-cell")}
               {sortHeader("AVG_MIN", tr ? "Dk" : "MIN", tr ? "Ortalama dakika" : "Minutes per game", "hidden sm:table-cell")}
               {sortHeader("AVG_PTS", tr ? "Sayı" : "PTS", tr ? "Maç başı sayı" : "Points per game")}
               {sortHeader("AVG_REB", tr ? "Rib" : "REB", tr ? "Maç başı ribaund" : "Rebounds per game")}
               {sortHeader("AVG_AST", tr ? "Ast" : "AST", tr ? "Maç başı asist" : "Assists per game")}
-              {sortHeader("IMPORTANCE_SCORE", tr ? "Etki" : "Impact", tr ? "Model etki puanı" : "Model impact score", "pr-3 sm:pr-4")}
+              {sortHeader("IMPORTANCE_SCORE", tr ? "Etki" : "Impact", tr ? "Model etki puanı" : "Model impact score", "pr-2")}
             </tr>
           </thead>
           <tbody className="divide-y divide-border-light tabular-nums">
@@ -327,8 +331,8 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
                   onClick={() => onSelectPlayer(p.PLAYER_ID)}
                   className="group cursor-pointer transition-colors hover:bg-background-tertiary"
                 >
-                  <td className="px-2 py-2.5 text-right text-text-muted sm:px-3">{idx + 1}</td>
-                  <td className="px-2.5 py-2.5">
+                  <td className="px-2 py-2.5 text-right text-text-muted">{idx + 1}</td>
+                  <td className="px-2 py-2.5">
                     <div className="flex items-center gap-2.5">
                       <PlayerPhoto
                         playerId={p.PLAYER_ID}
@@ -336,7 +340,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
                         size={28}
                         className="shrink-0 rounded-full border border-border"
                       />
-                      <span className="text-sm font-medium leading-tight text-text-primary transition-colors group-hover:text-accent-blue">
+                      <span className="text-sm font-medium leading-tight text-text-primary group-hover:underline">
                         {p.PLAYER_NAME}
                       </span>
                     </div>
@@ -348,7 +352,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
                   <td className="px-2 py-2.5 text-right font-semibold text-text-primary sm:px-2.5">{dash(p.AVG_PTS.toFixed(1))}</td>
                   <td className="px-2 py-2.5 text-right text-text-secondary sm:px-2.5">{dash(p.AVG_REB.toFixed(1))}</td>
                   <td className="px-2 py-2.5 text-right text-text-secondary sm:px-2.5">{dash(p.AVG_AST.toFixed(1))}</td>
-                  <td className="px-2 py-2.5 pr-3 text-right sm:px-2.5 sm:pr-4 font-semibold text-text-primary">
+                  <td className="px-2 py-2.5 text-right font-semibold text-text-primary sm:px-2.5">
                     {dash(p.IMPORTANCE_SCORE.toFixed(1))}
                   </td>
                 </tr>
@@ -357,7 +361,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
           </tbody>
         </table>
       </div>
-    </Card>
+    </div>
   );
 
   if (loadingSeason && activeRosters.length === 0) {
@@ -372,7 +376,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
           <TeamLogo abbr={activeTeam} name={activeTeamFull} size={40} />
           <div className="min-w-0">
             <div className="flex items-center gap-1">
-              <h1 className="truncate text-xl font-semibold leading-tight text-text-primary sm:text-2xl">
+              <h1 className="truncate text-xl font-bold leading-tight text-text-primary sm:text-2xl">
                 {activeTeamFull}
               </h1>
               <FavoriteButton kind="team" refId={activeTeam} name={activeTeamFull} iconOnly className="h-8 w-8 shrink-0" />
@@ -485,11 +489,6 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
       {loadingSeason && <p className="text-xs text-text-secondary">{t.team.loadingRosters}</p>}
       {loadError && <InlineError title={t.common.error} message={loadError} onRetry={fetchRosters} />}
 
-      {/* Season stats with league ranks */}
-      {view !== "league" && (
-        <TeamStatRanks season={selectedSeason} team={activeTeam} onSelectTeam={setSelectedTeam} />
-      )}
-
       {/* View Switcher */}
       <Tabs
         ariaLabel={tr ? "Takım görünümleri" : "Team views"}
@@ -502,51 +501,56 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
       />
 
       {view !== "league" ? (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Roster Table */}
-          <section className="min-w-0 lg:col-span-7">
-            {sortedTeamRoster.length === 0 ? (
-              <EmptyState
-                icon={<Users size={28} strokeWidth={1.5} />}
-                title={tr ? "Kadro bulunamadı" : "No roster found"}
-                description={
-                  tr
-                    ? `${activeTeamFull} için ${selectedSeason} sezonunda kayıtlı oyuncu bulunamadı.`
-                    : `No registered players found for ${activeTeamFull} in the ${selectedSeason} season.`
-                }
-              />
-            ) : (
-              renderRosterTable(sortedTeamRoster)
-            )}
-          </section>
+        <div className="space-y-5">
+          {/* Season stats with league ranks */}
+          <TeamStatRanks season={selectedSeason} team={activeTeam} onSelectTeam={setSelectedTeam} />
 
-          {/* Team fixture */}
-          <section className="min-w-0 lg:col-span-5">
-            <TeamGamesCard
-              team={activeTeam}
-              upcoming={teamUpcomingGames}
-              results={teamRecentGames}
-              tr={tr}
-              onSelectGame={(gid) => onSelectGame?.(gid, selectedSeason)}
-            />
-          </section>
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            {/* Roster Table */}
+            <section className="min-w-0 lg:col-span-7">
+              {sortedTeamRoster.length === 0 ? (
+                <EmptyState
+                  icon={<Users size={28} strokeWidth={1.5} />}
+                  title={tr ? "Kadro bulunamadı" : "No roster found"}
+                  description={
+                    tr
+                      ? `${activeTeamFull} için ${selectedSeason} sezonunda kayıtlı oyuncu bulunamadı.`
+                      : `No registered players found for ${activeTeamFull} in the ${selectedSeason} season.`
+                  }
+                />
+              ) : (
+                renderRosterTable(sortedTeamRoster)
+              )}
+            </section>
+
+            {/* Team fixture */}
+            <section className="min-w-0 lg:col-span-5">
+              <TeamGamesCard
+                team={activeTeam}
+                upcoming={teamUpcomingGames}
+                results={teamRecentGames}
+                tr={tr}
+                onSelectGame={(gid) => onSelectGame?.(gid, selectedSeason)}
+              />
+            </section>
+          </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-8 xl:grid-cols-2">
           {/* Franchise strength section */}
-          <Card padding="none" className="overflow-hidden">
+          <section className="space-y-3">
             <div
-              className="flex items-baseline justify-between border-b border-border px-4 py-3"
+              className="flex items-baseline justify-between gap-2"
               title={tr ? "İlk 3 oyuncunun ortalama etki puanı" : "Average impact score of the top 3 players"}
             >
-              <h2 className="text-sm font-semibold text-text-primary">
+              <h2 className="text-base font-semibold text-text-primary">
                 {tr ? "Takım güç endeksi" : "Team power index"}
               </h2>
               <span className="text-xs tabular-nums text-text-muted">
                 {tr ? "ort." : "avg"} {leagueAverage.toFixed(1)}
               </span>
             </div>
-            <div className="divide-y divide-border-light">
+            <div className="divide-y divide-border-light border-t border-border-light">
               {leagueTeamRanks.map((item, index) => {
                 const difference = item.score - leagueAverage;
                 const barPct = Math.max(4, Math.min(100, (item.score / (maxTeamScore || 1)) * 100));
@@ -558,7 +562,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
                       setSelectedTeam(item.team);
                       setView("overview");
                     }}
-                    className="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-xs transition-colors hover:bg-background-tertiary"
+                    className="flex w-full cursor-pointer items-center gap-3 px-1 py-2 text-left text-xs transition-colors hover:bg-background-tertiary"
                   >
                     <span className="w-5 text-right tabular-nums text-text-muted">
                       {index + 1}
@@ -588,25 +592,25 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
                 );
               })}
             </div>
-          </Card>
+          </section>
 
           {/* League leaders section */}
-          <Card padding="none" className="overflow-hidden">
-            <div className="flex items-baseline justify-between border-b border-border px-4 py-3">
-              <h2 className="text-sm font-semibold text-text-primary">
+          <section className="space-y-3">
+            <div className="flex items-baseline justify-between gap-2">
+              <h2 className="text-base font-semibold text-text-primary">
                 {tr ? "Lig liderleri" : "League leaders"}
               </h2>
               <span className="text-xs text-text-muted">
                 {tr ? "Etki puanına göre" : "By impact score"}
               </span>
             </div>
-            <div className="divide-y divide-border-light">
+            <div className="divide-y divide-border-light border-t border-border-light">
               {leaguePlayerLeaders.map((player, index) => (
                 <button
                   key={`${player.TEAM_ABBREVIATION}-${player.PLAYER_ID}`}
                   type="button"
                   onClick={() => onSelectPlayer(player.PLAYER_ID)}
-                  className="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left text-xs transition-colors hover:bg-background-tertiary"
+                  className="flex w-full cursor-pointer items-center gap-3 px-1 py-2 text-left text-xs transition-colors hover:bg-background-tertiary"
                   aria-label={`Open ${player.PLAYER_NAME} player profile`}
                 >
                   <span className="w-5 text-right tabular-nums text-text-muted">
@@ -632,7 +636,7 @@ const TeamExplorer: React.FC<TeamExplorerProps> = ({ onSelectPlayer, onSelectGam
                 </button>
               ))}
             </div>
-          </Card>
+          </section>
         </div>
       )}
     </div>

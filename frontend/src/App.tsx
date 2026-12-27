@@ -1,19 +1,9 @@
-import { useState, useEffect, lazy, Suspense, startTransition, type ReactNode } from "react";
-import {
-  Search,
-  CalendarDays,
-  BarChart2,
-  Trophy,
-  BookOpen,
-  Target,
-} from "lucide-react";
+import { useState, useEffect, lazy, Suspense, startTransition } from "react";
+import { BarChart2, Search } from "lucide-react";
 import GameResults from "./components/GameResults";
-import { parseUrlRoute, updateUrlRoute } from "./lib/router";
-import { ThemeToggle } from "./components/common/ThemeToggle";
-import { LanguageToggle } from "./components/common/LanguageToggle";
+import { goBackOr, parseUrlRoute, updateUrlRoute } from "./lib/router";
 import { ErrorBoundary } from "./components/common/ErrorBoundary";
 import { Skeleton } from "./components/common/Skeleton";
-import { Tabs } from "./components/common/Tabs";
 import { useLanguage } from "./context/useLanguage";
 
 const CommandPalette = lazy(() =>
@@ -25,7 +15,6 @@ const TradeBoard = lazy(() => import("./components/TradeBoard"));
 const NbaPrediction = lazy(() => import("./components/NbaPrediction"));
 const PlayerPage = lazy(() => import("./components/PlayerPage"));
 const PaperTrading = lazy(() => import("./components/PaperTrading"));
-const ModelChangelogTab = lazy(() => import("./components/ModelChangelogTab"));
 const StatsTab = lazy(() => import("./components/StatsTab"));
 const InjuriesTab = lazy(() => import("./components/InjuriesTab"));
 const PickemTab = lazy(() => import("./components/PickemTab"));
@@ -42,102 +31,18 @@ const PlayerCompare = lazy(() =>
 );
 
 import MobileTabBar from "./components/layout/MobileTabBar";
+import { MobilePageTitle } from "./components/layout/MobilePageTitle";
+import { NavMenu } from "./components/layout/NavMenu";
+import { PreferenceControls } from "./components/layout/PreferenceControls";
+import { findNav, NAV_GROUPS, NAV_TABS, type NavLink } from "./components/layout/navigation";
+import { Card } from "./components/common/Card";
 import { SharedCardModal } from "./components/common/SharedCardModal";
 
-type NavGroupId = "games" | "league" | "model" | "play";
-
-const NAV_GROUPS: readonly {
-  id: NavGroupId;
-  labelKey: "gameResults" | "leagueSection" | "modelsSection" | "playSection";
-  icon: ReactNode;
-  mobileIcon: ReactNode;
-  defaultTab: string;
-  tabs: readonly string[];
-}[] = [
-  {
-    id: "games",
-    labelKey: "gameResults",
-    icon: <CalendarDays size={16} strokeWidth={1.5} />,
-    mobileIcon: <CalendarDays size={20} strokeWidth={1.5} />,
-    defaultTab: "game-results",
-    tabs: ["game-results"],
-  },
-  {
-    id: "league",
-    labelKey: "leagueSection",
-    icon: <Trophy size={16} strokeWidth={1.5} />,
-    mobileIcon: <Trophy size={20} strokeWidth={1.5} />,
-    defaultTab: "team-explorer",
-    tabs: ["team-explorer", "player-profile", "stats", "injuries", "multi-team"],
-  },
-  {
-    id: "model",
-    labelKey: "modelsSection",
-    icon: <BarChart2 size={16} strokeWidth={1.5} />,
-    mobileIcon: <BarChart2 size={20} strokeWidth={1.5} />,
-    defaultTab: "nba-prediction",
-    tabs: ["nba-prediction", "paper-trading", "model-changelog"],
-  },
-  {
-    id: "play",
-    labelKey: "playSection",
-    icon: <Target size={16} strokeWidth={1.5} />,
-    mobileIcon: <Target size={20} strokeWidth={1.5} />,
-    defaultTab: "pickem",
-    tabs: ["pickem", "draft", "stat-pick", "leaderboard"],
-  },
-];
-
-const TAB_LABEL_KEYS: Record<string, string> = {
-  "game-results": "gameResults",
-  "team-explorer": "teamExplorer",
-  "player-profile": "playerProfile",
-  stats: "stats",
-  injuries: "injuries",
-  "multi-team": "tradeDiscovery",
-  "nba-prediction": "predictions",
-  "paper-trading": "paperTrading",
-  "model-changelog": "modelChangelog",
-  pickem: "pickem",
-  draft: "draft",
-  "stat-pick": "statPick",
-  leaderboard: "leaderboard",
-  docs: "docs",
-};
-
-// Pages opened from inside another page (a button on the player page); the sub-tab bar marks the parent.
-const SUB_PAGES: Record<string, { parent: string; labelKey: "playerCompare" }> = {
-  "player-compare": { parent: "player-profile", labelKey: "playerCompare" },
-};
-
-// "profile", "privacy" and "terms" are reached from the account menu or footer, not the sidebar.
-const TAB_IDS: string[] = [
-  ...Object.keys(TAB_LABEL_KEYS),
-  ...Object.keys(SUB_PAGES),
-  "profile",
-  "privacy",
-  "terms",
-];
+// "profile", "privacy" and "terms" are reached from the account menu or footer, not the page menus.
+const TAB_IDS: string[] = [...NAV_TABS, "profile", "privacy", "terms"];
 
 export default function App() {
   const { t, language } = useLanguage();
-
-  type MenuEntry = { id: string; label: string; section: string | null; icon: ReactNode };
-  const primaryMenu: MenuEntry[] = NAV_GROUPS.map((group) => ({
-    id: group.id,
-    label: t.menu[group.labelKey],
-    section: null,
-    icon: group.icon,
-  }));
-  const utilityMenu: MenuEntry[] = [
-    {
-      id: "docs",
-      label: t.menu.docs,
-      section: null,
-      icon: <BookOpen size={16} strokeWidth={1.5} />,
-    },
-  ];
-  const mobileMenu: MenuEntry[] = [...primaryMenu, ...utilityMenu];
 
   const [activeTab, setActiveTab] = useState(() => {
     const urlRoute = parseUrlRoute();
@@ -145,6 +50,9 @@ export default function App() {
     const savedTab = sessionStorage.getItem("nba-intel-active-tab");
     return savedTab && TAB_IDS.includes(savedTab) ? savedTab : "game-results";
   });
+
+  // The URL's page inside the tab and its open game; every navigation dispatches popstate.
+  const [route, setRoute] = useState(parseUrlRoute);
 
   const [predictionTarget, setPredictionTarget] = useState<{ home: string; away: string; date: string } | null>(() => {
     const urlRoute = parseUrlRoute();
@@ -191,6 +99,7 @@ export default function App() {
     const handlePopState = () => {
       const route = parseUrlRoute();
       startTransition(() => {
+        setRoute(route);
         if (TAB_IDS.includes(route.tab)) {
           setActiveTab(route.tab);
         }
@@ -214,16 +123,18 @@ export default function App() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
-  const navTab = SUB_PAGES[activeTab]?.parent ?? activeTab;
-  const activeGroup = NAV_GROUPS.find((group) => group.tabs.includes(navTab)) ?? null;
-  const activeNavId = activeGroup?.id ?? navTab;
+  const { group: activeGroup, link: activeLink } = findNav(activeTab, route.view);
+  const gameOpen = activeTab === "game-results" && Boolean(route.gameId);
+  const tr = language === "tr";
+  const pageLabel = activeLink
+    ? t.menu[activeLink.labelKey]
+    : activeTab === "profile"
+      ? t.menu.profile
+      : activeTab === "privacy"
+        ? tr ? "Gizlilik Politikası" : "Privacy Policy"
+        : tr ? "Kullanım Şartları" : "Terms of Use";
 
-  const handleTabChange = (tabId: string) => {
-    const parentTab = SUB_PAGES[tabId]?.parent ?? tabId;
-    const targetGroup = NAV_GROUPS.find((group) => group.tabs.includes(parentTab));
-    if (targetGroup) {
-      sessionStorage.setItem(`nba-intel-group-tab-${targetGroup.id}`, parentTab);
-    }
+  const handleTabChange = (tabId: string, view: string | null = null) => {
     startTransition(() => {
       setActiveTab(tabId);
       if (tabId === "player-profile") setProfileTargetPlayerId(null);
@@ -231,6 +142,7 @@ export default function App() {
     sessionStorage.setItem("nba-intel-active-tab", tabId);
     updateUrlRoute({
       tab: tabId,
+      view,
       gameId: null,
       detailTab: null,
       athleteId: null,
@@ -239,40 +151,16 @@ export default function App() {
     });
   };
 
-  const handleNavSelect = (id: string) => {
-    const group = NAV_GROUPS.find((g) => g.id === id);
-    if (!group) {
-      handleTabChange(id);
-      return;
-    }
-    // Clicking the active group while on a nested sub-page returns to its parent tab.
-    if (activeGroup?.id === group.id && SUB_PAGES[activeTab]) {
-      handleTabChange(navTab);
-      return;
-    }
-    const remembered = sessionStorage.getItem(`nba-intel-group-tab-${group.id}`);
-    const targetTab = remembered && group.tabs.includes(remembered) ? remembered : group.defaultTab;
-    handleTabChange(targetTab);
+  const openPage = (tabId: string, view?: string) => {
+    handleTabChange(tabId, view);
+    window.scrollTo({ top: 0, behavior: "instant" });
   };
+  const openLink = (link: NavLink) => openPage(link.tab, link.view);
 
   useEffect(() => {
     sessionStorage.setItem("nba-intel-active-tab", activeTab);
-    const parentTab = SUB_PAGES[activeTab]?.parent ?? activeTab;
-    const ownerGroup = NAV_GROUPS.find((group) => group.tabs.includes(parentTab));
-    if (ownerGroup) {
-      sessionStorage.setItem(`nba-intel-group-tab-${ownerGroup.id}`, parentTab);
-    }
-    const sub = SUB_PAGES[activeTab];
-    const labelKey = TAB_LABEL_KEYS[activeTab];
-    const label = sub
-      ? t.menu[sub.labelKey]
-      : labelKey
-        ? t.menu[labelKey as keyof typeof t.menu]
-        : activeTab === "profile"
-          ? (language === "tr" ? "Profil" : "Profile")
-          : undefined;
-    document.title = label ? `${label} | NBA Intelligence Lab` : "NBA Intelligence Lab";
-  }, [activeTab, language, t]);
+    document.title = `${pageLabel} | NBA Intelligence Lab`;
+  }, [activeTab, pageLabel]);
 
   useEffect(() => {
     if (predictionTarget) {
@@ -324,95 +212,67 @@ export default function App() {
   return (
     <div className="min-h-screen bg-background-page text-text-primary">
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-header border-b border-border-light bg-background-primary">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-header border-b border-border-light bg-background-page">
+        <div className="mx-auto flex h-14 max-w-shell items-center gap-2 px-4 sm:px-6 lg:gap-3 lg:px-8">
+          <MobilePageTitle
+            title={gameOpen ? (tr ? "Maç detayı" : "Game detail") : pageLabel}
+            group={activeGroup}
+            active={activeLink}
+            onSelect={openLink}
+            onBack={
+              gameOpen
+                ? () => goBackOr({ tab: "game-results", gameId: null, detailTab: null, athleteId: null })
+                : undefined
+            }
+          />
+
           <button
             type="button"
-            onClick={() => handleTabChange("game-results")}
-            className="flex shrink-0 items-center gap-2 rounded py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+            onClick={() => openPage("game-results")}
+            className="hidden shrink-0 items-center gap-2 rounded py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus lg:flex"
           >
-            <div className="flex h-7 w-7 items-center justify-center rounded bg-primary text-text-inverse">
-              <BarChart2 size={16} strokeWidth={1.5} />
-            </div>
-            <span className="hidden whitespace-nowrap text-sm font-semibold text-text-primary sm:inline">NBA Intel</span>
+            <span className="flex h-7 w-7 items-center justify-center rounded-sm bg-primary text-text-inverse">
+              <BarChart2 size={16} strokeWidth={1.5} aria-hidden="true" />
+            </span>
+            <span className="whitespace-nowrap text-sm font-bold text-text-primary">NBA Intel</span>
           </button>
 
-          {/* Desktop Primary Navigation */}
           <nav className="ml-2 hidden items-center gap-1 lg:flex" aria-label={t.common.mainNav}>
-            {primaryMenu.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavSelect(item.id)}
-                aria-current={activeNavId === item.id ? "page" : undefined}
-                className={`inline-flex h-9 items-center rounded px-3 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
-                  activeNavId === item.id
-                    ? "bg-accent-blue-50 text-accent-blue-800"
-                    : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
-            <span className="mx-1 h-4 w-px bg-border-light" aria-hidden="true" />
-            {utilityMenu.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleNavSelect(item.id)}
-                aria-current={activeNavId === item.id ? "page" : undefined}
-                className={`inline-flex h-9 items-center rounded px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
-                  activeNavId === item.id
-                    ? "bg-accent-blue-50 text-accent-blue-800"
-                    : "text-text-tertiary hover:bg-background-tertiary hover:text-text-primary"
-                }`}
-              >
-                {item.label}
-              </button>
+            {NAV_GROUPS.map((group) => (
+              <NavMenu
+                key={group.id}
+                group={group}
+                active={activeLink}
+                isActive={group === activeGroup}
+                onSelect={openLink}
+              />
             ))}
           </nav>
 
-          {/* Global Search Trigger (Cmd+K) */}
-          <div className="ml-auto min-w-0 max-w-xs flex-1 lg:max-w-56">
-            <button
-              type="button"
-              onClick={() => setCommandPaletteOpen(true)}
-              aria-label={t.common.searchCmdK}
-              className="flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded border border-border-light bg-background-primary px-3 text-sm text-text-muted transition-colors duration-150 hover:border-card-border-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
-            >
-              <div className="flex min-w-0 items-center gap-2">
-                <Search size={15} strokeWidth={1.5} className="shrink-0" />
-                <span className="truncate">{t.common.searchPlaceholder}</span>
-              </div>
-              <kbd className="hidden shrink-0 text-xs font-medium text-text-muted sm:inline">⌘K</kbd>
-            </button>
-          </div>
+          {/* Global search (Cmd+K): a field on desktop, an icon on phones */}
+          <button
+            type="button"
+            onClick={() => setCommandPaletteOpen(true)}
+            aria-label={t.common.searchCmdK}
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center gap-2 rounded text-text-primary transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus lg:ml-auto lg:w-56 lg:justify-start lg:bg-background-primary lg:px-3 lg:text-sm lg:text-text-secondary"
+          >
+            <Search className="h-5 w-5 shrink-0 lg:h-4 lg:w-4" strokeWidth={1.5} aria-hidden="true" />
+            <span className="hidden truncate lg:inline">{tr ? "Oyuncu veya takım ara" : "Search players or teams"}</span>
+          </button>
 
-          <div className="flex shrink-0 items-center gap-1.5">
-            <NotificationBell onNavigate={handleTabChange} />
-            <AccountButton onNavigate={handleTabChange} />
-            <LanguageToggle />
-            <ThemeToggle />
+          <div className="flex shrink-0 items-center gap-2">
+            <NotificationBell onNavigate={openPage} />
+            <AccountButton onNavigate={openPage} />
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-8">
+      <main className="mx-auto w-full max-w-shell px-4 pb-24 pt-6 sm:px-6 lg:px-8 lg:pb-8">
             <div className="space-y-4">
-              {activeGroup && activeGroup.tabs.length > 1 && (
-                <Tabs
-                  items={activeGroup.tabs.map((tabId) => ({
-                    id: tabId,
-                    label: t.menu[TAB_LABEL_KEYS[tabId] as keyof typeof t.menu],
-                  }))}
-                  activeKey={navTab}
-                  onChange={handleTabChange}
-                  ariaLabel={t.menu[activeGroup.labelKey]}
-                />
-              )}
               <ErrorBoundary resetKey={activeTab}>
                     {activeTab === "game-results" && (
                       <GameResults
+                        activeView={route.view === "standings" || route.view === "cup" ? route.view : "fixtures"}
                         onOpenPickem={() => handleTabChange("pickem")}
                         onOpenDraft={() => handleTabChange("draft")}
                         onOpenStatPick={() => handleTabChange("stat-pick")}
@@ -456,17 +316,17 @@ export default function App() {
                           }}
                         />
                       )}
-                      {activeTab === "paper-trading" && <PaperTrading />}
-                      {activeTab === "model-changelog" && <ModelChangelogTab />}
+                      {(activeTab === "paper-trading" || activeTab === "model-changelog") && (
+                        <PaperTrading
+                          releases={activeTab === "model-changelog"}
+                          onReleasesChange={(open) => handleTabChange(open ? "model-changelog" : "paper-trading")}
+                        />
+                      )}
                       {activeTab === "injuries" && <InjuriesTab />}
                       {activeTab === "pickem" && (
                         <PickemTab
-                          onOpenFixtures={() => {
-                            sessionStorage.setItem("nba-fixtures-active-view", "fixtures");
-                            handleTabChange("game-results");
-                          }}
+                          onOpenFixtures={() => handleTabChange("game-results")}
                           onOpenGame={(gameId) => {
-                            sessionStorage.setItem("nba-fixtures-active-view", "fixtures");
                             setActiveTab("game-results");
                             updateUrlRoute({ tab: "game-results", gameId, detailTab: "pick" });
                           }}
@@ -478,6 +338,10 @@ export default function App() {
                       {activeTab === "docs" && <DocsTab onOpenTab={handleTabChange} />}
                       {activeTab === "profile" && (
                         <ProfileTab
+                          section={route.view === "history" ? "history" : "overview"}
+                          onSectionChange={(section) =>
+                            updateUrlRoute({ tab: "profile", view: section === "history" ? section : null }, true)
+                          }
                           onOpenTab={handleTabChange}
                           onOpenTeam={(abbr) => {
                             setTargetTeam(abbr);
@@ -490,6 +354,12 @@ export default function App() {
                             updateUrlRoute({ tab: "player-profile", playerId });
                           }}
                         />
+                      )}
+                      {activeTab === "profile" && (
+                        // Phones have no account menu, so the switches live on this page.
+                        <Card padding="sm" className="lg:hidden">
+                          <PreferenceControls />
+                        </Card>
                       )}
                       {activeTab === "stats" && (
                         <StatsTab
@@ -611,15 +481,10 @@ export default function App() {
           </main>
 
       <MobileTabBar
-        items={mobileMenu}
-        primary={NAV_GROUPS.map((group) => ({
-          id: group.id,
-          short: t.menu[group.labelKey],
-          icon: group.mobileIcon,
-        }))}
-        active={activeNavId}
-        tr={language === "tr"}
-        onSelect={handleNavSelect}
+        activeGroupId={activeGroup?.id ?? null}
+        profileActive={activeTab === "profile"}
+        onSelect={openLink}
+        onProfile={() => openPage("profile")}
       />
 
       {/* Card from a short share link (?share=<id>) */}

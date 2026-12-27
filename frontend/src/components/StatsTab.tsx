@@ -240,7 +240,7 @@ export default function StatsTab({ onSelectPlayer, onSelectGame }: {
   return (
     <div className="space-y-6">
       <div className="flex items-end justify-between gap-3">
-        <PageHeader title={tr ? "İstatistikler" : "Statistics"} />
+        <PageHeader title={tr ? "Rekorlar" : "Records"} />
         <div className="w-40">
           <Select
             aria-label={tr ? "Sezon" : "Season"}

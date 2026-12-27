@@ -4,7 +4,6 @@ import type { Language, TranslationKeys } from "../i18n";
 export interface LanguageContextType {
   language: Language;
   setLanguage: (lang: Language) => void;
-  toggleLanguage: () => void;
   t: TranslationKeys;
   formatDate: (dateStr: string, options?: Intl.DateTimeFormatOptions) => string;
 }

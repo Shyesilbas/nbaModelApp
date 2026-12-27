@@ -32,7 +32,7 @@ export function WinProbabilityChart({ game, teamName }: { game: LiveGameDetail; 
   if (points.length < 2) {
     return (
       <Card padding="md" className="space-y-1">
-        <h2 className="text-sm font-semibold text-text-primary">{tr ? "Kazanma olasılığı" : "Win probability"}</h2>
+        <h2 className="text-lg font-semibold text-text-primary">{tr ? "Kazanma şansı" : "Win chance"}</h2>
         <p className="text-xs text-text-secondary">
           {tr ? "Maç başlayınca her oyunla birlikte çizilecek." : "Drawn play by play once the game starts."}
         </p>
@@ -63,29 +63,34 @@ export function WinProbabilityChart({ game, teamName }: { game: LiveGameDetail; 
   };
 
   const shown = active != null ? points[active] : null;
+  const pct = (n: number) => (tr ? `%${n}` : `${n}%`);
   const pctLabel = (p: Point) => {
     const h = Math.round(p.home * 100);
-    return `${home.abbr} ${h}% · ${away.abbr} ${100 - h}%`;
+    return `${home.abbr} ${pct(h)}, ${away.abbr} ${pct(100 - h)}`;
   };
 
   return (
     <Card padding="md" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold text-text-primary">
-          {tr ? "Kazanma olasılığı" : "Win probability"}
-          <span className="ml-1.5 text-xs font-normal text-text-muted">ESPN</span>
+        <h2 className="text-lg font-semibold text-text-primary">
+          {tr ? "Kazanma şansı" : "Win chance"}
         </h2>
         <p className="text-sm tabular-nums text-text-secondary">
-          <span className="font-semibold text-accent-blue">
-            {favorite.abbr} {favoritePct}%
-          </span>
+          {game.status.state === "in" && (
+            <span className="font-semibold text-text-primary">
+              {favorite.abbr} {tr ? `%${favoritePct}` : `${favoritePct}%`}
+            </span>
+          )}
+        </p>
+        <p className="w-full text-xs text-text-secondary">
+          {tr ? `Çizgi yukarıdayken ${teamName(home.id)} önde. Kaynak: ESPN` : `Line up: ${teamName(home.id)} favored. Source: ESPN`}
         </p>
       </div>
-      <figure className="m-0" role="img" aria-label={`${tr ? "Kazanma olasılığı" : "Win probability"}: ${pctLabel(last)}`}>
+      <figure className="m-0" role="img" aria-label={`${tr ? "Kazanma şansı" : "Win chance"}: ${pctLabel(last)}`}>
         <div className="flex gap-2">
           <div className="flex h-44 flex-col justify-between text-right text-xs tabular-nums text-text-secondary" aria-hidden="true">
             <span>{home.abbr}</span>
-            <span>50%</span>
+            <span>{pct(50)}</span>
             <span>{away.abbr}</span>
           </div>
           <div

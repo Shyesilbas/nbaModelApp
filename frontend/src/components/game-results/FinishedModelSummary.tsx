@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Card } from "../common";
 import { fetchMyBets, fetchOdds, fmtLine, pickPayout, spreadWon, type Bet, type GameOdds } from "../../api/pickem";
 import { useAuth } from "../../lib/auth";
+import { getTeamShortName } from "../../lib/nbaTeams";
 import { useLanguage } from "../../context/useLanguage";
 
 interface Props {
@@ -20,10 +21,7 @@ interface Loaded {
   spreadBet: Bet | null;
 }
 
-/**
- * Compact post-game strip in Recap: shows the pre-game model forecast (winner & handicap) against the
- * actual result, plus the signed-in user's own coin pick outcome if they played this game.
- */
+/** After the game: whether the model called it, what it expected, and how the user's own pick did. */
 export function FinishedModelSummary({ gameId, homeAbbr, awayAbbr, homeScore, awayScore, winnerAbbr }: Props) {
   const { language } = useLanguage();
   const tr = language === "tr";
@@ -64,27 +62,30 @@ export function FinishedModelSummary({ gameId, homeAbbr, awayAbbr, homeScore, aw
 
   const hScore = homeScore ?? odds.homeScore;
   const aScore = awayScore ?? odds.awayScore;
-  const spreadFavTeam = odds.spreadHomeLine != null ? (odds.spreadHomeLine < 0 ? homeAbbr : awayAbbr) : null;
-  const spreadFavLine = odds.spreadHomeLine != null ? (odds.spreadHomeLine < 0 ? odds.spreadHomeLine : -odds.spreadHomeLine) : null;
-
+  // The home line is the expected margin's whole part plus 0.5; shown when it names the same side.
+  const lineFavorite = odds.spreadHomeLine == null ? null : odds.spreadHomeLine < 0 ? homeAbbr : awayAbbr;
+  const expected = odds.spreadHomeLine != null && lineFavorite === favoredTeam ? Math.floor(Math.abs(odds.spreadHomeLine)) : 0;
+  const favored = getTeamShortName(favoredTeam, favoredTeam);
+  const pct = tr ? `%${favoredProb}` : `${favoredProb}%`;
   const locale = tr ? "tr-TR" : "en-US";
   const fmtInt = (n: number) => n.toLocaleString(locale);
 
-  const renderBet = (label: string, bet: Bet, won: boolean | null) => {
-    const payout = pickPayout(bet.stake, bet.odds);
-    const delta = won === true ? `+${fmtInt(payout - bet.stake)}` : won === false ? `-${fmtInt(bet.stake)}` : null;
-    const tone = won === true ? "text-status-success-text" : won === false ? "text-status-error-text" : "text-text-tertiary";
-    return (
-      <span className="inline-flex items-center gap-1.5 tabular-nums">
-        <span className="text-text-tertiary">{label}:</span>
-        <span className="font-medium text-text-primary">
-          {bet.pick}
+  const betRow = (label: string, bet: Bet, won: boolean | null) => (
+    <div className="flex items-baseline justify-between gap-3 border-t border-border-light pt-3 text-sm">
+      <span className="text-text-secondary">
+        {label}{" "}
+        <span className="font-semibold text-text-primary">
+          {getTeamShortName(bet.pick, bet.pick)}
           {bet.line != null ? ` ${fmtLine(bet.line)}` : ""}
         </span>
-        {delta && <span className={`font-semibold ${tone}`}>{delta} coin</span>}
       </span>
-    );
-  };
+      {won != null && (
+        <span className={`shrink-0 font-semibold tabular-nums ${won ? "text-status-success-text" : "text-status-error-text"}`}>
+          {won ? `+${fmtInt(pickPayout(bet.stake, bet.odds) - bet.stake)}` : `-${fmtInt(bet.stake)}`} coin
+        </span>
+      )}
+    </div>
+  );
 
   const mlWon = current.mlBet && actualWinner ? current.mlBet.pick === actualWinner : null;
   const spWon =
@@ -93,33 +94,24 @@ export function FinishedModelSummary({ gameId, homeAbbr, awayAbbr, homeScore, aw
       : null;
 
   return (
-    <Card padding="none">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 text-xs sm:px-5 sm:text-sm">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 tabular-nums">
-          <span className="font-medium text-text-secondary">{tr ? "Maç öncesi model" : "Pre-game model"}</span>
-          <span className="font-semibold text-text-primary">
-            {favoredTeam} %{favoredProb}
-          </span>
-          {modelRight != null && (
-            <span className={`inline-flex items-center gap-1.5 font-medium ${modelRight ? "text-status-success-text" : "text-status-error-text"}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${modelRight ? "bg-status-success" : "bg-status-error"}`} aria-hidden />
-              {modelRight ? (tr ? "Tuttu" : "Correct") : tr ? "Tutmadı" : "Missed"}
-            </span>
-          )}
-          {spreadFavTeam && spreadFavLine != null && (
-            <span className="text-text-tertiary">
-              {tr ? "Handikap" : "Line"} {spreadFavTeam} {fmtLine(spreadFavLine)}
-            </span>
-          )}
-        </div>
-
-        {(current.mlBet || current.spreadBet) && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            {current.mlBet && renderBet(tr ? "Tahminin" : "Your pick", current.mlBet, mlWon)}
-            {current.spreadBet && renderBet(tr ? "Handikap" : "Handicap", current.spreadBet, spWon)}
-          </div>
+    <Card className="space-y-3">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-text-primary">
+        {modelRight != null && (
+          <span className={`h-2 w-2 rounded-full ${modelRight ? "bg-status-success" : "bg-status-error"}`} aria-hidden="true" />
         )}
-      </div>
+        {modelRight == null
+          ? tr ? "Modelin tahmini" : "Model's call"
+          : modelRight
+            ? tr ? "Model bildi" : "Model was right"
+            : tr ? "Model bilemedi" : "Model missed"}
+      </h2>
+      <p className="text-sm text-text-secondary">
+        {tr
+          ? `Maç öncesi ${favored} kazanır dedi (${pct})${expected > 0 ? `, beklediği fark ${expected} sayıydı` : ""}.`
+          : `Before the game it picked the ${favored} (${pct})${expected > 0 ? `, by about ${expected} points` : ""}.`}
+      </p>
+      {current.mlBet && betRow(tr ? "Senin tahminin" : "Your pick", current.mlBet, mlWon)}
+      {current.spreadBet && betRow(tr ? "Senin handikabın" : "Your handicap", current.spreadBet, spWon)}
     </Card>
   );
 }

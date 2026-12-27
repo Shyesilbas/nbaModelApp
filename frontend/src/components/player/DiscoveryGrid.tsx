@@ -119,10 +119,10 @@ export function DiscoveryGrid({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm">
+      <div className="overflow-x-auto border-t border-border-light">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-border bg-background-tertiary text-left text-xs font-semibold text-text-secondary">
+            <tr className="border-b border-border text-left text-xs font-semibold text-text-secondary">
               <th className="w-8 px-2 py-2.5 sm:w-10 sm:px-3">#</th>
               <th className="px-3 py-2.5">{language === "tr" ? "Oyuncu" : "Player"}</th>
               <th className="hidden px-3 py-2.5 sm:table-cell">{language === "tr" ? "Takım" : "Team"}</th>

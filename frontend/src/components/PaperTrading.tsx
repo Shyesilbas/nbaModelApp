@@ -13,6 +13,7 @@ import { STATIC_DATA } from "../lib/staticData";
 import { loadPrivateApiFresh } from "../lib/dataCache";
 import { CURRENT_SEASON } from "../lib/constants";
 import { fill } from "../lib/fill";
+import { ModelChangelogContent } from "./prediction/ModelChangelogModal";
 import { useLanguage } from "../context/useLanguage";
 
 type PaperGame = {
@@ -68,6 +69,7 @@ type Summary = {
 type Report = { season: string; summary: Summary; evaluation?: Evaluation; games: PaperGame[] };
 
 type SectionTab = "games" | "versions" | "calibration" | "highlights";
+type ReportTab = SectionTab | "releases";
 type GameStatusFilter = "all" | "correct" | "wrong" | "pending";
 
 /** Shown only where the plain Elo call differs from the model's: the games where the model adds anything. */
@@ -160,7 +162,13 @@ function MatchupCell({ game }: { game: PaperGame }) {
   );
 }
 
-export default function PaperTrading() {
+interface Props {
+  /** The release notes section is its own page (`?tab=model-changelog`); the others are local. */
+  releases: boolean;
+  onReleasesChange: (open: boolean) => void;
+}
+
+export default function PaperTrading({ releases, onReleasesChange }: Props) {
   const { t, language, formatDate } = useLanguage();
   const tr = language === "tr";
   const p = t.paper;
@@ -265,6 +273,42 @@ export default function PaperTrading() {
     return missing.length ? `${base}, ${fill(p.injuryNotFiled, { teams: missing.join("/") })}` : base;
   };
 
+  const sectionTabs = (
+    <Tabs<ReportTab>
+      ariaLabel={tr ? "Model karnesi bölümleri" : "Model report sections"}
+      activeKey={releases ? "releases" : sectionTab}
+      onChange={(id) => {
+        if (id !== "releases") setSectionTab(id);
+        if ((id === "releases") !== releases) onReleasesChange(id === "releases");
+      }}
+      items={[
+        { id: "games", label: tr ? "Günlük tahminler" : "Daily predictions" },
+        { id: "versions", label: tr ? "Sürüm karşılaştırması" : "Version comparison" },
+        { id: "calibration", label: tr ? "Güven ve gidişat" : "Confidence & trend" },
+        { id: "highlights", label: tr ? "Öne çıkanlar" : "Highlights" },
+        { id: "releases", label: t.menu.modelChangelog },
+      ]}
+    />
+  );
+
+  // The release notes ship with the app, so they open even while the report loads or fails.
+  if (releases) {
+    return (
+      <div className="space-y-4">
+        <PageHeader title={p.title} />
+        {sectionTabs}
+        <p className="max-w-2xl text-sm text-text-secondary">
+          {tr
+            ? "Her güncellemede neyin değiştiği ve neyin aynı kaldığı. Metrikler 5 sezonluk walk-forward testinden (2021-22..2025-26), düşük olan daha iyi."
+            : "What changed and what stayed the same in each update. Metrics come from the 5-season walk-forward test (2021-22..2025-26); lower is better."}
+        </p>
+        <Card padding="md">
+          <ModelChangelogContent />
+        </Card>
+      </div>
+    );
+  }
+
   if (error) {
     return <InlineError title={t.common.loadFailed} message={error} onRetry={retryLoad} />;
   }
@@ -341,13 +385,6 @@ export default function PaperTrading() {
     setGameFilter("all");
     setSectionTab("games");
   };
-
-  const sectionTabs: { id: SectionTab; label: string }[] = [
-    { id: "games", label: tr ? "Günlük Tahminler" : "Daily Predictions" },
-    { id: "versions", label: tr ? "Model sürümleri" : "Model versions" },
-    { id: "calibration", label: tr ? "Güven ve gidişat" : "Confidence & trend" },
-    { id: "highlights", label: tr ? "Öne Çıkanlar" : "Highlights" },
-  ];
 
   const showGames = sectionTab === "games";
   const showVersions = sectionTab === "versions";
@@ -434,12 +471,7 @@ export default function PaperTrading() {
         />
       </dl>
 
-      <Tabs
-        ariaLabel={tr ? "Model takip bölümleri" : "Paper trading sections"}
-        activeKey={sectionTab}
-        onChange={setSectionTab}
-        items={sectionTabs}
-      />
+      {sectionTabs}
 
       {/* 1. Daily Predictions & Results Section */}
       {showGames && (

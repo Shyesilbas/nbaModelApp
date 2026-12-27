@@ -109,8 +109,11 @@ export function PlayerStatRanks({ season, playerId, onSelectPlayer }: PlayerStat
   }
 
   return (
-    <section aria-label={tr ? `${season} maç başı istatistikler ve lig sırası` : `${season} per-game stats and league rank`}>
-      <StatRankGrid groups={groups} columns="grid-cols-4 sm:grid-cols-7" onSelect={(k) => setOpenStat(k as PlayerRankKey)} />
+    <section
+      className="border-b border-border-light pb-4"
+      aria-label={tr ? `${season} maç başı istatistikler ve lig sırası` : `${season} per-game stats and league rank`}
+    >
+      <StatRankGrid groups={groups} columns="grid-cols-4 sm:grid-cols-7" compact onSelect={(k) => setOpenStat(k as PlayerRankKey)} />
       <RankingModal
         isOpen={openDef != null}
         onClose={() => setOpenStat(null)}

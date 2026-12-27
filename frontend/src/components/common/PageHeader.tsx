@@ -15,7 +15,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title, subtitle, eyebrow
     <div className="min-w-0">
       {eyebrow && <p className="mb-1.5 text-sm font-medium text-text-tertiary">{eyebrow}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-semibold text-text-primary">{title}</h1>
+        <h1 className="text-2xl font-bold text-text-primary">{title}</h1>
         {badge}
       </div>
       {subtitle && <p className="mt-2 max-w-2xl text-sm text-text-secondary">{subtitle}</p>}

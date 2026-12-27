@@ -54,9 +54,9 @@ export default {
         ),
       },
       borderRadius: {
-        sm: '6px',
-        DEFAULT: '8px',
-        md: '12px',
+        sm: '7px',
+        DEFAULT: '10px',
+        md: '14px',
         full: '9999px',
       },
       fontFamily: {
@@ -69,15 +69,18 @@ export default {
         base: ['1rem', { lineHeight: '1.625rem' }],
         lg: ['1.125rem', { lineHeight: '1.75rem', letterSpacing: '-0.005em' }],
         xl: ['1.3125rem', { lineHeight: '1.875rem', letterSpacing: '-0.01em' }],
-        '2xl': ['1.75rem', { lineHeight: '2.25rem', letterSpacing: '-0.015em' }],
+        '2xl': ['1.625rem', { lineHeight: '2.125rem', letterSpacing: '-0.015em' }],
         '3xl': ['2.25rem', { lineHeight: '2.625rem', letterSpacing: '-0.02em' }],
         '4xl': ['2.875rem', { lineHeight: '3.25rem', letterSpacing: '-0.025em' }],
       },
-      // Resting cards use shadow-sm plus a light border; hover and floating surfaces use shadow-md.
+      // shadow-sm is flat in both themes (cards separate by tone); hover and floating surfaces use shadow-md.
       boxShadow: {
         sm: 'var(--shadow-sm)',
         DEFAULT: 'var(--shadow-sm)',
         md: 'var(--shadow-md)',
+      },
+      maxWidth: {
+        shell: '1200px',
       },
       zIndex: {
         sticky: '10',

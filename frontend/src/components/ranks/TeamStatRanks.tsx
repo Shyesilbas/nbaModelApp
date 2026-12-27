@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { BarChart3 } from "lucide-react";
 import TeamLogo from "../TeamLogo";
-import { Card, EmptyState, InlineError, Skeleton } from "../common";
+import { EmptyState, InlineError, Skeleton } from "../common";
 import { TEAM_NAME_BY_ABBR } from "../../lib/nbaTeams";
 import type { TeamRankKey } from "../../lib/leagueRanks";
 import { TEAM_ALL as ALL, TEAM_DEFENSE as DEFENSE, TEAM_OFFENSE as OFFENSE, fmtTeamStat as fmt, type TeamStatDef as StatDef } from "./statDefs";
@@ -35,8 +35,8 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
         rank: row?.ranks[d.key] ?? null,
       }));
     return [
-      { key: "offense", title: tr ? "Hücum" : "Offense", items: items(OFFENSE) },
-      { key: "defense", title: tr ? "Savunma" : "Defense", items: items(DEFENSE) },
+      { key: "offense", items: items(OFFENSE) },
+      { key: "defense", items: items(DEFENSE) },
     ];
   }, [row, tr]);
 
@@ -73,17 +73,15 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
 
   if (ranks.loading) {
     return (
-      <Card padding="md" aria-busy="true">
-        <div className="space-y-4">
-          {[0, 1].map((g) => (
-            <div key={g} className="grid grid-cols-3 gap-3 sm:grid-cols-6">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} height={52} />
-              ))}
-            </div>
-          ))}
-        </div>
-      </Card>
+      <div className="grid grid-cols-1 gap-4 border-b border-border-light pb-4 lg:grid-cols-2 lg:gap-8" aria-busy="true">
+        {[0, 1].map((g) => (
+          <div key={g} className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Skeleton key={i} height={44} />
+            ))}
+          </div>
+        ))}
+      </div>
     );
   }
 
@@ -103,8 +101,8 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
   }
 
   return (
-    <Card padding="md">
-      <StatRankGrid groups={groups} columns="grid-cols-3 sm:grid-cols-6" onSelect={(k) => setOpenStat(k as TeamRankKey)} />
+    <div className="border-b border-border-light pb-4">
+      <StatRankGrid groups={groups} columns="grid-cols-3 sm:grid-cols-6" compact onSelect={(k) => setOpenStat(k as TeamRankKey)} />
       <RankingModal
         isOpen={openDef != null}
         onClose={() => setOpenStat(null)}
@@ -117,6 +115,6 @@ export function TeamStatRanks({ season, team, onSelectTeam }: TeamStatRanksProps
           onSelectTeam(id);
         }}
       />
-    </Card>
+    </div>
   );
 }

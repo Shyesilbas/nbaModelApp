@@ -131,6 +131,30 @@ export const NBA_TEAMS = NBA_TEAM_ABBRS.map((abbr) => ({
   secondaryColor: TEAM_THEME_BY_ABBR[abbr].secondary,
 }));
 
+const luminance = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+const contrast = (a: string, b: string) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+/** Card fills of the two themes (`--color-bg-primary` in index.css), the ground team colors are drawn on. */
+const CARD_FILL = { dark: "#17171a", light: "#f3f3f5" };
+
+/**
+ * A team's color for bars and marks: the primary one, or the secondary where the primary is too close
+ * to the card (contrast under 3, e.g. navy on dark); plain text color when neither can be seen.
+ */
+export const readableTeamColor = (abbr: string, theme: "light" | "dark"): string => {
+  if (!isKnownTeamAbbr(abbr)) return "var(--color-text-primary)";
+  const { primary, secondary, accent } = TEAM_THEME_BY_ABBR[abbr];
+  return [primary, secondary, accent].find((c) => contrast(c, CARD_FILL[theme]) >= 3) ?? "var(--color-text-primary)";
+};
+
 /**
  * Team logo URL. With `px` (the displayed size), ESPN's resizer serves a small copy (about 5 KB
  * instead of 45 KB); sizes are rounded up to 64, 128 or 256 pixels so the browser cache is shared.

@@ -1,7 +1,9 @@
 import type { PlayerBoxScore, TeamBoxScore } from "./types";
-import { fmtInt, fmtPair } from "./utils";
+import { fmtInt } from "./utils";
 import { useLanguage } from "../../context/useLanguage";
-import { Card } from "../common";
+import { useTheme } from "../../context/useTheme";
+import { readableTeamColor } from "../../lib/nbaTeams";
+import TeamLogo from "../TeamLogo";
 
 interface Row {
   key: string;
@@ -18,11 +20,7 @@ const pct = (v: number | null | undefined) => (v == null ? null : Number(v) <= 1
 const sum = (players: PlayerBoxScore[], key: "STL" | "BLK") =>
   players.length > 0 ? players.reduce((s, p) => s + (p[key] ?? 0), 0) : null;
 
-/**
- * Both teams' box score totals in one table: shooting (made / attempted and percentage) on the left,
- * counting stats on the right (stacked on phones). Each row shows the two values with a thin split bar;
- * the better side is in the primary text color.
- */
+/** Both teams' totals side by side, one row per number with a split bar; the better side in its team color. */
 export function TeamStatsTable({
   away,
   home,
@@ -36,12 +34,13 @@ export function TeamStatsTable({
 }) {
   const { language } = useLanguage();
   const tr = language === "tr";
+  const { theme } = useTheme();
 
   if (!away || !home) {
     return (
-      <Card className="text-xs text-text-secondary">
+      <p className="text-sm text-text-secondary">
         {tr ? "Takım istatistikleri bu maç için bulunamadı." : "Team stats are not available for this game."}
-      </Card>
+      </p>
     );
   }
 
@@ -50,19 +49,19 @@ export function TeamStatsTable({
     const a = pct(ap);
     const h = pct(hp);
     const fmt = (m?: number | null, att?: number | null, p?: number | null) =>
-      `${fmtPair(m, att)}${p != null ? ` · ${p.toFixed(1)}%` : ""}`;
+      [p == null ? null : tr ? `%${Math.round(p)}` : `${Math.round(p)}%`, m == null && att == null ? null : `${fmtInt(m ?? null)}/${fmtInt(att ?? null)}`]
+        .filter(Boolean)
+        .join("  ") || "-";
     return { key, label, away: fmt(am, aa, a), home: fmt(hm, ha, h), aNum: a, hNum: h, higherIsBetter: true };
   };
   const count = (key: string, label: string, a: number | null, h: number | null, higherIsBetter = true): Row => ({
     key, label, away: fmtInt(a), home: fmtInt(h), aNum: a, hNum: h, higherIsBetter,
   });
 
-  const shooting: Row[] = [
-    shot("fg", tr ? "Saha içi" : "Field goals", away.FGM, away.FGA, away.FG_PCT, home.FGM, home.FGA, home.FG_PCT),
+  const rows: Row[] = [
+    shot("fg", tr ? "Şut isabeti" : "Field goals", away.FGM, away.FGA, away.FG_PCT, home.FGM, home.FGA, home.FG_PCT),
     shot("3pt", tr ? "Üçlük" : "Threes", away.FG3M, away.FG3A, away.FG3_PCT, home.FG3M, home.FG3A, home.FG3_PCT),
     shot("ft", tr ? "Serbest atış" : "Free throws", away.FTM, away.FTA, away.FT_PCT, home.FTM, home.FTA, home.FT_PCT),
-  ];
-  const counting: Row[] = [
     count("reb", tr ? "Ribaund" : "Rebounds", away.REB, home.REB),
     count("ast", tr ? "Asist" : "Assists", away.AST, home.AST),
     count("stl", tr ? "Top çalma" : "Steals", away.STL ?? sum(awayPlayers, "STL"), home.STL ?? sum(homePlayers, "STL")),
@@ -70,41 +69,38 @@ export function TeamStatsTable({
     count("tov", tr ? "Top kaybı" : "Turnovers", away.TOV, home.TOV, false),
   ].filter((r) => r.aNum != null || r.hNum != null);
 
-  const renderRow = (row: Row) => {
-    const a = row.aNum ?? 0;
-    const h = row.hNum ?? 0;
-    const tied = a === h;
-    const awayBetter = !tied && (row.higherIsBetter ? a > h : a < h);
-    const homeBetter = !tied && !awayBetter;
-    const share = a + h > 0 ? (a / (a + h)) * 100 : 50;
-    const tone = (better: boolean) => (better ? "font-semibold text-text-primary" : "text-text-tertiary");
-    return (
-      <div key={row.key} className="py-2">
-        <div className="grid grid-cols-3 items-baseline gap-3 text-xs tabular-nums">
-          <span className={tone(awayBetter)}>{row.away}</span>
-          <span className="text-center text-text-muted">{row.label}</span>
-          <span className={`text-right ${tone(homeBetter)}`}>{row.home}</span>
-        </div>
-        <div className="mt-1.5 flex h-1 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
-          <div className={`h-full ${awayBetter ? "bg-accent-blue" : "bg-border"}`} style={{ width: `${share}%` }} />
-          <div className={`h-full flex-1 ${homeBetter ? "bg-accent-blue" : "bg-border"}`} />
-        </div>
-      </div>
-    );
-  };
+  const awayAbbr = away.TEAM_ABBREVIATION;
+  const homeAbbr = home.TEAM_ABBREVIATION;
 
   return (
-    <Card>
-      <div className="mb-1 flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-semibold text-text-primary">{tr ? "Takım istatistikleri" : "Team stats"}</h3>
-        <span className="text-xs font-medium text-text-muted">
-          {away.TEAM_ABBREVIATION} · {home.TEAM_ABBREVIATION}
-        </span>
+    <section>
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <TeamLogo abbr={awayAbbr} size={28} />
+        <h2 className="text-lg font-semibold text-text-primary">{tr ? "Takım karşılaştırması" : "Team comparison"}</h2>
+        <TeamLogo abbr={homeAbbr} size={28} />
       </div>
-      <div className="grid gap-x-10 lg:grid-cols-2">
-        <div className="divide-y divide-border-light">{shooting.map(renderRow)}</div>
-        <div className="divide-y divide-border-light">{counting.map(renderRow)}</div>
-      </div>
-    </Card>
+      {rows.map((row) => {
+        const a = row.aNum ?? 0;
+        const h = row.hNum ?? 0;
+        const awayBetter = a !== h && (row.higherIsBetter ? a > h : a < h);
+        const homeBetter = a !== h && !awayBetter;
+        const share = a + h > 0 ? (a / (a + h)) * 100 : 50;
+        const tone = (better: boolean) => (better ? "text-text-primary" : "text-text-secondary");
+        const fill = (better: boolean, abbr: string) => (better ? { backgroundColor: readableTeamColor(abbr, theme) } : undefined);
+        return (
+          <div key={row.key} className="py-2.5">
+            <div className="flex items-baseline justify-between gap-3 text-sm font-semibold tabular-nums">
+              <span className={tone(awayBetter)}>{row.away}</span>
+              <span className="text-xs font-medium text-text-secondary">{row.label}</span>
+              <span className={tone(homeBetter)}>{row.home}</span>
+            </div>
+            <div className="mt-1.5 flex h-1.5 gap-0.5" aria-hidden="true">
+              <div className="rounded-full bg-background-tertiary" style={{ width: `${share}%`, ...fill(awayBetter, awayAbbr) }} />
+              <div className="flex-1 rounded-full bg-background-tertiary" style={fill(homeBetter, homeAbbr)} />
+            </div>
+          </div>
+        );
+      })}
+    </section>
   );
 }

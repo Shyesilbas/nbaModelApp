@@ -44,8 +44,7 @@ export function LivePlayerGameView({
   const tr = language === "tr";
   const [viewTab, setViewTab] = useState<ViewTab>("overview");
   const [logFilter, setLogFilter] = useState<LogFilter>("all");
-  const [selectedPeriod, setSelectedPeriod] = useState<string>("total");
-  const [selectedStint, setSelectedStint] = useState<string>("total");
+  const [logPeriod, setLogPeriod] = useState<number | "all">("all");
 
   const stats = useMemo(() => computeLivePlayerStats(game, athleteId, entries), [game, athleteId, entries]);
   const espnFloor = Object.values(game.athletes).some((a) => a.onCourt);
@@ -63,9 +62,22 @@ export function LivePlayerGameView({
       }));
   }, [game.athletes, athleteId]);
 
+  const logPeriods = useMemo(() => {
+    if (!stats) return [];
+    const set = new Set<number>();
+    for (const item of stats.feedItems) {
+      if (item.entry.period > 0) set.add(item.entry.period);
+    }
+    return [...set].sort((a, b) => a - b);
+  }, [stats]);
+
+  const activeLogPeriod =
+    logPeriod !== "all" && logPeriods.includes(logPeriod) ? logPeriod : "all";
+
   const filteredItems = useMemo(() => {
     if (!stats) return [];
     const list = stats.feedItems.filter(({ entry, roles }) => {
+      if (activeLogPeriod !== "all" && entry.period !== activeLogPeriod) return false;
       if (logFilter === "scoring") {
         return (
           (roles.includes("actor") && entry.points > 0) ||
@@ -78,7 +90,7 @@ export function LivePlayerGameView({
       return true;
     });
     return [...list].reverse();
-  }, [stats, logFilter]);
+  }, [stats, logFilter, activeLogPeriod]);
 
   if (!stats) {
     return (
@@ -250,10 +262,14 @@ export function LivePlayerGameView({
                 </span>
                 <span className="text-text-tertiary">·</span>
                 <span>{athlete.starter ? (tr ? "İlk 5" : "Starter") : tr ? "Yedek" : "Bench"}</span>
-                <span className="text-text-tertiary">·</span>
-                <span className="tabular-nums">
-                  {athlete.teamId === game.away.id ? `@ ${oppShort}` : oppShort} ({game.away.abbr} {game.away.score}-{game.home.score} {game.home.abbr} · {statusText(game.status, tr)})
-                </span>
+                {hideProfileLink && (
+                  <>
+                    <span className="text-text-tertiary">·</span>
+                    <span className="tabular-nums">
+                      {athlete.teamId === game.away.id ? `@ ${oppShort}` : oppShort} ({game.away.abbr} {game.away.score}-{game.home.score} {game.home.abbr} · {statusText(game.status, tr)})
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -273,8 +289,8 @@ export function LivePlayerGameView({
         </div>
 
         {/* Secondary stat bar */}
-        <dl className="grid grid-cols-3 divide-border-light border-t border-border-light sm:grid-cols-9 sm:divide-x">
-          {secondaryStats.map((item) => {
+        <dl className="grid grid-cols-3 border-t border-border-light sm:grid-cols-9 sm:divide-x sm:divide-border-light">
+          {secondaryStats.map((item, idx) => {
             const valClass =
               item.tone === "success"
                 ? "text-status-success-text"
@@ -283,8 +299,9 @@ export function LivePlayerGameView({
                   : item.tone === "accent"
                     ? "text-accent-blue"
                     : "text-text-primary";
+            const mobileBorder = idx < 6 ? "border-b border-border-light sm:border-b-0" : "";
             return (
-              <div key={item.label} className="px-2.5 py-2 text-center">
+              <div key={item.label} className={`px-2.5 py-2 text-center ${mobileBorder}`}>
                 <dt className="text-xs text-text-tertiary">{item.label}</dt>
                 <dd className={`mt-0.5 text-sm font-semibold tabular-nums ${valClass}`}>{item.value}</dd>
               </div>
@@ -356,167 +373,112 @@ export function LivePlayerGameView({
             </Card>
           </div>
 
-          {/* Quarter-by-quarter breakdown */}
-          {stats.periods.length > 0 && (() => {
-            const activePeriod =
-              selectedPeriod !== "total" && stats.periods.some((p) => String(p.period) === selectedPeriod)
-                ? selectedPeriod
-                : "total";
-            const periodTabItems = [
-              { id: "total", label: tr ? "Toplam" : "Total" },
-              ...stats.periods.map(({ period }) => ({
-                id: String(period),
-                label: periodShort(period, tr),
-              })),
-            ];
-            const selectedEntry =
-              activePeriod === "total"
-                ? null
-                : stats.periods.find((p) => String(p.period) === activePeriod) ?? null;
-            const pc = selectedEntry ? selectedEntry.counts : counts;
-            const periodReb = selectedEntry ? pc.oreb + pc.dreb : reb;
-            const periodFp = selectedEntry
-              ? calcFantasyPoints({
-                  pts: pc.pts,
-                  fgm: pc.fgm,
-                  fga: pc.fga,
-                  fg3m: pc.fg3m,
-                  ftm: pc.ftm,
-                  fta: pc.fta,
-                  reb: periodReb,
-                  ast: pc.ast,
-                  stl: pc.stl,
-                  blk: pc.blk,
-                  tov: pc.tov,
-                })
-              : fantasyPoints;
-            const activeLabel = selectedEntry ? periodShort(selectedEntry.period, tr) : tr ? "Toplam" : "Total";
-            const isTotal = !selectedEntry;
+          {/* Quarter-by-quarter breakdown: all periods at a glance + total row */}
+          {stats.periods.length > 0 && (
+            <Card padding="none" className="overflow-hidden">
+              <div className="px-4 py-3 sm:px-5">
+                <h3 className="text-sm font-semibold text-text-primary">
+                  {tr ? "Çeyrek bazlı performans" : "Quarter-by-quarter"}
+                </h3>
+              </div>
+              <div className="overflow-x-auto border-t border-border-light">
+                <table className="w-full min-w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-border-light bg-background-secondary text-text-tertiary">
+                      <th className="px-4 py-2 font-medium sm:px-5">{tr ? "Periyot" : "Period"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "SAYI" : "PTS"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "ŞUT" : "FG"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">3PT</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "SA" : "FT"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "RİB" : "REB"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">AST</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "TÇ" : "STL"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">BLK</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "TK" : "TOV"}</th>
+                      <th className="px-2.5 py-2 text-right font-medium">{tr ? "FAUL" : "PF"}</th>
+                      <th className="px-4 py-2 text-right font-medium sm:px-5">FP</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-light tabular-nums">
+                    {stats.periods.map(({ period, counts: pc }) => {
+                      const periodReb = pc.oreb + pc.dreb;
+                      const periodFp = calcFantasyPoints({
+                        pts: pc.pts,
+                        fgm: pc.fgm,
+                        fga: pc.fga,
+                        fg3m: pc.fg3m,
+                        ftm: pc.ftm,
+                        fta: pc.fta,
+                        reb: periodReb,
+                        ast: pc.ast,
+                        stl: pc.stl,
+                        blk: pc.blk,
+                        tov: pc.tov,
+                      });
+                      return (
+                        <tr key={period} className="text-text-secondary">
+                          <td className="px-4 py-2 font-medium text-text-primary sm:px-5">{periodShort(period, tr)}</td>
+                          <td className={`px-2.5 py-2 text-right font-semibold ${pc.pts > 0 ? "text-text-primary" : ""}`}>
+                            {pc.pts}
+                          </td>
+                          <td className="px-2.5 py-2 text-right">{pc.fgm}/{pc.fga}</td>
+                          <td className="px-2.5 py-2 text-right">{pc.fg3m}/{pc.fg3a}</td>
+                          <td className="px-2.5 py-2 text-right">{pc.ftm}/{pc.fta}</td>
+                          <td className="px-2.5 py-2 text-right">{periodReb}</td>
+                          <td className="px-2.5 py-2 text-right">{pc.ast}</td>
+                          <td className="px-2.5 py-2 text-right">{pc.stl}</td>
+                          <td className="px-2.5 py-2 text-right">{pc.blk}</td>
+                          <td className="px-2.5 py-2 text-right">{pc.tov}</td>
+                          <td className="px-2.5 py-2 text-right">{pc.pf}</td>
+                          <td className="px-4 py-2 text-right font-medium text-text-primary sm:px-5">{periodFp}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot className="border-t border-border bg-background-secondary tabular-nums">
+                    <tr className="font-semibold text-text-primary">
+                      <td className="px-4 py-2 sm:px-5">{tr ? "Toplam" : "Total"}</td>
+                      <td className="px-2.5 py-2 text-right text-accent-blue">{counts.pts}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.fgm}/{counts.fga}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.fg3m}/{counts.fg3a}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.ftm}/{counts.fta}</td>
+                      <td className="px-2.5 py-2 text-right">{reb}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.ast}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.stl}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.blk}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.tov}</td>
+                      <td className="px-2.5 py-2 text-right">{counts.pf}</td>
+                      <td className="px-4 py-2 text-right text-accent-blue sm:px-5">{fantasyPoints}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </Card>
+          )}
 
-            return (
-              <Card padding="none">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
-                  <h3 className="text-sm font-semibold text-text-primary">
-                    {tr ? "Çeyrek bazlı performans" : "Quarter-by-quarter"}
-                  </h3>
-                  <Tabs
-                    variant="segmented"
-                    ariaLabel={tr ? "Periyot seçimi" : "Select period"}
-                    activeKey={activePeriod}
-                    onChange={setSelectedPeriod}
-                    items={periodTabItems}
-                  />
-                </div>
-                <div
-                  role="tabpanel"
-                  aria-label={`${tr ? "Çeyrek bazlı performans" : "Quarter-by-quarter"}: ${activeLabel}`}
-                  tabIndex={0}
-                  className="overflow-x-auto border-t border-border-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
-                >
-                  <table className="w-full min-w-full border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-border-light bg-background-secondary text-text-tertiary">
-                        <th className="px-4 py-2 font-medium sm:px-5">{tr ? "Periyot" : "Period"}</th>
-                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "SAYI" : "PTS"}</th>
-                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "ŞUT" : "FG"}</th>
-                        <th className="px-2.5 py-2 text-right font-medium">3PT</th>
-                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "SA" : "FT"}</th>
-                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "RİB" : "REB"}</th>
-                        <th className="px-2.5 py-2 text-right font-medium">AST</th>
-                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "TÇ" : "STL"}</th>
-                        <th className="px-2.5 py-2 text-right font-medium">BLK</th>
-                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "TK" : "TOV"}</th>
-                        <th className="px-2.5 py-2 text-right font-medium">{tr ? "FAUL" : "PF"}</th>
-                        <th className="px-4 py-2 text-right font-medium sm:px-5">FP</th>
-                      </tr>
-                    </thead>
-                    <tbody className="tabular-nums">
-                      <tr className={isTotal ? "font-semibold text-text-primary" : "text-text-secondary"}>
-                        <td className="px-4 py-2.5 font-medium text-text-primary sm:px-5">{activeLabel}</td>
-                        <td className={`px-2.5 py-2.5 text-right font-semibold ${isTotal || pc.pts > 0 ? "text-accent-blue" : "text-text-primary"}`}>
-                          {pc.pts}
-                        </td>
-                        <td className="px-2.5 py-2.5 text-right">{pc.fgm}/{pc.fga}</td>
-                        <td className="px-2.5 py-2.5 text-right">{pc.fg3m}/{pc.fg3a}</td>
-                        <td className="px-2.5 py-2.5 text-right">{pc.ftm}/{pc.fta}</td>
-                        <td className="px-2.5 py-2.5 text-right">{periodReb}</td>
-                        <td className="px-2.5 py-2.5 text-right">{pc.ast}</td>
-                        <td className="px-2.5 py-2.5 text-right">{pc.stl}</td>
-                        <td className="px-2.5 py-2.5 text-right">{pc.blk}</td>
-                        <td className="px-2.5 py-2.5 text-right">{pc.tov}</td>
-                        <td className="px-2.5 py-2.5 text-right">{pc.pf}</td>
-                        <td className={`px-4 py-2.5 text-right sm:px-5 ${isTotal ? "font-semibold text-accent-blue" : "font-medium text-text-primary"}`}>
-                          {periodFp}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-              </Card>
-            );
-          })()}
-
-          {/* Direct rotation stint list */}
+          {/* Direct rotation stint list: all stints visible + total footer */}
           {stats.stints.length > 0 && (() => {
             const formatDur = (sec: number) => {
               const s = Math.max(0, Math.round(sec));
               const m = Math.floor(s / 60);
               return `${m}:${String(s % 60).padStart(2, "0")}`;
             };
-            const activeStint =
-              selectedStint !== "total" && Number(selectedStint) >= 1 && Number(selectedStint) <= stats.stints.length
-                ? selectedStint
-                : "total";
-            const stintTabItems = [
-              { id: "total", label: tr ? "Toplam" : "Total" },
-              ...stats.stints.map((_, idx) => ({
-                id: String(idx + 1),
-                label: `#${idx + 1}`,
-              })),
-            ];
-            const isTotal = activeStint === "total";
-            const st = isTotal ? null : stats.stints[Number(activeStint) - 1];
-            const rowLabel = isTotal ? (tr ? "Toplam" : "Total") : `#${activeStint}`;
-            const startElapsed = st ? st.startElapsed : stats.stints[0].startElapsed;
-            const endElapsed = st ? st.endElapsed : stats.stints[stats.stints.length - 1].endElapsed;
-            const durationSec = st
-              ? st.endElapsed - st.startElapsed
-              : stats.stints.reduce((acc, item) => acc + Math.max(0, item.endElapsed - item.startElapsed), 0);
-            const plusMinusVal = st
-              ? st.plusMinus
-              : stats.stints.reduce((acc, item) => acc + item.plusMinus, 0);
-            const pmClass =
-              plusMinusVal > 0
-                ? "text-status-success-text"
-                : plusMinusVal < 0
-                  ? "text-status-error-text"
-                  : "text-text-secondary";
+            const totalDurSec = stats.stints.reduce((acc, item) => acc + Math.max(0, item.endElapsed - item.startElapsed), 0);
+            const totalPm = stats.stints.reduce((acc, item) => acc + item.plusMinus, 0);
+            const pmTone = (val: number) =>
+              val > 0 ? "text-status-success-text" : val < 0 ? "text-status-error-text" : "text-text-secondary";
 
             return (
-              <Card padding="none">
-                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-5">
-                  <div className="flex flex-wrap items-baseline gap-2">
-                    <h3 className="text-sm font-semibold text-text-primary">
-                      {tr ? "Sahada kalma süreleri" : "Rotation stints"}
-                    </h3>
-                    <span className="text-xs tabular-nums text-text-tertiary">
-                      {stats.stints.length} {tr ? "dönem" : stats.stints.length === 1 ? "stint" : "stints"} · {stats.minutesDisplay}
-                    </span>
-                  </div>
-                  <Tabs
-                    variant="segmented"
-                    ariaLabel={tr ? "Dönem seçimi" : "Select stint"}
-                    activeKey={activeStint}
-                    onChange={setSelectedStint}
-                    items={stintTabItems}
-                  />
+              <Card padding="none" className="overflow-hidden">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3 sm:px-5">
+                  <h3 className="text-sm font-semibold text-text-primary">
+                    {tr ? "Sahada kalma süreleri" : "Rotation stints"}
+                  </h3>
+                  <span className="text-xs tabular-nums text-text-tertiary">
+                    {stats.stints.length} {tr ? "dönem" : stats.stints.length === 1 ? "stint" : "stints"} · {stats.minutesDisplay}
+                  </span>
                 </div>
-                <div
-                  role="tabpanel"
-                  aria-label={`${tr ? "Sahada kalma süreleri" : "Rotation stints"}: ${rowLabel}`}
-                  tabIndex={0}
-                  className="overflow-x-auto border-t border-border-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
-                >
+                <div className="overflow-x-auto border-t border-border-light">
                   <table className="w-full text-left text-xs tabular-nums">
                     <thead>
                       <tr className="border-b border-border-light bg-background-secondary text-text-tertiary">
@@ -527,17 +489,24 @@ export function LivePlayerGameView({
                         <th className="px-4 py-2 text-right font-medium sm:px-5">+/-</th>
                       </tr>
                     </thead>
-                    <tbody>
-                      <tr className={isTotal ? "font-semibold" : ""}>
-                        <td className={`px-4 py-2.5 sm:px-5 ${isTotal ? "text-text-primary" : "text-text-tertiary"}`}>
-                          {rowLabel}
-                        </td>
-                        <td className="px-3 py-2.5 font-medium text-text-primary">{formatElapsedStamp(startElapsed, tr)}</td>
-                        <td className="px-3 py-2.5 font-medium text-text-primary">{formatElapsedStamp(endElapsed, tr)}</td>
-                        <td className="px-3 py-2.5 text-right text-text-secondary">{formatDur(durationSec)}</td>
-                        <td className={`px-4 py-2.5 text-right font-semibold sm:px-5 ${pmClass}`}>{signed(plusMinusVal)}</td>
-                      </tr>
+                    <tbody className="divide-y divide-border-light">
+                      {stats.stints.map((st, idx) => (
+                        <tr key={idx}>
+                          <td className="px-4 py-2 text-text-tertiary sm:px-5">#{idx + 1}</td>
+                          <td className="px-3 py-2 font-medium text-text-primary">{formatElapsedStamp(st.startElapsed, tr)}</td>
+                          <td className="px-3 py-2 font-medium text-text-primary">{formatElapsedStamp(st.endElapsed, tr)}</td>
+                          <td className="px-3 py-2 text-right text-text-secondary">{formatDur(st.endElapsed - st.startElapsed)}</td>
+                          <td className={`px-4 py-2 text-right font-semibold sm:px-5 ${pmTone(st.plusMinus)}`}>{signed(st.plusMinus)}</td>
+                        </tr>
+                      ))}
                     </tbody>
+                    <tfoot className="border-t border-border bg-background-secondary">
+                      <tr className="font-semibold text-text-primary">
+                        <td className="px-4 py-2 sm:px-5" colSpan={3}>{tr ? "Toplam" : "Total"}</td>
+                        <td className="px-3 py-2 text-right">{formatDur(totalDurSec)}</td>
+                        <td className={`px-4 py-2 text-right sm:px-5 ${pmTone(totalPm)}`}>{signed(totalPm)}</td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
               </Card>
@@ -555,31 +524,67 @@ export function LivePlayerGameView({
       {viewTab === "log" && (
         <Card padding="none" className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-light px-4 py-2.5 sm:px-5">
-            <div role="group" aria-label={tr ? "Oyuncu hareket filtresi" : "Player log filter"} className="inline-flex items-center gap-1">
-              {(
-                [
-                  ["all", tr ? "Tümü" : "All"],
-                  ["scoring", tr ? "Sayı & Asist" : "Scoring & Ast"],
-                  ["shots", tr ? "Şutlar" : "Shots"],
-                ] as const
-              ).map(([id, label]) => {
-                const active = logFilter === id;
-                return (
+            <div className="flex flex-wrap items-center gap-2">
+              {logPeriods.length > 1 && (
+                <div role="group" aria-label={tr ? "Çeyrek filtresi" : "Quarter filter"} className="inline-flex items-center gap-1">
                   <button
-                    key={id}
                     type="button"
-                    aria-pressed={active}
-                    onClick={() => setLogFilter(id)}
-                    className={`inline-flex h-8 cursor-pointer items-center rounded px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
-                      active
-                        ? "bg-accent-blue-50 text-accent-blue-800"
+                    aria-pressed={activeLogPeriod === "all"}
+                    onClick={() => setLogPeriod("all")}
+                    className={`inline-flex h-8 cursor-pointer items-center rounded px-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                      activeLogPeriod === "all"
+                        ? "bg-primary font-semibold text-text-inverse"
                         : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
                     }`}
                   >
-                    {label}
+                    {tr ? "Tümü" : "All"}
                   </button>
-                );
-              })}
+                  {logPeriods.map((p) => {
+                    const active = activeLogPeriod === p;
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setLogPeriod(p)}
+                        className={`inline-flex h-8 cursor-pointer items-center rounded px-2 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                          active
+                            ? "bg-primary font-semibold text-text-inverse"
+                            : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+                        }`}
+                      >
+                        {periodShort(p, tr)}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <div role="group" aria-label={tr ? "Oyuncu hareket filtresi" : "Player log filter"} className="inline-flex items-center gap-1">
+                {(
+                  [
+                    ["all", tr ? "Tümü" : "All"],
+                    ["scoring", tr ? "Sayı & Asist" : "Scoring & Ast"],
+                    ["shots", tr ? "Şutlar" : "Shots"],
+                  ] as const
+                ).map(([id, label]) => {
+                  const active = logFilter === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setLogFilter(id)}
+                      className={`inline-flex h-8 cursor-pointer items-center rounded px-2.5 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+                        active
+                          ? "bg-accent-blue-50 font-semibold text-accent-blue-800"
+                          : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <span className="text-xs tabular-nums text-text-tertiary">{filteredItems.length}</span>
           </div>

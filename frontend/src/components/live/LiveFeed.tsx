@@ -3,21 +3,31 @@ import { Button, Card } from "../common";
 import TeamLogo from "../TeamLogo";
 import PlayerPhoto from "../PlayerPhoto";
 import { useLanguage } from "../../context/useLanguage";
+import { useTheme } from "../../context/useTheme";
 import type { LiveAthlete, LiveGameDetail } from "../../api/liveGame";
-import { getTeamShortName } from "../../lib/nbaTeams";
+import { getTeamShortName, readableTeamColor } from "../../lib/nbaTeams";
 import { buildFeed, type FeedEntry, type FeedPerson } from "./feed";
 import { LivePlayerGameView } from "./LivePlayerGameView";
-import { periodLabel, playSentence, shotTitle, TURNOVER_TR } from "./playText";
-import { FeedScore } from "./FeedScore";
+import { playSentence, shotTitle, TURNOVER_TR } from "./playText";
 
-const PAGE = 30;
+const PAGE = 50;
 
 interface Photo {
   playerId: number;
   src: string | null;
 }
 
-/** Newest first, one entry per action, with the photo and the player's numbers as they stood then. */
+const quarterLabel = (period: number, tr: boolean) =>
+  period <= 4
+    ? tr ? `${period}. Çeyrek` : `Q${period}`
+    : tr ? `UZ${period > 5 ? period - 4 : ""}` : `OT${period > 5 ? period - 4 : ""}`;
+
+const quarterShort = (period: number, tr: boolean) =>
+  period <= 4
+    ? tr ? `${period}Ç` : `Q${period}`
+    : tr ? `UZ${period > 5 ? period - 4 : ""}` : `OT${period > 5 ? period - 4 : ""}`;
+
+/** Play-by-play feed with selectable quarter tabs, team-colored possession rail, and high-contrast play rows. */
 export function LiveFeed({
   game,
   freshIds,
@@ -30,12 +40,26 @@ export function LiveFeed({
   onSelectAthlete?: (athleteId: string) => void;
 }) {
   const { language } = useLanguage();
+  const { theme } = useTheme();
   const tr = language === "tr";
+  const [selectedPeriod, setSelectedPeriod] = useState<number | "all">("all");
+  const [scoringOnly, setScoringOnly] = useState(false);
   const [limit, setLimit] = useState(PAGE);
   const [selectedAthleteId, setSelectedAthleteId] = useState<string | null>(null);
   const topRef = useRef<HTMLDivElement>(null);
 
   const entries = useMemo(() => buildFeed(game), [game]);
+  const periods = useMemo(() => {
+    const set = new Set<number>();
+    for (const e of entries) {
+      if (e.period > 0) set.add(e.period);
+    }
+    return [...set].sort((a, b) => a - b);
+  }, [entries]);
+
+  const activePeriod =
+    selectedPeriod !== "all" && periods.includes(selectedPeriod) ? selectedPeriod : "all";
+
   const activeAthleteId = !onSelectAthlete && selectedAthleteId && game.athletes[selectedAthleteId] ? selectedAthleteId : null;
 
   const openPlayer = (id: string) => {
@@ -48,8 +72,16 @@ export function LiveFeed({
     topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const shown = useMemo(() => [...entries].reverse(), [entries]);
-  const visible = shown.slice(0, limit);
+  const filtered = useMemo(() => {
+    const list = entries.filter((e) => {
+      if (activePeriod !== "all" && e.period !== activePeriod) return false;
+      if (scoringOnly && e.points <= 0) return false;
+      return true;
+    });
+    return [...list].reverse();
+  }, [entries, activePeriod, scoringOnly]);
+
+  const visible = filtered.slice(0, limit);
 
   if (activeAthleteId) {
     return (
@@ -75,13 +107,7 @@ export function LiveFeed({
   const athlete = (id: string | null | undefined) => (id ? game.athletes[id] : undefined);
   const nameOf = (id: string | null | undefined) => athlete(id)?.shortName ?? "";
 
-  const photo = (id: string | null | undefined, size: number) => {
-    const a = athlete(id);
-    const ph = photoFor(a);
-    return <PlayerPhoto playerId={ph.playerId} src={ph.src} name={a?.name ?? ""} size={size} />;
-  };
-
-  const playerButton = (id: string | null | undefined) => {
+  const playerButton = (id: string | null | undefined, strong = true) => {
     if (!id) return null;
     const label = nameOf(id);
     if (!label) return null;
@@ -89,195 +115,199 @@ export function LiveFeed({
       <button
         type="button"
         onClick={() => openPlayer(id)}
-        className="cursor-pointer font-medium text-text-primary underline-offset-2 transition-colors hover:text-accent-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+        className={`cursor-pointer text-text-primary underline-offset-2 transition-colors hover:text-accent-blue hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
+          strong ? "font-semibold" : "font-medium"
+        }`}
       >
         {label}
       </button>
     );
   };
 
-  const photoButton = (id: string, size: number) => (
-    <button
-      type="button"
-      onClick={() => openPlayer(id)}
-      aria-label={nameOf(id) || (tr ? "Oyuncu detayını aç" : "Open player details")}
-      className="shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
-    >
-      {photo(id, size)}
-    </button>
+  const photoButton = (id: string, size: number) => {
+    const a = athlete(id);
+    const ph = photoFor(a);
+    return (
+      <button
+        type="button"
+        onClick={() => openPlayer(id)}
+        aria-label={nameOf(id) || (tr ? "Oyuncu detayını aç" : "Open player details")}
+        className="shrink-0 cursor-pointer rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+      >
+        <PlayerPhoto playerId={ph.playerId} src={ph.src} name={a?.name ?? ""} size={size} />
+      </button>
+    );
+  };
+
+  const inlinePerson = (label: string, who: FeedPerson, stat?: string) => (
+    <span className="inline-flex items-baseline gap-1">
+      <span className="text-text-secondary">{label}:</span>
+      {who.athleteId ? (
+        playerButton(who.athleteId, false)
+      ) : (
+        <span className="font-medium text-text-primary">{teamName(who.teamId)}</span>
+      )}
+      {stat && <span className="tabular-nums text-text-secondary">({stat})</span>}
+    </span>
   );
 
-  const sideLine = (label: string, who: FeedPerson, value: string) => (
-    <p className="flex items-center gap-2 text-xs text-text-secondary">
-      {who.athleteId ? photoButton(who.athleteId, 20) : who.teamId && <TeamLogo abbr={team(who.teamId)?.abbr ?? ""} size={20} />}
-      <span>
-        {label}:{" "}
-        {who.athleteId ? (
-          playerButton(who.athleteId)
-        ) : (
-          <span className="font-medium text-text-primary">{teamName(who.teamId)}</span>
-        )}
-        {value && <span className="tabular-nums"> ({value})</span>}
-      </span>
-    </p>
-  );
+  const joinParts = (parts: (ReactNode | null | false | undefined)[]) => {
+    const clean = parts.filter(Boolean);
+    if (clean.length === 0) return null;
+    return (
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs text-text-secondary">
+        {clean.map((part, idx) => (
+          <span key={idx} className="inline-flex items-baseline gap-2">
+            {idx > 0 && <span className="text-text-muted" aria-hidden="true">·</span>}
+            {part}
+          </span>
+        ))}
+      </div>
+    );
+  };
 
-  const reboundLine = (e: Extract<FeedEntry, { kind: "shot" | "freeThrows" }>) => {
+  const reboundPart = (e: Extract<FeedEntry, { kind: "shot" | "freeThrows" }>) => {
     const r = e.rebound;
     if (!r) return null;
-    const kind = r.offensive ? (tr ? "hücum" : "offensive") : tr ? "savunma" : "defensive";
-    return sideLine(
-      `${tr ? "Ribaund" : "Rebound"}, ${kind}`,
-      r,
-      r.athleteId ? `${r.counts.oreb + r.counts.dreb} ${tr ? "rib" : "reb"}` : "",
-    );
+    const label = r.offensive ? (tr ? "Hücum rib." : "Off. reb") : tr ? "Ribaund" : "Reb";
+    return inlinePerson(label, r, r.athleteId ? String(r.counts.oreb + r.counts.dreb) : undefined);
   };
 
-  const meta = (e: FeedEntry) => {
+  const renderPlayBody = (
+    e: FeedEntry,
+  ): { visual: ReactNode; title: ReactNode; tag: ReactNode; details: ReactNode; scored: boolean } => {
     const t = team(e.teamId);
-    return (
-      <p className="flex items-center gap-1.5 text-xs tabular-nums text-text-tertiary">
-        {t && <TeamLogo abbr={t.abbr} size={14} />}
-        <span>
-          <FeedScore entry={e} away={game.away} home={game.home} /> · {periodLabel(e.period, tr)} {e.clock}
-        </span>
-      </p>
+    const teamAvatar = t ? (
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center">
+        <TeamLogo abbr={t.abbr} size={22} />
+      </span>
+    ) : (
+      <span className="h-8 w-8 shrink-0" />
     );
-  };
 
-  const card = (e: FeedEntry, actorId: string | null, title: string, accent: boolean, status: string, lines: ReactNode) => (
-    <div className="flex items-start gap-3">
-      {actorId ? photoButton(actorId, 40) : <TeamLogo abbr={team(e.teamId)?.abbr ?? ""} size={40} />}
-      <div className="min-w-0 flex-1 space-y-1">
-        {meta(e)}
-        <div className="flex items-baseline justify-between gap-3">
-          <p className={`text-sm font-semibold ${accent ? "text-accent-blue" : "text-text-primary"}`}>{title}</p>
-          <span className={`shrink-0 text-sm tabular-nums ${accent ? "font-semibold text-accent-blue" : "text-text-tertiary"}`}>
-            {status}
-          </span>
-        </div>
-        {lines}
-      </div>
-    </div>
-  );
-
-  const renderEntry = (e: FeedEntry) => {
     if (e.kind === "shot") {
       const c = e.actor.counts;
-      const name = shotTitle(e.shot, e.made, Boolean(e.block), e.distance, tr);
-      const status = e.made ? `+${e.points}` : "";
-      return card(
-        e,
-        e.actor.athleteId,
-        name,
-        e.made,
-        status,
-        <>
-          <p className="text-sm text-text-secondary">
-            {e.actor.athleteId ? (
-              <>
-                {playerButton(e.actor.athleteId)}
-                <span className="tabular-nums">
-                  {" "}· {c.pts} {tr ? "sayı" : "pts"} · {c.fgm}/{c.fga} {tr ? "şut" : "FG"}
-                  {e.three && ` · ${c.fg3m}/${c.fg3a} ${tr ? "üçlük" : "3PT"}`}
-                </span>
-              </>
-            ) : (
-              <span className="font-medium text-text-primary">{teamName(e.teamId)}</span>
-            )}
-          </p>
-          {e.assist && sideLine(tr ? "Asist" : "Assist", e.assist, `${e.assist.counts.ast} ast`)}
-          {e.andOne &&
-            sideLine(
-              tr ? "Faulle birlikte serbest atış" : "And-one free throw",
+      const action = shotTitle(e.shot, e.made, Boolean(e.block), e.distance, tr);
+      const actorEl = e.actor.athleteId ? playerButton(e.actor.athleteId) : <span className="font-semibold text-text-primary">{teamName(e.teamId)}</span>;
+      const lineStat = e.actor.athleteId ? (
+        <span className="tabular-nums">
+          {c.pts} {tr ? "sayı" : "pts"}, {c.fgm}/{c.fga} {tr ? "şut" : "FG"}
+          {e.three ? `, ${c.fg3m}/${c.fg3a} 3PT` : ""}
+        </span>
+      ) : null;
+      return {
+        visual: e.actor.athleteId ? photoButton(e.actor.athleteId, 32) : teamAvatar,
+        title: (
+          <span className="text-sm text-text-primary">
+            {actorEl}
+            <span className="mx-1.5 text-text-muted">·</span>
+            <span className={e.made ? "font-semibold text-text-primary" : "font-medium text-text-primary"}>{action}</span>
+          </span>
+        ),
+        tag: e.made ? (
+          <span className="shrink-0 text-sm font-bold tabular-nums text-status-success-text">+{e.points}</span>
+        ) : null,
+        details: joinParts([
+          e.assist && inlinePerson(tr ? "Asist" : "Ast", e.assist, String(e.assist.counts.ast)),
+          e.andOne &&
+            inlinePerson(
+              tr ? "Faul atışı" : "And-1",
               e.actor,
-              e.andOne.made ? (tr ? "soktu" : "made") : tr ? "kaçırdı" : "missed",
-            )}
-          {e.block && sideLine(tr ? "Blok" : "Block", e.block, `${e.block.counts.blk} ${tr ? "blok" : "blk"}`)}
-          {reboundLine(e)}
-        </>,
-      );
+              e.andOne.made ? (tr ? "isabet" : "made") : tr ? "kaçtı" : "missed",
+            ),
+          e.block && inlinePerson(tr ? "Blok" : "Blk", e.block, String(e.block.counts.blk)),
+          reboundPart(e),
+          lineStat,
+        ]),
+        scored: e.made,
+      };
     }
+
     if (e.kind === "freeThrows") {
       const c = e.actor.counts;
-      const title = `${e.technical ? (tr ? "Teknik faul atışı" : "Technical free throw") : tr ? "Serbest atış" : "Free throws"} ${e.made}/${e.attempts}`;
-      return card(
-        e,
-        e.actor.athleteId,
-        title,
-        e.made > 0,
-        e.made > 0 ? `+${e.points}` : tr ? "Kaçtı" : "Missed",
-        <>
-          <p className="text-sm text-text-secondary">
-            {e.actor.athleteId ? (
-              <>
-                {playerButton(e.actor.athleteId)}
-                <span className="tabular-nums">
-                  {" "}· {c.pts} {tr ? "sayı" : "pts"} · {c.ftm}/{c.fta} {tr ? "serbest atış" : "FT"}
-                </span>
-              </>
-            ) : (
-              <span className="font-medium text-text-primary">{teamName(e.teamId)}</span>
-            )}
-          </p>
-          {reboundLine(e)}
-        </>,
-      );
+      const label = e.technical
+        ? tr ? "Teknik serbest atış" : "Technical FT"
+        : tr ? "Serbest atış" : "Free throws";
+      const actorEl = e.actor.athleteId ? playerButton(e.actor.athleteId) : <span className="font-semibold text-text-primary">{teamName(e.teamId)}</span>;
+      const lineStat = e.actor.athleteId ? (
+        <span className="tabular-nums">
+          {c.pts} {tr ? "sayı" : "pts"}, {c.ftm}/{c.fta} {tr ? "SA" : "FT"}
+        </span>
+      ) : null;
+      return {
+        visual: e.actor.athleteId ? photoButton(e.actor.athleteId, 32) : teamAvatar,
+        title: (
+          <span className="text-sm text-text-primary">
+            {actorEl}
+            <span className="mx-1.5 text-text-muted">·</span>
+            <span className="font-medium text-text-primary">
+              {label} ({e.made}/{e.attempts})
+            </span>
+          </span>
+        ),
+        tag: e.made > 0 ? (
+          <span className="shrink-0 text-sm font-bold tabular-nums text-status-success-text">+{e.points}</span>
+        ) : null,
+        details: joinParts([reboundPart(e), lineStat]),
+        scored: e.made > 0,
+      };
     }
+
     if (e.kind === "turnover") {
       const detail = tr
         ? TURNOVER_TR.find(([re]) => re.test(e.label))?.[1]
         : e.label.replace(/\s*turnover\s*/i, " ").replace(/\s+/g, " ").trim().toLowerCase();
-      const title = `${tr ? "Top kaybı" : "Turnover"}${detail ? ` · ${detail}` : ""}`;
-      return card(
-        e,
-        e.actor?.athleteId ?? null,
-        title,
-        false,
-        "",
-        <>
-          <p className="text-sm text-text-secondary">
-            {e.actor?.athleteId ? (
-              playerButton(e.actor.athleteId)
-            ) : (
-              <span className="font-medium text-text-primary">{teamName(e.teamId)}</span>
-            )}
-            {e.actor?.athleteId && (
-              <span className="tabular-nums">
-                {" "}· {e.actor.counts.tov} {tr ? "top kaybı" : "turnovers"}
-              </span>
-            )}
-          </p>
-          {e.steal && sideLine(tr ? "Top çalma" : "Steal", e.steal, `${e.steal.counts.stl} ${tr ? "top çalma" : "stl"}`)}
-        </>,
-      );
+      const actorEl = e.actor?.athleteId ? playerButton(e.actor.athleteId) : <span className="font-semibold text-text-primary">{teamName(e.teamId)}</span>;
+      return {
+        visual: e.actor?.athleteId ? photoButton(e.actor.athleteId, 32) : teamAvatar,
+        title: (
+          <span className="text-sm text-text-primary">
+            {actorEl}
+            <span className="mx-1.5 text-text-muted">·</span>
+            <span className="font-medium text-status-error-text">
+              {tr ? "Top kaybı" : "Turnover"}
+            </span>
+            {detail && <span className="text-text-secondary"> ({detail})</span>}
+          </span>
+        ),
+        tag: null,
+        details: joinParts([
+          e.steal && inlinePerson(tr ? "Top çalma" : "Stl", e.steal, String(e.steal.counts.stl)),
+          e.actor?.athleteId && (
+            <span className="tabular-nums">
+              {e.actor.counts.tov} {tr ? "TK" : "TOV"}
+            </span>
+          ),
+        ]),
+        scored: false,
+      };
     }
 
-    // Short notes: fouls, timeouts, substitutions, period ends.
+    // Fouls, substitutions, timeouts, period events
     let noteContent: ReactNode;
     if (e.kind === "substitution") {
       const renderList = (ids: string[]) =>
         ids.filter((id) => nameOf(id)).map((id, idx) => (
           <span key={`${id}-${idx}`}>
             {idx > 0 ? ", " : ""}
-            {playerButton(id)}
+            {playerButton(id, false)}
           </span>
         ));
       noteContent = tr ? (
         <>
-          {teamName(e.teamId)} değişiklik: {renderList(e.inIds)} girdi
+          <span className="font-medium text-text-primary">{teamName(e.teamId)} değişiklik:</span> {renderList(e.inIds)} girdi
           {e.outIds.length > 0 && (
             <>
-              ; {renderList(e.outIds)} çıktı
+              , {renderList(e.outIds)} çıktı
             </>
           )}
         </>
       ) : (
         <>
-          {teamName(e.teamId)} substitution: {renderList(e.inIds)} in
+          <span className="font-medium text-text-primary">{teamName(e.teamId)} sub:</span> {renderList(e.inIds)} in
           {e.outIds.length > 0 && (
             <>
-              ; {renderList(e.outIds)} out
+              , {renderList(e.outIds)} out
             </>
           )}
         </>
@@ -296,17 +326,17 @@ export function LiveFeed({
                 ? "font-semibold text-status-error-text"
                 : pf === 4
                   ? "font-medium text-status-warning-text"
-                  : ""
+                  : "text-text-secondary"
             }
           >
-            {tr ? ` (${pf}. faul)` : ` (${pf} ${pf === 1 ? "foul" : "fouls"})`}
+            {tr ? ` (${pf}. faul)` : ` (${pf} PF)`}
           </span>
         ) : null;
       const actorName = e.actor?.athleteId ? nameOf(e.actor.athleteId) : "";
       if (e.actor?.athleteId && actorName && text.startsWith(actorName)) {
         noteContent = (
           <>
-            {playerButton(e.actor.athleteId)}
+            {playerButton(e.actor.athleteId, false)}
             {text.slice(actorName.length)}
             {pfSuffix}
           </>
@@ -320,47 +350,145 @@ export function LiveFeed({
         );
       }
     }
-    return (
-      <div className="flex items-center gap-3">
-        <span className="w-10 shrink-0 text-xs tabular-nums text-text-tertiary">{e.clock}</span>
-        <span className="flex w-5 shrink-0 justify-center">
-          {team(e.teamId) && <TeamLogo abbr={team(e.teamId)!.abbr} size={16} />}
-        </span>
-        <span className="min-w-0 flex-1 text-xs text-text-secondary">{noteContent}</span>
-      </div>
-    );
+
+    return {
+      visual: teamAvatar,
+      title: <span className="text-xs text-text-secondary">{noteContent}</span>,
+      tag: null,
+      details: null,
+      scored: false,
+    };
   };
 
-  const isCard = (e: FeedEntry) => e.kind === "shot" || e.kind === "freeThrows" || e.kind === "turnover";
-
   return (
-    <div ref={topRef}>
-      <Card padding="none">
-      {visible.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-text-secondary sm:px-5">
-          {tr ? "Henüz oyun yok. İlk hücum başlayınca burada görünecek." : "No plays yet. They appear here from tip-off."}
-        </p>
-      ) : (
-        <ol>
-          {visible.map((row) => (
-            <li
-              key={row.id}
-              className={`border-b border-border-light px-4 transition-colors duration-150 last:border-b-0 sm:px-5 ${
-                isCard(row) ? "py-3" : "py-2"
-              } ${row.playIds.some((id) => freshIds.has(id)) ? "bg-accent-blue-50" : ""}`}
+    <div ref={topRef} className="space-y-3">
+      {/* Quarter tabs + scoring filter toolbar */}
+      {periods.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="group"
+            aria-label={tr ? "Çeyrek seçimi" : "Quarter filter"}
+            className="flex items-center gap-1 overflow-x-auto"
+          >
+            <button
+              type="button"
+              aria-pressed={activePeriod === "all"}
+              onClick={() => {
+                setSelectedPeriod("all");
+                setLimit(PAGE);
+              }}
+              className={`inline-flex h-9 shrink-0 cursor-pointer items-center rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 ${
+                activePeriod === "all"
+                  ? "bg-primary font-semibold text-text-inverse"
+                  : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+              }`}
             >
-              {renderEntry(row)}
-            </li>
-          ))}
-        </ol>
-      )}
-      {shown.length > limit && (
-        <div className="border-t border-border-light px-4 py-3 sm:px-5">
-          <Button variant="ghost" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
-            {tr ? `Daha fazla göster (${shown.length - limit})` : `Show more (${shown.length - limit})`}
-          </Button>
+              {tr ? "Tümü" : "All"}
+            </button>
+            {periods.map((p) => {
+              const active = activePeriod === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setSelectedPeriod(p);
+                    setLimit(PAGE);
+                  }}
+                  className={`inline-flex h-9 shrink-0 cursor-pointer items-center rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 ${
+                    active
+                      ? "bg-primary font-semibold text-text-inverse"
+                      : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+                  }`}
+                >
+                  {quarterLabel(p, tr)}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            aria-pressed={scoringOnly}
+            onClick={() => {
+              setScoringOnly((v) => !v);
+              setLimit(PAGE);
+            }}
+            className={`inline-flex h-9 shrink-0 cursor-pointer items-center rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 ${
+              scoringOnly
+                ? "bg-accent-blue-50 font-semibold text-accent-blue-800"
+                : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+            }`}
+          >
+            {tr ? "Sadece sayılar" : "Scoring only"}
+          </button>
         </div>
       )}
+
+      <Card padding="none" className="overflow-hidden">
+        {visible.length === 0 ? (
+          <p className="px-4 py-8 text-center text-sm text-text-secondary">
+            {entries.length === 0
+              ? tr ? "Henüz oyun yok. İlk hücum başlayınca burada görünecek." : "No plays yet. They appear here from tip-off."
+              : tr ? "Bu filtrede hareket yok." : "No plays match this filter."}
+          </p>
+        ) : (
+          <ol className="divide-y divide-border">
+            {visible.map((row) => {
+              const { visual, title, tag, details } = renderPlayBody(row);
+              const isFresh = row.playIds.some((id) => freshIds.has(id));
+              const t = team(row.teamId);
+              const barColor = t ? readableTeamColor(t.abbr, theme) : undefined;
+              const awayScored = row.points > 0 && row.teamId === game.away.id;
+              const homeScored = row.points > 0 && row.teamId === game.home.id;
+              return (
+                <li
+                  key={row.id}
+                  style={barColor ? { borderLeftColor: barColor } : undefined}
+                  className={`flex items-start gap-3 border-l-4 px-3.5 py-3 transition-colors duration-150 sm:px-4 ${
+                    !barColor ? "border-l-transparent" : ""
+                  } ${isFresh ? "bg-accent-blue-50" : "bg-background-primary"}`}
+                >
+                  {/* Fixed scoreboard rail: clock + period + score */}
+                  <div className="w-16 shrink-0 pt-0.5 tabular-nums sm:w-20">
+                    <div className="flex items-baseline gap-1 text-xs font-medium text-text-primary">
+                      {activePeriod === "all" && (
+                        <span className="text-text-secondary">{quarterShort(row.period, tr)}</span>
+                      )}
+                      <span>{row.clock}</span>
+                    </div>
+                    <div className="mt-0.5 text-xs text-text-secondary">
+                      <span className={awayScored ? "font-bold text-text-primary" : ""}>{row.awayScore}</span>
+                      <span>-</span>
+                      <span className={homeScored ? "font-bold text-text-primary" : ""}>{row.homeScore}</span>
+                    </div>
+                  </div>
+
+                  {/* Actor photo or team logo */}
+                  <div className="pt-0.5">{visual}</div>
+
+                  {/* Play text + compact inline details */}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <div className="min-w-0">{title}</div>
+                      {tag}
+                    </div>
+                    {details}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+
+        {filtered.length > limit && (
+          <div className="flex justify-center border-t border-border-light py-2.5">
+            <Button variant="ghost" size="sm" onClick={() => setLimit((n) => n + PAGE)}>
+              {tr ? `Daha fazla göster (${filtered.length - limit})` : `Show more (${filtered.length - limit})`}
+            </Button>
+          </div>
+        )}
       </Card>
     </div>
   );

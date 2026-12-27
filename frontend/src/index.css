@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  /* Light theme: clean soft white canvas, pure white cards, crisp monochrome contrast. */
+  /* Light theme: clean soft white canvas, crisp white cards, monochrome accents. */
   color-scheme: light;
   --color-primary: #0a0a0a;
   --color-primary-hover: #27272a;
@@ -17,13 +17,13 @@
 
   --color-text-primary: #0a0a0a;
   --color-text-secondary: #52525b;
-  --color-text-tertiary: #71717a;
+  --color-text-tertiary: #666670;
   --color-text-muted: #71717a;
   --color-text-link: #0a0a0a;
   --color-text-link-hover: #3f3f46;
 
-  --color-border: #e8e8eb;
-  --color-border-light: #f1f1f4;
+  --color-border: #e4e4e7;
+  --color-border-light: #ededf0;
   --color-border-focus: #0a0a0a;
   --color-border-hover: #d4d4d8;
 
@@ -48,11 +48,11 @@
   --color-status-info-text: #18181b;
   --color-status-info-border: #e4e4e7;
 
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.04), 0 1px 3px 0 rgba(0, 0, 0, 0.03);
-  --shadow-md: 0 8px 20px -6px rgba(0, 0, 0, 0.09), 0 2px 6px -2px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 0 0 0 transparent;
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.12);
 
   --scrollbar-track: #fcfcfc;
-  --scrollbar-thumb: #e4e4e7;
+  --scrollbar-thumb: #d8d8dd;
   --scrollbar-thumb-hover: #a1a1aa;
 
   /* Half-court shot chart hardwood palette */
@@ -68,33 +68,33 @@
 }
 
 .dark {
-  /* Default dark theme: true black canvas, crisp white typography, monochrome accents. */
+  /* Default dark theme: deep black canvas, restrained dark cards, monochrome accents. */
   color-scheme: dark;
-  --color-primary: #ffffff;
-  --color-primary-hover: #e5e5e5;
-  --color-text-on-primary: #000000;
+  --color-primary: #f5f5f6;
+  --color-primary-hover: #dcdce0;
+  --color-text-on-primary: #0a0a0c;
 
-  --color-bg-page: #000000;
-  --color-bg-primary: #0a0a0a;
-  --color-bg-secondary: #121212;
-  --color-bg-tertiary: #1c1c1c;
-  --color-bg-media: #171717;
+  --color-bg-page: #0a0a0c;
+  --color-bg-primary: #0f0f12;
+  --color-bg-secondary: #151519;
+  --color-bg-tertiary: #1c1c21;
+  --color-bg-media: #1c1c21;
 
-  --color-text-primary: #ffffff;
-  --color-text-secondary: #b3b3b3;
-  --color-text-tertiary: #8a8a8a;
-  --color-text-muted: #8a8a8a;
-  --color-text-link: #ffffff;
-  --color-text-link-hover: #d4d4d4;
+  --color-text-primary: #f5f5f6;
+  --color-text-secondary: #a9a9b2;
+  --color-text-tertiary: #a9a9b2;
+  --color-text-muted: #8e8e98;
+  --color-text-link: #f5f5f6;
+  --color-text-link-hover: #dcdce0;
 
-  --color-border: #262626;
-  --color-border-light: #1a1a1a;
-  --color-border-focus: #ffffff;
-  --color-border-hover: #404040;
+  --color-border: #36363c;
+  --color-border-light: #2b2b30;
+  --color-border-focus: #f5f5f6;
+  --color-border-hover: #4a4a52;
 
-  --color-accent-blue: #ffffff;
-  --color-accent-blue-50: #1f1f1f;
-  --color-accent-blue-800: #ffffff;
+  --color-accent-blue: #f5f5f6;
+  --color-accent-blue-50: #232327;
+  --color-accent-blue-800: #f5f5f6;
 
   --color-status-success: #4ade80;
   --color-status-success-bg: #0c1f14;
@@ -102,23 +102,23 @@
   --color-status-success-border: #1e462d;
   --color-status-error: #f87171;
   --color-status-error-bg: #261012;
-  --color-status-error-text: #fca5a5;
+  --color-status-error-text: #f87171;
   --color-status-error-border: #522023;
   --color-status-warning: #fbbf24;
   --color-status-warning-bg: #241b0c;
   --color-status-warning-text: #fcd34d;
   --color-status-warning-border: #4d3914;
-  --color-status-info: #ffffff;
-  --color-status-info-bg: #171717;
-  --color-status-info-text: #e5e5e5;
-  --color-status-info-border: #333333;
+  --color-status-info: #f5f5f6;
+  --color-status-info-bg: #232327;
+  --color-status-info-text: #f5f5f6;
+  --color-status-info-border: #36363c;
 
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.6);
-  --shadow-md: 0 8px 20px -6px rgba(0, 0, 0, 0.8), 0 2px 6px -2px rgba(0, 0, 0, 0.6);
+  --shadow-sm: 0 0 0 0 transparent;
+  --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.28);
 
-  --scrollbar-track: #000000;
-  --scrollbar-thumb: #262626;
-  --scrollbar-thumb-hover: #404040;
+  --scrollbar-track: #0c0c0e;
+  --scrollbar-thumb: #2b2b30;
+  --scrollbar-thumb-hover: #4a4a52;
 
   /* Half-court shot chart dark hardwood palette */
   --court-apron: #1d1610;
@@ -154,7 +154,7 @@
 
 @layer components {
   .surface-card {
-    @apply bg-background-primary border border-border-light rounded p-4 shadow-sm;
+    @apply bg-background-primary border border-border-light rounded-md p-4 shadow-sm;
   }
 
   .nav-btn {
@@ -268,7 +268,7 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgba(0, 0, 0, 0.4);
+  background: rgba(0, 0, 0, 0.6);
   overflow: hidden;
   overscroll-behavior: contain;
 }

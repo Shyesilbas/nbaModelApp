@@ -1,219 +1,158 @@
-import { useFavorites } from "../../lib/favorites";
-import React from "react";
+import type { ReactNode } from "react";
 import { Calendar } from "lucide-react";
-import type { DayGroup, DisplayMode } from "./types";
-import { FixtureMatchRow } from "./FixtureMatchRow";
-import { FixtureMatchCard } from "./FixtureMatchCard";
-import type { GameFeedRow } from "../../types/gameFeed";
+import { useFavorites } from "../../lib/favorites";
 import { useLanguage } from "../../context/useLanguage";
+import type { GameFeedRow } from "../../types/gameFeed";
+import type { LiveGame } from "../../api/liveGame";
 import { EmptyState, Skeleton } from "../common";
-import { matchupKey, type LiveGame } from "../../api/liveGame";
+import { UpcomingGameCard } from "./UpcomingGameCard";
+import { ResultRow } from "./ResultRow";
+import { gameView, type GameView } from "./gameView";
+import type { DisplayMode } from "./types";
 
 interface FixturesScheduleViewProps {
   loading: boolean;
-  dayGroups: DayGroup[];
+  /** Games of the shown day. */
+  games: GameFeedRow[];
+  isToday: boolean;
   displayMode: DisplayMode;
-  teamForms: Map<string, ("W" | "L")[]>;
-  teamRecords?: Map<string, string>;
+  teamRecords: Map<string, string>;
+  /** Opens a game detail page. */
   onOpenGame: (gameId: string) => void;
-  onSelectTeam?: (abbr: string) => void;
   onRefresh?: (game: GameFeedRow) => void;
   refreshingGameId?: string | null;
-  hasActiveSearch?: boolean;
-  onClearSearch?: () => void;
   /** ESPN games of the shown day keyed by `matchupKey`; empty when the day is not polled. */
   liveGames?: Map<string, LiveGame>;
 }
 
-export const FixturesScheduleView: React.FC<FixturesScheduleViewProps> = ({
+const GRID = "grid grid-cols-1 gap-3 sm:grid-cols-2";
+
+/** One day of games in card grid or compact list mode, without pre-detail predictions. */
+export function FixturesScheduleView({
   loading,
-  dayGroups,
+  games,
+  isToday,
   displayMode,
-  teamForms,
   teamRecords,
   onOpenGame,
-  onSelectTeam,
   onRefresh,
   refreshingGameId,
-  hasActiveSearch,
-  onClearSearch,
   liveGames,
-}) => {
+}: FixturesScheduleViewProps) {
   const { language } = useLanguage();
+  const tr = language === "tr";
   const fav = useFavorites();
-  // Games of the user's favorite teams lead each day, in their original order.
-  const favoritesFirst = (games: GameFeedRow[]) => {
-    const isFav = (g: GameFeedRow) =>
-      fav.isFavorite("team", g.HOME_TEAM_ABBREVIATION ?? "") || fav.isFavorite("team", g.AWAY_TEAM_ABBREVIATION ?? "");
-    return [...games.filter(isFav), ...games.filter((g) => !isFav(g))];
-  };
 
   if (loading) {
-    return (
+    return displayMode === "list" ? (
       <div className="space-y-3" aria-busy="true">
-        <div className="flex items-center justify-between px-1">
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-3.5 w-16" />
-        </div>
-        {displayMode === "list" ? (
-          <div className="divide-y divide-border-light overflow-hidden rounded border border-border-light bg-background-primary shadow-sm">
-            {Array.from({ length: 6 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="grid grid-cols-12 items-center gap-3 px-4 py-3.5"
-              >
-                <div className="col-span-9 grid grid-cols-3 items-center gap-4">
-                  <div className="flex items-center justify-end gap-2.5">
-                    <Skeleton className="h-4 w-24" />
-                    <Skeleton variant="circular" className="h-7 w-7" />
-                  </div>
-                  <div className="flex justify-center">
-                    <Skeleton className="h-7 w-20 rounded" />
-                  </div>
-                  <div className="flex items-center gap-2.5">
-                    <Skeleton variant="circular" className="h-7 w-7" />
-                    <Skeleton className="h-4 w-24" />
-                  </div>
-                </div>
-                <div className="col-span-3 flex justify-end">
-                  <Skeleton className="h-4 w-16" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
-            {Array.from({ length: 4 }).map((_, idx) => (
-              <div
-                key={idx}
-                className="space-y-3 rounded border border-border-light bg-background-primary shadow-sm p-4"
-              >
-                <Skeleton className="h-4 w-24 rounded-sm" />
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <Skeleton variant="circular" className="h-8 w-8" />
-                      <Skeleton className="h-4 w-36" />
-                    </div>
-                    <Skeleton className="h-6 w-10" />
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <Skeleton variant="circular" className="h-8 w-8" />
-                      <Skeleton className="h-4 w-36" />
-                    </div>
-                    <Skeleton className="h-6 w-10" />
-                  </div>
-                </div>
-                <Skeleton className="h-3.5 w-full" />
-              </div>
-            ))}
-          </div>
-        )}
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className="h-14 w-full rounded" />
+        ))}
+      </div>
+    ) : (
+      <div className={GRID} aria-busy="true">
+        {Array.from({ length: 6 }, (_, i) => (
+          <Skeleton key={i} className="h-28 w-full rounded-md" />
+        ))}
       </div>
     );
   }
-
-  if (dayGroups.length === 0) {
+  if (games.length === 0) {
     return (
       <EmptyState
         icon={<Calendar size={32} strokeWidth={1.5} />}
-        title={
-          language === "tr"
-            ? "Aramayla eşleşen maç bulunamadı"
-            : "No games found matching your search"
-        }
-        description={
-          language === "tr"
-            ? "Filtreleri veya arama kriterini değiştirip tekrar deneyin."
-            : "Try adjusting your date selection or search criteria."
-        }
-        actionLabel={
-          hasActiveSearch
-            ? language === "tr"
-              ? "Aramayı temizle"
-              : "Clear search"
-            : undefined
-        }
-        onAction={hasActiveSearch ? onClearSearch : undefined}
+        title={tr ? "Bu sezon için maç bulunamadı" : "No games for this season"}
+        description={tr ? "Başka bir sezon seçmeyi dene." : "Try another season."}
       />
     );
   }
 
-  const showDayHeader = Boolean(hasActiveSearch) || dayGroups.length > 1;
+  // Games of the user's favorite teams lead each group, in their original order.
+  const isFav = (v: GameView) => fav.isFavorite("team", v.home.abbr) || fav.isFavorite("team", v.away.abbr);
+  const all = games.map((g) => gameView(g, liveGames));
+  const views = [...all.filter(isFav), ...all.filter((v) => !isFav(v))];
+  const live = views.filter((v) => v.phase === "live");
+  const upcoming = views.filter((v) => v.phase === "upcoming");
+  const final = views.filter((v) => v.phase === "final");
+  const mixed = views.some((v) => v.phase !== views[0].phase);
 
-  return (
-    <div className="space-y-6">
-      {dayGroups.map((dayGroup, groupIdx) => (
-        <div
-          key={dayGroup.date}
-          className={`space-y-2.5${dayGroups.length > 1 && groupIdx > 0 ? " offscreen-group" : ""}`}
-        >
-          {showDayHeader && (
-            <div className="flex items-baseline justify-between px-1">
-              <h3 className="text-sm font-semibold text-text-primary">
-                {dayGroup.formattedDate}
-              </h3>
-              <span className="text-xs font-medium tabular-nums text-text-secondary">
-                {dayGroup.games.length}{" "}
-                {language === "tr"
-                  ? "maç"
-                  : dayGroup.games.length === 1
-                    ? "game"
-                    : "games"}
-              </span>
-            </div>
-          )}
+  const extraOf = ({ game }: GameView) =>
+    [
+      game.SEASON_TYPE && game.SEASON_TYPE !== "Regular Season" ? (game.PLAYOFF_ROUND ?? game.SEASON_TYPE) : null,
+      game.SERIES_GAME_NUMBER != null ? `${tr ? "Maç" : "Game"} ${game.SERIES_GAME_NUMBER}` : null,
+      game.IS_ELIMINATION_GAME ? (tr ? "Eleme maçı" : "Elimination") : null,
+    ]
+      .filter(Boolean)
+      .join(", ");
 
-          {/* Matches List or Grid for that Day */}
-          {displayMode === "list" ? (
-            <div className="divide-y divide-border-light overflow-hidden rounded border border-border-light bg-background-primary shadow-sm">
-              {favoritesFirst(dayGroup.games).map((game) => {
-                const awayAbbr = game.AWAY_TEAM_ABBREVIATION ?? "";
-                const homeAbbr = game.HOME_TEAM_ABBREVIATION ?? "";
-                return (
-                  <FixtureMatchRow
-                    key={game.GAME_ID}
-                    game={game}
-                    onOpen={() => onOpenGame(game.GAME_ID)}
-                    onSelectTeam={onSelectTeam}
-                    onRefresh={onRefresh ? () => onRefresh(game) : undefined}
-                    isRefreshing={refreshingGameId === game.GAME_ID}
-                    awayForm={teamForms.get(awayAbbr) || []}
-                    homeForm={teamForms.get(homeAbbr) || []}
-                    awayRecord={teamRecords?.get(awayAbbr)}
-                    homeRecord={teamRecords?.get(homeAbbr)}
-                    live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
-                  />
-                );
-              })}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
-              {favoritesFirst(dayGroup.games).map((game) => {
-                const awayAbbr = game.AWAY_TEAM_ABBREVIATION ?? "";
-                const homeAbbr = game.HOME_TEAM_ABBREVIATION ?? "";
-                return (
-                  <FixtureMatchCard
-                    key={game.GAME_ID}
-                    game={game}
-                    onOpen={() => onOpenGame(game.GAME_ID)}
-                    onSelectTeam={onSelectTeam}
-                    onRefresh={onRefresh ? () => onRefresh(game) : undefined}
-                    isRefreshing={refreshingGameId === game.GAME_ID}
-                    awayForm={teamForms.get(awayAbbr) || []}
-                    homeForm={teamForms.get(homeAbbr) || []}
-                    awayRecord={teamRecords?.get(awayAbbr)}
-                    homeRecord={teamRecords?.get(homeAbbr)}
-                    live={liveGames?.get(matchupKey(awayAbbr, homeAbbr))}
-                  />
-                );
-              })}
-            </div>
-          )}
-        </div>
+  const section = (title: string, showTitle: boolean, body: ReactNode) => (
+    <section className="space-y-3">
+      {showTitle && <h2 className="text-base font-semibold text-text-primary">{title}</h2>}
+      {body}
+    </section>
+  );
+
+  const renderRows = (list: GameView[]) => (
+    <div className="border-t border-border-light">
+      {list.map((v) => (
+        <ResultRow
+          key={v.game.GAME_ID}
+          view={v}
+          awayRecord={teamRecords.get(v.away.abbr)}
+          homeRecord={teamRecords.get(v.home.abbr)}
+          extra={extraOf(v)}
+          onOpen={() => onOpenGame(v.game.GAME_ID)}
+          onRefresh={v.phase === "upcoming" && onRefresh ? () => onRefresh(v.game) : undefined}
+          isRefreshing={refreshingGameId === v.game.GAME_ID}
+        />
       ))}
     </div>
   );
-};
 
+  const renderScoreCards = (list: GameView[]) => (
+    <div className={GRID}>
+      {list.map((v) => (
+        <ResultRow
+          key={v.game.GAME_ID}
+          view={v}
+          asCard
+          awayRecord={teamRecords.get(v.away.abbr)}
+          homeRecord={teamRecords.get(v.home.abbr)}
+          extra={extraOf(v)}
+          onOpen={() => onOpenGame(v.game.GAME_ID)}
+        />
+      ))}
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      {live.length > 0 && section(tr ? "Şu an oynanan" : "On now", true, displayMode === "cards" ? renderScoreCards(live) : renderRows(live))}
+      {upcoming.length > 0 &&
+        section(
+          isToday ? (tr ? "Bu gece" : "Tonight") : tr ? "Başlamayanlar" : "Not started",
+          isToday || mixed,
+          displayMode === "cards" ? (
+            <div className={GRID}>
+              {upcoming.map((v) => (
+                <UpcomingGameCard
+                  key={v.game.GAME_ID}
+                  view={v}
+                  awayRecord={teamRecords.get(v.away.abbr)}
+                  homeRecord={teamRecords.get(v.home.abbr)}
+                  extra={extraOf(v)}
+                  onOpen={() => onOpenGame(v.game.GAME_ID)}
+                  onRefresh={onRefresh ? () => onRefresh(v.game) : undefined}
+                  isRefreshing={refreshingGameId === v.game.GAME_ID}
+                />
+              ))}
+            </div>
+          ) : (
+            renderRows(upcoming)
+          ),
+        )}
+      {final.length > 0 && section(tr ? "Bitenler" : "Finished", mixed, displayMode === "cards" ? renderScoreCards(final) : renderRows(final))}
+    </div>
+  );
+}

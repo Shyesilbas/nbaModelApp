@@ -8,6 +8,7 @@ import {
   type GameQuarters,
   type QuarterStatLine,
 } from "./quarters";
+import { boxLabel } from "./utils";
 import { useLanguage } from "../../context/useLanguage";
 import { calcFantasyPoints } from "../../lib/fantasyPoints";
 
@@ -73,12 +74,12 @@ export function QuarterPlayerTable({
         <thead>
           <tr className="border-b border-border text-text-secondary">
             <th className="py-2 pr-3 text-left font-medium">{tr ? "Oyuncu" : "Player"}</th>
-            {showMin && <th className="px-2 py-2 text-right font-normal text-text-muted">MIN</th>}
+            {showMin && <th className="px-2 py-2 text-right font-normal text-text-muted">{boxLabel("MIN", tr)}</th>}
             {["PTS", "REB", "AST"].map((h) => (
-              <th key={h} className="px-2 py-2 text-right font-medium text-text-primary">{h}</th>
+              <th key={h} className="px-2 py-2 text-right font-medium text-text-primary">{boxLabel(h, tr)}</th>
             ))}
             {["FG", "3P", "FT", "STL", "BLK", "TOV", "PF"].map((h) => (
-              <th key={h} className="px-2 py-2 text-right font-normal text-text-muted">{h}</th>
+              <th key={h} className="px-2 py-2 text-right font-normal text-text-muted">{boxLabel(h, tr)}</th>
             ))}
             <th className="px-2 py-2 text-right font-medium text-text-primary">FP</th>
           </tr>
@@ -156,12 +157,12 @@ export function PlayerQuarterTable({ data, playerId }: { data: GameQuarters; pla
           <thead>
             <tr className="border-b border-border text-text-secondary">
               <th className="py-2 pr-3 text-left font-medium">{tr ? "Periyot" : "Period"}</th>
-              {showMin && <th className="px-2 py-2 text-right font-normal text-text-muted">MIN</th>}
+              {showMin && <th className="px-2 py-2 text-right font-normal text-text-muted">{boxLabel("MIN", tr)}</th>}
               {["PTS", "REB", "AST"].map((h) => (
-                <th key={h} className="px-2 py-2 text-right font-medium text-text-primary">{h}</th>
+                <th key={h} className="px-2 py-2 text-right font-medium text-text-primary">{boxLabel(h, tr)}</th>
               ))}
               {["FG", "3P", "FT", "STL", "BLK", "TOV", "PF"].map((h) => (
-                <th key={h} className="px-2 py-2 text-right font-normal text-text-muted">{h}</th>
+                <th key={h} className="px-2 py-2 text-right font-normal text-text-muted">{boxLabel(h, tr)}</th>
               ))}
               <th className="px-2 py-2 text-right font-medium text-text-primary">FP</th>
             </tr>

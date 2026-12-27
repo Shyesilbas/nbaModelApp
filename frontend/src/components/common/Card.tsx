@@ -1,7 +1,14 @@
 import React, { createContext, forwardRef, useContext } from "react";
 
-/** True inside a card that groups its content: nested cards then render as plain sections. */
-const InsideCardGroup = createContext(false);
+/** "group": inside a card that groups its content; "page": in a column laid straight on the page. */
+const CardGround = createContext<"none" | "group" | "page">("none");
+
+/** Sections straight on the page: cards inside lose their surface and padding, so columns line up. */
+export const PlainSections: React.FC<{ className?: string; children: React.ReactNode }> = ({ className, children }) => (
+  <CardGround.Provider value="page">
+    <div className={className}>{children}</div>
+  </CardGround.Provider>
+);
 
 export interface CardProps extends React.HTMLAttributes<HTMLDivElement> {
   hoverable?: boolean;
@@ -32,17 +39,18 @@ export const Card = forwardRef<HTMLDivElement, CardProps>(
       lg: "p-6",
     }[padding];
 
-    // Cards sit on the page canvas and separate by tone and shadow, so the edge stays light.
+    // Cards sit on the page canvas and separate by tone, so the edge stays light.
     const hoverStyles = hoverable
       ? "transition duration-150 hover:border-border hover:shadow-md cursor-pointer"
       : "";
 
-    const flat = useContext(InsideCardGroup);
-    const surface = flat ? "" : "rounded border border-border-light bg-background-primary shadow-sm";
+    const ground = useContext(CardGround);
+    const flat = ground !== "none";
+    const surface = flat ? "" : "rounded-md border border-border-light bg-background-primary shadow-sm";
 
     return (
-      <div ref={ref} className={`${surface} ${paddingStyles} ${flat ? "" : hoverStyles} ${className}`.trim()} {...props}>
-        {group ? <InsideCardGroup.Provider value={true}>{children}</InsideCardGroup.Provider> : children}
+      <div ref={ref} className={`${surface} ${ground === "page" ? "" : paddingStyles} ${flat ? "" : hoverStyles} ${className}`.trim()} {...props}>
+        {group ? <CardGround.Provider value="group">{children}</CardGround.Provider> : children}
       </div>
     );
   }

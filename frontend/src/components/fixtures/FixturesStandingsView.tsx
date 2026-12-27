@@ -1,15 +1,19 @@
 import React, { useMemo, useState } from "react";
+import { Trophy } from "lucide-react";
 import TeamLogo from "../TeamLogo";
-import { SegmentedControl } from "../common";
+import { EmptyState, SegmentedControl } from "../common";
 import type { ConferenceFilter, TeamStanding } from "./types";
 import type { GameFeedRow } from "../../types/gameFeed";
 import { computeSeasonTeamRecords } from "../../lib/teamRecords";
 import { useLanguage } from "../../context/useLanguage";
 import { NbaCupBracket } from "./NbaCupBracket";
 
+/** The bracket is offered from this season on. */
 const NBA_CUP_FIRST_SEASON = "2026-27";
 
 interface FixturesStandingsViewProps {
+  /** Shows the NBA Cup bracket instead of the table. */
+  cup: boolean;
   games: GameFeedRow[];
   allSeasonGames?: GameFeedRow[];
   season: string;
@@ -18,6 +22,7 @@ interface FixturesStandingsViewProps {
 }
 
 export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
+  cup,
   games,
   allSeasonGames,
   season,
@@ -25,9 +30,7 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
   onOpenGame,
 }) => {
   const { t, language } = useLanguage();
-  const [conferenceFilter, setConferenceFilter] = useState<ConferenceFilter>("all");
-  const showCupTab = season >= NBA_CUP_FIRST_SEASON;
-  const activeFilter: ConferenceFilter = conferenceFilter === "cup" && !showCupTab ? "all" : conferenceFilter;
+  const [activeFilter, setConferenceFilter] = useState<ConferenceFilter>("all");
 
   const standings = useMemo(() => {
     const recordsMap = computeSeasonTeamRecords(games);
@@ -117,8 +120,24 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
     { id: "all", label: t.common.all },
     { id: "east", label: t.fixtures.easternConference },
     { id: "west", label: t.fixtures.westernConference },
-    ...(showCupTab ? [{ id: "cup" as const, label: "NBA Cup" }] : []),
   ];
+
+  if (cup) {
+    if (season < NBA_CUP_FIRST_SEASON) {
+      return (
+        <EmptyState
+          icon={<Trophy size={20} strokeWidth={1.5} />}
+          title={language === "tr" ? `${season} kupa eşleşmeleri yok` : `No cup bracket for ${season}`}
+          description={
+            language === "tr"
+              ? "Kupa ağacı 2026-27 sezonundan itibaren gösteriliyor."
+              : "The cup bracket is available from the 2026-27 season."
+          }
+        />
+      );
+    }
+    return <NbaCupBracket games={allSeasonGames ?? games} season={season} onOpenGame={onOpenGame} onSelectTeam={onSelectTeam} />;
+  }
 
   return (
     <div className="space-y-3">
@@ -129,16 +148,7 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
         items={filterItems}
       />
 
-      {activeFilter === "cup" ? (
-        <NbaCupBracket
-          games={allSeasonGames ?? games}
-          season={season}
-          onOpenGame={onOpenGame}
-          onSelectTeam={onSelectTeam}
-        />
-      ) : (
-        <>
-          {/* Standings Table */}
+      {/* Standings Table */}
       <div className="overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm">
         <h2 className="sr-only">{t.fixtures.standingsSubtitle.replace("{season}", season)}</h2>
         <table className="w-full border-collapse text-left text-xs">
@@ -315,8 +325,6 @@ export const FixturesStandingsView: React.FC<FixturesStandingsViewProps> = ({
             : "GP: games played • W: wins • L: losses • PCT: win pct • GB: games behind • DIFF: point diff"}
         </div>
       </div>
-        </>
-      )}
     </div>
   );
 };

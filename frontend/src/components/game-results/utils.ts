@@ -11,6 +11,12 @@ export const fmtInt = (v: number | null) => (v != null ? Math.round(v).toString(
 export const fmtPair = (made: number | null | undefined, att: number | null | undefined) =>
   made != null || att != null ? `${fmtInt(made ?? null)} / ${fmtInt(att ?? null)}` : "-";
 
+const BOX_LABEL_TR: Record<string, string> = {
+  MIN: "Dk", PTS: "Sayı", REB: "Rib", AST: "Ast", STL: "Çal", BLK: "Blok", TOV: "Kayıp", FG: "Şut", "3P": "Üçlük", FT: "S. atış", PF: "Faul",
+};
+/** Column header of a box score table. */
+export const boxLabel = (key: string, tr: boolean) => (tr ? (BOX_LABEL_TR[key] ?? key) : key);
+
 const DATE_EN = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 
 export const fmtDate = (d: string) => DATE_EN.format(new Date(d + "T12:00:00"));

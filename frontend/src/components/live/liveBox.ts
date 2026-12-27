@@ -120,6 +120,7 @@ export function buildLiveBox(game: LiveGameDetail, nbaId: (a: LiveAthlete | unde
         STL: num(s.STL),
         BLK: num(s.BLK),
         TOV: num(s.TO),
+        PF: num(s.PF),
         PLUS_MINUS: num(s["+/-"]),
       };
     }
@@ -142,6 +143,7 @@ export function buildLiveBox(game: LiveGameDetail, nbaId: (a: LiveAthlete | unde
       STL: c.stl,
       BLK: c.blk,
       TOV: c.tov,
+      PF: c.pf,
       PLUS_MINUS: null,
     };
   };

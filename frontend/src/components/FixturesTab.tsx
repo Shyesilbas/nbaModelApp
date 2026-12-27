@@ -1,19 +1,13 @@
-import { lazy, startTransition, Suspense, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, startTransition, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { normGid, playerTeamFilter } from "./game-results/utils";
-import {
-  LayoutGrid,
-  List,
-  ListOrdered,
-  RefreshCw,
-  Search,
-  X,
-} from "lucide-react";
+import { LayoutGrid, List, RefreshCw } from "lucide-react";
 import type { GameDetail, GameFeedRow } from "../types/gameFeed";
 import { loadPrivateApi } from "../lib/dataCache";
 import { STATIC_DATA } from "../lib/staticData";
 import { liveOverlay, matchupKey } from "../api/liveGame";
 import { useLiveScoreboard } from "./live/useLive";
 import { SCOREBOARD_BACKGROUND_MS } from "../lib/refresh";
+import { CURRENT_SEASON } from "../lib/constants";
 import { useDataSync } from "../lib/dataSync";
 import {
   loadArchivedGameBoxscores,
@@ -22,13 +16,14 @@ import {
 } from "../lib/archiveData";
 import type { PlayerBoxScore, TeamBoxScore } from "./game-results/types";
 import { goBackOr, parseUrlRoute, updateUrlRoute } from "../lib/router";
-import type { ActiveView, DayGroup, DisplayMode } from "./fixtures/types";
-import { Button, DatePicker, InlineError, Select, Skeleton } from "./common";
+import type { ActiveView, DisplayMode } from "./fixtures/types";
+import { Button, InlineError, PageHeader, Select, Skeleton } from "./common";
 import { FixturesScheduleView } from "./fixtures/FixturesScheduleView";
 import { SeasonLeadersCard } from "./fixtures/SeasonLeadersCard";
-import { DraftShortcut } from "./fixtures/DraftShortcut";
+import { DayStrip } from "./fixtures/DayStrip";
+import { TodayPlay } from "./fixtures/TodayPlay";
 import { useGameRefresh, type RefreshStatus } from "./fixtures/useGameRefresh";
-import { computeSeasonTeamRecords, recentForm } from "../lib/teamRecords";
+import { computeSeasonTeamRecords } from "../lib/teamRecords";
 import { useLanguage } from "../context/useLanguage";
 
 const GameCardDetail = lazy(() =>
@@ -43,23 +38,28 @@ const FixturesStandingsView = lazy(() =>
 
 
 
+/** Section a game page opens on (`detailTab` URL parameter). */
+type DetailStart = "game" | "home" | "away" | "pbp" | "pick";
+
 export interface FixturesTabProps {
+  /** Page of the games tab, from the `view` URL parameter. */
+  activeView: ActiveView;
   onSelectTeam?: (abbr: string) => void;
   onSelectPlayer?: (playerId: number) => void;
-  /** Opens the daily draft page (button under the season leaders). */
   onOpenPickem?: () => void;
   onOpenDraft?: () => void;
   onOpenStatPick?: () => void;
 }
 
 export default function FixturesTab({
+  activeView,
   onSelectTeam,
   onSelectPlayer,
   onOpenPickem,
   onOpenDraft,
   onOpenStatPick,
 }: FixturesTabProps) {
-  const { t, language, formatDate } = useLanguage();
+  const { t, language } = useLanguage();
   const [seasonsList, setSeasonsList] = useState<string[]>([
     "2026-27",
     "2025-26",
@@ -75,38 +75,31 @@ export default function FixturesTab({
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Default to fixtures; standings is toggled from the toolbar next to the date picker.
-  const [activeView, setActiveView] = useState<ActiveView>("fixtures");
-
-  // Display Mode: list (Kompakt Liste) | cards (Detayli Kartlar)
-  const [displayMode, setDisplayMode] = useState<DisplayMode>(() => {
-    try {
-      return (localStorage.getItem("fixtures_display_mode") as DisplayMode) || "list";
-    } catch {
-      return "list";
-    }
-  });
-
-  const handleDisplayModeChange = (mode: DisplayMode) => {
-    startTransition(() => setDisplayMode(mode));
-    try {
-      localStorage.setItem("fixtures_display_mode", mode);
-    } catch {
-      /* ignore localStorage quota errors */
-    }
-  };
-
-  const [search, setSearch] = useState<string>(() => sessionStorage.getItem("nba-results-search") ?? "");
-  const deferredSearch = useDeferredValue(search);
   const [pickedDate, setSelectedDate] = useState<string>(
     () => sessionStorage.getItem("nba-results-date") ?? ""
   );
+  const [displayMode, setDisplayMode] = useState<DisplayMode>(() => {
+    try {
+      const saved = localStorage.getItem("fixtures_display_mode");
+      return saved === "list" || saved === "cards" ? saved : "cards";
+    } catch {
+      return "cards";
+    }
+  });
+  const handleDisplayModeChange = (mode: DisplayMode) => {
+    setDisplayMode(mode);
+    try {
+      localStorage.setItem("fixtures_display_mode", mode);
+    } catch {
+      // ignore storage errors
+    }
+  };
   const [selectedGameId, setSelectedGameId] = useState<string | null>(() => {
     return parseUrlRoute().gameId ?? null;
   });
-  const [initialDetailTab, setInitialDetailTab] = useState<"game" | "home" | "away" | "pbp">(() => {
+  const [initialDetailTab, setInitialDetailTab] = useState<DetailStart>(() => {
     const dt = parseUrlRoute().detailTab;
-    return (dt as "game" | "home" | "away" | "pbp") ?? "game";
+    return (dt as DetailStart) ?? "game";
   });
 
   const [gameDetailCache, setGameDetailCache] = useState<
@@ -140,10 +133,6 @@ export default function FixturesTab({
 
 
   useEffect(() => {
-    sessionStorage.setItem("nba-results-search", deferredSearch);
-  }, [deferredSearch]);
-
-  useEffect(() => {
     sessionStorage.setItem("nba-results-date", pickedDate);
     sessionStorage.setItem("nba-results-season", selectedSeason);
   }, [pickedDate, selectedSeason]);
@@ -166,7 +155,7 @@ export default function FixturesTab({
       const route = parseUrlRoute();
       if (route.tab === "game-results") {
         setSelectedGameId(route.gameId ?? null);
-        setInitialDetailTab((route.detailTab as "game" | "home" | "away" | "pbp") ?? "game");
+        setInitialDetailTab((route.detailTab as DetailStart) ?? "game");
       }
     };
     window.addEventListener("popstate", handlePopState);
@@ -209,21 +198,10 @@ export default function FixturesTab({
     return allResults.filter((g) => g.SEASON === selectedSeason);
   }, [allResults, selectedSeason]);
 
-  const sortedResults = useMemo(() => {
-    const q = deferredSearch.trim().toUpperCase();
-    return [...seasonPool]
-      .filter(
-        (x) =>
-          !q ||
-          (x.HOME_TEAM_ABBREVIATION ?? "").toUpperCase().includes(q) ||
-          (x.AWAY_TEAM_ABBREVIATION ?? "").toUpperCase().includes(q) ||
-          (x.HOME_TEAM_NAME ?? "").toUpperCase().includes(q) ||
-          (x.AWAY_TEAM_NAME ?? "").toUpperCase().includes(q) ||
-          (x.ARENA ?? "").toUpperCase().includes(q) ||
-          x.GAME_ID.includes(q)
-      )
-      .sort((a, b) => (a.GAME_DATE ?? "").localeCompare(b.GAME_DATE ?? ""));
-  }, [seasonPool, deferredSearch]);
+  const sortedResults = useMemo(
+    () => [...seasonPool].sort((a, b) => (a.GAME_DATE ?? "").localeCompare(b.GAME_DATE ?? "")),
+    [seasonPool]
+  );
 
   const uniqueDates = useMemo(
     () => Array.from(new Set(sortedResults.map((g) => g.GAME_DATE ?? "").filter(Boolean))).sort((a, b) => a.localeCompare(b)),
@@ -250,23 +228,7 @@ export default function FixturesTab({
     return map;
   }, [sortedResults]);
 
-  // Group games for the active view
-  // If a single date is selected: show that date. If 'all', show all days in range.
-  const displayedDayGroups = useMemo<DayGroup[]>(() => {
-    const targetDates = selectedDate ? [selectedDate] : uniqueDates;
-    return targetDates
-      .map((date) => {
-        const gamesForDate = sortedResults.filter((g) => g.GAME_DATE === date);
-        return {
-          date,
-          formattedDate: formatDate(date),
-          games: gamesForDate,
-        };
-      })
-      .filter((group) => group.games.length > 0);
-  }, [sortedResults, selectedDate, uniqueDates, formatDate]);
-
-  const teamForms = useMemo(() => recentForm(seasonPool), [seasonPool]);
+  const dayGames = useMemo(() => sortedResults.filter((g) => g.GAME_DATE === selectedDate), [sortedResults, selectedDate]);
 
   // Compute regular season team records (W-L) e.g. "4-0"
   const teamRecords = useMemo(() => {
@@ -280,12 +242,13 @@ export default function FixturesTab({
 
 
 
-  const handleOpenGame = (gameId: string, startTab: "game" | "home" | "away" | "pbp" = "game") => {
+  const handleOpenGame = (gameId: string, startTab: DetailStart = "game") => {
     startTransition(() => {
       if (gameId !== selectedGameId) refresh.reset();
       setInitialDetailTab(startTab);
       setSelectedGameId(gameId);
     });
+    window.scrollTo({ top: 0, behavior: "instant" });
     updateUrlRoute({ gameId, detailTab: startTab !== "game" ? startTab : null, athleteId: null });
   };
 
@@ -498,11 +461,11 @@ export default function FixturesTab({
   }
 
   const seasonSelect = (
-    <div className="w-24 shrink-0">
+    <div className="w-32 shrink-0">
       <Select
         aria-label={t.common.season}
         value={selectedSeason}
-        className="h-9 py-1.5 pl-2.5 pr-7 text-xs font-medium tabular-nums sm:text-xs"
+        className="h-9 py-1.5 text-xs font-medium tabular-nums sm:text-xs"
         onChange={(e) => {
           setLoading(true);
           setError(null);
@@ -519,203 +482,140 @@ export default function FixturesTab({
     </div>
   );
 
+  // Today's games whose picks are still open, for the side list.
+  const openToday = allResults.filter(
+    (g) => g.SEASON === CURRENT_SEASON && g.GAME_DATE === todayStr && Date.parse(g.GAME_START_UTC ?? "") > nowMs
+  ).length;
+
+  const pageTitle = activeView === "fixtures" ? t.menu.gameResults : activeView === "cup" ? t.menu.cup : t.menu.standings;
+
   return (
-    <div className="space-y-4">
-      <h1 className="sr-only">{t.menu.gameResults}</h1>
-
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageHeader title={pageTitle} />
         {seasonSelect}
-
-        {uniqueDates.length > 0 && (
-          <DatePicker
-            dates={uniqueDates}
-            value={selectedDate}
-            onChange={(d) =>
-              startTransition(() => {
-                setSelectedDate(d);
-                if (activeView !== "fixtures") setActiveView("fixtures");
-              })
-            }
-            todayStr={todayStr}
-            counts={dateCounts}
-            formatDate={formatDate}
-            order="asc"
-            className="shrink-0"
-          />
-        )}
-
-        <button
-          type="button"
-          aria-pressed={activeView === "table"}
-          onClick={() =>
-            startTransition(() =>
-              setActiveView((v) => (v === "table" ? "fixtures" : "table"))
-            )
-          }
-          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded border px-3 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:text-sm ${
-            activeView === "table"
-              ? "border-accent-blue bg-accent-blue-50 text-accent-blue-800"
-              : "border-border-light bg-background-primary text-text-secondary shadow-sm hover:border-card-border-hover hover:text-text-primary"
-          }`}
-        >
-          <ListOrdered size={15} strokeWidth={1.5} aria-hidden="true" />
-          <span>{language === "tr" ? "Puan tablosu" : "Standings"}</span>
-        </button>
-
-        {activeView === "fixtures" && (
-          <>
-            {selectedDate && selectedDate !== todayStr && uniqueDates.includes(todayStr) && (
-              <Button variant="secondary" size="sm" onClick={() => startTransition(() => setSelectedDate(todayStr))} title={t.fixtures.goToToday}>
-                {t.common.today}
-              </Button>
-            )}
-
-            {syncRunning && !batchRunning && (
-              <span role="status" className="inline-flex items-center gap-1.5 text-xs text-text-secondary">
-                <RefreshCw size={14} className="animate-spin text-accent-blue" aria-hidden="true" />
-                {language === "tr" ? "Yeni maç verileri yükleniyor..." : "Loading new game data..."}
-              </span>
-            )}
-
-            {/* Fetch every finished game of the day that has no data yet */}
-            {selectedDate && !(syncRunning && !batchRunning) && (pendingDateGames.length > 0 || batchRunning || batchProgress) && (
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
-                  onClick={refreshDateGames}
-                  disabled={batchRunning}
-                  className="inline-flex h-9 items-center gap-1.5 rounded border border-border-light bg-background-primary shadow-sm px-3 text-xs font-medium text-text-secondary transition-colors hover:border-card-border-hover hover:text-text-primary disabled:opacity-50"
-                  title={language === "tr" ? `${pendingDateGames.length} tamamlanan maçın kutu puanını çek` : `Fetch box scores for ${pendingDateGames.length} finished games`}
-                >
-                  <RefreshCw size={14} className={batchRunning ? "animate-spin text-accent-blue" : ""} />
-                  {batchRunning
-                    ? language === "tr" ? "Çekiliyor..." : "Fetching..."
-                    : language === "tr" ? `Eksik kutu puanları (${pendingDateGames.length})` : `Missing box scores (${pendingDateGames.length})`}
-                </button>
-                {batchProgress && (
-                  <div className="flex items-center gap-2 text-xs text-text-secondary">
-                    <div className="h-1.5 w-24 overflow-hidden rounded-full bg-background-tertiary">
-                      <div
-                        className="h-full bg-accent-blue transition-all duration-300"
-                        style={{ width: `${Math.round((batchProgress.current / (batchProgress.total || 1)) * 100)}%` }}
-                      />
-                    </div>
-                    <span className="tabular-nums">{batchMsg || `${batchProgress.current}/${batchProgress.total}`}</span>
-                  </div>
-                )}
-                {!batchRunning && !batchProgress && batchMsg && (
-                  <span className="text-xs text-text-secondary">{batchMsg}</span>
-                )}
-              </div>
-            )}
-
-            <div className="relative ml-auto min-w-36 flex-1 sm:max-w-64 sm:flex-initial">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-text-secondary" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t.fixtures.searchPlaceholder}
-                aria-label={t.fixtures.searchPlaceholder}
-                className="h-9 w-full rounded border border-border-light bg-background-primary shadow-sm pl-8 pr-7 text-xs text-text-primary outline-none transition-colors placeholder:text-text-muted hover:border-card-border-hover focus:border-border-focus"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-sm p-0.5 text-text-secondary transition-colors hover:text-text-primary"
-                  title={t.fixtures.clearSearch}
-                  aria-label={t.fixtures.clearSearch}
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-
-            <div
-              role="group"
-              aria-label={language === "tr" ? "Görünüm" : "View"}
-              className="inline-flex items-center gap-1"
-            >
-              {([
-                ["list", List, language === "tr" ? "Liste" : "List"],
-                ["cards", LayoutGrid, language === "tr" ? "Kart" : "Cards"],
-              ] as const).map(([mode, Icon, label]) => {
-                const active = displayMode === mode;
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-pressed={active}
-                    aria-label={label}
-                    onClick={() => handleDisplayModeChange(mode)}
-                    className={`inline-flex h-9 items-center gap-1.5 rounded px-2.5 text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus ${
-                      active
-                        ? "bg-accent-blue-50 text-accent-blue-800"
-                        : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
-                    }`}
-                  >
-                    <Icon size={16} strokeWidth={1.5} aria-hidden="true" />
-                    <span className="hidden sm:inline">{label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </>
-        )}
       </div>
 
-      {/* Error alert if any */}
-      {error && (
-        <InlineError
-          message={error}
-          onRetry={retrySeasonGames}
-        />
+      {activeView === "fixtures" && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {uniqueDates.length > 0 ? (
+            <DayStrip
+              dates={uniqueDates}
+              value={selectedDate}
+              counts={dateCounts}
+              todayStr={todayStr}
+              onChange={(d) => startTransition(() => setSelectedDate(d))}
+              onOpenStandings={() => updateUrlRoute({ tab: "game-results", view: "standings" })}
+            />
+          ) : (
+            <span />
+          )}
+          <div
+            role="group"
+            aria-label={language === "tr" ? "Görünüm" : "View"}
+            className="inline-flex shrink-0 items-center gap-1"
+          >
+            {(
+              [
+                ["list", List, language === "tr" ? "Liste" : "List"],
+                ["cards", LayoutGrid, language === "tr" ? "Kart" : "Cards"],
+              ] as const
+            ).map(([mode, Icon, label]) => {
+              const active = displayMode === mode;
+              return (
+                <button
+                  key={mode}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => handleDisplayModeChange(mode)}
+                  className={`inline-flex h-10 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 ${
+                    active
+                      ? "bg-primary font-semibold text-text-inverse"
+                      : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+                  }`}
+                >
+                  <Icon size={15} strokeWidth={1.5} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
 
-      {/* Main Content Area: Standings vs Fixtures Schedule */}
-      {activeView === "table" ? (
+      {activeView === "fixtures" && syncRunning && !batchRunning && (
+        <p role="status" className="flex items-center gap-1.5 text-xs text-text-secondary">
+          <RefreshCw size={14} className="animate-spin" aria-hidden="true" />
+          {language === "tr" ? "Yeni maç verileri yükleniyor..." : "Loading new game data..."}
+        </p>
+      )}
+
+      {/* Fetch every finished game of the day that has no data yet (local API only). */}
+      {activeView === "fixtures" && selectedDate && !(syncRunning && !batchRunning) && (pendingDateGames.length > 0 || batchRunning || batchProgress) && (
+        <div className="flex flex-wrap items-center gap-3 text-xs text-text-secondary">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={refreshDateGames}
+            isLoading={batchRunning}
+            leftIcon={<RefreshCw size={14} aria-hidden="true" />}
+          >
+            {batchRunning
+              ? language === "tr" ? "Çekiliyor..." : "Fetching..."
+              : language === "tr" ? `Eksik kutu puanları (${pendingDateGames.length})` : `Missing box scores (${pendingDateGames.length})`}
+          </Button>
+          {batchProgress ? (
+            <>
+              <div className="h-1.5 w-24 overflow-hidden rounded-full bg-background-tertiary">
+                <div
+                  className="h-full bg-accent-blue transition-all duration-300"
+                  style={{ width: `${Math.round((batchProgress.current / (batchProgress.total || 1)) * 100)}%` }}
+                />
+              </div>
+              <span className="tabular-nums">{batchMsg || `${batchProgress.current}/${batchProgress.total}`}</span>
+            </>
+          ) : (
+            !batchRunning && batchMsg && <span>{batchMsg}</span>
+          )}
+        </div>
+      )}
+
+      {error && <InlineError message={error} onRetry={retrySeasonGames} />}
+
+      {activeView !== "fixtures" ? (
         <Suspense fallback={<Skeleton className="h-96 w-full rounded" />}>
           <FixturesStandingsView
+            cup={activeView === "cup"}
             games={allResults.filter((g) => g.SEASON === selectedSeason && g.SEASON_TYPE === "Regular Season")}
             allSeasonGames={seasonPool}
             season={selectedSeason}
             onSelectTeam={onSelectTeam}
-            onOpenGame={(gameId) => handleOpenGame(gameId, "game")}
+            onOpenGame={(gameId) => handleOpenGame(gameId)}
           />
         </Suspense>
       ) : (
-        <div
-          className={displayMode === "list" ? "xl:flex xl:items-start xl:gap-6" : ""}
-        >
-          <div className={displayMode === "list" ? "min-w-0 xl:flex-1" : ""}>
-            <FixturesScheduleView
-              loading={loading}
-              dayGroups={displayedDayGroups}
-              displayMode={displayMode}
-              teamForms={teamForms}
-              teamRecords={teamRecords}
-              onOpenGame={(gameId) => handleOpenGame(gameId, "game")}
-              onSelectTeam={onSelectTeam}
-              onRefresh={STATIC_DATA ? undefined : refreshGame}
-              refreshingGameId={refreshingGameId}
-              hasActiveSearch={Boolean(search.trim())}
-              onClearSearch={() => setSearch("")}
-              liveGames={liveGames}
-            />
+        <div className="flex flex-col gap-10 lg:flex-row lg:items-start">
+          <div className="min-w-0 flex-1">
+            {!(error && dayGames.length === 0) && (
+              <FixturesScheduleView
+                loading={loading}
+                games={dayGames}
+                isToday={selectedDate === todayStr}
+                displayMode={displayMode}
+                teamRecords={teamRecords}
+                onOpenGame={(gameId) => handleOpenGame(gameId, "game")}
+                onRefresh={STATIC_DATA ? undefined : refreshGame}
+                refreshingGameId={refreshingGameId}
+                liveGames={liveGames}
+              />
+            )}
           </div>
-          {displayMode === "list" && (
-            <div className="mt-5 space-y-4 xl:sticky xl:top-20 xl:mt-0 xl:w-80 xl:shrink-0">
-              {(onOpenPickem || onOpenDraft || onOpenStatPick) && (
-                <DraftShortcut
-                  onOpenPickem={onOpenPickem}
-                  onOpenDraft={onOpenDraft}
-                  onOpenStatPick={onOpenStatPick}
-                />
-              )}
-              <SeasonLeadersCard season={selectedSeason} onSelectPlayer={onSelectPlayer} />
-            </div>
-          )}
+          <aside className="space-y-8 lg:w-72 lg:shrink-0">
+            <SeasonLeadersCard season={selectedSeason} onSelectPlayer={onSelectPlayer} />
+            {selectedSeason === CURRENT_SEASON && (
+              <TodayPlay openGames={openToday} onOpenPickem={onOpenPickem} onOpenDraft={onOpenDraft} onOpenStatPick={onOpenStatPick} />
+            )}
+          </aside>
         </div>
       )}
     </div>

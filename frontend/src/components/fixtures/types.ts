@@ -1,8 +1,6 @@
-import type { GameFeedRow } from "../../types/gameFeed";
-
+export type ActiveView = "fixtures" | "standings" | "cup";
 export type DisplayMode = "list" | "cards";
-export type ActiveView = "fixtures" | "table";
-export type ConferenceFilter = "all" | "east" | "west" | "cup";
+export type ConferenceFilter = "all" | "east" | "west";
 
 export interface TeamStanding {
   rank: number;
@@ -27,10 +25,4 @@ export interface TeamStanding {
   l10: string;
   streak: string;
   form: ("W" | "L")[];
-}
-
-export interface DayGroup {
-  date: string;
-  formattedDate: string;
-  games: GameFeedRow[];
 }

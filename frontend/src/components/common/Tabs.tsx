@@ -16,8 +16,8 @@ const UNDERLINE_TAB =
 const SEGMENTED_TAB =
   "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 py-1 text-sm font-medium tabular-nums transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus disabled:cursor-not-allowed disabled:opacity-50";
 
-// No grey track: the options sit on the card and only the selected one carries the accent selection tone.
-const SEGMENTED_TRACK = "scrollbar-none inline-flex max-w-full items-center gap-1 overflow-x-auto";
+// The track uses the card tone: visible on the page canvas, invisible inside a card.
+const SEGMENTED_TRACK = "scrollbar-none inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded bg-background-primary p-0.5";
 
 const segmentedState = (active: boolean) =>
   active ? "bg-accent-blue-50 text-accent-blue-800" : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary";

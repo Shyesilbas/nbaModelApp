@@ -1,24 +1,30 @@
-import { useState } from "react";
-import { Coins, LogIn } from "lucide-react";
+import { useId, useRef, useState } from "react";
+import { ChevronRight, Settings2 } from "lucide-react";
 import { Button, Input, Modal } from "../common";
 import { useLanguage } from "../../context/useLanguage";
 import { openSignIn, saveDisplayName, sendSignInLink, signOut, useAuth } from "../../lib/auth";
+import { PreferenceControls } from "../layout/PreferenceControls";
+import { useDismiss } from "../layout/useDismiss";
 import { GoogleSignInButton } from "./GoogleSignInButton";
 
+const MENU_ITEM =
+  "flex w-full items-center gap-3 rounded px-3 py-2 text-left text-sm font-semibold text-text-primary transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus";
+
 /**
- * Header control: "Sign in" when signed out; signed in, the user's initials and coin balance open
- * the profile page directly.
+ * Header account menu (desktop): profile, own picks, language, theme and sign-out. Phones use the
+ * bottom bar's profile page instead; the sign-in and name windows are mounted here for both.
  */
-export function AccountButton({ onNavigate }: { onNavigate?: (tab: string) => void }) {
+export function AccountButton({ onNavigate }: { onNavigate: (tab: string, view?: string) => void }) {
   const { language } = useLanguage();
   const tr = language === "tr";
   const auth = useAuth();
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const panelId = useId();
+  useDismiss(open, wrapRef, () => setOpen(false));
   const signedIn = Boolean(auth.session);
   // A new user names themselves once; until then the name window stays up.
   const needsName = signedIn && auth.profileLoaded && !auth.profile;
-
-  if (!auth.ready) return null;
 
   const name = auth.profile?.display_name ?? (tr ? "Hesap" : "Account");
   const initials = name
@@ -29,49 +35,85 @@ export function AccountButton({ onNavigate }: { onNavigate?: (tab: string) => vo
     .join("");
   const balance = auth.balance != null ? auth.balance.toLocaleString(tr ? "tr-TR" : "en-US") : null;
 
+  const go = (tab: string, view?: string) => {
+    setOpen(false);
+    onNavigate(tab, view);
+  };
+
   return (
     <>
-      {signedIn ? (
-        <button
-          type="button"
-          aria-label={tr ? `Profilim: ${name}` : `My profile: ${name}`}
-          title={name}
-          onClick={() => onNavigate?.("profile")}
-          className="inline-flex h-8 cursor-pointer items-center gap-2 rounded border border-border-light bg-background-primary pl-1 pr-2.5 text-xs font-medium text-text-primary transition-colors hover:border-card-border-hover hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
-        >
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-xs font-semibold text-text-inverse">
-            {initials || "?"}
-          </span>
-          {balance != null && (
-            <span className="inline-flex items-center gap-1 tabular-nums">
-              <Coins size={14} strokeWidth={1.5} className="text-text-tertiary" aria-hidden="true" />
-              {balance}
-            </span>
-          )}
-        </button>
-      ) : (
-        <Button
-          variant="secondary"
-          size="sm"
-          onClick={() => openSignIn()}
-          leftIcon={<LogIn size={16} strokeWidth={1.5} aria-hidden="true" />}
-          aria-label={tr ? "Giriş yap" : "Sign in"}
-        >
-          <span className="hidden sm:inline">
+      <div className="hidden items-center gap-2 lg:flex">
+        {auth.ready && !signedIn && (
+          <Button variant="primary" onClick={() => openSignIn()}>
             {tr ? "Giriş yap" : "Sign in"}
-          </span>
-        </Button>
-      )}
+          </Button>
+        )}
+        <div ref={wrapRef} className="relative">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={panelId}
+            aria-label={signedIn ? (tr ? `Hesap menüsü: ${name}` : `Account menu: ${name}`) : tr ? "Dil ve tema" : "Language and theme"}
+            onClick={() => setOpen((v) => !v)}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-background-tertiary text-xs font-semibold text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+          >
+            {signedIn ? initials || "?" : <Settings2 size={16} strokeWidth={1.5} aria-hidden="true" />}
+          </button>
+          {open && (
+            <div
+              id={panelId}
+              className="absolute right-0 top-full z-dropdown mt-2 w-72 rounded-md border border-border-light bg-background-primary p-2 shadow-md"
+            >
+              {signedIn && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => go("profile")}
+                    className="group flex w-full cursor-pointer items-center gap-3 rounded px-3 py-2 text-left transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-border-focus"
+                  >
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-background-tertiary text-sm font-semibold text-text-primary">
+                      {initials || "?"}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-semibold text-text-primary group-hover:underline">{name}</span>
+                      {balance != null && <span className="block text-xs tabular-nums text-text-secondary">{balance} coin</span>}
+                    </span>
+                    <ChevronRight
+                      size={16}
+                      strokeWidth={1.5}
+                      className="shrink-0 text-text-muted transition-colors group-hover:text-text-primary"
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <div className="my-1.5 border-t border-border-light" />
+                </>
+              )}
+              <PreferenceControls />
+              {signedIn && (
+                <>
+                  <div className="my-1.5 border-t border-border-light" />
+                  <button
+                    type="button"
+                    className={MENU_ITEM}
+                    onClick={() => {
+                      setOpen(false);
+                      void signOut();
+                    }}
+                  >
+                    {tr ? "Çıkış yap" : "Sign out"}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
       <SignInModal
         open={auth.signInOpen && !signedIn}
         onClose={() => openSignIn(false)}
         onNavigate={onNavigate}
       />
-      <AccountModal
-        open={accountOpen || needsName}
-        firstTime={needsName}
-        onClose={() => setAccountOpen(false)}
-      />
+      <NameModal open={needsName} />
     </>
   );
 }
@@ -202,15 +244,8 @@ function SignInModal({
   );
 }
 
-function AccountModal({
-  open,
-  firstTime,
-  onClose,
-}: {
-  open: boolean;
-  firstTime: boolean;
-  onClose: () => void;
-}) {
+/** First sign-in: the user picks the name shown on the leaderboard. */
+function NameModal({ open }: { open: boolean }) {
   const { language } = useLanguage();
   const tr = language === "tr";
   const auth = useAuth();
@@ -227,7 +262,6 @@ function AccountModal({
     try {
       await saveDisplayName(value);
       setName(null);
-      onClose();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setError(
@@ -245,18 +279,10 @@ function AccountModal({
   return (
     <Modal
       isOpen={open}
-      onClose={firstTime ? () => undefined : onClose}
+      onClose={() => undefined}
       maxWidth="sm"
-      title={
-        firstTime ? (tr ? "Hoş geldin" : "Welcome") : tr ? "Hesap" : "Account"
-      }
-      description={
-        firstTime
-          ? tr
-            ? "Puan tablosunda görünecek ismini seç."
-            : "Choose the name shown on the leaderboard."
-          : (auth.session?.user.email ?? undefined)
-      }
+      title={tr ? "Hoş geldin" : "Welcome"}
+      description={tr ? "Sıralamada görünecek ismini seç." : "Choose the name shown on the leaderboard."}
     >
       <form onSubmit={save} className="space-y-3">
         <Input
@@ -272,10 +298,7 @@ function AccountModal({
             type="button"
             variant="ghost"
             size="sm"
-            onClick={async () => {
-              await signOut();
-              onClose();
-            }}
+            onClick={() => void signOut()}
           >
             {tr ? "Çıkış yap" : "Sign out"}
           </Button>

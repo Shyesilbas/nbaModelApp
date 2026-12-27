@@ -1,186 +1,106 @@
-import { useEffect, useState } from "react";
-import { Card, EmptyState, InlineError, Skeleton } from "../common";
-import { normalizeGameFullPrediction, predictGameFull, type NormalizedPrediction } from "../../api/predictions";
+import { ChevronRight } from "lucide-react";
+import PlayerPhoto from "../PlayerPhoto";
+import { InlineError, Skeleton } from "../common";
 import { NBA_TEAMS } from "../../lib/nbaTeams";
-import { CURRENT_SEASON } from "../../lib/constants";
+import { updateUrlRoute } from "../../lib/router";
 import { useLanguage } from "../../context/useLanguage";
-import { MatchupTacticalHub } from "./MatchupTacticalHub";
-import { ModelExplanationSection } from "./ModelExplanationSection";
-import { PlayerSpotlight } from "./PlayerSpotlight";
-import { InjuryReportPanel } from "./InjuryReportPanel";
-import { InjuryReportStamp } from "./InjuryReportStamp";
-import { confidenceLabel } from "./confidence";
+import { ModelReasons } from "./ModelReasons";
+import { MissingPlayers } from "./MissingPlayers";
+import type { PlayerMatchupData } from "./PlayerMatchupModal";
+import type { TeamInfo } from "./types";
+import type { GamePredictionState } from "./useGamePrediction";
 
-const teamInfo = (abbr: string) =>
-  NBA_TEAMS.find((t) => t.abbr === abbr) || { abbr, name: abbr, color: NBA_TEAMS[0]?.color || "" };
+const TOP_N = 3;
 
-/**
- * Model tab of an upcoming game's detail page: the model's call for this matchup, then why, then the
- * player projections, stacked in one scroll (the page header stays pinned, so no sub-tabs).
- */
+const teamInfo = (abbr: string): TeamInfo => {
+  const t = NBA_TEAMS.find((x) => x.abbr === abbr);
+  return { abbr, name: t?.shortName ?? abbr, color: t?.color ?? "" };
+};
+
+/** Model tab of an upcoming game: why the model picks its side, who is missing, expected top scorers. */
 export function GamePredictionPanel({
+  forecast,
   home,
   away,
-  date,
+  onShowPlayers,
 }: {
+  forecast: GamePredictionState;
   home: string;
   away: string;
-  date: string;
+  /** Opens the tab with every player's expected numbers. */
+  onShowPlayers: () => void;
 }) {
   const { t, language } = useLanguage();
   const tr = language === "tr";
-  const [reloadKey, setReloadKey] = useState(0);
-  const key = `${home}|${away}|${date}|${reloadKey}`;
-  const [state, setState] = useState<{ key: string; result: NormalizedPrediction | null; error: string | null } | null>(null);
+  const locale = tr ? "tr-TR" : "en-US";
 
-  useEffect(() => {
-    let cancelled = false;
-    predictGameFull({ home_team_id: home, away_team_id: away, prediction_date: date }).then(
-      (data) => !cancelled && setState({ key, result: normalizeGameFullPrediction(data, home, away, date), error: null }),
-      (err) => !cancelled && setState({ key, result: null, error: err instanceof Error ? err.message : String(err) }),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [key, home, away, date]);
-
-  const current = state?.key === key ? state : null;
-  if (!current) {
+  if (forecast.loading) {
     return (
-      <Card padding="none">
-        <div className="space-y-4 p-5" aria-busy="true">
-          <Skeleton className="h-8 w-64" />
-          <Skeleton className="h-40 w-full" />
-          <Skeleton className="h-24 w-full" />
-        </div>
-      </Card>
+      <div className="space-y-4" aria-busy="true">
+        <Skeleton className="h-7 w-64" />
+        <Skeleton className="h-56 w-full" />
+        <Skeleton className="h-40 w-full" />
+      </div>
     );
   }
-  if (current.error || !current.result) {
+  const { result } = forecast;
+  if (!result) {
     return (
-      <InlineError
-        title={tr ? "Tahmin yüklenemedi" : "Prediction failed to load"}
-        message={current.error ?? ""}
-        onRetry={() => setReloadKey((k) => k + 1)}
-      />
+      <InlineError title={tr ? "Tahmin yüklenemedi" : "Prediction failed to load"} message={forecast.error ?? ""} onRetry={forecast.retry} />
     );
   }
 
-  const result = current.result;
   const homeInfo = teamInfo(home);
   const awayInfo = teamInfo(away);
-  const winnerAbbr = result.win_probability?.predicted_winner || result.predicted_winner;
-  const winnerInfo = winnerAbbr ? teamInfo(winnerAbbr) : null;
-  const predMargin = result.score_prediction?.predicted_margin;
-  const scoreLeader = predMargin == null ? null : predMargin >= 0 ? homeInfo.abbr : awayInfo.abbr;
-  const modelsSplit = Boolean(winnerAbbr && scoreLeader && scoreLeader !== winnerAbbr);
+  const projections = result.player_predictions?.error ? null : result.player_predictions;
+  const top = (players: PlayerMatchupData[] | undefined) =>
+    (players ?? [])
+      .filter((p) => p.status !== "OUT" && p.status !== "DNP")
+      .sort((a, b) => b.predicted_pts - a.predicted_pts)
+      .slice(0, TOP_N);
+  const sides = [top(projections?.away_players), top(projections?.home_players)];
 
   return (
-    <Card padding="none">
-      <WinSplit result={result} homeInfo={homeInfo} awayInfo={awayInfo} />
-      {modelsSplit && winnerAbbr && scoreLeader && predMargin != null && (
-        <div className="border-b border-border-light px-4 py-3 sm:px-5">
-          <div className="flex items-start gap-2.5 border-l-2 border-status-info pl-3">
-            <div className="space-y-0.5">
-              <p className="m-0 text-sm font-medium text-text-primary">{tr ? "Başabaş maç" : "Toss-up game"}</p>
-              <p className="m-0 text-xs leading-relaxed text-text-secondary">
-                {tr
-                  ? `Kazanma modeli ${winnerAbbr} tarafını, skor modeli ise ${scoreLeader} tarafını ${Math.abs(predMargin).toFixed(1)} sayı önde görüyor. Kazanan tahmini kazanma modelinden gelir.`
-                  : `The win model favors ${winnerAbbr}, while the score model has ${scoreLeader} ahead by ${Math.abs(predMargin).toFixed(1)} points. The pick comes from the win model.`}
-              </p>
-            </div>
+    <div className="space-y-9">
+      <ModelReasons result={result} homeInfo={homeInfo} awayInfo={awayInfo} />
+      <MissingPlayers report={result.injury_report} homeInfo={homeInfo} awayInfo={awayInfo} />
+      {sides.some((s) => s.length > 0) && (
+        <section className="space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-text-primary">{tr ? "Beklenen oyuncu sayıları" : "Expected points"}</h2>
+            <button
+              type="button"
+              onClick={onShowPlayers}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded text-sm font-semibold text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+            >
+              {tr ? "Tüm kadro" : "Full rosters"}
+              <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
+            </button>
           </div>
-        </div>
-      )}
-      <div className="border-b border-border-light px-4 py-3 sm:px-5">
-        <InjuryReportStamp published={result.injury_report?.published_et} mode="used" />
-      </div>
-      <div className="divide-y divide-border-light">
-        {result.win_probability && !result.win_probability.error && winnerInfo && (
-          <div className="p-4 sm:p-5 lg:p-6">
-            <MatchupTacticalHub result={result} homeInfo={homeInfo} awayInfo={awayInfo} winnerInfo={winnerInfo} showDrivers={false} />
+          <div className="grid gap-x-8 sm:grid-cols-2">
+            {sides.map((players, i) => (
+              <ul key={i === 0 ? away : home} className="divide-y divide-border-light">
+                {players.map((p) => (
+                  <li key={p.player_id}>
+                    <button
+                      type="button"
+                      onClick={() => updateUrlRoute({ tab: "player-profile", playerId: Number(p.player_id) })}
+                      className="group flex w-full cursor-pointer items-center gap-3 rounded py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+                    >
+                      <PlayerPhoto playerId={p.player_id} name={p.player_name} size={36} />
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-text-primary group-hover:underline">{p.player_name}</span>
+                      <span className="text-base font-semibold tabular-nums text-text-primary">
+                        {p.predicted_pts.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ))}
           </div>
-        )}
-        <div className="p-4 sm:p-5 lg:p-6">
-          <ModelExplanationSection result={result} homeInfo={homeInfo} awayInfo={awayInfo} />
-        </div>
-        <div className="p-4 sm:p-5 lg:p-6">
-          {result.player_predictions && !result.player_predictions.error ? (
-            <div className="space-y-5">
-              <InjuryReportPanel report={result.injury_report} homeInfo={homeInfo} awayInfo={awayInfo} />
-              <PlayerSpotlight players={result.player_predictions} homeInfo={homeInfo} awayInfo={awayInfo} gameDate={date} season={CURRENT_SEASON} />
-            </div>
-          ) : (
-            <EmptyState
-              compact
-              title={tr ? "Oyuncu projeksiyonu yok" : "No player projections"}
-              description={tr ? "Bu tahmin için oyuncu projeksiyonları oluşturulamadı." : "Player projections could not be generated for this prediction."}
-            />
-          )}
-        </div>
-        <p className="px-4 py-3 text-xs leading-relaxed text-text-tertiary sm:px-5">{t.predictions.disclaimerText}</p>
-      </div>
-    </Card>
-  );
-}
-
-type Info = ReturnType<typeof teamInfo>;
-
-/** Both teams' win chances with a split bar, then the expected score, margin and pace. */
-function WinSplit({ result, homeInfo, awayInfo }: { result: NormalizedPrediction; homeInfo: Info; awayInfo: Info }) {
-  const { t, language } = useLanguage();
-  const tr = language === "tr";
-  const win = result.win_probability;
-  if (!win || win.error || win.home_win_probability == null) return null;
-  const homeProb = win.home_win_probability;
-  const awayProb = win.away_win_probability ?? 1 - homeProb;
-  const pct = (p: number) => (tr ? `%${(p * 100).toFixed(1)}` : `${(p * 100).toFixed(1)}%`);
-  const score = result.score_prediction;
-  const pts = (v?: number) => (v == null ? "-" : v.toFixed(0));
-  const margin = score?.predicted_margin;
-  const marginTeam = (margin ?? 0) >= 0 ? homeInfo.abbr : awayInfo.abbr;
-  const homeFav = homeProb >= awayProb;
-  const confidence = confidenceLabel(win.confidence_bucket, tr);
-
-  const side = (info: Info, p: number, fav: boolean, alignEnd: boolean) => (
-    <div className={alignEnd ? "text-right" : ""}>
-      <p className="text-xs text-text-tertiary">{info.abbr}</p>
-      <p className={`text-2xl font-semibold tabular-nums sm:text-3xl ${fav ? "text-text-primary" : "text-text-tertiary"}`}>{pct(p)}</p>
-    </div>
-  );
-
-  return (
-    <div className="space-y-3 border-b border-border-light px-4 py-4 sm:px-5">
-      <div className="flex items-end justify-between gap-4">
-        {side(awayInfo, awayProb, !homeFav, false)}
-        <div className="hidden pb-1 text-center sm:block">
-          <p className="text-xs text-text-tertiary">{tr ? "Kazanma olasılığı" : "Win probability"}</p>
-          <p className="mt-0.5 text-xs tabular-nums text-text-muted">
-            {confidence}
-            {win.model_version ? ` · Model ${win.model_version}` : ""}
-          </p>
-        </div>
-        {side(homeInfo, homeProb, homeFav, true)}
-      </div>
-      <div className="flex h-2 w-full overflow-hidden rounded-full bg-background-tertiary" aria-hidden>
-        <div style={{ width: `${awayProb * 100}%`, backgroundColor: awayInfo.color }} className="h-full" />
-        <div style={{ width: `${homeProb * 100}%`, backgroundColor: homeInfo.color }} className="h-full" />
-      </div>
-      {/* On phones the label sits under the bar instead of squeezing between the two percentages. */}
-      <p className="text-center text-xs tabular-nums text-text-muted sm:hidden">
-        {tr ? "Kazanma olasılığı" : "Win probability"} · {confidence}
-        {win.model_version ? ` · Model ${win.model_version}` : ""}
-      </p>
-      {score && score.predicted_home_score != null && (
-        <p className="text-center text-sm tabular-nums text-text-secondary">
-          {t.predictions.expectedScore}:{" "}
-          <span className="font-semibold text-text-primary">
-            {awayInfo.abbr} {pts(score.predicted_away_score)} - {pts(score.predicted_home_score)} {homeInfo.abbr}
-          </span>
-          {margin != null && ` · ${marginTeam} +${Math.abs(margin).toFixed(1)}`}
-          {score.predicted_pace != null && ` · ${t.predictions.expectedPace} ${score.predicted_pace.toFixed(1)}`}
-        </p>
+        </section>
       )}
+      <p className="text-xs text-text-muted">{t.predictions.disclaimerText}</p>
     </div>
   );
 }

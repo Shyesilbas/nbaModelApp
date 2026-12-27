@@ -134,8 +134,8 @@ export function GameLogTable({
 
   return (
     <div className="space-y-3">
-      {/* Phone layout: one card per game so every stat fits without sideways scrolling. */}
-      <ul className="divide-y divide-border-light overflow-hidden rounded border border-border-light bg-background-primary shadow-sm sm:hidden">
+      {/* Phone layout: one row per game so every stat fits without sideways scrolling. */}
+      <ul className="divide-y divide-border-light border-t border-border-light sm:hidden">
         {visible.map((item, idx) => {
           if (item.type === "trade") {
             return (
@@ -210,11 +210,11 @@ export function GameLogTable({
         })}
       </ul>
 
-      <div className="hidden overflow-x-auto rounded border border-border-light bg-background-primary shadow-sm sm:block">
+      <div className="hidden overflow-x-auto border-t border-border-light sm:block">
         <table className="w-full text-xs">
           <thead>
-            <tr className="border-b border-border bg-background-secondary text-xs font-medium text-text-secondary">
-              <th className="sticky left-0 w-32 bg-background-secondary px-3 py-2.5 text-left">
+            <tr className="border-b border-border text-xs font-medium text-text-secondary">
+              <th className="sticky left-0 w-32 bg-background-page px-3 py-2.5 text-left">
                 {tr ? "Tarih" : "Date"}
               </th>
               <th className="px-2 py-2.5 text-left">{tr ? "Rakip" : "Opponent"}</th>
@@ -295,7 +295,7 @@ export function GameLogTable({
                     : "hover:bg-background-tertiary"
                     } ${clickable ? "group cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-border-focus" : ""}`}
                 >
-                  <td className="sticky left-0 bg-background-primary px-3 py-3 group-hover:bg-background-tertiary transition-colors">
+                  <td className="sticky left-0 bg-background-page px-3 py-3 group-hover:bg-background-tertiary transition-colors">
                     <p className="text-xs font-medium text-text-primary tabular-nums whitespace-nowrap">
                       {fmtGameDate(g.GAME_DATE)}
                     </p>

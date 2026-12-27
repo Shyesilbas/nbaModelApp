@@ -20,7 +20,7 @@ const rules = [
     regex: /\brounded-\[/g,
   },
   {
-    name: "Heavy font weights (use font-normal, font-medium, or font-semibold)",
+    name: "Heavy font weights (use font-normal, font-medium, font-semibold, or font-bold for titles and scores)",
     regex: /\bfont-(black|extrabold)\b/g,
   },
   {

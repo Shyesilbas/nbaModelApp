@@ -24,10 +24,6 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     setLanguageState(lang);
   };
 
-  const toggleLanguage = () => {
-    setLanguageState((prev) => (prev === "tr" ? "en" : "tr"));
-  };
-
   const t = useMemo(() => {
     return translations[language];
   }, [language]);
@@ -46,7 +42,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   };
 
   return (
-    <LanguageContext.Provider value={{ language, setLanguage, toggleLanguage, t, formatDate }}>
+    <LanguageContext.Provider value={{ language, setLanguage, t, formatDate }}>
       {children}
     </LanguageContext.Provider>
   );

@@ -1,5 +1,7 @@
 export interface RouteState {
   tab: string;
+  /** Second page of a tab: `standings` or `cup` in game-results, `history` in profile. */
+  view?: string | null;
   gameId?: string | null;
   detailTab?: string | null;
   athleteId?: string | null;
@@ -49,6 +51,7 @@ export function parseUrlRoute(): RouteState {
   const path = window.location.pathname.replace(/\/+$/, "");
   const pathTab = path === "/privacy" ? "privacy" : path === "/terms" ? "terms" : null;
   const tab = pathTab || params.get("tab") || "game-results";
+  const view = params.get("view");
   const gameId = params.get("gameId");
   const detailTab = params.get("detailTab");
   const athleteId = params.get("athleteId");
@@ -66,6 +69,7 @@ export function parseUrlRoute(): RouteState {
 
   return {
     tab,
+    view,
     gameId,
     detailTab,
     athleteId,
@@ -86,6 +90,7 @@ export function navigateTo(target: Partial<RouteState>, replace = false) {
   const isSameTab = nextTab === current.tab;
 
   const params = new URLSearchParams();
+  const view = target.view !== undefined ? target.view : isSameTab ? current.view : null;
 
   // 1. Only include tab parameter if it's not the default tab
   if (nextTab && nextTab !== "game-results") {
@@ -101,7 +106,11 @@ export function navigateTo(target: Partial<RouteState>, replace = false) {
       params.set("gameId", gameId);
       if (detailTab && detailTab !== "game") params.set("detailTab", detailTab);
       if (athleteId) params.set("athleteId", athleteId);
+    } else if (view) {
+      params.set("view", view);
     }
+  } else if (nextTab === "profile") {
+    if (view) params.set("view", view);
   } else if (nextTab === "player-profile") {
     const playerId = target.playerId !== undefined ? target.playerId : isSameTab ? current.playerId : null;
     const playerGameId = target.playerGameId !== undefined ? target.playerGameId : isSameTab ? current.playerGameId : null;

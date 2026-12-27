@@ -47,7 +47,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
             aria-describedby={
               error ? errorId : helperText ? helperId : undefined
             }
-            className={`w-full appearance-none rounded border bg-background-primary py-2 pl-3 pr-8 text-xs sm:text-sm text-text-primary outline-none transition-colors duration-150 disabled:bg-background-tertiary disabled:opacity-60 cursor-pointer ${
+            className={`w-full appearance-none rounded border bg-background-page py-2 pl-3 pr-8 text-xs sm:text-sm text-text-primary outline-none transition-colors duration-150 disabled:bg-background-tertiary disabled:opacity-60 cursor-pointer ${
               error
                 ? "border-status-error focus:border-status-error focus:ring-1 focus:ring-status-error"
                 : "border-border hover:border-card-border-hover focus:border-border-focus focus:ring-1 focus:ring-border-focus"

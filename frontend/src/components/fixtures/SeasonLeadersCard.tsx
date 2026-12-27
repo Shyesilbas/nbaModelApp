@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import PlayerPhoto from "../PlayerPhoto";
-import TeamLogo from "../TeamLogo";
-import { InlineError, Skeleton, Tabs } from "../common";
+import { InlineError, SegmentedControl, Skeleton } from "../common";
+import { getTeamShortName } from "../../lib/nbaTeams";
+import { updateUrlRoute } from "../../lib/router";
 import { loadPrivateApi } from "../../lib/dataCache";
 import { useLanguage } from "../../context/useLanguage";
 
@@ -50,23 +52,26 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
 
   const leaders = useMemo(() => (data?.[season]?.[stat] ?? []).slice(0, TOP_N), [data, season, stat]);
 
+  const locale = tr ? "tr-TR" : "en-US";
+
   return (
-    <aside
-      className="rounded border border-border-light bg-background-primary shadow-sm"
-      aria-label={tr ? "Sezon liderleri" : "Season leaders"}
-    >
-      <div className="flex items-center justify-between gap-2 border-b border-border-light px-4 py-3">
-        <h3 className="text-sm font-semibold text-text-primary">
-          {tr ? "Sezon liderleri" : "Season leaders"}
-        </h3>
-        <span className="text-xs tabular-nums text-text-muted">{season}</span>
+    <section className="space-y-4" aria-label={tr ? "Sezon liderleri" : "Season leaders"}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold text-text-primary">{tr ? "Sezon liderleri" : "Season leaders"}</h2>
+        <button
+          type="button"
+          onClick={() => updateUrlRoute({ tab: "stats" })}
+          className="inline-flex cursor-pointer items-center gap-1 rounded text-sm font-semibold text-text-secondary transition-colors hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+        >
+          {tr ? "Tümü" : "All"}
+          <ChevronRight size={16} strokeWidth={1.5} aria-hidden="true" />
+        </button>
       </div>
 
-      <Tabs
+      <SegmentedControl
         ariaLabel={tr ? "Lider kategorisi" : "Leader category"}
-        activeKey={stat}
+        value={stat}
         onChange={setStat}
-        className="px-4"
         items={STATS.map((s) => ({ id: s.key, label: tr ? s.tr : s.en }))}
       />
 
@@ -81,38 +86,37 @@ export const SeasonLeadersCard: React.FC<SeasonLeadersCardProps> = ({ season, on
           bordered={false}
         />
       ) : !data ? (
-        <div className="space-y-2 p-4" aria-busy="true">
+        <div className="space-y-3" aria-busy="true">
           {Array.from({ length: TOP_N }, (_, i) => (
-            <Skeleton key={i} className="h-8 w-full rounded" />
+            <Skeleton key={i} className="h-11 w-full rounded" />
           ))}
         </div>
       ) : leaders.length === 0 ? (
-        <p className="px-4 py-6 text-center text-xs text-text-secondary">
+        <p className="py-2 text-sm text-text-secondary">
           {tr ? "Bu sezon için yeterli veri yok." : "Not enough data for this season."}
         </p>
       ) : (
         <ol className="divide-y divide-border-light">
-          {leaders.map((p, i) => (
+          {leaders.map((p) => (
             <li key={p.PLAYER_ID}>
               <button
                 type="button"
                 onClick={() => onSelectPlayer?.(p.PLAYER_ID)}
-                className="flex w-full cursor-pointer items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-background-tertiary"
+                className="group flex w-full cursor-pointer items-center gap-3 rounded py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
               >
-                <span className="w-3 text-xs tabular-nums text-text-secondary">{i + 1}</span>
-                <PlayerPhoto playerId={p.PLAYER_ID} name={p.PLAYER_NAME ?? ""} size={28} className="shrink-0" />
-                <span className="min-w-0 flex-1 text-sm font-medium leading-tight text-text-primary line-clamp-2">
-                  {p.PLAYER_NAME}
+                <PlayerPhoto playerId={p.PLAYER_ID} name={p.PLAYER_NAME ?? ""} size={36} className="shrink-0" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-text-primary group-hover:underline">{p.PLAYER_NAME}</span>
+                  {p.TEAM && <span className="block text-xs text-text-secondary">{getTeamShortName(p.TEAM, p.TEAM)}</span>}
                 </span>
-                {p.TEAM && <TeamLogo abbr={p.TEAM} name={p.TEAM} size={18} className="shrink-0" />}
-                <span className="w-10 text-right text-sm font-semibold tabular-nums text-accent-blue">
-                  {p.VALUE.toFixed(1)}
+                <span className="shrink-0 text-base font-semibold tabular-nums text-text-primary">
+                  {p.VALUE.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
                 </span>
               </button>
             </li>
           ))}
         </ol>
       )}
-    </aside>
+    </section>
   );
 };

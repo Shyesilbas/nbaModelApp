@@ -39,6 +39,9 @@ import type { UpcomingGame } from "../api/draft";
 import { TR_TZ } from "../lib/dates";
 
 interface Props {
+  /** "history" comes from `?tab=profile&view=history` (My picks in the account menu). */
+  section: "overview" | "history";
+  onSectionChange: (section: "overview" | "history") => void;
   onOpenTeam: (abbr: string) => void;
   onOpenPlayer: (playerId: number) => void;
   onOpenTab: (tab: string) => void;
@@ -50,7 +53,7 @@ const statusOf = pickStatusOf;
 const RECENT = 8;
 
 /** The signed-in user's page: identity, coin and draft numbers, favorites, recent picks, draft days. */
-export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Props) {
+export default function ProfileTab({ section, onSectionChange, onOpenTeam, onOpenPlayer, onOpenTab }: Props) {
   const { language } = useLanguage();
   const tr = language === "tr";
   const auth = useAuth();
@@ -58,7 +61,6 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
   const next = useNextGames();
   const userId = auth.session?.user.id ?? null;
   const [reloadKey, setReloadKey] = useState(0);
-  const [section, setSection] = useState<"overview" | "history">("overview");
   const [selectedDraft, setSelectedDraft] = useState<DraftDayResult | null>(null);
   const [selectedStatDay, setSelectedStatDay] = useState<StatPickDaySummary | null>(null);
   const [data, setData] = useState<{
@@ -195,9 +197,12 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
       />
 
       <Card padding="none">
-        <dl className="grid grid-cols-2 divide-border-light sm:grid-cols-3 lg:grid-cols-6 lg:divide-x">
-          {stats.map((s) => (
-            <div key={s.label} className="px-5 py-4">
+        <dl className="grid grid-cols-2 border-border-light sm:grid-cols-3 lg:grid-cols-6 lg:divide-x">
+          {stats.map((s, idx) => (
+            <div
+              key={s.label}
+              className={`px-5 py-4 ${idx < 4 ? "border-b border-border-light lg:border-b-0" : ""} ${idx < 3 ? "sm:border-b sm:border-border-light lg:border-b-0" : "sm:border-b-0"}`}
+            >
               <dt className="text-xs text-text-tertiary">{s.label}</dt>
               <dd className={`mt-1 text-xl font-semibold tabular-nums ${s.tone ?? "text-text-primary"}`}>
                 {current ? s.value : <Skeleton className="h-6 w-16" />}
@@ -215,7 +220,7 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
         variant="underline"
         ariaLabel={tr ? "Profil bölümleri" : "Profile sections"}
         activeKey={section}
-        onChange={setSection}
+        onChange={onSectionChange}
         items={[
           { id: "overview", label: tr ? "Genel bakış" : "Overview" },
           { id: "history", label: tr ? "Geçmiş" : "History" },
@@ -224,6 +229,13 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
 
       {section === "overview" ? (
         <div className="space-y-6">
+          {!current?.error && (
+            <section className="space-y-3">
+              <SectionTitle title={tr ? "Formun" : "Your form"} />
+              <FormCard data={current} tr={tr} onOpenPlayer={onOpenPlayer} />
+            </section>
+          )}
+
           <section className="space-y-3">
             <SectionTitle title={tr ? "Favoriler" : "Favorites"} />
             {!fav.loaded ? (
@@ -285,13 +297,6 @@ export default function ProfileTab({ onOpenTeam, onOpenPlayer, onOpenTab }: Prop
         </div>
       ) : (
         <div className="space-y-6">
-          {!current?.error && (
-            <section className="space-y-3">
-              <SectionTitle title={tr ? "Formun" : "Your form"} />
-              <FormCard data={current} tr={tr} onOpenPlayer={onOpenPlayer} />
-            </section>
-          )}
-
           <div className="grid items-start gap-5 lg:grid-cols-3">
             <section className="space-y-3">
             <SectionTitle
@@ -555,7 +560,7 @@ function ProfileHeader({ name, memberSince, tr }: { name: string; memberSince: s
               </Button>
             </form>
           ) : (
-            <h1 className="truncate text-2xl font-semibold text-text-primary">{name}</h1>
+            <h1 className="truncate text-2xl font-bold text-text-primary">{name}</h1>
           )}
           {memberSince && !editing && (
             <p className="mt-0.5 text-sm text-text-secondary">{tr ? `Üyelik: ${memberSince}` : `Member since ${memberSince}`}</p>

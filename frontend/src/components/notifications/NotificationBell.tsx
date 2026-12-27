@@ -11,6 +11,7 @@ import {
 import { fmtLine } from "../../api/pickem";
 import { refreshBalance, useAuth } from "../../lib/auth";
 import { useLanguage } from "../../context/useLanguage";
+import { useDismiss } from "../layout/useDismiss";
 import { NOTIFICATIONS_THROTTLE_MS } from "../../lib/refresh";
 
 interface LoadedState {
@@ -68,21 +69,7 @@ export function NotificationBell({ onNavigate }: { onNavigate?: (tab: Notificati
     };
   }, [requestKey, userId]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onDown = (e: MouseEvent) => {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
-    };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [open]);
+  useDismiss(open, wrapRef, () => setOpen(false));
 
   const current = requestKey && loaded?.key === requestKey ? loaded : null;
   const items = useMemo(() => current?.items ?? [], [current]);
@@ -148,16 +135,11 @@ export function NotificationBell({ onNavigate }: { onNavigate?: (tab: Notificati
         aria-controls={panelId}
         aria-label={triggerLabel}
         onClick={toggleOpen}
-        className="relative inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-background-primary text-text-secondary transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+        className="relative inline-flex h-10 w-10 items-center justify-center rounded text-text-primary transition-colors hover:bg-background-tertiary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
       >
-        <Bell size={16} strokeWidth={1.5} aria-hidden="true" />
+        <Bell size={20} strokeWidth={1.5} aria-hidden="true" />
         {unreadCount > 0 && (
-          <span
-            aria-hidden="true"
-            className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent-blue px-1 text-xs font-semibold tabular-nums text-text-inverse"
-          >
-            {unreadCount > 9 ? "9+" : unreadCount}
-          </span>
+          <span aria-hidden="true" className="absolute right-2 top-2 h-2 w-2 rounded-full bg-status-error" />
         )}
       </button>
 
@@ -165,7 +147,7 @@ export function NotificationBell({ onNavigate }: { onNavigate?: (tab: Notificati
         <section
           id={panelId}
           aria-label={tr ? "Bildirimler" : "Notifications"}
-          className="fixed inset-x-3 top-14 z-dropdown overflow-hidden rounded border border-border bg-background-primary shadow-md sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
+          className="fixed inset-x-3 top-14 z-dropdown overflow-hidden rounded-md border border-border-light bg-background-primary shadow-md sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96"
         >
           <div className="flex items-center justify-between gap-3 border-b border-border-light px-4 py-3">
             <div className="flex items-baseline gap-2">
@@ -183,7 +165,7 @@ export function NotificationBell({ onNavigate }: { onNavigate?: (tab: Notificati
                 className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium text-text-secondary transition-colors hover:bg-background-tertiary hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
               >
                 <CheckCheck size={14} strokeWidth={1.5} aria-hidden="true" />
-                {tr ? "Okundu say" : "Mark read"}
+                {tr ? "Hepsini okundu say" : "Mark all read"}
               </button>
             )}
           </div>

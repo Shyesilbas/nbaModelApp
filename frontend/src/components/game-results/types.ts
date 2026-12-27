@@ -47,6 +47,7 @@ export interface PlayerBoxScore {
   STL: number | null;
   BLK: number | null;
   TOV: number | null;
+  PF?: number | null;
   PLUS_MINUS: number | null;
 }
 
