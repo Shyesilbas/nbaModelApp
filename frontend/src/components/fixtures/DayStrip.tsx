@@ -70,7 +70,7 @@ export function DayStrip({
               type="button"
               aria-pressed={active}
               onClick={() => onChange(date)}
-              className={`h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 ${
+              className={`h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded px-1.5 sm:px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 ${
                 i === phoneHidden ? "hidden sm:inline-flex" : "inline-flex"
               } ${active ? "bg-primary font-semibold text-text-inverse" : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"}`}
             >

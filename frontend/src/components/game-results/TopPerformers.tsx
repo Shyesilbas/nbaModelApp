@@ -1,7 +1,6 @@
 import PlayerPhoto from "../PlayerPhoto";
 import { useLanguage } from "../../context/useLanguage";
 import { updateUrlRoute } from "../../lib/router";
-import { getTeamShortName } from "../../lib/nbaTeams";
 
 export interface TopPerformerRow {
   PTS?: number | null;
@@ -71,7 +70,6 @@ export function TopPerformers({
           const team = p.TEAM_ABBREVIATION ?? p.team_abbreviation ?? "";
           const pid = idOf(p);
           const detail = [
-            getTeamShortName(team, team),
             val(p, "REB") > 0 ? `${val(p, "REB")} ${tr ? "ribaund" : "reb"}` : null,
             val(p, "AST") > 0 ? `${val(p, "AST")} ${tr ? "asist" : "ast"}` : null,
           ].filter(Boolean);
@@ -86,7 +84,7 @@ export function TopPerformers({
                 <PlayerPhoto playerId={pid} name={name} size={48} className="shrink-0" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-semibold text-text-primary group-enabled:group-hover:underline">{name}</span>
-                  <span className="block text-xs tabular-nums text-text-secondary">{detail.join(", ")}</span>
+                  {detail.length > 0 && <span className="block text-xs tabular-nums text-text-secondary">{detail.join(", ")}</span>}
                 </span>
                 <span className="text-xl font-bold tabular-nums text-text-primary" aria-label={`${val(p, "PTS")} ${tr ? "sayı" : "points"}`}>
                   {val(p, "PTS")}

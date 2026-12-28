@@ -461,11 +461,11 @@ export default function FixturesTab({
   }
 
   const seasonSelect = (
-    <div className="w-32 shrink-0">
+    <div className="w-28 shrink-0">
       <Select
         aria-label={t.common.season}
         value={selectedSeason}
-        className="h-9 py-1.5 text-xs font-medium tabular-nums sm:text-xs"
+        className="h-10 py-0 text-xs font-medium tabular-nums sm:h-8 sm:text-xs"
         onChange={(e) => {
           setLoading(true);
           setError(null);
@@ -491,13 +491,15 @@ export default function FixturesTab({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeader title={pageTitle} />
-        {seasonSelect}
-      </div>
-
-      {activeView === "fixtures" && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {activeView !== "fixtures" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PageHeader title={pageTitle} />
+          {seasonSelect}
+        </div>
+      ) : (
+        // No visible title: the navigation already names the page, so the day strip leads.
+        <div className="flex flex-wrap items-center justify-between gap-2 lg:-mt-2">
+          <h1 className="sr-only">{pageTitle}</h1>
           {uniqueDates.length > 0 ? (
             <DayStrip
               dates={uniqueDates}
@@ -510,35 +512,38 @@ export default function FixturesTab({
           ) : (
             <span />
           )}
-          <div
-            role="group"
-            aria-label={language === "tr" ? "Görünüm" : "View"}
-            className="inline-flex shrink-0 items-center gap-1"
-          >
-            {(
-              [
-                ["list", List, language === "tr" ? "Liste" : "List"],
-                ["cards", LayoutGrid, language === "tr" ? "Kart" : "Cards"],
-              ] as const
-            ).map(([mode, Icon, label]) => {
-              const active = displayMode === mode;
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => handleDisplayModeChange(mode)}
-                  className={`inline-flex h-10 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 ${
-                    active
-                      ? "bg-primary font-semibold text-text-inverse"
-                      : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
-                  }`}
-                >
-                  <Icon size={15} strokeWidth={1.5} aria-hidden="true" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
+          <div className="flex w-full items-center justify-between gap-3 sm:ml-auto sm:w-auto">
+            <div
+              role="group"
+              aria-label={language === "tr" ? "Görünüm" : "View"}
+              className="inline-flex shrink-0 items-center gap-1"
+            >
+              {(
+                [
+                  ["list", List, language === "tr" ? "Liste" : "List"],
+                  ["cards", LayoutGrid, language === "tr" ? "Kart" : "Cards"],
+                ] as const
+              ).map(([mode, Icon, label]) => {
+                const active = displayMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => handleDisplayModeChange(mode)}
+                    className={`inline-flex h-10 items-center gap-1.5 rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 ${
+                      active
+                        ? "bg-primary font-semibold text-text-inverse"
+                        : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+                    }`}
+                  >
+                    <Icon size={15} strokeWidth={1.5} aria-hidden="true" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {seasonSelect}
           </div>
         </div>
       )}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, Search, Stethoscope } from "lucide-react";
-import { Card, DatePicker, EmptyState, InlineError, Input, Select, Skeleton, PageHeader } from "./common";
+import { DatePicker, EmptyState, InlineError, Input, Select, Skeleton, PageHeader } from "./common";
 import TeamLogo from "./TeamLogo";
 import PlayerPhoto from "./PlayerPhoto";
 import { loadPrivateApi, loadPrivateApiFresh } from "../lib/dataCache";
@@ -78,36 +78,35 @@ function StatusLabel({ status }: { status: string | null }) {
   );
 }
 
+type StatusFilter = "all" | "out" | "uncertain" | "rotation";
+
 function InjuriesSkeleton() {
   const { t } = useLanguage();
   return (
-    <div className="space-y-4" aria-busy="true" aria-label={t.injuries.loadingReport}>
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div className="space-y-6" aria-busy="true" aria-label={t.injuries.loadingReport}>
+      <Skeleton className="h-9 w-full max-w-xl rounded" />
+      <div className="grid grid-cols-1 gap-x-10 gap-y-8 xl:grid-cols-2">
         {[0, 1, 2, 3].map((i) => (
-          <Skeleton key={i} height={76} />
-        ))}
-      </div>
-      <Skeleton className="h-9 w-full rounded" />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {[0, 1, 2, 3].map((i) => (
-          <Card key={i} padding="none" className="divide-y divide-border-light overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-2.5">
-              <Skeleton className="h-5 w-36 rounded" />
-              <Skeleton className="h-4 w-16 rounded" />
+          <div key={i} className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-5 w-40 rounded" />
+              <Skeleton className="h-4 w-20 rounded" />
             </div>
-            {[0, 1, 2].map((r) => (
-              <div key={r} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <div className="flex items-center gap-2.5">
-                  <Skeleton variant="circular" width={28} height={28} />
-                  <div className="space-y-1">
-                    <Skeleton className="h-4 w-28 rounded" />
-                    <Skeleton className="h-3 w-40 rounded" />
+            <div className="divide-y divide-border-light border-t border-border-light">
+              {[0, 1, 2].map((r) => (
+                <div key={r} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <Skeleton variant="circular" width={30} height={30} />
+                    <div className="space-y-1">
+                      <Skeleton className="h-4 w-28 rounded" />
+                      <Skeleton className="h-3 w-40 rounded" />
+                    </div>
                   </div>
+                  <Skeleton className="h-4 w-16 rounded" />
                 </div>
-                <Skeleton className="h-5 w-16 rounded-sm" />
-              </div>
-            ))}
-          </Card>
+              ))}
+            </div>
+          </div>
         ))}
       </div>
     </div>
@@ -126,6 +125,7 @@ export default function InjuriesTab() {
   const [result, setResult] = useState<{ key: string; data?: Payload; error?: string } | null>(null);
   const [team, setTeam] = useState("");
   const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
   const requestKey = `${date}|${reloadKey}`;
 
@@ -207,9 +207,12 @@ export default function InjuriesTab() {
     return all.filter((p) => {
       if (team && p.team !== team) return false;
       if (q && !p.player_name.toLowerCase().includes(q)) return false;
+      if (statusFilter === "out" && p.status !== "Out") return false;
+      if (statusFilter === "uncertain" && !isUncertain(p.status)) return false;
+      if (statusFilter === "rotation" && !p.rotation) return false;
       return true;
     });
-  }, [all, team, query]);
+  }, [all, team, query, statusFilter]);
 
   const teams = useMemo(() => Array.from(new Set(all.map((p) => p.team))).sort(), [all]);
 
@@ -224,6 +227,7 @@ export default function InjuriesTab() {
   const resetFilters = () => {
     setQuery("");
     setTeam("");
+    setStatusFilter("all");
   };
 
   return (
@@ -271,30 +275,64 @@ export default function InjuriesTab() {
           )}
 
           {/* Filter Toolbar */}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="w-full sm:w-52">
-              <Input
-                aria-label={t.injuries.searchPlayer}
-                type="text"
-                autoComplete="off"
-                placeholder={tr ? "Oyuncu ara" : "Search player"}
-                leftIcon={<Search size={16} strokeWidth={1.5} />}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="h-9"
-              />
-            </div>
-            <div className="w-44">
-              <Select aria-label={t.common.team} value={team} onChange={(e) => setTeam(e.target.value)} className="h-9">
-                <option value="">
-                  {tr ? "Tüm takımlar" : "All teams"}
-                </option>
-                {teams.map((abbr) => (
-                  <option key={abbr} value={abbr}>
-                    {isKnownTeamAbbr(abbr) ? `${abbr} — ${TEAM_NAME_BY_ABBR[abbr]}` : abbr}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="w-full sm:w-52">
+                <Input
+                  aria-label={t.injuries.searchPlayer}
+                  type="text"
+                  autoComplete="off"
+                  placeholder={tr ? "Oyuncu ara" : "Search player"}
+                  leftIcon={<Search size={16} strokeWidth={1.5} />}
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  className="h-9"
+                />
+              </div>
+              <div className="w-44">
+                <Select aria-label={t.common.team} value={team} onChange={(e) => setTeam(e.target.value)} className="h-9">
+                  <option value="">
+                    {tr ? "Tüm takımlar" : "All teams"}
                   </option>
-                ))}
-              </Select>
+                  {teams.map((abbr) => (
+                    <option key={abbr} value={abbr}>
+                      {isKnownTeamAbbr(abbr) ? `${abbr} — ${TEAM_NAME_BY_ABBR[abbr]}` : abbr}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+
+            <div
+              role="group"
+              aria-label={tr ? "Durum filtresi" : "Status filter"}
+              className="flex flex-wrap items-center gap-1"
+            >
+              {(
+                [
+                  ["all", tr ? "Tümü" : "All"],
+                  ["out", tr ? "Oynamayacak" : "Out"],
+                  ["uncertain", tr ? "Belirsiz" : "Uncertain"],
+                  ["rotation", tr ? "Rotasyon" : "Rotation"],
+                ] as const
+              ).map(([id, label]) => {
+                const active = statusFilter === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setStatusFilter(id)}
+                    className={`inline-flex h-9 cursor-pointer items-center rounded px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:h-8 ${
+                      active
+                        ? "bg-primary font-semibold text-text-inverse"
+                        : "text-text-secondary hover:bg-background-tertiary hover:text-text-primary"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -324,7 +362,7 @@ export default function InjuriesTab() {
               onAction={resetFilters}
             />
           ) : (
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-x-10 gap-y-8 xl:grid-cols-2">
               {Object.entries(playersByTeam).map(([teamAbbr, teamPlayers]) => {
                 const teamOut = teamPlayers.filter((p) => p.status === "Out").length;
                 const teamUncertain = teamPlayers.filter((p) => isUncertain(p.status)).length;
@@ -332,21 +370,20 @@ export default function InjuriesTab() {
                 const fullName = isKnownTeamAbbr(teamAbbr) ? TEAM_NAME_BY_ABBR[teamAbbr] : teamAbbr;
 
                 return (
-                  <Card
+                  <section
                     key={teamAbbr}
-                    padding="none"
-                    className="overflow-hidden"
+                    className="space-y-2.5"
                     aria-label={`${fullName} ${tr ? "sakatlık listesi" : "injury list"}`}
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-light px-4 py-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex min-w-0 items-center gap-2.5">
                         <TeamLogo abbr={teamAbbr} name={fullName} size={24} className="shrink-0" />
                         <div className="min-w-0">
-                          <h2 className="truncate text-sm font-semibold text-text-primary">{fullName}</h2>
-                          {matchup && <p className="text-xs tabular-nums text-text-muted">{matchup}</p>}
+                          <h2 className="truncate text-base font-semibold text-text-primary">{fullName}</h2>
+                          {matchup && <p className="text-xs tabular-nums text-text-secondary">{matchup}</p>}
                         </div>
                       </div>
-                      <p className="shrink-0 text-xs tabular-nums text-text-tertiary">
+                      <p className="shrink-0 text-xs tabular-nums text-text-secondary">
                         {[
                           teamOut > 0 ? `${teamOut} ${tr ? "oynamayacak" : "out"}` : null,
                           teamUncertain > 0 ? `${teamUncertain} ${tr ? "belirsiz" : "uncertain"}` : null,
@@ -354,7 +391,7 @@ export default function InjuriesTab() {
                       </p>
                     </div>
 
-                    <ul className="divide-y divide-border-light">
+                    <ul className="divide-y divide-border-light border-t border-border-light">
                       {teamPlayers.map((p) => {
                         const pid = idFor(p.player_name, p.player_id);
                         const metaParts = [
@@ -366,7 +403,7 @@ export default function InjuriesTab() {
                         return (
                           <li
                             key={`${p.team}-${p.player_name}`}
-                            className="flex items-start justify-between gap-3 px-4 py-2.5 transition-colors hover:bg-background-tertiary"
+                            className="flex items-start justify-between gap-3 px-1 py-2.5 transition-colors hover:bg-background-tertiary"
                             title={p.since ? (tr ? `${formatDate(p.since)} tarihinden beri` : `Since ${formatDate(p.since)}`) : undefined}
                           >
                             <button
@@ -375,9 +412,9 @@ export default function InjuriesTab() {
                               onClick={() => openPlayer(pid)}
                               className="group flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 text-left disabled:cursor-default"
                             >
-                              <PlayerPhoto playerId={pid} name={p.player_name} size={30} className="mt-0.5 shrink-0" />
+                              <PlayerPhoto playerId={pid} name={p.player_name} size={32} className="mt-0.5 shrink-0" />
                               <div className="min-w-0 flex-1">
-                                <span className="block truncate text-sm font-medium text-text-primary group-hover:underline">
+                                <span className="block truncate text-sm font-semibold text-text-primary group-hover:underline">
                                   {p.player_name}
                                 </span>
                                 <span className="mt-0.5 block text-xs leading-snug text-text-secondary" title={p.reason || undefined}>
@@ -397,8 +434,8 @@ export default function InjuriesTab() {
                     </ul>
 
                     {(changesByTeam[teamAbbr]?.length ?? 0) > 0 && (
-                      <div className="border-t border-border-light px-4 py-3">
-                        <p className="mb-2 text-xs font-medium text-text-tertiary">
+                      <div className="border-t border-border-light pt-2.5">
+                        <p className="mb-1.5 text-xs font-medium text-text-secondary">
                           {tr ? "Son rapordan beri değişiklik" : "Status changes"}
                         </p>
                         <ul className="space-y-1.5">
@@ -430,7 +467,7 @@ export default function InjuriesTab() {
                         </ul>
                       </div>
                     )}
-                  </Card>
+                  </section>
                 );
               })}
             </div>

@@ -12,7 +12,6 @@ import { PlayByPlayTab } from "./PlayByPlayTab";
 import { FinishedModelSummary } from "./FinishedModelSummary";
 import { QuarterScores } from "./QuarterScores";
 import { OnCourt } from "./OnCourt";
-import { TeamTopPlayers } from "./TeamTopPlayers";
 import { matchEspnAthleteId } from "../../lib/finishedEspn";
 import { EmptyState, InlineError, PlainSections, Skeleton, WinChanceBar } from "../common";
 import { goBackOr, parseUrlRoute, updateUrlRoute } from "../../lib/router";
@@ -344,7 +343,6 @@ export function GameCardDetail({
     };
     return (
       <section className="space-y-5" aria-label={teamFull(abbr, name)}>
-        {hasBox && <TeamTopPlayers players={players} onSelect={openBoxPlayer} />}
         {isCompleted && players.length > 0 && quarterData && quarterData.periods.length > 0 && (
           <PeriodTabs
             periods={quarterData.periods}

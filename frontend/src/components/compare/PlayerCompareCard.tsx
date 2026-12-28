@@ -1,18 +1,17 @@
 import { useMemo, useRef, useState, useEffect } from "react";
-import { ArrowUpRight, Search, UserRound, X } from "lucide-react";
-import { TEAM_NAME_BY_ABBR, isKnownTeamAbbr } from "../../lib/nbaTeams";
+import { ArrowUpRight, ChevronDown, Search, UserRound, X } from "lucide-react";
+import { TEAM_NAME_BY_ABBR, getTeamShortName, isKnownTeamAbbr } from "../../lib/nbaTeams";
 import PlayerPhoto from "../PlayerPhoto";
 import TeamLogo from "../TeamLogo";
-import { Button, Card } from "../common";
 import { useLanguage } from "../../context/useLanguage";
 import { foldText } from "../../lib/names";
 import type { PlayerProfile, SeasonAverages } from "../player/types";
 import { getPlayerTeamAbbr, type AveragesMap } from "./metrics";
 
-/* ─────────── Player Hero Card with Selector Dropdown ─────────── */
-
+/** One side of the head-to-head matchup header: photo, name, team, and an inline player picker. */
 export function PlayerCompareCard({
   slot,
+  side,
   player,
   avgs,
   season,
@@ -21,9 +20,10 @@ export function PlayerCompareCard({
   excludeId,
   onPick,
   onOpenProfile,
-  isLeadingOverall,
 }: {
   slot: string;
+  /** "left" aligns toward the left edge; "right" mirrors for player 2 on desktop. */
+  side: "left" | "right";
   player: PlayerProfile | undefined;
   avgs: SeasonAverages | null;
   season: string;
@@ -32,7 +32,6 @@ export function PlayerCompareCard({
   excludeId: number | undefined;
   onPick: (id: number) => void;
   onOpenProfile?: (id: number) => void;
-  isLeadingOverall: boolean;
 }) {
   const { t, language } = useLanguage();
   const tr = language === "tr";
@@ -68,18 +67,24 @@ export function PlayerCompareCard({
     });
 
     filtered.sort((a, b) => {
-      const aActive = seasonAverages[String(a.PLAYER_ID)]?.[season] != null ? 0 : 1;
-      const bActive = seasonAverages[String(b.PLAYER_ID)]?.[season] != null ? 0 : 1;
+      const aAvg = seasonAverages[String(a.PLAYER_ID)]?.[season];
+      const bAvg = seasonAverages[String(b.PLAYER_ID)]?.[season];
+      const aActive = aAvg != null ? 0 : 1;
+      const bActive = bAvg != null ? 0 : 1;
       if (aActive !== bActive) return aActive - bActive;
       if (q) {
         const aPrefix = foldText(a.PLAYER_NAME).startsWith(q) ? 0 : 1;
         const bPrefix = foldText(b.PLAYER_NAME).startsWith(q) ? 0 : 1;
         if (aPrefix !== bPrefix) return aPrefix - bPrefix;
+      } else {
+        // Default list: show top scorers first so picking a star is instant.
+        const ptsDiff = (bAvg?.PTS ?? 0) - (aAvg?.PTS ?? 0);
+        if (ptsDiff !== 0) return ptsDiff;
       }
       return a.PLAYER_NAME.localeCompare(b.PLAYER_NAME);
     });
 
-    return filtered.slice(0, 20);
+    return filtered.slice(0, 25);
   }, [profiles, query, excludeId, seasonAverages, season]);
 
   const selectPlayer = (id: number) => {
@@ -89,93 +94,95 @@ export function PlayerCompareCard({
   };
 
   const teamAbbr = getPlayerTeamAbbr(player, avgs, season);
-  const teamName = teamAbbr && isKnownTeamAbbr(teamAbbr) ? TEAM_NAME_BY_ABBR[teamAbbr] : teamAbbr;
-  const seasonTeams =
-    avgs?.teams && avgs.teams.length > 0
-      ? teamAbbr && avgs.teams[avgs.teams.length - 1] !== teamAbbr
-        ? [...avgs.teams, teamAbbr]
-        : avgs.teams
-      : [];
-  const multiTeamLabel = seasonTeams.length > 1 ? seasonTeams.join(" / ") : null;
+  const teamShort = teamAbbr && isKnownTeamAbbr(teamAbbr) ? getTeamShortName(teamAbbr, TEAM_NAME_BY_ABBR[teamAbbr]) : teamAbbr;
+  const pos = player?.OFFICIAL_POSITION || player?.POSITION_GROUP;
+  const isRight = side === "right";
 
   return (
-    <Card
-      padding="sm"
-      className={`h-full transition-colors lg:relative ${isLeadingOverall ? "border-accent-blue ring-1 ring-accent-blue" : ""}`}
-      ref={ref}
-      aria-label={slot}
-    >
-      <div className="flex h-full flex-col items-center justify-between gap-2 text-center md:flex-row md:gap-3 md:text-left">
-        <div className="flex min-w-0 flex-1 flex-col items-center gap-1.5 md:flex-row md:items-center md:gap-3">
-          {player ? (
-            <PlayerPhoto playerId={player.PLAYER_ID} name={player.PLAYER_NAME} size={44} className="shrink-0" />
-          ) : (
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-background-tertiary text-text-secondary">
-              <UserRound size={20} strokeWidth={1.5} aria-hidden="true" />
-            </span>
-          )}
+    <div ref={ref} aria-label={slot} className="relative min-w-0">
+      <div
+        className={`flex flex-col items-center gap-2.5 text-center sm:flex-row sm:items-center sm:gap-4 ${
+          isRight ? "sm:flex-row-reverse sm:text-right" : "sm:text-left"
+        }`}
+      >
+        {player ? (
+          <PlayerPhoto playerId={player.PLAYER_ID} name={player.PLAYER_NAME} size={64} className="shrink-0" />
+        ) : (
+          <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-border bg-background-tertiary text-text-secondary">
+            <UserRound size={26} strokeWidth={1.5} aria-hidden="true" />
+          </span>
+        )}
 
-          <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className={`flex flex-wrap items-center justify-center gap-1.5 ${isRight ? "sm:justify-end" : "sm:justify-start"}`}>
             {player && onOpenProfile ? (
               <button
                 type="button"
                 onClick={() => onOpenProfile(player.PLAYER_ID)}
                 title={tr ? "Oyuncu profiline git" : "Open player profile"}
-                className="group inline-flex max-w-full cursor-pointer items-center justify-center gap-1 text-sm font-semibold leading-snug text-text-primary transition-colors hover:text-accent-blue md:justify-start"
+                className="group inline-flex max-w-full cursor-pointer items-center gap-1 text-base font-bold leading-tight text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus sm:text-lg"
               >
-                <span className="group-hover:underline">{player.PLAYER_NAME}</span>
+                <span className="truncate group-hover:underline">{player.PLAYER_NAME}</span>
                 <ArrowUpRight
-                  size={13}
+                  size={14}
                   strokeWidth={1.5}
                   aria-hidden="true"
-                  className="hidden shrink-0 text-text-muted transition-colors group-hover:text-accent-blue md:inline-block"
+                  className="hidden shrink-0 text-text-muted transition-colors group-hover:text-text-primary sm:inline-block"
                 />
               </button>
             ) : (
-              <h2 className="text-sm font-semibold leading-snug text-text-primary">
-                {player?.PLAYER_NAME ?? (tr ? "Oyuncu seçilmedi" : "No player selected")}
+              <h2 className="truncate text-base font-bold leading-tight text-text-primary sm:text-lg">
+                {player?.PLAYER_NAME ?? t.compare.selectPlayer}
               </h2>
             )}
+          </div>
 
-            <p className="mt-0.5 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-xs tabular-nums text-text-secondary md:justify-start">
-              {teamAbbr && (
-                <span
-                  className="inline-flex items-center gap-1"
-                  title={multiTeamLabel ? `${multiTeamLabel} (${season})` : undefined}
-                >
-                  <TeamLogo abbr={teamAbbr} name={teamName || teamAbbr} size={14} />
-                  <span className="font-medium text-text-primary">
-                    <span className="md:hidden">{teamAbbr}</span>
-                    <span className="hidden md:inline">{multiTeamLabel ?? teamName}</span>
-                  </span>
-                </span>
-              )}
-            </p>
-
+          <div
+            className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 text-xs text-text-secondary ${
+              isRight ? "sm:justify-end" : "sm:justify-start"
+            }`}
+          >
+            {teamAbbr && (
+              <span className="inline-flex items-center gap-1 font-medium text-text-primary">
+                <TeamLogo abbr={teamAbbr} name={teamShort || teamAbbr} size={16} />
+                <span>{teamShort}</span>
+              </span>
+            )}
+            {pos && (
+              <>
+                <span className="text-text-muted" aria-hidden="true">·</span>
+                <span>{pos}</span>
+              </>
+            )}
             {player && !avgs && (
-              <p className="mt-1 text-xs text-text-muted">
-                {tr ? `${season} sezonunda veri yok` : `No data for ${season}`}
-              </p>
+              <>
+                <span className="text-text-muted" aria-hidden="true">·</span>
+                <span className="text-text-muted">{tr ? `${season} verisi yok` : `No ${season} data`}</span>
+              </>
             )}
           </div>
-        </div>
 
-        <Button
-          variant="secondary"
-          size="sm"
-          aria-expanded={open}
-          aria-label={tr ? `${slot}: oyuncuyu değiştir` : `${slot}: change player`}
-          title={tr ? "Oyuncuyu değiştir" : "Change player"}
-          onClick={() => setOpen((o) => !o)}
-          className="h-8 shrink-0 px-2.5"
-        >
-          <Search size={13} strokeWidth={1.5} aria-hidden="true" />
-          <span>{player ? (tr ? "Değiştir" : "Change") : t.compare.selectPlayer}</span>
-        </Button>
+          <div className={`pt-0.5 ${isRight ? "sm:flex sm:justify-end" : ""}`}>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={tr ? `${slot}: oyuncuyu değiştir` : `${slot}: change player`}
+              onClick={() => setOpen((o) => !o)}
+              className="inline-flex h-8 cursor-pointer items-center gap-1 rounded border border-border bg-background-page px-2.5 text-xs font-medium text-text-secondary transition-colors hover:border-card-border-hover hover:text-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-border-focus"
+            >
+              <span>{player ? (tr ? "Oyuncu değiştir" : "Change player") : t.compare.selectPlayer}</span>
+              <ChevronDown size={14} strokeWidth={1.5} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
       </div>
 
       {open && (
-        <div className="absolute inset-x-0 top-full z-dropdown mt-1 rounded border border-border-light bg-background-primary shadow-sm p-2.5 shadow-md">
+        <div
+          className={`absolute top-full z-dropdown mt-2 w-72 rounded-md border border-border bg-background-primary p-2.5 shadow-md sm:w-80 ${
+            isRight ? "right-0" : "left-0"
+          }`}
+        >
           <div className="relative">
             <Search
               size={14}
@@ -196,7 +203,7 @@ export function PlayerCompareCard({
                   selectPlayer(results[0].PLAYER_ID);
                 }
               }}
-              className="h-9 w-full rounded border border-border-light bg-background-primary shadow-sm pl-8 pr-8 text-xs text-text-primary outline-none focus:border-border-focus"
+              className="h-9 w-full rounded border border-border bg-background-page pl-8 pr-8 text-xs text-text-primary outline-none focus:border-border-focus"
             />
             {query && (
               <button
@@ -212,19 +219,14 @@ export function PlayerCompareCard({
           <ul className="mt-2 max-h-64 divide-y divide-border-light overflow-y-auto">
             {results.length === 0 ? (
               <li className="p-3 text-center text-xs text-text-secondary">
-                {tr
-                  ? `"${query}" ile eşleşen oyuncu bulunamadı.`
-                  : `No players found matching "${query}".`}
+                {tr ? `"${query}" ile eşleşen oyuncu bulunamadı.` : `No players found matching "${query}".`}
               </li>
             ) : (
               results.map((p) => {
                 const pAvg = seasonAverages[String(p.PLAYER_ID)]?.[season];
                 const pTeam = getPlayerTeamAbbr(p, pAvg, season);
                 const pPos = p.OFFICIAL_POSITION || p.POSITION_GROUP;
-                const subMeta = [
-                  pPos,
-                  pAvg?.PTS != null ? `${pAvg.PTS.toFixed(1)} PTS` : null,
-                ]
+                const subMeta = [pPos, pAvg?.PTS != null ? `${pAvg.PTS.toFixed(1)} PTS` : null]
                   .filter(Boolean)
                   .join(" · ");
                 return (
@@ -255,6 +257,6 @@ export function PlayerCompareCard({
           </ul>
         </div>
       )}
-    </Card>
+    </div>
   );
 }

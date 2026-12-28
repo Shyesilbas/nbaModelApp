@@ -83,6 +83,16 @@ export function GameHero({
     .filter(Boolean)
     .join(", ");
 
+  // Away-home, like the card itself; only once both first-half quarters are over.
+  // ESPN sends period 0 once a game has ended, so the state is checked too.
+  const halfOver = lv
+    ? lv.status.state === "post" || lv.status.halftime || lv.status.period > 2
+    : isCompleted;
+  const halfScore =
+    halfOver && awayQS && homeQS && awayQS.length >= 2 && homeQS.length >= 2
+      ? `${tr ? "İY" : "HT"} ${awayQS[0] + awayQS[1]} - ${homeQS[0] + homeQS[1]}`
+      : null;
+
   const team = (side: "away" | "home") => {
     const isAway = side === "away";
     const abbr = isAway ? game.AWAY_TEAM_ABBREVIATION : game.HOME_TEAM_ABBREVIATION;
@@ -243,6 +253,7 @@ export function GameHero({
                   {arenaName && <span className="hidden text-xs sm:block">{arenaName}</span>}
                 </>
               )}
+              {halfScore && <span className="text-xs tabular-nums">{halfScore}</span>}
             </div>
             {team("home")}
           </div>
