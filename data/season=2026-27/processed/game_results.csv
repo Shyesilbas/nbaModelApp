@@ -544,3 +544,7 @@ GAME_ID,GAME_DATE,HOME_TEAM_ABBREVIATION,HOME_TEAM_NAME,HOME_SCORE,AWAY_TEAM_ABB
 0022600455,2026-12-27,GSW,Warriors,105,MIN,Timberwolves,104,GSW,MIN,Regular Season,False,Final,10.0,,,0,0,False,False,Chase Center,"San Francisco, CA"
 0022600456,2026-12-27,LAC,Clippers,117,PHI,76ers,119,PHI,LAC,Regular Season,False,Final,10.0,,,0,0,False,False,Intuit Dome,"Inglewood, CA"
 0022600457,2026-12-27,LAL,Lakers,110,MEM,Grizzlies,98,LAL,MEM,Regular Season,False,Final,10.0,,,0,0,False,False,Crypto.com Arena,"Los Angeles, CA"
+0022600458,2026-12-28,TOR,Raptors,108,NOP,Pelicans,95,TOR,NOP,Regular Season,False,Final,10.0,,,0,0,False,False,Scotiabank Arena,"Toronto, ON"
+0022600459,2026-12-28,BOS,Celtics,134,CLE,Cavaliers,120,BOS,CLE,Regular Season,False,Final,10.0,,,0,0,False,False,TD Garden,"Boston, MA"
+0022600460,2026-12-28,PHX,Suns,110,GSW,Warriors,107,PHX,GSW,Regular Season,False,Final,10.0,,,0,0,False,False,Mortgage Matchup Center,"Phoenix, AZ"
+0022600461,2026-12-28,DEN,Nuggets,101,MIN,Timberwolves,113,MIN,DEN,Regular Season,False,Final,10.0,,,0,0,False,False,Ball Arena,"Denver, CO"

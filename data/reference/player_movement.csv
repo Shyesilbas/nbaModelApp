@@ -1,4 +1,5 @@
 Transaction_Type,TRANSACTION_DATE,TRANSACTION_DESCRIPTION,TEAM_ID,TEAM_SLUG,PLAYER_ID,PLAYER_SLUG,Additional_Sort,GroupSort
+Waive,2026-12-28,Denver Nuggets waived guard DeMar DeRozan.,1610612743.0,nuggets,201942.0,demar-derozan,0.0,Waive 1160152
 Signing,2026-12-26,Utah Jazz signed guard Chucky Hepburn to a Two-Way Contract.,1610612762.0,jazz,1642935.0,chucky-hepburn,0.0,Signing 1160104
 Waive,2026-12-26,Utah Jazz waived guard Kobe Bufkin.,1610612762.0,jazz,1641723.0,kobe-bufkin,0.0,Waive 1160103
 Signing,2026-12-25,New York Knicks re-signed center Karl-Anthony Towns to a Veteran Extension.,1610612752.0,knicks,1626157.0,karl-anthony-towns,0.0,Signing 1160077
