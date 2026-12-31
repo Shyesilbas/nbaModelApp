@@ -34,9 +34,9 @@ Beats the last-10 baseline in 5/5 seasons on total and 5/5 on margin. Measured o
 ## Locked Season 2026-27 (Live Paper Trading)
 
 <!-- BEGIN GENERATED: ledger-score (scripts/refresh_reports.py; do not edit) -->
-Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-30, last game 2026-12-29). Pre-tip frozen `v18` live calls, 95 games: total MAE `14.30` (last-10 `14.54`), margin MAE `11.43` (last-10 `11.58`).
-- Total MAE, model minus last-10: -0.2384, 95% CI [-0.4667, +0.0354] (not significant (CI includes zero)).
-- Margin MAE, model minus last-10: -0.1448, 95% CI [-0.8692, +0.5492] (not significant (CI includes zero)).
+Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-31, last game 2026-12-30). Pre-tip frozen `v18` live calls, 101 games: total MAE `14.15` (last-10 `14.35`), margin MAE `11.03` (last-10 `11.34`).
+- Total MAE, model minus last-10: -0.2040, 95% CI [-0.4297, +0.0814] (not significant (CI includes zero)).
+- Margin MAE, model minus last-10: -0.3173, 95% CI [-1.1250, +0.4276] (not significant (CI includes zero)).
 <!-- END GENERATED: ledger-score -->
 
 ---
