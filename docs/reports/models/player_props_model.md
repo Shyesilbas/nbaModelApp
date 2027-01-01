@@ -33,10 +33,10 @@ The three rotation features are built with the live carry-forward default in tra
 ## Locked Season 2026-27 (Live Paper Trading)
 
 <!-- BEGIN GENERATED: ledger-player (scripts/refresh_reports.py; do not edit) -->
-Source: `reports/evaluation/paper_ledger_2026_27.md` (2026-12-31). Pre-tip frozen `v18` projections, 101 games, 1,970 projected players who played (92.3% of projected). Minutes MAE `4.93`; raw points MAE before team-score reconciliation `4.660`.
-- PTS: model `4.602`, EMA-10 `4.719`; diff -0.1174, 95% CI [-0.1511, -0.0838] (model better (CI below zero)).
-- REB: model `1.850`, EMA-10 `1.885`; diff -0.0357, 95% CI [-0.0528, -0.0182] (model better (CI below zero)).
-- AST: model `1.316`, EMA-10 `1.338`; diff -0.0222, 95% CI [-0.0354, -0.0097] (model better (CI below zero)).
+Source: `reports/evaluation/paper_ledger_2026_27.md` (2027-01-01). Pre-tip frozen `v18` projections, 110 games, 2,145 projected players who played (92.3% of projected). Minutes MAE `4.92`; raw points MAE before team-score reconciliation `4.659`.
+- PTS: model `4.604`, EMA-10 `4.704`; diff -0.1007, 95% CI [-0.1415, -0.0505] (model better (CI below zero)).
+- REB: model `1.836`, EMA-10 `1.878`; diff -0.0417, 95% CI [-0.0623, -0.0234] (model better (CI below zero)).
+- AST: model `1.324`, EMA-10 `1.346`; diff -0.0219, 95% CI [-0.0341, -0.0095] (model better (CI below zero)).
 <!-- END GENERATED: ledger-player -->
 
 ---
